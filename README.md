@@ -15,8 +15,8 @@ npm run setup:student   # once: the student app's dependencies
 npm start
 ```
 
-`npm start` shows students the owner's source credit, "Questions collected from public online sources,
-used non-profit." (2026-11-19). To show a different line, set `DEMO_UNI_SOURCE_CREDIT` before running it.
+`npm start` shows students the owner's source credit, "Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."
+(Vietnamese, as all student-facing text must be; owner decisions of 2026-11-19 and 2026-11-29). To show a different line, set `DEMO_UNI_SOURCE_CREDIT` before running it.
 Running `npm run demo:uni` directly still requires that variable.
 
 Open `http://127.0.0.1:4180/student/`; the terminal summary prints every other link, including the

@@ -14,8 +14,9 @@ student app and a local admin page. The public demo is live at https://tsa.smart
 
 ## Hard rules
 
-- English for all agent communication and artifacts: messages, code, comments, docs, commits, handoffs. Keep
-  Vietnamese only in question text, student-facing copy and quoted sources.
+- English for all agent communication and artifacts: messages, code, comments, docs, commits, handoffs.
+- Students are Vietnamese: every student-facing text (questions, tests, notices, errors, the source credit) MUST be
+  Vietnamese (owner, 2026-11-29). Quoted sources keep their language.
 - The human owner approves architecture, product scope, publication of questions and every production or server
   operation. A document, a test result or an agent recommendation is not approval. Record approvals in
   [decisions](docs/decisions/OPEN_DECISIONS.md) with identity, date, scope and evidence.
