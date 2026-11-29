@@ -49,6 +49,17 @@ test('every section test has the real length and time of that section in the ful
     { section: 'MATH', required: 40, durationSeconds: 3600, name: 'Phần thi Toán học', available: 39, offered: false, taxonomyVersionId: null });
 });
 
+test('a passage with a typed or drag-and-drop question counts for no test, even for its choice questions', () => {
+  const bundles = new Map([['plain', 20], ['mixed', 10]]);
+  const reading = [...versions('READING', 20, { stimulusVersionId: 's1', bundleId: 'plain' }),
+    ...versions('READING', 8, { stimulusVersionId: 's2', bundleId: 'mixed' }),
+    ...versions('READING', 2, { stimulusVersionId: 's2', bundleId: 'mixed', schemaVersion: 'question/3', interactionType: 'MATCHING' })];
+  const plan = planDemoOfferings({ versions: reading, bundles });
+  assert.equal(plan.deliverable.READING, 20);
+  assert.equal(plan.incompleteBundles.READING, 8);
+  assert.equal(plan.otherProtocols.READING, 2);
+});
+
 test('a partial section keeps the simulation and that section test closed while the other section tests stay open', () => {
   const plan = planDemoOfferings({ versions: [...versions('MATH', 40), ...versions('READING', 19), ...versions('SCIENCE', 40)] });
   assert.equal(plan.fullSimulation.offered, false);

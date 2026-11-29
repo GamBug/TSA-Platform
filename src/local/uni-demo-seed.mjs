@@ -93,6 +93,9 @@ function planStock({ versions, bundles }) {
   const seenBundles = new Set();
   const numericByTaxonomy = new Map();
   const interactionsByTaxonomy = new Map();
+  const deliverableItem = (version) => version.schemaVersion === DELIVERABLE_SCHEMA && DELIVERABLE_TYPES.includes(version.interactionType);
+  // A passage with a typed or drag-and-drop question cannot be delivered whole, so none of its questions count.
+  const mixedBundles = new Set(versions.filter((version) => version.bundleId && !deliverableItem(version)).map((version) => version.bundleId));
   for (const version of versions) {
     if (version.section === 'MATH' && version.schemaVersion === 'question/3' && ['CLOZE', 'MATCHING'].includes(version.interactionType)
         && !version.bundleId && !version.stimulusVersionId) {
@@ -106,14 +109,14 @@ function planStock({ versions, bundles }) {
       numericByTaxonomy.set(version.taxonomyVersionId, counts);
       continue;
     }
-    if (version.schemaVersion !== DELIVERABLE_SCHEMA || !DELIVERABLE_TYPES.includes(version.interactionType)) {
+    if (!deliverableItem(version)) {
       otherProtocols[version.section] += 1;
       continue;
     }
     let size;
     if (version.bundleId) {
       // A shared-passage bundle is delivered whole or not at all.
-      if (publishedBundleMembers.get(version.bundleId) !== bundles.get(version.bundleId)
+      if (publishedBundleMembers.get(version.bundleId) !== bundles.get(version.bundleId) || mixedBundles.has(version.bundleId)
           || bundleTaxonomies.get(version.bundleId).size !== 1) {
         incompleteBundles[version.section] += 1;
         continue;
