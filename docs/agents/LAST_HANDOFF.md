@@ -1,4 +1,46 @@
-# Handoff: owner decisions applied after the rebaseline (2026-11-29)
+# Handoff: mixed question types in the section tests and the full test (2026-11-29)
+
+- Implementer: Claude Code (Opus 5.5), single agent, on the owner's approval of ADR-009 ("approve ADR-009, draw freely,
+  all-or-nothing, mixed only"). Branch `feat/track-b-data-auth`, starting commit `419d4b8`. Plan:
+  [mixed question tests](../../plans/261129-1643-mixed-question-tests/plan.md) (DONE).
+- Outcome: students answer single choice, multiple choice, true/false, numeric, fill-in and drag-and-drop matching
+  questions in the three section tests (`/api/v4`, `blueprint/4`) and the full test (`/api/v5`, `blueprint/5`), each
+  question 1 point, all-or-nothing. The demo offers only these mixed tests. Design and its refinement:
+  [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29).
+
+| Commit | Change |
+|---|---|
+| `d1adfa6` | Migration 035: blueprint/4 selects question/1–3; one `form_grading_policy` helper for grading jobs |
+| `058d914` | Contracts blueprint/5, assembly-manifest/5, student-v5, released-review-v5, routes-v5; migration 036; `enableMixedSimulation` flag through the server; mixed simulation scoring |
+| `2f7e56c` | Planner and seeding (mixed only, separate cloze/matching practice retired), React on v4/v5, rehearsal cloze and matching stock, browser checks answer typed and dragged questions; grading fix for a v3 form whose slots share one label |
+
+Migration 035 was corrected in `2f7e56c` before it was ever applied to a persistent database (the retained Bank last
+ran migrations before 035 existed; every test cluster is disposable). The retained Bank gets 035 and 036 at the next
+`npm start`, after the launcher's automatic backup.
+
+## Verification evidence (2026-11-29, Node.js 24.18.0, PostgreSQL 18.6, Chromium)
+
+| Command | Result |
+|---|---|
+| `npm run verify`, `npm run verify:student` | PASS |
+| `npm run verify:db` | PASS, 28 suites, 813 tests, 0 failures |
+| New integration tests | mixed section test (6 types, half-right matching scores 0), mixed full simulation (14/100 as designed; /api/v3 cannot see it) |
+| `npm run test:demo:uni:browser` | PASS: mixed Math test 40/40 with 10 typed or drag-and-drop answers; full test 6/100 on v5 |
+| `npm run test:student-web:browser` | PASS 3 of 3 runs, each with numeric, cloze and dragged matching answers (e.g. 4/8/13) |
+| Copy rehearsal of the retained Bank (`cp -a`, launcher in published mode) | Migrations applied; section tests and the full test offered (≥4 full tests without repeats); real Math test drew 23 single, 6 numeric, 5 true/false, 4 cloze, 1 matching, 1 multiple; full test drew only choice types; launcher exit 0, no process left |
+
+Not run: Firefox suites, `test:student:*` legacy journeys, `test:real-pool:browser`, server checks. Independent review:
+NOT PERFORMED. Observed once and not reproduced in seven later runs: a cloze or matching save timeout in
+`test:student-web:browser` before the diagnostic message was added; the script now reports the page state if it recurs.
+
+## Continuation
+
+- Next: CONTENT-102 (owner decision: file typed and drag-and-drop questions into the combined simulation taxonomy so the
+  real full test draws them), then OPS-102 (release and Bank upload; the live site still serves choice-only tests).
+- The AI studio's **Test-ready** setting now only means "choice types only"; its label may deserve renaming.
+- Nothing pushed since `419d4b8`; no process left running.
+
+# Previous handoff: owner decisions applied after the rebaseline (2026-11-29)
 
 - Implementer: Claude Code (Opus 5.5), single agent, applying the owner's answers of 2026-11-29
   ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-after-the-engineering-rebaseline--2026-11-29)).

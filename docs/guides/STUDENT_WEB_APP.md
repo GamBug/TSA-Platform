@@ -23,8 +23,8 @@ allowlist (index plus `assets/` files with known types); without a build it answ
 
 | Link | Mode | API |
 |------|------|-----|
-| `/student/` | Section tests at the real length: Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min) | v1 |
-| `/student/?mode=simulation` | Full simulation, 100 questions, three section clocks | v3 |
+| `/student/` | Mixed section tests at the real length: Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min) | v4 |
+| `/student/?mode=simulation` | Mixed full simulation, 100 questions, three section clocks | v5 |
 
 Owner decision 2026-11-21: students see only the three section tests and the full test. Numeric and cloze/matching
 practice are no longer linked; their old `?mode=numeric` and `?mode=interactions` links open the section tests. The

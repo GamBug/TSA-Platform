@@ -11,7 +11,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Now:** owner approval of ADR-009 (EXAM-101), then its implementation; the localhost improvements the owner asks for.
+- **Now:** typed questions in the full test's taxonomy (CONTENT-102, owner decision); the localhost improvements the owner asks for.
 - **Next:** student-facing QA leftovers (WEB-101, WEB-102, WEB-104), question tooling checks (AI-101).
 - **Later:** the live Bank upload (OPS-102, when the owner is ready), PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
   legacy student screens once their suites are ported (WEB-105).
@@ -92,12 +92,16 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
 - Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
 
-## EXAM-101 Typed and drag-and-drop answers in the tests
+## CONTENT-102 Typed and drag-and-drop questions in the full test's taxonomy
 
-- Status: BLOCKED (owner approval of [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-proposed-2026-11-29) and its three open choices) · Priority: P1
-- Owner request (2026-11-29): students answer numeric, cloze and matching questions inside the section tests and the full test.
-- After approval: split the ADR's six points into READY cards (contracts and migration first, then assembly and
-  scoring, routes, React screens, demo seeding), each with its own acceptance criteria and suites.
+- Status: BLOCKED (owner decision: which typed and drag-and-drop questions to file into the combined simulation taxonomy) · Priority: P1
+- Context: the full test draws its 100 questions from one taxonomy (owner rule, 2026-11-18), the combined simulation
+  taxonomy, which holds only choice questions. On a copy of the retained Bank the real Math section test drew 6 numeric,
+  4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
+- After the decision: import or move the chosen questions into that taxonomy (inbox import or `npm run bank:question
+  -- --section` style tooling, on the retained Bank with its backup), then rerun the copy rehearsal below.
+- Acceptance: a full test assembled from a copy of the retained Bank contains typed and drag-and-drop questions.
+- Verify: start the launcher on a `cp -a` copy (`TRACK_B_DATA_DIRECTORY`) and count slot types of one `/api/v5` attempt.
 
 ## WEB-105 Retire the legacy student screens
 
@@ -134,3 +138,10 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## WEB-103 Vietnamese source-credit line for students
 
 - Status: DONE 2026-11-29 · Default credit is Vietnamese; the live server changes with OPS-102.
+
+## EXAM-101 Typed and drag-and-drop answers in the tests
+
+- Status: DONE 2026-11-29 · Commits `d1adfa6`, `058d914`, `2f7e56c` · [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)
+- Section tests (`/api/v4`) and the full test (`/api/v5`) deliver all six types; the demo offers only these. Verified by
+  integration tests, both browser checks (typed and dragged answers) and a copy rehearsal of the retained Bank.
+  Follow-up: CONTENT-102.

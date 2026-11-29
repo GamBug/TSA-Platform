@@ -75,9 +75,11 @@ says so and offers **Try again**.
 The shares live in [question-mix.mjs](../../src/local/admin/question-mix.mjs); HUST publishes none, so they are a
 practice choice. Transcriptions keep the source's types under either setting.
 
-**What students see.** The section tests and the full test deliver only single choice, multiple choice and Đúng/Sai. A
-typed or drag-and-drop question is stored and published in the Bank but appears in none of them, and a Reading or Science
-passage with even one such question is left out whole. Use **Test-ready** for batches that must feed the tests.
+**What students see.** Since 2026-11-29 the section tests and the full test deliver all six types
+([ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)),
+whole passages included, each question worth 1 point (a fill-in or drag-and-drop question only when every blank or row is
+right). **Test-ready** now only means "choice types only". The full test draws from one taxonomy, the combined
+simulation taxonomy, so a typed question reaches the full test only when it is filed there.
 
 **Sections.** The subject of a chat decides where a batch is saved. When the material belongs to another subject (the
 writer says so, or a Math batch carries a text of 300 words or more), the chat stops and asks you to change the subject

@@ -1,6 +1,6 @@
 # Mixed question types in the section tests and the full test
 
-Status: IN_PROGRESS · Owner approval: [ADR-009](../../docs/decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)
+Status: DONE (2026-11-29) · Owner approval: [ADR-009](../../docs/decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)
 (2026-11-29: draw freely, all-or-nothing, mixed only) · Backlog: EXAM-101 · Implementer: Claude Code (Opus 5.5), single agent.
 
 ## Outcome
@@ -24,10 +24,10 @@ these mixed tests.
 
 | Phase | Scope | Acceptance | Status |
 |---|---|---|---|
-| 1 | Migration 035 (blueprint/4 admits question/1–3); demo seeds section tests as blueprint/4 with all six types; React section tests use the v4 client | An integration test assembles, answers and grades a section test holding choice, numeric, cloze and matching questions; `test:demo:uni` and `test:bank` pass | TODO |
-| 2 | `blueprint/5` contract, `assembly-manifest/5`, `/api/v5` simulation routes and OpenAPI; migration for simulation forms of blueprint/5; v3 simulation scoring | An integration test takes a 100-question mixed full test with section clocks and grades it per section | TODO |
-| 3 | Demo offers only the mixed full test; React full test on `/api/v5` with typed controls | `test:demo:uni:browser` answers a typed and a drag-and-drop question in both test kinds | TODO |
-| 4 | Rehearsal on a copy of the retained Bank; docs (guides, project state, backlog, handoff) | Real stock offers all three section tests and the full test; `verify`, `verify:student`, `verify:db` pass | TODO |
+| 1 | Migration 035 (blueprint/4 admits question/1–3); demo seeds section tests as blueprint/4 with all six types; React section tests use the v4 client | An integration test assembles, answers and grades a section test holding choice, numeric, cloze and matching questions; `test:demo:uni` and `test:bank` pass | DONE |
+| 2 | `blueprint/5` contract, `assembly-manifest/5`, `/api/v5` simulation routes and OpenAPI; migration for simulation forms of blueprint/5; v3 simulation scoring | An integration test takes a 100-question mixed full test with section clocks and grades it per section | DONE |
+| 3 | Demo offers only the mixed full test; React full test on `/api/v5` with typed controls | `test:demo:uni:browser` answers a typed and a drag-and-drop question in both test kinds | DONE |
+| 4 | Rehearsal on a copy of the retained Bank; docs (guides, project state, backlog, handoff) | Real stock offers all three section tests and the full test; `verify`, `verify:student`, `verify:db` pass | DONE |
 
 ## Risks
 

@@ -66,6 +66,17 @@ of cloze and matching is right. (c) Whether to keep a choice-only test beside th
 seeding, the React test screens, and new integration and browser tests. Rough size: several focused commits; the
 public site changes only at the owner's next release.
 
+**Implementation note (2026-11-29, Claude Code; same outcome, simpler means).** Section tests reuse the existing
+`blueprint/4` protocol (`/api/v4`), whose contracts already allowed all six types; migration 035 only lets it select
+`question/1` and `question/2` versions as well. The full test is `blueprint/5` on `/api/v5` (migration 036) rather
+than `blueprint/6`. No new scoring policy was needed: `practice-binary-v3` already marks every type 0 or 1 by its own rule,
+and grading uses it for any v3 form whose slots carry v1, v2 or v3 labels. The separate cloze/matching practice is no
+longer seeded, because it would share the `/api/v4` catalog with the section tests. OpenAPI documents cover only the
+v1 routes, as for v3 and v4, so none was regenerated. Commits `d1adfa6`, `058d914`, `2f7e56c`.
+Known limit (VERIFIED on a copy of the retained Bank): the full test draws from one taxonomy, and the combined
+simulation taxonomy holds no typed or drag-and-drop question yet, so the real full test is still all choice until such
+questions are filed there; the real Math section test already mixes them.
+
 ## Question type mix and section re-filing — 2026-11-29
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.

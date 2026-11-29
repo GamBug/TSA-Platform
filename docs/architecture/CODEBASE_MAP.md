@@ -29,6 +29,17 @@ on the public student-only mode used on the server (guests only, admin read-only
 
 `apps/staff-web`, `packages/ui` and `packages/scoring-spec` are empty placeholders.
 
+## Student protocols
+
+Each API version is a frozen protocol; a database connection opts into one (`withTransaction` flags in
+`src/modules/database/pool.mjs`). The student app uses only the two mixed ones (ADR-009).
+
+| API | Blueprint | Questions | Use |
+|---|---|---|---|
+| `/api/v4` | `blueprint/4`, `practice-binary-v3` | question/1, /2 and /3 (all six types; migration 035) | Section tests |
+| `/api/v5` | `blueprint/5`, `practice-binary-v3`, chess clocks | question/1, /2 and /3 (migration 036) | Full test |
+| `/api/v1`, `/api/v2`, `/api/v3` | `blueprint/1`, `/2`, `/3` | choice; numeric; choice | Legacy; kept for history and old suites |
+
 ## Data locations (all ignored by Git)
 
 - `.local/track-b`: the retained Bank, the owner's real content. Never write to it from tests or experiments; copy it

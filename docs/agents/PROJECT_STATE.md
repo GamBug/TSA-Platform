@@ -8,7 +8,8 @@ Dated history before this date is in the [2026-11-29 archive](../archive/2026-11
 An unofficial, non-profit practice site for the HUST TSA test, built as a university demo that can grow into a product.
 Students practise three real-length section tests (Math 40 questions / 60 min, Reading 20 / 30, Science 40 / 60) and a
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
-section and in total. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
+section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
+numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 
@@ -19,15 +20,15 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` | VERIFIED 2026-11-29: `/healthz` answers 200 `{"ok":true}` | release recorded in the [archived handoff](../archive/2026-11-29/LAST_HANDOFF.md) |
+| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` (choice-only tests; the mixed tests are local until the next release) | VERIFIED 2026-11-29: `/healthz` answers 200 `{"ok":true}` | release recorded in the [archived handoff](../archive/2026-11-29/LAST_HANDOFF.md) |
 | Live Bank lacks the 2026-11-29 section re-filing and duplicate removal; live credit line still English | RECORDED 2026-11-29, not re-checked | the upload is an owner operation ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md)) |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Served stock VERIFIED on 2026-11-29 after the duplicate removal: Math 564, Reading 230, Science 195. Student tests
-deliver only single choice, multiple choice and true/false groups; typed and drag-and-drop questions, and any passage
-that holds one, reach no test. Corpus rights are owner-attested (2026-11-11).
+Served stock VERIFIED on 2026-11-29 after the duplicate removal: Math 564, Reading 230, Science 195. Section tests
+draw every type; the full test draws from the combined simulation taxonomy, which holds only choice questions, so it is
+still all choice with real stock (CONTENT-102). Corpus rights are owner-attested (2026-11-11).
 
 ## Verified baseline
 
@@ -37,8 +38,8 @@ Commands run on 2026-11-29 on the owner's machine (Node.js 24.18.0, PostgreSQL 1
 |---|---|
 | `npm run verify` (identical to the `verify` CI job) | PASS, also in a clean clone |
 | `npm run verify:student` (the `student-web` CI job) | PASS: typecheck, build, 8 tests |
-| `npm run verify:db` (27 PostgreSQL suites) | PASS: 808 tests, 0 failures; per-suite counts in the [handoff](LAST_HANDOFF.md) |
-| `npm run test:demo:uni:browser` | PASS, launcher exits 0 and leaves no process |
+| `npm run verify:db` (28 PostgreSQL suites) | PASS 2026-11-29 after ADR-009: 813 tests, 0 failures |
+| `npm run test:demo:uni:browser`, `npm run test:student-web:browser` | PASS with typed, cloze and dragged matching answers; launcher exits 0 and leaves no process |
 | GitHub CI | PASS: run 46245771563 on `6a81091`, both jobs (first green run since 2026-11-15) |
 
 Not run in this rebaseline: the other browser suites (`test:student-web:browser`, `test:real-pool:browser`, Firefox
@@ -57,5 +58,6 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 
 Each has a backlog card; none may be assumed.
 
-1. Approve ADR-009 (typed and drag-and-drop answers in the tests) and its three open choices: EXAM-101.
-2. Upload the local Bank and the Vietnamese credit line to the live site, deferred by the owner: OPS-102.
+1. Which typed and drag-and-drop questions to file into the full test's taxonomy: CONTENT-102.
+2. Upload the local Bank, the Vietnamese credit line and a release with the mixed tests to the live site, deferred by
+   the owner: OPS-102.
