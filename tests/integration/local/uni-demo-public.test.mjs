@@ -53,6 +53,19 @@ async function newGuest(demo, options = {}) {
   return { response, jar: response.status === 201 ? jarFrom(response) : null };
 }
 
+/** PIDs of every process below `root`, read from one process-table snapshot. */
+const descendantsOf = async (root) => {
+  const rows = (await run('ps', ['-e', '-o', 'pid=,ppid='])).stdout.trim().split('\n')
+    .map((line) => line.trim().split(/\s+/).map(Number));
+  const found = new Set([root]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [pid, ppid] of rows) if (found.has(ppid) && !found.has(pid)) { found.add(pid); grew = true; }
+  }
+  found.delete(root);
+  return found;
+};
+
 const processesOf = async (pattern) => {
   try { return (await run('pgrep', ['-f', pattern])).stdout.split('\n').filter(Boolean); }
   catch (error) { if (error.code === 1) return []; throw error; }
@@ -128,7 +141,8 @@ test('the guest limiter slides, isolates addresses and fails closed when full', 
 });
 
 test('public mode serves the student app only, to one guest per browser', { timeout: 180_000 }, async (t) => {
-  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  // Section tests have real length (Math 40), so a smaller Math stock offers no Math test to start.
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   t.after(() => source.close());
   const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source,
     publicOrigin: PUBLIC_ORIGIN, guestPool: 3, guestsPerHour: 100, adminEnv: { DEMO_ADMIN_PASSWORD: 'public-secret' } });
@@ -360,7 +374,6 @@ test('SIGTERM stops the public launcher and leaves no database process behind', 
     probe.once('error', reject);
     probe.listen(0, '127.0.0.1', () => { const { port: free } = probe.address(); probe.close(() => resolve(free)); });
   });
-  const known = new Set(await processesOf('tsa-uni-demo-'));
   const launcher = spawn(process.execPath, ['scripts/start-uni-demo.mjs', '--rehearsal'], {
     env: { ...process.env, DEMO_PUBLIC: 'true', DEMO_PUBLIC_ORIGIN: PUBLIC_ORIGIN, DEMO_GUEST_POOL: '5', DEMO_UNI_PORT: String(port) },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -379,12 +392,16 @@ test('SIGTERM stops the public launcher and leaves no database process behind', 
   assert.equal(readyEvent.urls.staff, null);
   assert.equal((await call({ port }, '/healthz')).status, 200);
   assert.equal((await call({ port }, '/')).status, 404);
-  assert.ok((await processesOf('tsa-uni-demo-')).some((pid) => !known.has(pid)), 'the launcher owns a database process while running');
+  // Other test files run their own demo clusters at the same time, so only this launcher's descendants count.
+  const descendants = await descendantsOf(launcher.pid);
+  const owned = (await processesOf('tsa-uni-demo-')).filter((pid) => descendants.has(Number(pid)));
+  assert.ok(owned.length > 0, 'the launcher owns a database process while running');
 
   launcher.kill('SIGTERM');
   const [code] = await once(launcher, 'close');
   assert.equal(code, 0, errors);
-  assert.deepEqual((await processesOf('tsa-uni-demo-')).filter((pid) => !known.has(pid)), [], 'no new postgres process remains');
+  // An orphaned postmaster keeps its PID after reparenting, so this still catches a leak.
+  assert.deepEqual((await processesOf('tsa-uni-demo-')).filter((pid) => owned.includes(pid)), [], 'no postgres process of this launcher remains');
   await assert.rejects(call({ port }, '/healthz'), 'the listener is closed');
 });
 
