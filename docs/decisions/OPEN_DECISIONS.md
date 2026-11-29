@@ -25,9 +25,12 @@ first", "student are Vietnamese, we just talk by English but test MUST in Vietna
    "Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận." The live server keeps its own
    `DEMO_UNI_SOURCE_CREDIT` until the owner changes `/etc/tsa/demo.env`.
 
-## ADR-009 — Mixed question types in the section tests and the full test (PROPOSED, 2026-11-29)
+## ADR-009 — Mixed question types in the section tests and the full test (APPROVED, 2026-11-29)
 
-Status: PROPOSED by Claude Code; not approved. No implementation before the owner approves.
+Status: APPROVED by the human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29: "approve ADR-009,
+draw freely, all-or-nothing, mixed only." Choices: (a) tests draw freely from all eligible questions, no per-type quota;
+(b) cloze and matching are all-or-nothing; (c) only the mixed tests are offered, the choice-only tests are retired from
+the demo.
 
 **Context (VERIFIED in code).** Section tests use `blueprint/1` and the full test `blueprint/3`; both allow only single
 choice, multiple choice and true/false groups. Numeric questions are `question/2` (scored by `practice-binary-v2`),

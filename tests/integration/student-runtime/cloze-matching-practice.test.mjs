@@ -216,3 +216,52 @@ test('v4 expiry is swept and graded after the student transaction has ended', { 
   const history = await student.send('/api/v4/attempts');
   assert.equal(history.data.items[0].state, 'GRADED');
 });
+
+test('a mixed section test serves choice question/1, numeric question/2 and cloze/matching question/3 together', { timeout: 60000 }, async (t) => {
+  const fixture = await createClozeMatchingFixture({ includeLegacyGroups: true, storedVersions: true });
+  let workerPool, runtime;
+  t.after(async () => { await runtime?.close(); await workerPool?.end(); await fixture.close(); });
+  const stored = (await fixture.pool.query(`SELECT DISTINCT q.schema_version FROM tsa.question_versions q
+    JOIN tsa_private.question_secrets s ON s.question_version_id=q.id WHERE q.id = ANY($1::uuid[]) ORDER BY 1`,
+  [[...fixture.keyByVersion.keys()]])).rows.map((row) => row.schema_version);
+  assert.deepEqual(stored, ['question/1', 'question/2', 'question/3'], 'the fixture stores every type as the real Bank does');
+  workerPool = await grader(fixture, 'mixed');
+  runtime = await startRuntime(fixture, workerPool, 'mixed');
+  const student = makeSender(runtime.origin);
+  await login(student, 'studentA', true);
+
+  const created = await student.send('/api/v4/attempts', 'POST', { blueprintVersionId: fixture.blueprint.versionId });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const attemptId = created.data.attemptId;
+  assert.equal((await student.send(`/api/v4/attempts/${attemptId}/start`, 'POST', {})).status, 200);
+  const view = await student.send(`/api/v4/attempts/${attemptId}`);
+  assert.equal(view.status, 200);
+  assert.deepEqual(new Set(view.data.slots.map((slot) => slot.interaction.type)),
+    new Set(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP', 'NUMERIC_RESPONSE', 'CLOZE', 'MATCHING']));
+  assert.doesNotMatch(JSON.stringify(view.data), /answerKey|acceptedValues|CLOZE_MATCHING_PRIVATE/);
+
+  const keys = new Map((await fixture.pool.query('SELECT slot_id,question_version_id FROM tsa.form_slots WHERE form_id=$1',
+    [created.data.formId])).rows.map((row) => [row.slot_id, fixture.keyByVersion.get(row.question_version_id)]));
+  const answer = (key) => key.type === 'MULTIPLE_CHOICE' ? { type: 'MULTIPLE_CHOICE', optionIds: key.optionIds }
+    : key.type === 'TRUE_FALSE_GROUP' ? { type: 'TRUE_FALSE_GROUP', values: key.values } : expectedResponse(key);
+  for (const slot of view.data.slots) {
+    const key = keys.get(slot.slotId);
+    // The matching question is answered with one row wrong: all-or-nothing marks the whole question 0.
+    const value = key.type === 'MATCHING'
+      ? { type: 'MATCHING', assignments: { ...key.answers, 'row-a': 'target-blue', 'row-b': 'target-red' } } : answer(key);
+    const saved = await student.send(`/api/v4/attempts/${attemptId}/answers/${slot.slotId}`, 'PUT', { expectedRevision: 0, value });
+    assert.equal(saved.status, 200, `${key.type}: ${JSON.stringify(saved.data)}`);
+  }
+  assert.equal((await student.send(`/api/v4/attempts/${attemptId}/submit`, 'POST', {})).status, 200);
+  let released, until = Date.now() + 8_000;
+  do {
+    released = await student.send(`/api/v4/attempts/${attemptId}/result`);
+    if (released.status === 200) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  } while (Date.now() < until);
+  assert.equal(released.status, 200, JSON.stringify(released.data));
+  assert.equal(released.data.policyVersion, 'practice-binary-v3');
+  assert.equal(released.data.totalCount, 6);
+  assert.equal(released.data.correctCount, 5, 'every question but the half-right matching one scores');
+  assert.equal(released.data.items.find((item) => item.correctAnswer.type === 'MATCHING').earned, 0);
+});

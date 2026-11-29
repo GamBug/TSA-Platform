@@ -11,14 +11,35 @@ const RUBRIC = Object.freeze(Object.fromEntries(
 
 const text = (value) => [{ type: 'text', text: value }];
 
-/** Disposable original question/3 inventory; fixture review is not human content approval. */
-export async function createClozeMatchingFixture({ durationSeconds = 600, includeLegacyGroups = false } = {}) {
+/** Bank routes that author each question schema version: choice question/1, numeric question/2, cloze/matching question/3. */
+const STORED_VERSION = Object.freeze({
+  SINGLE_CHOICE: 'question/1', MULTIPLE_CHOICE: 'question/1', TRUE_FALSE_GROUP: 'question/1',
+  NUMERIC_RESPONSE: 'question/2', CLOZE: 'question/3', MATCHING: 'question/3',
+});
+const VERSION_FLAGS = Object.freeze({
+  'question/1': {}, 'question/2': { enableNumericQuestions: true }, 'question/3': { enableClozeMatching: true },
+});
+
+/**
+ * Disposable original inventory; fixture review is not human content approval. By default every type is question/3;
+ * `storedVersions` authors each type in the schema version the real Bank stores it in, as a mixed test meets them.
+ */
+export async function createClozeMatchingFixture({ durationSeconds = 600, includeLegacyGroups = false, storedVersions = false } = {}) {
   const fixture = await createAllocationFixture({ questionCount: 0, blueprintCount: 1 });
   try {
-    const questions = await createQuestionService({ bankPool: fixture.bankPool,
-      identityService: fixture.identityService, enableClozeMatching: true });
-    const workflow = await createPublicationService({ bankPool: fixture.bankPool,
-      identityService: fixture.identityService, fixtureScopeId: fixture.fixtureScopeId, enableClozeMatching: true });
+    const services = new Map();
+    const servicesFor = async (schemaVersion) => {
+      if (!services.has(schemaVersion)) {
+        const flags = VERSION_FLAGS[schemaVersion];
+        services.set(schemaVersion, {
+          questions: await createQuestionService({ bankPool: fixture.bankPool, identityService: fixture.identityService, ...flags }),
+          workflow: await createPublicationService({ bankPool: fixture.bankPool, identityService: fixture.identityService,
+            fixtureScopeId: fixture.fixtureScopeId, ...flags }),
+        });
+      }
+      return services.get(schemaVersion);
+    };
+    const { workflow } = await servicesFor('question/3');
     const template = createPrivateTemplate(fixture.source);
     const definitions = [
       ...(includeLegacyGroups ? [
@@ -66,8 +87,10 @@ export async function createClozeMatchingFixture({ durationSeconds = 600, includ
     ];
     const keyByVersion = new Map();
     for (const [index, definition] of definitions.entries()) {
+      const schemaVersion = storedVersions ? STORED_VERSION[definition.type] : 'question/3';
+      const { questions, workflow } = await servicesFor(schemaVersion);
       const receipt = await questions.createQuestionDraft(fixture.principals.author, randomUUID(), {
-        schemaVersion: 'question/3', language: 'vi-VN', section: 'MATH',
+        schemaVersion, language: 'vi-VN', section: 'MATH',
         taxonomyVersionId: template.taxonomyVersionId, domainId: template.domainId,
         skillIds: template.skillIds, subskillIds: [], cognitiveLevel: null, targetDifficulty: 'EASY',
         content: text(`Original synthetic ${definition.type} fixture ${index + 1}; unofficial technical practice.`),
