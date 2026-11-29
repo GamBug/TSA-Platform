@@ -5,9 +5,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { agentArgs, explainFailure, parseAgyModels, parseCodexModels } from '../../../src/local/admin/ai-agents.mjs';
 import { parseReview } from '../../../src/local/admin/ai-review.mjs';
-import { createAiStudio, freeBatchLetter, localProblems } from '../../../src/local/admin/ai-studio.mjs';
+import { createAiStudio, freeBatchLetter, localProblems, otherSection } from '../../../src/local/admin/ai-studio.mjs';
 import { selectBankExamples } from '../../../src/local/admin/bank-examples.mjs';
 import { batchIds, normalizeExchange } from '../../../src/local/admin/exchange-normalize.mjs';
+import { CHOICE_TYPES, MIX_MODES, TYPE_SHARES, mixInstructions, mixProblem, typeTargets } from '../../../src/local/admin/question-mix.mjs';
 
 const EXAMPLE = JSON.parse(await readFile(new URL('../../../docs/question-bank/examples/valid/reading-passage.json', import.meta.url), 'utf8'));
 const fence = (value) => `Report line.\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
@@ -60,7 +61,9 @@ test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists
   assert.ok(document.questions.every((question) => question.tags.includes('ai-original')));
   assert.deepEqual(localProblems(document, new Set()).problems, []);
   const numeric = structuredClone(document); numeric.questions[1].question_type = 'NUMERIC';
-  assert.ok(localProblems(numeric, new Set()).problems.some((problem) => problem.code === 'TYPE_NOT_SERVED' && problem.questionId === 'READ-G261124B-000002'));
+  assert.ok(localProblems(numeric, new Set(), { allowed: CHOICE_TYPES }).problems.some((problem) => problem.code === 'TYPE_NOT_ALLOWED' && problem.questionId === 'READ-G261124B-000002'));
+  const labelled = structuredClone(document); labelled.questions[1].response_config = { rows: [{ row_id: 'r1', label: '$x^2$' }] };
+  assert.ok(localProblems(labelled, new Set()).problems.some((problem) => problem.code === 'LABEL_NOT_PLAIN'));
   assert.equal(freeBatchLetter(['GPT-READING-261124-A', 'SRC-READING-261124-B-P1', 'GPT-MATH-261124-C'], 'READING', '261124', new Set(['C'])), 'D');
   const review = parseReview(fence({ reviews: [{ question_id: 'a', verdict: 'pass', my_answer: 'B', issues: [] }, { question_id: 'b', verdict: 'odd' }] }), ['a', 'b', 'c']);
   assert.deepEqual([...review.reviews].map(([id, value]) => [id, value.verdict]), [['a', 'PASS'], ['b', 'FIX'], ['c', 'FIX']]);
@@ -71,6 +74,68 @@ test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists
   assert.deepEqual(agentArgs('claude', { model: 'opus', effort: 'high', web: true, figures: false }).slice(0, 8), ['-p', '--no-session-persistence', '--output-format', 'text', '--model', 'opus', '--effort', 'high']);
   assert.ok(agentArgs('codex', { figures: true, replyFile: 'r', images: ['attachments/a.png'] }).join(' ').includes('--sandbox workspace-write'));
   assert.ok(agentArgs('agy', {}).at(-1).startsWith('--print=Read the file PROMPT.md'));
+});
+
+test('the type mix scales to the batch, flags only a lopsided new batch, and keeps long texts out of Math', () => {
+  for (const mode of MIX_MODES) {
+    for (const section of Object.keys(TYPE_SHARES[mode])) {
+      assert.equal(Object.values(TYPE_SHARES[mode][section]).reduce((sum, share) => sum + share, 0), 10);
+      for (let count = 1; count <= 40; count += 1) assert.equal(Object.values(typeTargets(section, mode, count)).reduce((sum, value) => sum + value, 0), count);
+    }
+  }
+  const batch = (counts) => ({ questions: Object.entries(counts).flatMap(([question_type, count]) => Array.from({ length: count }, () => ({ question_type }))) });
+  assert.equal(mixProblem(batch(typeTargets('MATH', 'MIX', 10)), 'MATH', 'MIX'), null);
+  assert.equal(mixProblem(batch(typeTargets('SCIENCE', 'MIX', 5)), 'SCIENCE', 'MIX'), null);
+  assert.match(mixProblem(batch({ SINGLE_CHOICE: 10 }), 'READING', 'MIX'), /TYPE_MIX.*MATCHING 2.*SINGLE_CHOICE 10/);
+  assert.equal(mixProblem(batch({ SINGLE_CHOICE: 4 }), 'MATH', 'MIX'), null, 'a small batch is a targeted request');
+  assert.match(mixInstructions('MATH', 'CHOICE'), /only SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE_GROUP/);
+
+  const text = (words) => [{ type: 'text', content: Array.from({ length: words }, () => 'chữ').join(' ') }];
+  assert.equal(otherSection({ questions: [{ subject: 'READING' }] }, 'MATH'), 'READING');
+  assert.equal(otherSection({ passages: [{ content_blocks: text(400) }], questions: [{ subject: 'MATH' }] }, 'MATH'), 'READING');
+  assert.equal(otherSection({ passages: [{ content_blocks: text(80) }], questions: [{ subject: 'MATH' }] }, 'MATH'), null);
+  assert.equal(otherSection({ passages: [{ content_blocks: text(900) }], questions: [{ subject: 'READING' }] }, 'READING'), null);
+});
+
+test('a lopsided batch is sent back once, and material of another subject stops the chat', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-mix-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [], log = [];
+    const lopsided = structuredClone(EXAMPLE);
+    lopsided.questions = Array.from({ length: 5 }, (_, index) => {
+      const question = { ...structuredClone(EXAMPLE.questions[0]), question_id: `READ-COMP-00000${index + 1}` };
+      question.content_blocks[0].content = `Ý chính của đoạn văn là (câu ${index + 1})`;
+      return question;
+    });
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(READ-[^"]+)"/g)].map((match) => match[1]))];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      return { text: fence(lopsided) };
+    }, calls);
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-11-29T09:00:00Z') });
+    const reading = await studio.create({ section: 'READING' });
+    assert.equal(reading.settings.questionTypes, 'MIX');
+    await studio.send(reading.id, { text: 'Một bài đọc, 5 câu một đáp án' });
+    await studio.settle(reading.id);
+    const kept = (await studio.get(reading.id)).messages.at(-1);
+    assert.equal(kept.batch?.status, 'READY', String(kept.text));
+    assert.equal(kept.batch.rounds, 1, 'the mix is asked for once; an unchanged reply is accepted');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'writer', 'reviewer']);
+    assert.match(calls[0].prompt, /Type mix: a batch of 10 holds SINGLE_CHOICE 4, TRUE_FALSE_GROUP 2, MATCHING 2/);
+    assert.match(calls[1].prompt, /FIX · TYPE_MIX/);
+
+    const math = await studio.create({ section: 'MATH' });
+    await studio.send(math.id, { text: 'Chép các câu trong ảnh' });
+    await studio.settle(math.id);
+    const stopped = (await studio.get(math.id)).messages.at(-1);
+    assert.equal(stopped.role, 'notice');
+    assert.match(stopped.text, /belongs to Reading, but the chat is set to Math/);
+    assert.deepEqual(stopped.actions, ['settings', 'retry']);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('bank examples give Reading whole passages with every question and their keys', () => {
@@ -97,7 +162,7 @@ test('a chat turn writes, fixes, reviews and publishes exactly its batch', { tim
         if (prompt.includes("===== Owner's new message =====\nWhat topics")) return { text: 'Try energy and medicine.' };
         if (n === 1) return { text: fence(bad) };
         const current = JSON.parse(prompt.split('===== Your current batch (JSON) =====\n')[1].split('\n\n=====')[0]);
-        if (n === 2) { assert.match(prompt, /TYPE_NOT_SERVED/); current.questions[1].question_type = 'SINGLE_CHOICE'; return { text: fence(current) }; }
+        if (n === 2) { assert.match(prompt, /TYPE_NOT_ALLOWED/); current.questions[1].question_type = 'SINGLE_CHOICE'; return { text: fence(current) }; }
         assert.match(prompt, /reviewer found problems[\s\S]*READ-G\d{6}A-000002 \[FIX\]/);
         current.questions[1].explanation[0].content = 'Đoạn văn, câu 2: khoảng mười cuốn sách.';
         return { text: fence(current) };
@@ -111,7 +176,7 @@ test('a chat turn writes, fixes, reviews and publishes exactly its batch', { tim
     const catalog = await studio.catalog();
     assert.deepEqual(catalog.map((entry) => [entry.id, entry.available]), [['claude', true], ['codex', true], ['agy', false], ['openai', false]]);
     assert.deepEqual(catalog[1].models, [{ id: 'gpt-test', label: 'GPT Test', efforts: ['low'] }]);
-    const session = await studio.create({ section: 'READING' });
+    const session = await studio.create({ section: 'READING', questionTypes: 'CHOICE' });
     assert.deepEqual([session.settings.writer.provider, session.settings.reviewer.provider, session.settings.autoPublish], ['claude', 'codex', false]);
 
     await studio.send(session.id, { text: 'Một bài đọc về đọc sách', attachments: [{ name: 'page 1.png', base64: Buffer.from('fake').toString('base64') }] });

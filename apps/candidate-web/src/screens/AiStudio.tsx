@@ -122,6 +122,17 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
           {SECTIONS.map((section) => <option key={section} value={section}>{SECTION_NAMES[section]}</option>)}
         </select>
       </label>
+      <label className="grid gap-1 text-xs font-semibold">Question types
+        <select className={inputClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types">
+          <option value="MIX">TSA mix: choice, Đúng/Sai, typed, drag-and-drop</option>
+          <option value="CHOICE">Test-ready: choice and Đúng/Sai only</option>
+        </select>
+        <span className="font-normal text-[11px] text-ink-secondary">
+          {(settings.questionTypes ?? 'MIX') === 'MIX'
+            ? 'A fixed share per subject. The student tests do not deliver typed or drag-and-drop answers yet, nor a passage that has one.'
+            : 'Every question can appear in the student tests. Transcriptions still keep the source’s type.'}
+        </span>
+      </label>
       <AgentPicker label="Writer" value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
       <AgentPicker label="Reviewer" value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
       {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
@@ -135,6 +146,35 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
 }
 
 // ---------------------------------------------------------------- batch view
+
+const TYPE_NAMES: Record<string, string> = {
+  SINGLE_CHOICE: 'single choice', MULTIPLE_CHOICE: 'multiple choice', TRUE_FALSE_GROUP: 'Đúng/Sai', NUMERIC: 'typed number', CLOZE: 'fill in the blanks', MATCHING: 'drag-and-drop',
+}
+const CHOICE_TYPES = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP']
+
+/** How many questions of each type a batch holds, and how many the student tests cannot deliver yet. */
+function typeSummary(questions: BatchQuestion[]) {
+  const counts = new Map<string, number>()
+  for (const question of questions) counts.set(question.type, (counts.get(question.type) ?? 0) + 1)
+  const blocked = new Set(questions.filter((question) => !CHOICE_TYPES.includes(question.type) && question.passageRef).map((question) => question.passageRef))
+  return {
+    mix: [...counts].map(([type, count]) => `${count} ${TYPE_NAMES[type] ?? type}`).join(' · '),
+    outsideTests: questions.filter((question) => !CHOICE_TYPES.includes(question.type) || (question.passageRef && blocked.has(question.passageRef))).length,
+  }
+}
+
+/** Exchange answers of typed and drag-and-drop questions, as lines the owner can check. */
+function answerLines(question: any): string[] {
+  const config = question.response_config ?? {}, answer = question.answer ?? {}
+  if (question.question_type === 'NUMERIC') return [`${config.label ?? 'Đáp án'}: ${answer.value}`]
+  if (question.question_type === 'CLOZE') return (config.fields ?? []).map((field: any) => `${field.label}: ${(answer.accepted_values?.[field.field_id] ?? []).join(' / ')}`)
+  if (question.question_type === 'MATCHING') {
+    const targets = new Map<string, string>((config.targets ?? []).map((target: any) => [target.target_id, target.label]))
+    const lines = (config.rows ?? []).map((row: any) => `${row.label} → ${targets.get(answer.assignments?.[row.row_id]) ?? '?'}`)
+    return [...lines, `Thẻ: ${[...targets.values()].join(' · ')}`]
+  }
+  return []
+}
 
 function QuestionView({ question, figure }: { question: any; figure: (owner: string, request: string) => string | null }) {
   const blocks = (value: any[] | undefined) => <ContentBlocks blocks={toBlocks(value, (request) => figure(question.question_id, request))} attemptId="" apiVersion="v1" imageSource={(url) => url} />
@@ -167,6 +207,11 @@ function QuestionView({ question, figure }: { question: any; figure: (owner: str
           })}
         </ol>
       )}
+      {answerLines(question).length > 0 && (
+        <ul className="grid gap-1" data-testid="studio-typed-answer">
+          {answerLines(question).map((line, index) => <li key={index} className="border border-ink-green bg-ink-green-wash rounded-[3px] px-2 py-1 [overflow-wrap:anywhere]">{line}</li>)}
+        </ul>
+      )}
       {Array.isArray(question.explanation) && question.explanation.length > 0 && (
         <div className="text-[13px] bg-paper-recessed border border-rule rounded-[3px] p-2"><span className="font-semibold">Lời giải. </span>{blocks(question.explanation)}</div>
       )}
@@ -190,6 +235,7 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
     if (last && last.passage === question.passageRef) last.questions.push(question)
     else groups.push({ passage: question.passageRef, questions: [question] })
   }
+  const types = typeSummary(batch.questions)
   const status = { READY: 'Ready', SAVED: 'Saved as drafts', PUBLISHED: `Published · ${batch.publishedCount ?? batch.questions.length} question(s)`, REPLACED: 'Replaced by a newer version' }[batch.status]
   return (
     <div className="mt-2 min-w-0 border border-rule-strong rounded-[3px] bg-paper-sheet" data-testid="studio-batch" data-status={batch.status}>
@@ -199,6 +245,10 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
         <span className="text-xs text-ink-secondary">· {batch.reviewed ? `${passed}/${batch.questions.length} AI-checked` : 'not AI-reviewed'}{batch.rounds ? ` · ${batch.rounds} automatic fix round(s)` : ''}</span>
         <span className={`ml-auto text-xs font-semibold ${batch.status === 'PUBLISHED' ? 'text-ink-green' : ''}`} data-testid="studio-batch-status">{status}</span>
       </div>
+      <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-type-mix">
+        {types.mix}
+        {types.outsideTests > 0 && ` — ${types.outsideTests} question(s) will not appear in the student tests yet (typed or drag-and-drop answers, or a passage that has one).`}
+      </p>
       {batch.reviewNote && <div className="px-3 pt-2"><Notice tone="info">{batch.reviewNote}</Notice></div>}
       {batch.autoNote && <div className="px-3 pt-2"><Notice tone="info">{batch.autoNote}</Notice></div>}
       {batch.dropped.length > 0 && (

@@ -91,8 +91,17 @@ Goal: **every** question in the material becomes a valid question, faithfully, w
    another. Fewer questions is fine.
 4. **Difficulty mix.** TSA uses cognitive levels M1:M2:M3 in a 4:3:3 ratio. Unless the owner asks otherwise, a batch of
    10 has 4 `EASY` (M1), 3 `MEDIUM` (M2) and 3 `HARD` (M3).
-5. **Type mix.** Unless the owner restricts it, use the types listed in the SUBJECT file, mostly `SINGLE_CHOICE` with
-   some `TRUE_FALSE_GROUP`, `MULTIPLE_CHOICE` and `NUMERIC`, and occasional `CLOZE`/`MATCHING` for drag-and-drop items.
+5. **Type mix.** Unless the owner restricts it, a batch of 10 holds:
+
+   | Subject | `SINGLE_CHOICE` | `TRUE_FALSE_GROUP` | `MULTIPLE_CHOICE` | `NUMERIC` | `CLOZE` | `MATCHING` |
+   |---|---|---|---|---|---|---|
+   | Math | 3 | 2 | 0 | 3 | 1 | 1 |
+   | Reading | 4 | 2 | 1 | 0 | 1 | 2 |
+   | Science | 3 | 2 | 1 | 2 | 1 | 1 |
+
+   Keep the same proportions for other sizes. HUST publishes no proportions, so these shares are a practice choice. The
+   AI studio sends its own figures in "This batch" ([question-mix.mjs](../../../src/local/admin/question-mix.mjs)).
+   Labels of `NUMERIC`, `CLOZE` and `MATCHING` are plain text (no `$...$`).
 6. **Figures only when needed, drawn with Python.** Prefer `table` blocks and words. When a question really needs a
    picture (a function graph, a geometry figure, a chart of experimental data), add an `image_request` block and draw
    the figure with Python (matplotlib): exact values from your question, every point, axis and label the question

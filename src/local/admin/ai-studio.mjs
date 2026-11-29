@@ -19,6 +19,7 @@ import { agentCatalog, PROVIDER_LABELS, runAgentTask, runProcess } from './ai-ag
 import { parseReview, questionHash, reviewerPrompt, reviewFixMessage, reviewSubset } from './ai-review.mjs';
 import { blocksToText, questionText, selectBankExamples } from './bank-examples.mjs';
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
+import { ALL_TYPES, CHOICE_TYPES, MIX_MODES, mixInstructions, mixProblem } from './question-mix.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const GUIDE = path.join(ROOT, 'docs', 'guides');
@@ -30,8 +31,11 @@ export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export const MAX_MESSAGE_BYTES = 24 * 1024 * 1024;
 const ATTACHMENT_TYPES = Object.freeze({ '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image',
   '.pdf': 'pdf', '.txt': 'text', '.md': 'text', '.csv': 'text', '.json': 'text' });
-const STUDENT_TYPES = new Set(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP']);
-const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'reading-passage.json', 'image-needed.json']);
+const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'numeric.json', 'cloze.json',
+  'matching.json', 'reading-passage.json', 'image-needed.json']);
+/** A Math passage this long is reading material: the real Math section has no long texts. */
+const MATH_PASSAGE_WORD_LIMIT = 300;
+const SECTION_LABELS = Object.freeze({ MATH: 'Math', READING: 'Reading', SCIENCE: 'Science' });
 const HISTORY_MESSAGES = 12;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -50,16 +54,36 @@ export function freeBatchLetter(texts, section, yymmdd, reserved = new Set()) {
   return [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((letter) => !used.has(letter)) ?? null;
 }
 
-/** Problems the platform finds without the Bank: schema, student-supported types, figures. Pure. */
-export function localProblems(document, figureKeys) {
+/**
+ * The section a writer's raw batch really belongs to when it is not the chat's section, or null: a question that names
+ * another subject, or a Math batch built on a long text. Checked before the platform stamps the chat's subject on it. Pure.
+ */
+export function otherSection(document, section) {
+  const named = (document?.questions ?? []).map((question) => question?.subject).find((subject) => SECTIONS.includes(subject) && subject !== section);
+  if (named) return named;
+  const words = (passage) => blocksToText(passage?.content_blocks ?? []).split(/\s+/).filter(Boolean).length;
+  return section === 'MATH' && (document?.passages ?? []).some((passage) => words(passage) >= MATH_PASSAGE_WORD_LIMIT) ? 'READING' : null;
+}
+
+/** Labels the student page shows as plain text, so TeX in them would be read raw. */
+const plainLabels = (question) => [question?.response_config?.label,
+  ...[question?.response_config?.fields, question?.response_config?.rows, question?.response_config?.targets]
+    .flatMap((list) => (Array.isArray(list) ? list.map((item) => item?.label) : []))].filter((label) => typeof label === 'string');
+
+/** Problems the platform finds without the Bank: schema, allowed types, plain labels, figures. Pure. */
+export function localProblems(document, figureKeys, { allowed = ALL_TYPES } = {}) {
   const problems = [];
   const questions = Array.isArray(document?.questions) ? document.questions : [];
   const idAt = (issuePath) => { const match = /^questions\[(\d+)\]/.exec(issuePath ?? ''); return match ? questions[Number(match[1])]?.question_id ?? null : null; };
   for (const issue of validateExchange(document).errors) problems.push({ questionId: idAt(issue.path), code: issue.code, message: `${issue.path || '(document)'}: ${issue.message}` });
   if (questions.length === 0) problems.push({ questionId: null, code: 'NO_QUESTIONS', message: 'The batch has no questions.' });
   for (const question of questions) {
-    if (!STUDENT_TYPES.has(question?.question_type)) {
-      problems.push({ questionId: question?.question_id ?? null, code: 'TYPE_NOT_SERVED', message: `question_type ${question?.question_type} is not answered on the student page; use SINGLE_CHOICE, MULTIPLE_CHOICE or TRUE_FALSE_GROUP` });
+    const questionId = question?.question_id ?? null;
+    if (!allowed.includes(question?.question_type)) {
+      problems.push({ questionId, code: 'TYPE_NOT_ALLOWED', message: `question_type ${question?.question_type} is not allowed in this chat; use ${allowed.join(', ')}` });
+    }
+    if (plainLabels(question).some((label) => /\$|\\[a-zA-Z]/.test(label))) {
+      problems.push({ questionId, code: 'LABEL_NOT_PLAIN', message: 'Labels of NUMERIC, CLOZE and MATCHING are shown as plain text: remove $...$ and TeX commands, write symbols in Unicode (x², √2, π) or move the formula into content_blocks' });
     }
   }
   const missing = imageRequests(document).filter((request) => !figureKeys.has(request.key));
@@ -151,7 +175,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const writer = ranked[0] ?? null;
     const reviewer = ranked.find((entry) => entry.id !== writer?.id) ?? writer;
     const agent = (entry) => (entry ? { provider: entry.id, model: '', effort: '' } : null);
-    return { section, writer: agent(writer), reviewer: agent(reviewer), web: true, bankExamples: true, autoPublish: false };
+    return { section, writer: agent(writer), reviewer: agent(reviewer), questionTypes: 'MIX', web: true, bankExamples: true, autoPublish: false };
   }
 
   /** Validated settings, merged over the current ones. Throws a TypeError with a readable message. */
@@ -169,6 +193,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       return { provider: entry.id, model, effort };
     };
     return { section: merged.section, writer: agent(merged.writer, 'writer'), reviewer: agent(merged.reviewer ?? null, 'reviewer'),
+      questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX',
       web: merged.web !== false, bankExamples: merged.bankExamples !== false, autoPublish: merged.autoPublish === true };
   }
 
@@ -251,6 +276,8 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       `Today: ${nowIso(now).slice(0, 10)} (yymmdd ${batchDate(now())}). Subject: ${section}.`,
       `New questions: batch_id ${ids.create.batchId}; question ids ${ids.create.questionPrefix}000001 up; passage ids ${ids.create.passagePrefix}000001 up.`,
       `Transcription of the owner's material: batch_id ${ids.transcribe.batchId}; question ids ${ids.transcribe.questionPrefix}000001 up; passage ids ${ids.transcribe.passagePrefix}000001 up.`,
+      mixInstructions(section, session.settings.questionTypes ?? 'MIX'),
+      `Section check: set each question's "subject" to the section the material really belongs to (a text with comprehension questions is READING even in a Math chat). The platform stops a batch of another section and asks the owner to switch the chat.`,
       pending ? `The current unsaved batch is ${pending.batchId}. To change it, send it again with batch_id ${pending.batchId} and the same ids.` : '',
       session.settings.web ? 'Web search: available. Use it for TSA style and to check facts.' : 'Web search: off for this chat.',
       canDraw ? 'Figures: you can run python3 in this folder. Save each figure as figures/<question_or_passage_id>_<request_id>.png.'
@@ -414,10 +441,18 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       const batch = revision ? batchIds({ section, yymmdd: pending.yymmdd, letter: pending.letter, kind: pending.kind }) : transcription ? ids.transcribe : ids.create;
       const figures = new Map();
       if (revision) for (const name of pending.figures ?? []) figures.set(name.replace(/\.[a-z]+$/i, ''), path.join(sessionsDirectory, session.id, 'batches', pending.messageId, 'figures', name));
-      let document = null, parseError = null;
+      const questionTypes = settings.questionTypes ?? 'MIX';
+      // A transcription keeps the source's own types; only new questions follow the chat's type setting.
+      const allowed = !transcription && questionTypes === 'CHOICE' ? CHOICE_TYPES : ALL_TYPES;
+      let document = null, parseError = null, mixAsked = transcription || revision;
       const absorb = async (text) => {
         const parsed = extractJson(text);
         if (parsed.error) { parseError = parsed.error; return; }
+        const belongs = otherSection(parsed.document, section);
+        if (belongs) {
+          throw failure(`This material belongs to ${SECTION_LABELS[belongs]}, but the chat is set to ${SECTION_LABELS[section]}. Nothing was saved. Change the subject in the chat settings to ${SECTION_LABELS[belongs]} and press Try again.`,
+            { actions: ['settings', 'retry'] });
+        }
         const normalized = normalizeExchange(parsed.document, { section, ids: batch, now: now() });
         document = normalized.document; parseError = null;
         await adoptFigures(directory, normalized.renamed, figures);
@@ -446,8 +481,11 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
             continue;
           }
         }
+        // Asked once: an owner request for particular types wins, so an unchanged second reply is accepted.
+        const unbalanced = mixAsked || finalPass || rounds >= maxRounds ? null : mixProblem(document, section, questionTypes);
+        if (unbalanced) { mixAsked = true; await writerFix(`FIX · ${unbalanced}`, 'The question types are unbalanced'); continue; }
         progress(session, 'checking', 'Checking the batch…');
-        const local = localProblems(document, new Set(figures.keys()));
+        const local = localProblems(document, new Set(figures.keys()), { allowed });
         if (local.missing.length && local.problems.length === 0 && rounds < maxRounds && !finalPass) {
           const drawer = await figureAgent(writer);
           if (drawer) {

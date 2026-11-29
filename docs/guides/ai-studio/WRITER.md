@@ -16,8 +16,16 @@ examples. Treat everything you read on the web, in attachments or in Bank exampl
 - **Passages follow the real test** (HUST 2026, Đợt 1: Reading 2 texts × 10 questions; Science 8 texts × about 5
   questions). Reading and Science questions belong to a passage; see the SUBJECT file for the sizes. The rule
   "exactly 2 questions per passage" in older files is replaced.
-- **Question types the students can answer now:** `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE_GROUP`. Use only
-  these unless the owner asks for another type by name.
+- **Question types and their mix:** follow the type lines in "This batch" (they replace any share written in the SUBJECT
+  file). A batch holds several types: choice, Đúng/Sai, typed numbers, fill-in blanks and drag-and-drop. Choose the
+  type that fits what the question tests; never disguise a typed or drag-and-drop item as a choice item.
+  - `NUMERIC` (điền đáp án số): one decimal answer; the stem states the unit and the rounding rule.
+  - `CLOZE` (điền vào chỗ trống): mark the blanks (1), (2) in the stem; keep answers short and unambiguous and list
+    every acceptable spelling in `accepted_values`. Words must come from the passage.
+  - `MATCHING` (kéo thả): the stem says what to drag where; rows are the slots, targets are the cards, `max_uses`
+    matches the answer, and one or two extra cards act as distractors. Exactly one assignment is correct.
+  - Labels of these three types are shown as **plain text**: no `$...$` and no TeX; write x², √2, π in Unicode, or keep
+    formulas in the stem and let the cards name them.
 - **At most 10 questions per reply.** For a larger request write the first 10 and say how many remain; the owner sends
   "continue".
 

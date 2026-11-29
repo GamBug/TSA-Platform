@@ -135,6 +135,7 @@ export interface AgentProvider {
 export interface AgentSetting { provider: string; model: string; effort: string }
 export interface StudioSettings {
   section: Section; writer: AgentSetting | null; reviewer: AgentSetting | null; web: boolean; bankExamples: boolean; autoPublish: boolean
+  questionTypes?: 'MIX' | 'CHOICE'
 }
 export interface Review { verdict: 'PASS' | 'FIX' | 'REJECT'; myAnswer: string | null; issues: string[]; reviewer?: string }
 export interface BatchQuestion { id: string; type: string; difficulty: string | null; topic: string | null; passageRef: string | null; preview: string; review: Review | null }

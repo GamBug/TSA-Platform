@@ -41,8 +41,7 @@
 - `CLOZE` for "điền vào chỗ trống" with 2-3 short numeric blanks; `MATCHING` for pairing expressions with values.
 - A geometry or graph question in CREATE mode may have a figure drawn with Python (AGENT.md section 3.6), but the text
   or the figure's labels must still give every value the solution needs (coordinates, lengths, marked points).
-- Prefer `SINGLE_CHOICE` (about 60% of a batch), then `TRUE_FALSE_GROUP`, `NUMERIC`, `MULTIPLE_CHOICE`, and an occasional
-  `CLOZE` or `MATCHING`.
+- Follow the type mix of AGENT.md section 3.5.
 
 ## Notation (students read it on a screen)
 

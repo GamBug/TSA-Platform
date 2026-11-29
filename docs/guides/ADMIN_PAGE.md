@@ -33,7 +33,8 @@ Codex (`codex`), Antigravity (`agy`), or OpenAI with `OPENAI_API_KEY`. The subsc
 for the three agents.
 
 1. **New chat**, then the chat settings: subject; **Writer** and **Reviewer** (agent, model and effort, read from each
-   agent's own model list; the reviewer is a different agent by default); **Web research**; **Learn from the Bank**
+   agent's own model list; the reviewer is a different agent by default); **Web research**; **Question types**;
+   **Learn from the Bank**
    (matching real questions of the subject, whole passages for Reading and Science, go into the writer's prompt);
    **Auto-publish** (off by default).
 2. Type the request in your own words ("1 bài đọc 900 từ về năng lượng tái tạo, 10 câu hỏi"), or attach exam pages,
@@ -41,8 +42,10 @@ for the three agents.
    question that is not a request ("which topics are missing?") gets a plain answer.
 3. The platform then works without you; the chat shows each step and has **Stop**:
    - the writer's batch gets the assigned batch id and ids and the fixed fields (scoring, status, timestamps);
-   - the validator, the student-page types (single choice, multiple choice, Đúng/Sai) and a dry run against the
-     Bank find problems, which go back to the writer automatically (up to 3 rounds in all);
+   - a batch of five or more new questions whose type mix is off is sent back once (a request for particular types
+     wins: the writer may resend it unchanged);
+   - the validator, the chat's allowed types, plain-text labels and a dry run against the Bank find problems, which go
+     back to the writer automatically (up to 3 rounds in all);
    - a figure the batch needs is drawn by the writer with Python in its sandbox, or by another agent;
    - the reviewer solves every question blind and checks key, single correct answer, passage support, data, Vietnamese,
      level and figures; questions it does not pass go back to the writer, and those still failing after the last round
@@ -59,6 +62,26 @@ The All questions list marks reviewed versions (**AI-checked ✓** or the verdic
 writer fix it**): for example an agent that is not signed in names the command to run. Chats are kept in
 `.local/ai-studio/` (attachments, batches and figures included) and survive a restart; a run interrupted by a restart
 says so and offers **Try again**.
+
+### Question types and sections
+
+**Question types** (chat settings) sets what a new batch holds:
+
+| Setting | A batch of 10 |
+|---|---|
+| **TSA mix** (default) | Math: 3 single choice, 2 Đúng/Sai, 3 typed number, 1 fill-in, 1 drag-and-drop. Reading: 4 single, 2 Đúng/Sai, 1 multiple, 1 fill-in, 2 drag-and-drop. Science: 3 single, 2 Đúng/Sai, 1 multiple, 2 typed number, 1 fill-in, 1 drag-and-drop. |
+| **Test-ready** | 6 single choice, 3 Đúng/Sai, 1 multiple choice. |
+
+The shares live in [question-mix.mjs](../../src/local/admin/question-mix.mjs); HUST publishes none, so they are a
+practice choice. Transcriptions keep the source's types under either setting.
+
+**What students see.** The section tests and the full test deliver only single choice, multiple choice and Đúng/Sai. A
+typed or drag-and-drop question is stored and published in the Bank but appears in none of them, and a Reading or Science
+passage with even one such question is left out whole. Use **Test-ready** for batches that must feed the tests.
+
+**Sections.** The subject of a chat decides where a batch is saved. When the material belongs to another subject (the
+writer says so, or a Math batch carries a text of 300 words or more), the chat stops and asks you to change the subject
+and press **Try again**; nothing is saved.
 
 Claude Code draws figures only inside its own sandbox, which needs `bubblewrap` and `socat`
 (`sudo apt install bubblewrap socat`); until then Codex or Antigravity draws them. The writer and reviewer
