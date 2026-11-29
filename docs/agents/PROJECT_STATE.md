@@ -39,7 +39,7 @@ Commands run on 2026-11-29 on the owner's machine (Node.js 24.18.0, PostgreSQL 1
 | `npm run verify:student` (the `student-web` CI job) | PASS: typecheck, build, 8 tests |
 | `npm run verify:db` (27 PostgreSQL suites) | PASS: 808 tests, 0 failures; per-suite counts in the [handoff](LAST_HANDOFF.md) |
 | `npm run test:demo:uni:browser` | PASS, launcher exits 0 and leaves no process |
-| GitHub CI | FAILING on the pushed commits since 2026-11-15; the repair is committed locally and not pushed |
+| GitHub CI | PASS: run 46245771563 on `6a81091`, both jobs (first green run since 2026-11-15) |
 
 Not run in this rebaseline: the other browser suites (`test:student-web:browser`, `test:real-pool:browser`, Firefox
 suites, `test:student:*` journeys), `test:corpus:private`, and every server-side check.

@@ -11,7 +11,7 @@
 - Typed and drag-and-drop answers in the tests: [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-proposed-2026-11-29)
   proposed, waiting for the owner (EXAM-101).
 - Verification: `test:demo:uni` 21 pass after the credit change; `test:offline` 137 pass without PostgreSQL;
-  `test:corpus:import` 2 pass; GitHub CI result is in the [backlog](../tasks/TASK_BACKLOG.md#done) entry for OPS-101.
+  `test:corpus:import` 2 pass; GitHub CI run 46245771563 on `6a81091` passed both jobs (`verify`, `student-web`), the first green run since 2026-11-15.
 
 # Previous handoff: engineering rebaseline and harness (2026-11-29)
 

@@ -123,7 +123,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## OPS-101 Push the repaired branch and confirm GitHub CI
 
 - Status: DONE 2026-11-29 · Pushed at the owner's request. The first run exposed PostgreSQL-dependent tests in the
-  offline set (runner has 18.7); they moved to `test:corpus:import`. Result of the follow-up run: see the handoff.
+  offline set (runner has 18.7); they moved to `test:corpus:import`. Run 46245771563 on `6a81091` passed both jobs.
 
 ## CONTENT-101 Second copies in batch MATH-S261122A
 
