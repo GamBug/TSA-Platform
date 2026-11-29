@@ -169,6 +169,9 @@ const approvedFontAssets = new Set([400,500,600,700].flatMap(weight=>
     `apps/practice-prototype/public/fonts/be-vietnam-pro-${weight}-${subset}.woff2`)));
 const approvedCaptureFixtures = new Set(['single','multiple','truth-ambiguous']
   .map(name=>`tests/ai/fixtures/reading-captures/${name}.txt`));
+// Plain-text instructions the owner pastes into the three ChatGPT Projects (see docs/guides/chatgpt-projects/).
+const approvedProjectInstructions = new Set(['MATH','READING','SCIENCE']
+  .map(name=>`docs/guides/chatgpt-projects/INSTRUCTIONS_${name}.txt`));
 const errors=[], warnings=[]; let links=0;
 let files=[], tracked=[], untracked=[], discovery='git';
 try {
@@ -238,7 +241,7 @@ if(hash!=='97a5bbe5844626043a5aa92bef7813a1fdbe1ba7d0d65e2bce3970f4c0dd2284') er
 const reviewPath='docs/reviews/ARCHITECTURE_REVIEW_001.md';
 if(!safeFile(reviewPath)||crypto.createHash('sha256').update(fs.readFileSync(reviewPath)).digest('hex')!=='d78a114027d3441967a2a7756d1a44bf6c6e46a80d537c027a3265ce2669ee34') errors.push('Review input missing/changed');
 const unexpected=files.filter(p=>{
-  if(p.endsWith('.md')||p==='.gitignore'||approvedServerConfigs.has(p)||approvedFontAssets.has(p)||approvedCaptureFixtures.has(p)) return false;
+  if(p.endsWith('.md')||p==='.gitignore'||approvedServerConfigs.has(p)||approvedFontAssets.has(p)||approvedCaptureFixtures.has(p)||approvedProjectInstructions.has(p)) return false;
   return !sourceExtensions.has(path.extname(p).toLowerCase());
 });
 if(discovery==='git'&&unexpected.length) errors.push(`Unsupported tracked artifacts: ${unexpected.join(', ')}`);
