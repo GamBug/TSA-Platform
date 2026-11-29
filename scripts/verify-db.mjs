@@ -9,7 +9,7 @@ const SUITES = [
   'test:scoring', 'test:grading', 'test:critical:student', 'test:critical:privacy', 'test:recovery', 'test:results',
   'test:directory', 'test:student', 'test:local', 'test:media', 'test:numeric', 'test:simulation', 'test:demo:uni',
   'test:demo:public', 'test:admin', 'test:question-inbox', 'test:question-change', 'test:verification',
-  'test:exchange-import', 'test:owner-twins', 'test:image-library',
+  'test:exchange-import', 'test:owner-twins', 'test:image-library', 'test:corpus:import',
 ];
 
 const only = process.argv.slice(2);

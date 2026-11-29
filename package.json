@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "scripts": {
-    "start": "npm run build:student && DEMO_UNI_SOURCE_CREDIT=\"${DEMO_UNI_SOURCE_CREDIT:-Questions collected from public online sources, used non-profit.}\" npm run demo:uni",
+    "start": "npm run build:student && DEMO_UNI_SOURCE_CREDIT=\"${DEMO_UNI_SOURCE_CREDIT:-Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận.}\" npm run demo:uni",
     "factory:fixture": "node tools/question-factory/generic-fixture-cli.mjs",
     "test:factory:generic": "node --test tests/ai/generic-fixture-factory.test.mjs tests/ai/generic-fixture-cli.test.mjs tests/integration/factory-bank-exam/generic-fixture-import.test.mjs",
     "test:generation": "node --test tests/ai/fake-generation-adapter.test.mjs tests/ai/generation-response-validation.test.mjs",
@@ -42,7 +42,8 @@
     "test:consumers": "node --test packages/contracts/test/emitted-consumers.test.mjs packages/contracts/test/stage4b-built.test.mjs",
     "contracts:consumer-check": "node --experimental-strip-types packages/contracts/scripts/check-consumer-boundaries.ts && node scripts/check-app-consumer-boundaries.mjs",
     "typecheck": "tsc -p packages/contracts/tsconfig.json --noEmit",
-    "test:offline": "node --test tests/ai/*.test.mjs tests/critical/persistent-api-*.test.mjs",
+    "test:offline": "node --test $(ls tests/ai/*.test.mjs | grep -vE 'corpus-reading(-interactions)?-import') tests/critical/persistent-api-*.test.mjs",
+    "test:corpus:import": "node --test tests/ai/corpus-reading-import.test.mjs tests/ai/corpus-reading-interactions-import.test.mjs",
     "verify": "npm run typecheck && npm run build && npm run test:built && npm run test:consumers && npm test && npm run test:b0 && npm run test:offline && npm run test:docs && npm run contracts:check && npm run contracts:consumer-check && npm run docs:check",
     "verify:student": "npm --prefix apps/candidate-web run typecheck && npm run build:student && npm run test:student-web",
     "verify:db": "node scripts/verify-db.mjs",

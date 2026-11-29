@@ -53,6 +53,8 @@ the owner's machine) and create their own disposable clusters.
 | Admin page, inbox, AI studio | PG: `test:admin`, `test:question-inbox`, `test:exchange-import` |
 | Images | PG: `test:media`, `test:image-library` |
 | Security and privacy boundaries | PG: `test:auth`, `test:critical:privacy`, `test:critical:student` |
+| Corpus import into the Bank | PG: `test:corpus:import` |
 | Documentation | `npm run docs:check` (part of `verify`) |
 
-`npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite.
+`npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite. Suites in `verify`
+must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only 18.6.
