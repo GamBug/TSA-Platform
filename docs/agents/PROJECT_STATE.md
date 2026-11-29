@@ -23,6 +23,9 @@ The owner's [2026-11-07 direction](../decisions/OPEN_DECISIONS.md#university-dem
 
 ## Current checkpoint
 
+- 2026-11-29 (sections and type mix): 20 Reading questions filed under Math were re-filed in the retained Bank; the AI
+  studio writes a per-subject mix of all six question types (or choice only) and stops material of another subject.
+  Typed and drag-and-drop answers are not yet delivered by the student tests. [Handoff](LAST_HANDOFF.md).
 - 2026-11-24 (AI studio): the admin page's AI studio is a chat with a chosen writer and reviewer agent (model, effort,
   attachments, web research, Bank examples); batches are repaired automatically, AI-reviewed and published on one click
   or by the chat's auto-publish switch. Reading and Science passages follow the real test (10 and 5 questions).

@@ -1,4 +1,30 @@
-# Current handoff — AI studio: chat writer, automatic repair, AI review and one-click publish (2026-11-25)
+# Current handoff — misfiled questions re-filed, AI studio question type mix (2026-11-29)
+
+- Implementer: Claude Code (Sonnet 5.5), single agent, on the owner's request of 2026-11-29. Branch
+  `feat/track-b-data-auth`. [Decision](../decisions/OPEN_DECISIONS.md#question-type-mix-and-section-re-filing--2026-11-29),
+  [guide](../guides/ADMIN_PAGE.md#question-types-and-sections).
+- Retained Bank (changed): 20 Reading questions saved as Math are served again in Reading and the Math versions are
+  withheld. Served stock is Math 615, Reading 230, Science 195; no Math question carries a passage. Full backup first:
+  `.local/track-b-backups/pre-section-refile-261129`. The search covered passages, sources, ids and Math keyword
+  matches; it did not read all 1,040 served questions one by one. The live server Bank was not changed.
+- Done: `src/local/admin/question-mix.mjs` (shares, prompt lines, one rebalancing round for new batches of 5 or more);
+  chat setting **Question types**; all six types allowed (choice only in Test-ready); transcriptions keep source types;
+  plain-text label check; a batch of another subject, or a Math batch with a text of 300 words or more, stops the chat;
+  typed and drag-and-drop answers shown on the batch card and in Bank examples. `planDemoOfferings` no longer counts a
+  passage that holds a typed or drag-and-drop question (it would have counted it as usable by the tests).
+- Verification: `test:admin` 17, `test:demo:uni` 21, `test:question-change` 2, `test:question-inbox` 5,
+  `test:student-web` 8, candidate-web build and typecheck. On Bank copies: Reading and Science passages with all six
+  types imported and published; the demo built and submitted the full test and every section test, with a mixed passage
+  present and on the re-filed Bank. `docs:check` reports only the known `INSTRUCTIONS_*.txt` files.
+- Failing, not caused here: `test:demo:uni:browser` passes its page checks but the launcher exits 1 on Ctrl+C and leaves
+  its PostgreSQL process and temporary folder; the same happens with the source changes stashed. A shutdown without the
+  browser exits 0. The agent stopped and removed the processes it had left.
+- Not done: no real agent run of the new mix (fake agents only); no browser check of the new studio controls.
+- Open for the owner: restart `npm start`; upload the Bank to put the re-filing on the live site; decide whether the
+  student tests should deliver typed and drag-and-drop answers; 49 of 51 questions in `MATH-S261122A` look like second
+  copies of `MATH-S261124A` and are still served.
+
+# Previous handoff — AI studio: chat writer, automatic repair, AI review and one-click publish (2026-11-25)
 
 - Implementer: Claude Code (Opus 5.5), single agent, on the owner's request of 2026-11-24 (no more manual ChatGPT
   Projects; choose agent, model and prompt; attach files; AI checks and approves; Reading and Science as passages).

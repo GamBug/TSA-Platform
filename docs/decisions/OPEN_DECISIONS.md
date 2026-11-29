@@ -1,5 +1,22 @@
 # Architectural decisions and open questions
 
+## Question type mix and section re-filing — 2026-11-29
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.
+Evidence: the owner asked (in Vietnamese) to reorganise the question bank because some questions are in the wrong
+section, and to configure AI question generation for a sensible ratio of four-option choice, Đúng/Sai, drag-and-drop,
+text entry and similar types.
+
+1. **Re-filing.** The 20 Reading questions of the batches `SRC-MATH-261125-B-P1` and `-C-P1` that were saved as Math are
+   published again in Reading (new ids `READ-S261125B-*` and `READ-S261125C-*`; content, keys and passages unchanged)
+   and the Math versions are withheld. The question-move command cannot move passage questions, so they were imported
+   through the inbox.
+2. **Type mix.** The AI studio asks for a fixed share per subject (default) or choice types only
+   ([guide](../guides/ADMIN_PAGE.md#question-types-and-sections)). The shares are the implementer's choice, informed by
+   Bank stock; HUST publishes none (ASSUMPTION). This replaces the 2026-11-24 studio limit to the three choice types.
+3. **Not decided.** The student tests still deliver only choice and Đúng/Sai (decision of 2026-11-21). Delivering typed
+   and drag-and-drop answers inside the section and full tests needs new contracts and a separate owner approval.
+
 ## AI studio: chat writer and reviewer agents on the admin page — 2026-11-24
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-24.
