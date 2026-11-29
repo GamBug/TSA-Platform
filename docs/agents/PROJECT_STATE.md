@@ -20,12 +20,12 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 | Fact | Status | Evidence |
 |---|---|---|
 | Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` | VERIFIED 2026-11-29: `/healthz` answers 200 `{"ok":true}` | release recorded in the [archived handoff](../archive/2026-11-29/LAST_HANDOFF.md) |
-| Live Bank lacks the 2026-11-29 section re-filing | RECORDED 2026-11-29, not re-checked | the upload is an owner operation ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md)) |
+| Live Bank lacks the 2026-11-29 section re-filing and duplicate removal; live credit line still English | RECORDED 2026-11-29, not re-checked | the upload is an owner operation ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md)) |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Served stock recorded on 2026-11-29 (not re-queried in this rebaseline): Math 615, Reading 230, Science 195. Student tests
+Served stock VERIFIED on 2026-11-29 after the duplicate removal: Math 564, Reading 230, Science 195. Student tests
 deliver only single choice, multiple choice and true/false groups; typed and drag-and-drop questions, and any passage
 that holds one, reach no test. Corpus rights are owner-attested (2026-11-11).
 
@@ -57,8 +57,5 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 
 Each has a backlog card; none may be assumed.
 
-1. Deliver typed and drag-and-drop answers in the section and full tests (new contracts and ADR): EXAM-101.
-2. Withhold the 49 apparent second copies in batch `MATH-S261122A`: CONTENT-101.
-3. Upload the re-filed Bank to the live site: OPS-102.
-4. Push the repaired branch so GitHub CI turns green: OPS-101.
-5. A Vietnamese source-credit line for students: WEB-103.
+1. Approve ADR-009 (typed and drag-and-drop answers in the tests) and its three open choices: EXAM-101.
+2. Upload the local Bank and the Vietnamese credit line to the live site, deferred by the owner: OPS-102.

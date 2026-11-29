@@ -1,5 +1,68 @@
 # Architectural decisions and open questions
 
+## Owner decisions after the engineering rebaseline — 2026-11-29
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.
+Evidence: the owner answered the six questions of the rebaseline report: "push the branch", "confirm the AGENTS.md
+change", "I want student could use typed and drap&drop ques", "remove", "I will do it lately, need to improve localhost
+first", "student are Vietnamese, we just talk by English but test MUST in Vietnamese".
+
+1. **Push.** `feat/track-b-data-auth` was pushed to GitHub on 2026-11-29 (OPS-101).
+2. **AGENTS.md.** The rule "Phase 02.75 is documentation only; do not create application code" is retired; the rewritten
+   [AGENTS.md](../../AGENTS.md) is confirmed.
+3. **Typed and drag-and-drop answers in the tests.** The owner wants students to answer numeric, cloze and matching
+   questions inside the section tests and the full test. The design is the proposed ADR-009 below; implementation waits
+   for its approval (EXAM-101).
+4. **Second copies removed.** All 51 questions of batch `MATH-S261122A` are the same questions as `MATH-S261124A`
+   (matched one to one by number and text; 47 with identical keys, 3 with renamed blank ids only, and `000014` whose
+   height key differs: 2√6 in the served copy, 3√2 in the withheld one, because "tứ diện đều S.ABCD" reads as either a
+   tetrahedron or a square pyramid; the owner may want to reword it). They were withheld in the retained Bank (51 backups in `.local/track-b-backups/`); all 111
+   questions of `MATH-S261124A` stay served. Served stock is now Math 564, Reading 230, Science 195. The earlier "49 of
+   51" estimate counted two reworded pairs as different; they are the same questions.
+5. **Live Bank later.** The upload to the server waits; the owner improves the local site first (OPS-102).
+6. **Students see Vietnamese only.** Every student-facing text, including test content, notices and the source
+   credit, is Vietnamese; agent communication and engineering artifacts stay English. The default source credit is now
+   "Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận." The live server keeps its own
+   `DEMO_UNI_SOURCE_CREDIT` until the owner changes `/etc/tsa/demo.env`.
+
+## ADR-009 — Mixed question types in the section tests and the full test (PROPOSED, 2026-11-29)
+
+Status: PROPOSED by Claude Code; not approved. No implementation before the owner approves.
+
+**Context (VERIFIED in code).** Section tests use `blueprint/1` and the full test `blueprint/3`; both allow only single
+choice, multiple choice and true/false groups. Numeric questions are `question/2` (scored by `practice-binary-v2`),
+cloze and matching `question/3` (`practice-binary-v3`), and they reach students only through their own one-section
+practices (`blueprint/2`, `blueprint/4`). The database binds each blueprint version to one question schema version
+and each question schema version to one scoring policy (`db/migrations/031_cloze_matching.sql`, lines 295–324). The
+student contracts of `/api/v1` and `/api/v3` carry only choice slots. The React app already renders numeric, cloze
+and matching answers (`apps/candidate-web/src/attempt/Interactions.tsx`), and `practice-binary-v3` already marks all
+six types as 0 or 1 per question.
+
+**Decision (proposed).** Add new versions beside the old ones; change no existing contract.
+
+1. `blueprint/5` (one section test) and `blueprint/6` (full test: 40/20/40, same clocks and navigation) allow all six
+   types and may select `question/1`, `question/2` and `question/3` versions in one attempt.
+2. Scoring policy `practice-binary-v4`: each question is worth 1 point and is marked with the existing rule of its type
+   (a cloze or matching question needs every blank or row right). Results keep correct counts per section and in total.
+3. Migration `035` (additive): allows the new blueprints, mixed question versions under `practice-binary-v4`, and their
+   attempts; existing rows and attempts keep their rules.
+4. Student routes `/api/v5` for the mixed tests, reusing the existing slot, answer and review shapes of the three
+   types; `/api/v1`–`/api/v4` stay unchanged. OpenAPI documents are regenerated.
+5. Assembly: selects from all eligible types; a passage with typed or drag-and-drop questions becomes usable.
+6. The local demo offers the mixed tests instead of the choice-only ones once the browser check passes on a copy of the
+   retained Bank; the old blueprints stay in the database for history.
+
+**Alternatives.** Changing `blueprint/1` and `blueprint/3` in place is rejected: it breaks frozen contracts and the
+records of existing attempts. Keeping separate typed practices does not meet the owner's request.
+
+**Open choices for the owner.** (a) Whether a test has a fixed number of typed and drag-and-drop questions per section
+or simply draws from all eligible questions (HUST publishes no ratio: ASSUMPTION). (b) Whether all-or-nothing marking
+of cloze and matching is right. (c) Whether to keep a choice-only test beside the mixed one.
+
+**Impact.** Contracts package (new schemas, routes, OpenAPI), one migration, assembly, scoring, HTTP handlers, demo
+seeding, the React test screens, and new integration and browser tests. Rough size: several focused commits; the
+public site changes only at the owner's next release.
+
 ## Question type mix and section re-filing — 2026-11-29
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.

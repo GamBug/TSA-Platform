@@ -1,4 +1,19 @@
-# Handoff: engineering rebaseline and harness (2026-11-29)
+# Handoff: owner decisions applied after the rebaseline (2026-11-29)
+
+- Implementer: Claude Code (Opus 5.5), single agent, applying the owner's answers of 2026-11-29
+  ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-after-the-engineering-rebaseline--2026-11-29)).
+- Pushed `feat/track-b-data-auth`. The first CI run on it failed because GitHub's runner now has PostgreSQL 18.7 and
+  two `tests/ai` import tests start a database (the suites accept only 18.6). They moved from the offline set to
+  `test:corpus:import` in `verify:db`; `npm run verify` passes with PostgreSQL unreachable.
+- Retained Bank (changed): 51 copies in `MATH-S261122A` withheld after a rehearsal on a copy; served stock is Math 564,
+  Reading 230, Science 195. The live server was not changed.
+- Students see Vietnamese only: new default source credit, AGENTS.md rule, server template comment.
+- Typed and drag-and-drop answers in the tests: [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-proposed-2026-11-29)
+  proposed, waiting for the owner (EXAM-101).
+- Verification: `test:demo:uni` 21 pass after the credit change; `test:offline` 137 pass without PostgreSQL;
+  `test:corpus:import` 2 pass; GitHub CI result is in the [backlog](../tasks/TASK_BACKLOG.md#done) entry for OPS-101.
+
+# Previous handoff: engineering rebaseline and harness (2026-11-29)
 
 - Implementer: Claude Code (Opus 5.5), single agent, on the owner's request to audit, stabilise and rebaseline the
   project so cheaper agents can continue without supervision. Branch `feat/track-b-data-auth`, starting commit
@@ -42,7 +57,7 @@ Independent review: NOT PERFORMED.
 ## Continuation
 
 - Next action for a fresh agent: the top READY card in the [backlog](../tasks/TASK_BACKLOG.md), currently WEB-101.
-- Owner actions: push the branch (OPS-101), then decide EXAM-101, CONTENT-101, OPS-102 and WEB-103.
+- Owner actions: approve or change ADR-009 (EXAM-101); upload the Bank later (OPS-102).
 - Processes: every demo, cluster and browser started in this session was stopped; two orphan clusters from the failing
   browser runs before the fix were stopped with `pg_ctl stop` and their `/tmp/tsa-uni-demo-*` folders removed.
 - Recovery: all work is in local commits on `feat/track-b-data-auth`; nothing was pushed or deployed.

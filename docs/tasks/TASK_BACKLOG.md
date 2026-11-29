@@ -11,9 +11,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Now:** make the green gates visible on GitHub (OPS-101); owner decisions EXAM-101, CONTENT-101, OPS-102.
+- **Now:** owner approval of ADR-009 (EXAM-101), then its implementation; the localhost improvements the owner asks for.
 - **Next:** student-facing QA leftovers (WEB-101, WEB-102, WEB-104), question tooling checks (AI-101).
-- **Later:** PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
+- **Later:** the live Bank upload (OPS-102, when the owner is ready), PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
   legacy student screens once their suites are ported (WEB-105).
 
 ## Ready
@@ -70,7 +70,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   the exact 18.6 pin applies to the suites or only to the launcher.
 - Acceptance: a CI job runs `npm run verify:db` (or a stated subset with the reason for each exclusion) and passes on a
   push; run time is recorded.
-- Verify: a pushed branch run (needs the owner's push), `npm run verify:db` locally.
+- Verify: a pushed branch run (pushing needs the owner's request), `npm run verify:db` locally.
 
 ## OPS-103 Move the documentation checker out of Markdown
 
@@ -84,45 +84,20 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Blocked on the owner
 
-## OPS-101 Push the repaired branch and confirm GitHub CI
-
-- Status: BLOCKED (owner: push `feat/track-b-data-auth`; agents push only when asked) · Priority: P0
-- Context: GitHub CI has failed at its first step on every push since 2026-11-15. The repair, the new `verify` gates and
-  the shutdown fix are local commits.
-- Acceptance: both CI jobs (`verify`, `student-web`) pass on the pushed branch; `main` is updated only if the owner asks.
-- Verify: `gh run list --limit 4`.
-
 ## OPS-102 Put the re-filed Bank on the live site
 
-- Status: BLOCKED (owner operation on the server) · Priority: P1
-- Context: the 2026-11-29 re-filing of 20 Reading questions is only in the local Bank. Upload steps are in the
+- Status: BLOCKED (owner operation on the server; deferred by the owner on 2026-11-29 until the local site is improved) · Priority: P2
+- Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
+  server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
 - Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
 
-## CONTENT-101 Second copies in batch MATH-S261122A
-
-- Status: BLOCKED (owner decision: withhold or keep) · Priority: P1
-- Context: 49 of 51 questions in `MATH-S261122A` look like copies of `MATH-S261124A` and are served
-  ([2026-11-29 handoff](../archive/2026-11-29/LAST_HANDOFF.md)).
-- After the decision: withhold with `npm run bank:question` on the retained Bank (it backs up first) and record it in
-  [decisions](../decisions/OPEN_DECISIONS.md).
-- Verify: `npm run test:question-change`, a dry run listing exactly the chosen ids.
-
 ## EXAM-101 Typed and drag-and-drop answers in the tests
 
-- Status: BLOCKED (owner decision and an approved ADR) · Priority: P1
-- Context: the AI studio now writes all six question types, but the section and full tests deliver only choice and
-  true/false, so typed and drag-and-drop questions (and their passages) never reach students
-  ([decision 2026-11-29](../decisions/OPEN_DECISIONS.md#question-type-mix-and-section-re-filing--2026-11-29)).
-- Next step once the owner wants it: an ADR covering blueprint, assembly, scoring and student contracts and migration
-  impact, approved before implementation.
-
-## WEB-103 Vietnamese source-credit line for students
-
-- Status: BLOCKED (owner wording) · Priority: P3 · Source: QA finding F-02-03
-- Context: students see "Nguồn nội dung: Questions collected from public online sources, used non-profit." The line
-  is the owner's own text from 2026-11-19 (`start` script default, `DEMO_UNI_SOURCE_CREDIT` on the server).
-- After the owner gives the wording: change the default in `package.json` and the server environment note in the runbook.
+- Status: BLOCKED (owner approval of [ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-proposed-2026-11-29) and its three open choices) · Priority: P1
+- Owner request (2026-11-29): students answer numeric, cloze and matching questions inside the section tests and the full test.
+- After approval: split the ADR's six points into READY cards (contracts and migration first, then assembly and
+  scoring, routes, React screens, demo seeding), each with its own acceptance criteria and suites.
 
 ## WEB-105 Retire the legacy student screens
 
@@ -142,3 +117,20 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: observable, testable outcomes
 - Verify: exact commands
 ```
+
+## Done
+
+## OPS-101 Push the repaired branch and confirm GitHub CI
+
+- Status: DONE 2026-11-29 · Pushed at the owner's request. The first run exposed PostgreSQL-dependent tests in the
+  offline set (runner has 18.7); they moved to `test:corpus:import`. Result of the follow-up run: see the handoff.
+
+## CONTENT-101 Second copies in batch MATH-S261122A
+
+- Status: DONE 2026-11-29 · All 51 copies withheld on the retained Bank after a rehearsal on a copy
+  ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-after-the-engineering-rebaseline--2026-11-29)).
+  Question `MATH-S261124A-000014` has an ambiguous figure name (tetrahedron or square pyramid); the owner may reword it.
+
+## WEB-103 Vietnamese source-credit line for students
+
+- Status: DONE 2026-11-29 · Default credit is Vietnamese; the live server changes with OPS-102.
