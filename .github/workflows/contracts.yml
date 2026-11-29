@@ -24,38 +24,31 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Build contracts
-        run: npm run build
-
-      - name: Smoke test emitted JavaScript
-        run: npm run test:built
-
-      - name: Test emitted consumers
-        run: npm run test:consumers
-
-      - name: Run contract tests
-        run: npm test
-
-      - name: Test isolated B0 prototype
-        run: npm run test:b0
-
-      - name: Test offline AI and student client boundaries
-        run: node --test tests/ai/*.test.mjs tests/critical/persistent-api-*.test.mjs
-
-      - name: Test documentation checker regressions
-        run: npm run test:docs
-
-      - name: Verify generated OpenAPI artifact
-        run: npm run contracts:check
-
-      - name: Verify student consumer import boundary
-        run: npm run contracts:consumer-check
-
-      - name: Verify documentation
-        run: npm run docs:check
+      # The same gate as `npm run verify` on a workstation; keep the two identical.
+      - name: Verify contracts, offline suites and documentation
+        run: npm run verify
 
       - name: Check whitespace errors
         run: git diff --check
+
+  student-web:
+    name: Student app typecheck, build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/candidate-web/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci && npm run setup:student
+
+      - name: Verify the student app
+        run: npm run verify:student

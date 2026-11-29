@@ -1,5 +1,7 @@
 # Implementation roadmap
 
+Historical record up to 2026-11-08; it is not maintained. The current roadmap and status are in the [backlog](TASK_BACKLOG.md#roadmap).
+
 Current WEB-004 saved-read supplement,2026-10-27: local pending/error/retry/cancel
 for history/current-attempt reads preserves context and fences late navigation/
 identity completion. Independent Firefox offscreen P2 repaired; actual focused
