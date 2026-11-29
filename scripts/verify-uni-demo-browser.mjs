@@ -274,7 +274,7 @@ try {
   report.cleanup = { orphans, leftovers, listening };
   if (report.launcherExitCode !== 0 || orphans.length || leftovers.length || listening) {
     process.exitCode = 1;
-    process.stderr.write(`Cleanup check failed: ${JSON.stringify(report.cleanup)} exit=${report.launcherExitCode}\n`);
+    process.stderr.write(`Cleanup check failed: ${JSON.stringify(report.cleanup)} exit=${report.launcherExitCode}\n--- launcher\n${launcherLog.slice(-2000)}\n`);
   } else if (process.exitCode !== 1) {
     report.checks.push('Ctrl+C stopped the launcher with exit code 0; no owned process, listening port or demo folder remained');
   }

@@ -278,3 +278,22 @@ test('failures read as plain sentences; auto-publish publishes a passed batch at
     await assert.rejects(studio.update(session.id, { section: 'ART' }), /Choose Math, Reading or Science/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+// A child process that imports the agent runner, starts one agent, then receives SIGINT.
+const SIGNAL_PROBE = (ownHandler) => `
+  import { runProcess } from ${JSON.stringify(new URL('../../../src/local/admin/ai-agents.mjs', import.meta.url).href)};
+  ${ownHandler ? "process.once('SIGINT', () => { setTimeout(() => { process.stdout.write('closed'); process.exitCode = 0; }, 200); });" : ''}
+  await runProcess(process.execPath, ['-e', ''], { cwd: process.cwd(), env: process.env });
+  process.kill(process.pid, 'SIGINT');
+  setTimeout(() => {}, 2_000);
+`;
+
+test('agent cleanup on Ctrl+C leaves the demo\'s own shutdown handler in charge', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const handled = spawnSync(process.execPath, ['--input-type=module', '-e', SIGNAL_PROBE(true)], { encoding: 'utf8', timeout: 20_000 });
+  assert.equal(handled.signal, null, 'the agent hook must not re-raise the signal over the demo handler');
+  assert.equal(handled.status, 0, handled.stderr);
+  assert.equal(handled.stdout, 'closed', 'the demo handler finished its asynchronous shutdown');
+  const unhandled = spawnSync(process.execPath, ['--input-type=module', '-e', SIGNAL_PROBE(false)], { encoding: 'utf8', timeout: 20_000 });
+  assert.equal(unhandled.signal, 'SIGINT', 'without a demo handler Ctrl+C still ends the process');
+});

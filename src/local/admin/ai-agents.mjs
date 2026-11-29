@@ -44,7 +44,9 @@ function stopAllOnExit() {
   const stopAll = () => { for (const child of active) child.kill('SIGTERM'); };
   process.once('exit', stopAll);
   // Only stop agents here; the demo's own signal handler (when it has one) still decides how the demo stops.
-  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stopAll(); if (process.listenerCount(signal) === 0) process.kill(process.pid, signal); });
+  // Run first: a later once-handler would see the demo's once-handler already removed and re-raise the signal,
+  // killing the demo in the middle of its shutdown and leaving its PostgreSQL process behind.
+  for (const signal of ['SIGINT', 'SIGTERM']) process.prependOnceListener(signal, () => { stopAll(); if (process.listenerCount(signal) === 0) process.kill(process.pid, signal); });
 }
 
 /** Run one command with stdin; resolves { exitCode, stdout, stderr, timedOut, aborted }. Never uses a shell. */
