@@ -19,7 +19,7 @@ const PracticeScoreSchema = z.object({
   }
 });
 
-export const SimulationResultViewV3Schema = z.object({
+export const SimulationResultViewV3Object = z.object({
   attemptId: CanonicalUuid,
   scoreRunId: CanonicalUuid,
   formMode: FormModeSchema,
@@ -29,7 +29,13 @@ export const SimulationResultViewV3Schema = z.object({
   ...PracticeScoreSchema.shape,
   sections: z.array(ResultSectionTotalSchema).length(3),
   releasedAt: Instant,
-}).strict().superRefine((result, context) => {
+}).strict();
+
+type SimulationResultInput = { formMode: string; reuseMode: string; correctCount: number; totalCount: number;
+  sections: { sectionId: string; section: string; correctCount: number; totalCount: number }[] };
+
+/** Result rules shared by every simulation policy version. */
+export function validateSimulationResult(result: SimulationResultInput, context: z.RefinementCtx): void {
   if (result.formMode !== "PERSONALIZED_PRACTICE" || result.reuseMode !== "NEW_ONLY") {
     context.addIssue({ code: "custom", message: "Simulation results require owner-bound NEW_ONLY practice" });
   }
@@ -47,14 +53,19 @@ export const SimulationResultViewV3Schema = z.object({
   if (total !== result.totalCount || correct !== result.correctCount || result.correctCount > result.totalCount) {
     context.addIssue({ code: "custom", path: ["sections"], message: "Section totals must sum to the simulation total" });
   }
-});
+}
+
+export const SimulationResultViewV3Schema = SimulationResultViewV3Object.superRefine(validateSimulationResult);
 
 export const AuthorizedReleasedReviewV3Schema = SimulationResultViewV3Schema.safeExtend({
   items: z.array(ReleasedReviewItemSchema),
-}).strict().superRefine((review, context) => {
+}).strict().superRefine(validateSimulationReviewItems);
+
+/** Released review items must uniquely cover the simulation total. */
+export function validateSimulationReviewItems(review: { totalCount: number; items: { slotId: string }[] }, context: z.RefinementCtx): void {
   if (review.items.length !== review.totalCount || new Set(review.items.map((item) => item.slotId)).size !== review.items.length) {
     context.addIssue({ code: "custom", path: ["items"], message: "Released review items must uniquely match the simulation total" });
   }
-});
+}
 
 export type SimulationResultViewV3 = z.infer<typeof SimulationResultViewV3Schema>;

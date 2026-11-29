@@ -284,7 +284,7 @@ export async function createTrackBRuntime({
     }) : null;
 
     const isStudentApiPath = (pathname) => student && (
-      (fullSimulationEnabled && pathname.startsWith('/api/v3/'))
+      (fullSimulationEnabled && (pathname.startsWith('/api/v3/') || pathname.startsWith('/api/v5/')))
       || pathname === '/api/v1/topics' || pathname === '/api/v1/topic-practice'
       || pathname === '/api/v1/catalog' || pathname === '/api/v1/attempts'
       || pathname.startsWith('/api/v1/attempts/')

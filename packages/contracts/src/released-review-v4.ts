@@ -3,7 +3,7 @@ import { ReleasedReviewItemSchema } from "./index.ts";
 import { AnswerKeyV3Schema, ResponseValueV3Schema, parseResponseV3, validateAnswerKeyV3 } from "./question-v3.ts";
 import { StudentSlotV4Schema, ResultViewV4Schema } from "./student-v4.ts";
 
-const ReleasedReviewItemV4Schema = z.object({
+export const ReleasedReviewItemV4Schema = z.object({
   ...ReleasedReviewItemSchema.shape,
   question: StudentSlotV4Schema,
   response: ResponseValueV3Schema.nullable(),

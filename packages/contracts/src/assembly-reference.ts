@@ -12,6 +12,7 @@ import { BlueprintConfigV2Schema, InteractionTypeV2Schema } from "./blueprint-v2
 import { BlueprintConfigV4Schema, InteractionTypeV4Schema } from "./blueprint-v4.ts";
 import { canonicalize } from "./identity.ts";
 import { BlueprintConfigV3Schema } from "./blueprint-v3.ts";
+import { BlueprintConfigV5Schema } from "./blueprint-v5.ts";
 import { shuffleAssemblyUnitsV1 } from "./assembly-random.ts";
 
 const HASH = /^sha256:[0-9a-f]{64}$/;
@@ -107,6 +108,22 @@ const ManifestV4Schema = ManifestSchema.extend({
 });
 export type AssemblyManifestV4 = z.infer<typeof ManifestV4Schema>;
 export type ParsedAssemblyManifestV4 = { manifest: AssemblyManifestV4; bytes: Uint8Array; manifestHash: string };
+// The mixed full simulation: the v3 schedule with members of all six interaction types.
+const ManifestV5Schema = ManifestSchema.extend({
+  schemaVersion: z.literal("assembly-manifest/5"), blueprint: BlueprintConfigV5Schema, reuseMode: z.literal("NEW_ONLY"),
+  units: z.array(UnitV4Schema).max(MAX_RAW_UNITS),
+});
+export type AssemblyManifestV5 = z.infer<typeof ManifestV5Schema>;
+export function parseAssemblyManifestV5(input: unknown) {
+  return finishManifest(ManifestV5Schema.parse(copyAndCheckRawManifest(input)), normalizeManifest);
+}
+export function runAssemblyReferenceV5(input: unknown): AssemblyResult {
+  const { manifest, manifestHash } = parseAssemblyManifestV5(input);
+  const result = runPersonalReference(manifest, manifestHash);
+  if (result.status !== "SUCCESS") return result;
+  const slots = result.slots.map((slot, ordinal) => ({ ...slot, ordinal }));
+  return { ...result, slots, slotsHash: sha256(canonicalize(slots)) };
+}
 export function parseAssemblyManifestV3(input: unknown) {
   return finishManifest(ManifestV3Schema.parse(copyAndCheckRawManifest(input)), normalizeManifest);
 }
@@ -117,7 +134,7 @@ export function runAssemblyReferenceV3(input: unknown): AssemblyResult {
   const slots = result.slots.map((slot, ordinal) => ({ ...slot, ordinal }));
   return { ...result, slots, slotsHash: sha256(canonicalize(slots)) };
 }
-type SupportedPersonalManifest = AssemblyManifest | AssemblyManifestV2 | AssemblyManifestV3 | AssemblyManifestV4;
+type SupportedPersonalManifest = AssemblyManifest | AssemblyManifestV2 | AssemblyManifestV3 | AssemblyManifestV4 | AssemblyManifestV5;
 type SupportedMember = AssemblyMember | z.infer<typeof MemberV2Schema> | z.infer<typeof MemberV4Schema>;
 type SupportedUnit = AssemblyUnit | z.infer<typeof UnitV2Schema> | z.infer<typeof UnitV4Schema>;
 

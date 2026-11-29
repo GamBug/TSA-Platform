@@ -97,7 +97,7 @@ export const SimulationAttemptHistoryPageV3Schema = z.object({
   nextCursor: z.string().min(1).nullable(),
 }).strict();
 
-export const SimulationAttemptViewV3Schema = z.object({
+export const SimulationAttemptViewV3Object = z.object({
   attemptId: CanonicalUuid,
   state: AttemptStateSchema,
   formId: CanonicalUuid,
@@ -112,7 +112,19 @@ export const SimulationAttemptViewV3Schema = z.object({
   slots: z.array(StudentSlotSchema),
   answers: z.array(AnswerAckSchema),
   closure: ClosureSchema,
-}).strict().superRefine((view, context) => {
+}).strict();
+
+type SimulationViewInput = {
+  attemptId: string; state: string; startBefore: string | null; startedAt: string | null; activeSectionId: string | null;
+  sections: z.infer<typeof SimulationSectionClockV3Schema>[];
+  slots: { slotId: string; sectionId: string; interaction: { type: string } }[];
+  answers: { slotId: string; value: { type: string } }[];
+  closure: { attemptId: string; state: string };
+};
+
+/** Simulation view rules shared by every interaction version; `parseResponse` checks an answer against its slot. */
+export function validateSimulationView(view: SimulationViewInput, context: z.RefinementCtx,
+  parseResponse: (interaction: unknown, value: unknown) => unknown): void {
   const expected = FULL_SIMULATION_SECTIONS;
   const sectionIds = new Set<string>();
   for (const [index, section] of view.sections.entries()) {
@@ -172,12 +184,15 @@ export const SimulationAttemptViewV3Schema = z.object({
       context.addIssue({ code: "custom", path: ["answers", index], message: "Answers must match a delivered slot exactly once" });
     }
     if (slot) {
-      try { parseResponseForInteraction(slot.interaction, answer.value); }
+      try { parseResponse(slot.interaction, answer.value); }
       catch { context.addIssue({ code: "custom", path: ["answers", index], message: "Answer must match its sealed interaction" }); }
     }
     answerIds.add(answer.slotId);
   }
-});
+}
+
+export const SimulationAttemptViewV3Schema = SimulationAttemptViewV3Object.superRefine((view, context) =>
+  validateSimulationView(view, context, (interaction, value) => parseResponseForInteraction(interaction as never, value)));
 
 export type SimulationSectionClockV3 = z.infer<typeof SimulationSectionClockV3Schema>;
 export type SimulationAttemptViewV3 = z.infer<typeof SimulationAttemptViewV3Schema>;
