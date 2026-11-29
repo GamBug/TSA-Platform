@@ -15,6 +15,8 @@ const origin = `http://127.0.0.1:${port}`;
 const artifacts = path.join(ROOT, 'tmp', 'student-web-browser');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const report = { checks: [], screenshots: [] };
+// Typed and drag-and-drop answers given across all journeys of the mixed tests.
+const typedAnswers = { numeric: 0, cloze: 0, matching: 0 };
 
 async function stop(child) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
@@ -45,9 +47,45 @@ async function journeyPage(browser, viewport, base = origin) {
   return { page, problems, byId, snap };
 }
 
-/** Rehearsal questions name their key in the text ("nêu nhãn B"); choose it so grading is predictable. */
+/**
+ * Rehearsal questions name their key in the text ("nêu nhãn B", "nêu số 2.5"); answer it so grading is predictable.
+ * The mixed tests draw numeric questions too: those are typed and saved with the Save button.
+ */
 async function answerByNote(page, byId, keyboard = false) {
   const text = await page.locator('#question-title').innerText();
+  const number = /nêu số (\S+?)\.(?:\s|$)/u.exec(text)?.[1];
+  if (number) {
+    assert.equal(keyboard, false, 'keyboard checks use a choice question');
+    const field = byId('numeric-answer-input');
+    await field.fill(number.replace('.', ','));
+    typedAnswers.numeric += 1;
+    await byId('answer-save').click();
+    await page.waitForFunction(() => /^Đã lưu/.test(document.querySelector('[data-testid="save-status"]')?.textContent ?? ''), null, { timeout: 10_000 });
+    return field;
+  }
+  const word = /nêu từ cần điền: «([^»]+)»/u.exec(text)?.[1];
+  const pairs = [...text.matchAll(/([AB]) với Mục (\d)/gu)];
+  if (word || pairs.length) {
+    assert.equal(keyboard, false, 'keyboard checks use a choice question');
+    if (word) {
+      await byId('cloze-answer-tu').fill(word);
+      typedAnswers.cloze += 1;
+    } else {
+      // Drag each card onto its row, as a student does with a mouse.
+      for (const [, row, target] of pairs) await byId(`matching-card-m${target}`).dragTo(byId(`matching-drop-${row.toLowerCase()}`));
+      typedAnswers.matching += 1;
+    }
+    await byId('answer-save').click();
+    await page.waitForFunction(() => /^Đã lưu/.test(document.querySelector('[data-testid="save-status"]')?.textContent ?? ''), null, { timeout: 10_000 })
+      .catch(async (error) => {
+        const state = await page.evaluate(() => ({ status: document.querySelector('[data-testid="save-status"]')?.textContent ?? null,
+          invalid: document.querySelector('[data-testid="answer-invalid"]')?.textContent ?? null,
+          notice: [...document.querySelectorAll('[role="alert"],[role="status"]')].map((node) => node.textContent).join(' | '),
+          save: document.querySelector('[data-testid="answer-save"]')?.disabled ?? null }));
+        throw new Error(`${word ? 'cloze' : 'matching'} answer was not saved: ${JSON.stringify(state)}`, { cause: error });
+      });
+    return byId('answer-save');
+  }
   const option = /nhãn ([A-D])/.exec(text)?.[1]?.toLowerCase();
   assert.ok(option, 'rehearsal question names its label');
   const input = byId(`option-${option}`);
@@ -60,6 +98,17 @@ async function answerByNote(page, byId, keyboard = false) {
   await page.waitForFunction(() => /^Đã lưu/.test(document.querySelector('[data-testid="save-status"]')?.textContent ?? ''), null, { timeout: 10_000 });
   assert.ok(await input.isChecked(), 'the saved option is checked');
   return input;
+}
+
+/** Keyboard checks need a choice question; move forward past typed ones. Returns how many questions were skipped. */
+async function toChoiceQuestion(page, byId) {
+  for (let skipped = 0; skipped < 40; skipped += 1) {
+    if (await byId('option-list').count()) return skipped;
+    const before = await page.locator('#question-title').innerText();
+    await byId('question-next').click();
+    await page.waitForFunction((title) => document.querySelector('#question-title')?.innerText !== title, before);
+  }
+  throw new Error('no choice question in this section');
 }
 
 // The local demo starts one-click guests like the public one; each journey page is its own browser context.
@@ -112,6 +161,7 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false) {
     assert.ok(title && title.y >= 0 && title.y + title.height <= viewport.height, 'the first question is on screen');
   }
   await snap(`${label}-practice-first`);
+  const skipped = await toChoiceQuestion(page, byId);
   await byId('flag-toggle').focus();
   await page.keyboard.press('Tab');
   assert.ok(await page.evaluate(() => document.activeElement?.matches('[data-testid="option-list"] input[type="radio"]')),
@@ -136,9 +186,14 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false) {
     await byId('panel-toggle').click();
     assert.equal(await grid.isVisible(), true, 'the grid comes back');
   }
-  for (let position = 1; position < count; position += 1) {
+  for (let position = skipped + 1; position < count; position += 1) {
     await byId('question-next').click();
     await answerByNote(page, byId);
+  }
+  // Go back for the typed questions skipped before the keyboard check.
+  for (let position = count - 1; position >= 0; position -= 1) {
+    if (position < skipped) await answerByNote(page, byId);
+    if (position > 0) await byId('question-previous').click();
   }
   await snap(`${label}-question`);
   await byId('submit-open').click();
@@ -176,12 +231,16 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
       parts.every((part) => part.scrollWidth <= part.clientWidth)), `${section} clock text fits its tab`);
   }
   await snap(`${label}-simulation-first`);
+  const skippedTyped = await toChoiceQuestion(page, byId);
   const savedOption = await answerByNote(page, byId, true);
   assert.ok(await savedOption.evaluate((option) => option === document.activeElement),
     'the simulation answer keeps keyboard focus after saving');
   await page.keyboard.press('Tab');
-  assert.ok(await page.evaluate(() => document.activeElement?.matches('aside button[aria-current="step"]')),
-    'Tab continues from the saved answer to the question grid');
+  // Focus moves on into the question grid: its current step, or its first button when typed questions were skipped.
+  const nextStop = skippedTyped ? 'aside button' : 'aside button[aria-current="step"]';
+  const focused = await page.evaluate((selector) => ({ matches: Boolean(document.activeElement?.matches(selector)),
+    element: `${document.activeElement?.tagName}[${document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label') ?? ''}]` }), nextStop);
+  assert.ok(focused.matches, `Tab continues from the saved answer to the next control (focus on ${focused.element}, skipped ${skippedTyped})`);
   if (layoutOnly) {
     await byId('section-reading').click();
     await page.waitForFunction(() => /Đang tính giờ/.test(document.querySelector('[data-testid="section-reading"]')?.textContent ?? ''));
@@ -246,6 +305,11 @@ try {
   await sectionPractice(browser, mobile, 'mobile', layoutOnly);
   await fullSimulation(browser, mobile, 'mobile', layoutOnly);
 
+  if (!layoutOnly) {
+    // 30 cloze and matching questions among 135 Math ones: the mixed Math draws hold some of each.
+    assert.ok(typedAnswers.cloze > 0 && typedAnswers.matching > 0, `typed and dragged answers given: ${JSON.stringify(typedAnswers)}`);
+    report.checks.push(`mixed tests: answered ${typedAnswers.numeric} numeric, ${typedAnswers.cloze} cloze and ${typedAnswers.matching} matching (dragged) questions in the browser`);
+  }
   console.log(JSON.stringify({ status: 'PASS', ...report }, null, 2));
 } catch (error) {
   console.error(error);

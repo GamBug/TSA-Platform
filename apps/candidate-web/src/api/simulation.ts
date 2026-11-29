@@ -92,16 +92,16 @@ async function request<T>(path: string, body?: unknown, explicitKey?: string): P
 }
 
 export const simulationApi = {
-  catalog: () => request<{ items: SimulationOffer[] }>('/api/v3/catalog?limit=100').then((value) => value.items),
-  history: () => request<{ items: SimulationHistoryItem[] }>('/api/v3/attempts?limit=100').then((value) => value.items),
-  read: (id: string) => request<SimulationView>(`/api/v3/attempts/${encodeURIComponent(id)}`),
-  result: (id: string) => request<SimulationResult>(`/api/v3/attempts/${encodeURIComponent(id)}/result`),
-  create: (blueprintVersionId: string) => request<{ attemptId: string }>('/api/v3/attempts', { blueprintVersionId }),
-  start: (id: string) => request<unknown>(`/api/v3/attempts/${encodeURIComponent(id)}/start`, {}),
-  switchSection: (id: string, sectionId: SectionId) => request<unknown>(`/api/v3/attempts/${encodeURIComponent(id)}/section`, { sectionId }),
+  catalog: () => request<{ items: SimulationOffer[] }>('/api/v5/catalog?limit=100').then((value) => value.items),
+  history: () => request<{ items: SimulationHistoryItem[] }>('/api/v5/attempts?limit=100').then((value) => value.items),
+  read: (id: string) => request<SimulationView>(`/api/v5/attempts/${encodeURIComponent(id)}`),
+  result: (id: string) => request<SimulationResult>(`/api/v5/attempts/${encodeURIComponent(id)}/result`),
+  create: (blueprintVersionId: string) => request<{ attemptId: string }>('/api/v5/attempts', { blueprintVersionId }),
+  start: (id: string) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/start`, {}),
+  switchSection: (id: string, sectionId: SectionId) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/section`, { sectionId }),
   save: (id: string, slotId: string, expectedRevision: number, value: RawValue) =>
-    request<unknown>(`/api/v3/attempts/${encodeURIComponent(id)}/answers/${encodeURIComponent(slotId)}`, { expectedRevision, value }),
-  submit: (id: string) => request<unknown>(`/api/v3/attempts/${encodeURIComponent(id)}/submit`, {}),
+    request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/answers/${encodeURIComponent(slotId)}`, { expectedRevision, value }),
+  submit: (id: string) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/submit`, {}),
 }
 
 /** Raw server values to the shape the shared answer controls read. */

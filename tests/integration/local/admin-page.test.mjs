@@ -257,7 +257,8 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   assert.equal(started.status, 201);
   const guestCookies = started.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
   assert.doesNotMatch(started.headers.getSetCookie().join('\n'), /Secure/, 'loopback http keeps cookies without Secure');
-  const catalog = await fetch(`${origin}/api/v1/catalog?limit=100`, { headers: { cookie: guestCookies } });
+  // A guest sees the three mixed section tests (v4).
+  const catalog = await fetch(`${origin}/api/v4/catalog?limit=100`, { headers: { cookie: guestCookies } });
   assert.equal(catalog.status, 200);
   assert.equal((await catalog.json()).items.length, 3);
   const other = await fetch(`${origin}/local-auth/guest`, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: '{}' });

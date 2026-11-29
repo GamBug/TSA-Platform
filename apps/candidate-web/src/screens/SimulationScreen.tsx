@@ -251,7 +251,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
                   <section aria-label="Đoạn văn" className={`bg-paper-sheet border border-rule-strong rounded-[3px] p-5 ${panel.open
                     ? 'xl:sticky xl:top-4 xl:max-h-[calc(100dvh-220px)] xl:overflow-y-auto'
                     : 'lg:sticky lg:top-4 lg:max-h-[calc(100dvh-220px)] lg:overflow-y-auto'}`}>
-                    <ContentBlocks blocks={slot.stimulus.content} attemptId={view.attemptId} apiVersion="v3" className="text-[15px] leading-[1.75]" />
+                    <ContentBlocks blocks={slot.stimulus.content} attemptId={view.attemptId} apiVersion="v5" className="text-[15px] leading-[1.75]" />
                   </section>
                 ) : null}
                 <article className="flex min-w-0">
@@ -266,11 +266,11 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
                       )} />
                     </div>
                     <section id="question-title" tabIndex={-1} aria-label={`Câu ${position + 1}`} className="mt-5 text-[17px] font-semibold leading-[1.6]">
-                      <ContentBlocks blocks={slot.content} attemptId={view.attemptId} apiVersion="v3" />
+                      <ContentBlocks blocks={slot.content} attemptId={view.attemptId} apiVersion="v5" />
                     </section>
                     <div className="mt-5">
                       <AnswerControl key={slot.slotId} slot={slot} saved={answers.get(slot.slotId)} disabled={locked} pending={busy}
-                        attemptId={view.attemptId} apiVersion="v3" onSave={save} />
+                        attemptId={view.attemptId} apiVersion="v5" onSave={save} />
                     </div>
                     <p className="mt-4 tabular-figures text-xs text-ink-secondary" role="status" data-testid="save-status">
                       {busy ? 'Đang lưu…' : isAnswered(slot, answers.get(slot.slotId)) ? 'Đã lưu' : 'Chưa có câu trả lời được lưu'}

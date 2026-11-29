@@ -20,15 +20,16 @@ BEGIN
      OR COALESCE(current_setting('tsa.enable_cloze_matching',true),'false')='true'))$new$);
 END $$;
 
--- One grading policy per form. A form whose slots share one scoring label keeps that label (every existing form). A
--- practice-binary-v3 form may mix choice (v1), numeric (v2) and cloze/matching (v3) slots: practice-binary-v3 marks all
--- six types, each question 0 or 1. Any other mix has no policy and is refused by grading.
+-- One grading policy per form. A practice-binary-v3 form is graded by practice-binary-v3 whenever its slots carry
+-- choice (v1), numeric (v2) or cloze/matching (v3) labels, including a mixed test that happened to draw one kind only;
+-- practice-binary-v3 marks all six types, each question 0 or 1. Every other form keeps its one shared slot label, as
+-- before; any other mix has no policy and is refused by grading.
 CREATE FUNCTION tsa_private.form_grading_policy(target_form uuid) RETURNS text
 LANGUAGE sql STABLE SET search_path=pg_catalog,tsa,tsa_private AS $$
  SELECT CASE
-  WHEN count(DISTINCT s.policy_version)=1 THEN min(s.policy_version)
   WHEN (SELECT f.policy_versions->>'scoring' FROM tsa.forms f WHERE f.id=target_form)='practice-binary-v3'
    AND bool_and(s.policy_version IN('practice-binary-v1','practice-binary-v2','practice-binary-v3')) THEN 'practice-binary-v3'
+  WHEN count(DISTINCT s.policy_version)=1 THEN min(s.policy_version)
   END
  FROM tsa_private.form_slot_secrets s WHERE s.form_id=target_form
 $$;

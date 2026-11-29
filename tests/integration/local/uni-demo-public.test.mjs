@@ -288,22 +288,24 @@ test('public mode serves the student app only, to one guest per browser', { time
     assert.equal(GUEST_POOL_EXHAUSTED_MESSAGE, 'Bản demo đã đủ lượt truy cập, vui lòng thử lại sau.');
     assert.equal((await call(demo, '/local-auth/guest', { method: 'POST', body: {}, jar: first.jar })).status, 200, 'holders keep working');
 
-    const catalog = await call(demo, '/api/v1/catalog?limit=100', { jar: first.jar });
+    // Section tests (v4) and the full test (v5) are mixed; choice-only v1 lists nothing.
+    const catalog = await call(demo, '/api/v4/catalog?limit=100', { jar: first.jar });
     assert.equal(catalog.status, 200, catalog.text);
-    assert.equal((await call(demo, '/api/v3/catalog?limit=100', { jar: first.jar })).status, 200);
-    assert.equal((await call(demo, '/api/v1/catalog?limit=100')).status, 401, 'no cookie, no catalog');
+    assert.equal((await call(demo, '/api/v5/catalog?limit=100', { jar: first.jar })).status, 200);
+    assert.deepEqual((await call(demo, '/api/v1/catalog?limit=100', { jar: first.jar })).json().items, []);
+    assert.equal((await call(demo, '/api/v4/catalog?limit=100')).status, 401, 'no cookie, no catalog');
     const math = demo.report.offerings.find((offering) => offering.section === 'MATH');
-    const created = await call(demo, '/api/v1/attempts', { method: 'POST', jar: first.jar, headers: { 'idempotency-key': randomUUID() },
+    const created = await call(demo, '/api/v4/attempts', { method: 'POST', jar: first.jar, headers: { 'idempotency-key': randomUUID() },
       body: { blueprintVersionId: math.blueprintVersionId } });
     assert.equal(created.status, 201, created.text);
     const { attemptId } = created.json();
-    assert.equal((await call(demo, `/api/v1/attempts/${attemptId}/start`, { method: 'POST', jar: first.jar,
+    assert.equal((await call(demo, `/api/v4/attempts/${attemptId}/start`, { method: 'POST', jar: first.jar,
       headers: { 'idempotency-key': randomUUID() }, body: {} })).status, 200);
-    assert.equal((await call(demo, `/api/v1/attempts/${attemptId}`, { jar: first.jar })).status, 200);
-    const foreign = await call(demo, `/api/v1/attempts/${attemptId}`, { jar: second.jar });
+    assert.equal((await call(demo, `/api/v4/attempts/${attemptId}`, { jar: first.jar })).status, 200);
+    const foreign = await call(demo, `/api/v4/attempts/${attemptId}`, { jar: second.jar });
     assert.ok([403, 404].includes(foreign.status), `another guest reads nothing (got ${foreign.status})`);
     assert.doesNotMatch(foreign.text, /slots|Câu diễn tập/);
-    const foreignStart = await call(demo, `/api/v1/attempts/${attemptId}/start`, { method: 'POST', jar: second.jar,
+    const foreignStart = await call(demo, `/api/v4/attempts/${attemptId}/start`, { method: 'POST', jar: second.jar,
       headers: { 'idempotency-key': randomUUID() }, body: {} });
     assert.ok([403, 404].includes(foreignStart.status), `another guest cannot act on it (got ${foreignStart.status})`);
   });
@@ -354,16 +356,16 @@ test('public mode proves its test-creation speedups and still builds a complete 
   assert.equal(demo.report.fullSimulation.offered, true);
 
   const guest = (await newGuest(demo)).jar;
-  const offers = (await call(demo, '/api/v3/catalog?limit=100', { jar: guest })).json().items;
+  const offers = (await call(demo, '/api/v5/catalog?limit=100', { jar: guest })).json().items;
   const started = Date.now();
-  const created = await call(demo, '/api/v3/attempts', { method: 'POST', jar: guest,
+  const created = await call(demo, '/api/v5/attempts', { method: 'POST', jar: guest,
     headers: { 'idempotency-key': randomUUID() }, body: { blueprintVersionId: offers[0].blueprintVersionId } });
   assert.equal(created.status, 201, created.text);
   assert.ok(Date.now() - started < 30_000, 'creation finishes in a bounded time');
   const attempt = created.json();
   assert.equal(attempt.questionCount, 100);
-  await call(demo, `/api/v3/attempts/${attempt.attemptId}/start`, { method: 'POST', jar: guest, headers: { 'idempotency-key': randomUUID() }, body: {} });
-  const view = (await call(demo, `/api/v3/attempts/${attempt.attemptId}`, { jar: guest })).json();
+  await call(demo, `/api/v5/attempts/${attempt.attemptId}/start`, { method: 'POST', jar: guest, headers: { 'idempotency-key': randomUUID() }, body: {} });
+  const view = (await call(demo, `/api/v5/attempts/${attempt.attemptId}`, { jar: guest })).json();
   assert.equal(view.slots.length, 40, 'the first section delivers its 40 questions');
   assert.ok(view.slots.every((slot) => slot.sectionId === view.slots[0].sectionId));
 });

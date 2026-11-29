@@ -158,11 +158,11 @@ async function readRequestBody(request, maxRequestBytes) {
 
 function requestLike(method, pathname) {
   return pathname.startsWith("/local-auth/") || pathname.startsWith("/local/")
-    || /^\/api\/v[1234](?:\/|$)/.test(pathname);
+    || /^\/api\/v[1-5](?:\/|$)/.test(pathname);
 }
 
 function tooLargeResponse(url) {
-  if (/^\/api\/v[1234](?:\/|$|\?)/.test(url)) {
+  if (/^\/api\/v[1-5](?:\/|$|\?)/.test(url)) {
     const requestId = randomUUID();
     return {
       status: 413,
@@ -342,7 +342,7 @@ export function createPrototypeServer({
       await sendResponse(outgoing, method, response, extraHeaders);
     } catch {
       const requestUrl = incoming.url ?? "/";
-      if (/^\/api\/v[1234](?:\/|$|\?)/.test(requestUrl)) {
+      if (/^\/api\/v[1-5](?:\/|$|\?)/.test(requestUrl)) {
         const requestId = randomUUID();
         outgoing.writeHead(503, withExtraHeaders({
           "Content-Type": "application/json; charset=utf-8",

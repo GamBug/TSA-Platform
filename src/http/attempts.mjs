@@ -177,7 +177,7 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
   const directory = createStudentDirectoryService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
 
   return async function handleAttemptRequest(request) {
-    if (/^\/api\/v[1234]\/attempts\/[^/]+\/assets(?:\/|$)/.test(new URL(request.url).pathname)) return assets(request);
+    if (/^\/api\/v[1-5]\/attempts\/[^/]+\/assets(?:\/|$)/.test(new URL(request.url).pathname)) return assets(request);
     const requestId = randomUUID();
     let operation = 'createAttempt';
     try {
