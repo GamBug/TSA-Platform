@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Real-TSA test composition"
-status: todo
+status: done (part A); part B cut at CP-D
 priority: P1
 effort: "6h agent"
 dependencies: [1, 2]
@@ -82,12 +82,14 @@ pool level by the gap planner, and EXAM-102 stays READY.
 
 ## Todo
 
-- [ ] Taxonomy move with tests
-- [ ] Rehearsal on a copy with recorded counts
-- [ ] Studio import target switched and proven
-- [ ] Move applied to the retained Bank with the owner's go-ahead
-- [ ] Shaping function with tests, wired with fallback
-- [ ] `verify:db` green; five rehearsal tests recorded; go or no-go written into the backlog card
+- [x] Taxonomy move with tests
+- [x] Rehearsal on a copy with recorded counts
+- [x] Studio import target switched and proven
+- [x] Move applied to the retained Bank (standing authority of 2026-12-06, after the rehearsal), ratings carried over
+- [ ] Shaping function with tests, wired with fallback: cut at CP-D (no-go; the commit functions reject a narrowed
+  manifest without a migration, and the rated stock cannot hold 4:3:3; see issue 5 and EXAM-102)
+- [x] `verify:db` green; go or no-go written into the backlog card and on issue 5 (the five shaped rehearsal tests do not
+  apply to a cut part)
 
 ## Success criteria
 

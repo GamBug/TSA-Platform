@@ -26,13 +26,20 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 OPS-104 verified locally on 2026-12-06. The owner command and loopback admin can check a Bank snapshot before publish.
 An open and a closed copy each matched 560 Math, 230 Reading and 195 Science published questions. The mixed-simulation
-smoke check passed over local HTTPS. The owner's VPS dry run and Claude Code's PR review are pending.
+smoke check passed over local HTTPS. Claude Code reviewed pull request 15 and merged it on 2026-12-06; the owner's VPS dry run is pending.
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Served stock VERIFIED on 2026-12-06 after the owner withheld 4 defective Math questions: Math 560, Reading 230, Science 195. Section tests
-draw every type; the full test draws from the combined simulation taxonomy, which holds only choice questions, so it is
-still all choice with real stock (CONTENT-102). Corpus rights are owner-attested (2026-11-11).
+Served stock VERIFIED on 2026-12-06 after the owner withheld 4 defective Math questions: Math 560, Reading 230, Science 195. Corpus
+rights are owner-attested (2026-11-11).
+
+One test pool VERIFIED on 2026-12-06 (CONTENT-102): 80 typed corpus Math questions and the whole practice pool (114 Math, 3
+Reading passages) were moved into "TSA simulation taxonomy v1" as new versions on the retained Bank; served stock is
+unchanged and the moved questions kept their AI ratings. The section tests and the full test now draw from that one pool
+(Math 364, Reading 130, Science 195); one `/api/v5` full test on a copy held all six types, and the pool supports 4 full
+tests without repeats. 26 corpus Math choice questions without a twin in the pool are served but drawn by no test (owner
+decision pending). New inbox and studio batches import into the test pool. Its level mix (Math EASY 30, Reading HARD 6,
+Science HARD 26) is why per-test 4:3:3 shaping was a no-go (EXAM-102, issue 5).
 
 Composition VERIFIED on 2026-12-06 on a copy: Reading is 220 single choice, 5 multiple choice and 5 true/false with no
 typed, drag-and-drop or HARD question (23 passages); Science has choice types only, every question labelled MEDIUM;
@@ -88,12 +95,16 @@ None may be assumed.
 2. AI-102: the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`) and how to decide the 2
    undecided gold questions now that Codex is not used (the owner's `set`, or a run with another rater B).
 3. WEB-105: go-ahead before deleting the legacy student screens.
+4. CONTENT-102 follow-up: whether the 26 corpus Math choice questions that have no twin in the test pool move there too
+   (`npm run bank:question -- --taxonomy-version d1cecc40-8278-4858-93f2-018652322969 --from-taxonomy 2930cbd8-e2e1-4b69-aa36-54f7aa656302`,
+   rehearsed as a dry run on a copy: 26 move, 170 identical ones skipped, stock unchanged). Since the move they are served
+   but no test draws them.
 
 Decided on 2026-12-06 (no longer open): D1-D7 of the
 [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design ADR-010, all approved as
 recommended, with standing authority for agents inside the plan except for especially serious acts
 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). The
-typed questions move into the full test's pool (CONTENT-102, READY); the live operation is approved for Tuesday
+typed questions are in the full test's pool (CONTENT-102, DONE 2026-12-06); the live operation is approved for Tuesday
 2026-12-08, 13:00-16:00 and stays the owner's act (OPS-102). Work is tracked on GitHub: milestone "Lecturer pitch
 2026-12-09", tracking issue 9, issues 2 to 8; how to run it is in the
 [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md).
