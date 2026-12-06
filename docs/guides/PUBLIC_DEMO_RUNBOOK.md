@@ -35,7 +35,28 @@ that disposable database, so a restart clears them. Restart rarely, and not whil
    `scp infra/server/nginx-tsa.conf vps:/tmp/ && ssh vps 'sudo install -m 644 /tmp/nginx-tsa.conf /etc/nginx/sites-available/tsa.smartnovi.tech && sudo ln -sfn /etc/nginx/sites-available/tsa.smartnovi.tech /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx'`
 7. **TLS:** `ssh vps 'sudo certbot --nginx -d tsa.smartnovi.tech'` (accept the redirect to https). Certbot renews on its own.
 
-## Deploy a release
+## Publish a release and Bank
+
+From a clean checkout on the owner's PC, load the deploy key with `ssh-add` and run
+`npm run publish:live -- --dry-run`. The check reads the live release over the owner's SSH agent (`SSH_TARGET` defaults
+to `vps`), checks public health, and verifies that the local Bank can offer all three section tests and the full
+simulation. It saves the Bank and images in `.local/track-b-backups/publish-*` by default, starts PostgreSQL on the
+snapshot, and compares its published counts with the source. The snapshot uses `pg_basebackup` if the Bank is open.
+Set `TRACK_B_DATA_DIRECTORY` and `TSA_IMAGE_STORE_DIRECTORY` together to use a Bank outside the checkout.
+The snapshot then goes beside that Bank in its backup directory.
+
+Run `npm run publish:live` and type `PUBLISH TO LIVE` when prompted. Publishing restarts the public demo and clears
+guest attempts in progress. The command ships a new release only when the live commit differs from the checkout,
+then stages and switches the Bank and images. It waits for public health and runs the public smoke check with
+`--skip-load`. The outcome is appended to `.local/publish-log.jsonl`. The local admin page offers the same check and
+publish actions. See [Admin page](ADMIN_PAGE.md#publish-to-the-public-demo).
+
+On a failed smoke check the command prints the applicable rollback commands. With `npm run publish:live -- --rollback`,
+it runs them automatically after a failed verification during that confirmed publish. If SSH disconnects during the
+upload, confirm which Bank the server is serving before applying any rollback. A dry run leaves a private snapshot on
+the PC for inspection. Remove old `publish-*` snapshots when they are no longer needed.
+
+## Deploy a release manually
 
 1. Commit, then tag: `git tag demo-<date>-rc<n>`. Only committed files are shipped.
 2. `bash infra/server/release.sh demo-<date>-rc<n>` packs the tag, copies it to the server, runs `npm ci --ignore-scripts`,
@@ -44,7 +65,7 @@ that disposable database, so a restart clears them. Restart rarely, and not whil
 3. Check: `ssh vps 'curl -fsS http://127.0.0.1:4180/healthz'` and `ssh vps 'journalctl -u tsa-demo -n 40 --no-pager'`.
    The log ends with the summary ("Full simulation: offered") when the service is ready.
 
-## Upload the Bank
+## Upload the Bank manually
 
 Run on the PC with the local demo and Bank server stopped: `bash infra/server/upload-bank.sh`. It refuses if
 `.local/track-b` is open, keeps a local copy in `.local/track-b-backups/pre-upload-*`, uploads, stops the service,
@@ -85,6 +106,8 @@ full 100-question tests all completed with no 5xx answer (`scripts/verify-public
 The retained Bank and the migrations are unchanged; the local (non-public) demo is unchanged.
 
 ## Rollback
+
+If both Bank and code changed, restore the Bank before switching back to the previous code.
 
 - **Code:** `ssh vps 'sudo ln -sfn /opt/tsa-platform/releases/<previous> /opt/tsa-platform/current && sudo systemctl restart tsa-demo'`
   (`ls /opt/tsa-platform/releases` lists what is kept).

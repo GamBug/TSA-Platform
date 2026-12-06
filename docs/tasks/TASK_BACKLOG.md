@@ -80,7 +80,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: READY · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: IN_PROGRESS (Codex, based on `f4dbd3b`; owner dry run and Claude Code PR review pending) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
+  disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
   recorded result.
 - Scope: [phase 6](../../plans/261206-0405-tsa-exam-grade-generation/phase-06-one-action-publish-to-live.md):

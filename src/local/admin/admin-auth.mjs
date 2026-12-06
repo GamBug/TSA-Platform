@@ -103,10 +103,10 @@ export function createAdminAuth({ trustedOrigin, env = process.env, passwordHash
       return { ok: true, token, csrf, expiresAt };
     },
     logout(session) { if (session?.token) sessions.delete(session.token); },
-    cookie(token, expiresAt) {
+    cookie(token, expiresAt, cookiePath = '/local/admin/') {
       const maxAge = Math.max(0, Math.floor((expiresAt - now()) / 1000));
-      return `${ADMIN_SESSION_COOKIE}=${token}; Path=/local/admin/; Max-Age=${maxAge}; SameSite=Strict; HttpOnly${secureCookie ? '; Secure' : ''}`;
+      return `${ADMIN_SESSION_COOKIE}=${token}; Path=${cookiePath}; Max-Age=${maxAge}; SameSite=Strict; HttpOnly${secureCookie ? '; Secure' : ''}`;
     },
-    clearedCookie: () => `${ADMIN_SESSION_COOKIE}=; Path=/local/admin/; Max-Age=0; SameSite=Strict; HttpOnly${secureCookie ? '; Secure' : ''}`,
+    clearedCookie: (cookiePath = '/local/admin/') => `${ADMIN_SESSION_COOKIE}=; Path=${cookiePath}; Max-Age=0; SameSite=Strict; HttpOnly${secureCookie ? '; Secure' : ''}`,
   });
 }

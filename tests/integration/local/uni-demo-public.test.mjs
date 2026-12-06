@@ -225,6 +225,13 @@ test('public mode serves the student app only, to one guest per browser', { time
     assert.equal(detail.displayId, items[0].displayId);
 
     const mutation = { ...headers, 'x-admin-csrf': login.json().csrf };
+    assert.equal(overview.livePublish, undefined);
+    for (const authHeaders of [{}, mutation]) {
+      assert.equal((await call(demo, '/api/admin/live/status', { headers: authHeaders })).status, 404);
+      assert.equal((await call(demo, '/api/admin/live/publish', {
+        method: 'POST', headers: authHeaders, body: { mode: 'check' },
+      })).status, 404);
+    }
     assert.equal((await admin('inbox', { headers })).status, 404);
     assert.equal((await admin('coverage', { headers })).status, 404, 'coverage and gap planning exist only on the local demo');
     for (const route of ['inbox/run', 'inbox/file', 'inbox/figure', 'inbox/archive', 'inbox/retry', 'publish', 'pool/setup', 'refresh',

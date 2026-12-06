@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: One-action publish to live"
-status: todo
+status: in-progress
 priority: P1
 effort: "5h agent"
 dependencies: [1]
@@ -79,11 +79,11 @@ confirmation phrase, like the other owner commands, and states that guest attemp
 
 ## Todo
 
-- [ ] Module, command and offline tests
-- [ ] Snapshot proven on a copy
+- [x] Module, command and offline tests
+- [x] Snapshot proven on a copy
 - [ ] Owner's dry run passes
-- [ ] Admin button (Should: the command is the Must; cut the button first if Tuesday morning runs late)
-- [ ] Runbook and admin guide updated
+- [x] Admin button and loopback-only routes
+- [x] Runbook and admin guide updated
 
 ## Success criteria
 

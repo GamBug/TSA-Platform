@@ -312,7 +312,7 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   assert.equal((await fetch(`${origin}/local/admin/overview`, { headers: admin })).status, 401, 'the session ends at sign-out');
 });
 
-test('the local admin can upload an exact 2 MiB figure through HTTP', { timeout: 90_000 }, async () => {
+test('the local admin can upload a 2 MiB figure and check live publishing through HTTP', { timeout: 90_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-upload-'));
   let demo;
   try {
@@ -320,8 +320,33 @@ test('the local admin can upload an exact 2 MiB figure through HTTP', { timeout:
     const inboxDirectory = path.join(root, 'inbox');
     const database = await startPersistentPostgres(sourceDataDirectory);
     try { await migrate(database.ownerPool); } finally { await database.stop(); }
-    demo = await startUniDemo({ sourceDataDirectory, inboxDirectory, port: 0, imageStoreDirectory: null,
-      adminEnv: { DEMO_ADMIN_PASSWORD: 'figure-upload-fixture' } });
+    const imageStoreDirectory = path.join(root, 'images');
+    await mkdir(imageStoreDirectory, { mode: 0o700 });
+    let finishSnapshot, checkStarted;
+    const reachedSnapshot = new Promise((resolve) => { checkStarted = resolve; });
+    const allowSnapshot = new Promise((resolve) => { finishSnapshot = resolve; });
+    const commit = 'a'.repeat(40);
+    demo = await startUniDemo({ sourceDataDirectory, inboxDirectory, port: 0, imageStoreDirectory,
+      adminEnv: { DEMO_ADMIN_PASSWORD: 'figure-upload-fixture', SSH_AUTH_SOCK: '/injected/agent' },
+      adminPublishOptions: {
+        lock: async () => () => {},
+        run: async (file, args) => {
+          if (file === 'git' && args[0] === 'status') return '';
+          if (file === 'git' && args[0] === 'rev-parse') return commit;
+          if (file === 'curl' && args.at(-1).endsWith('/healthz')) return '{"ok":true}';
+          if (file === 'ssh' && args.at(-1) === 'true') return '';
+          if (file === 'ssh' && args.at(-1).startsWith('readlink ')) return '/opt/tsa-platform/releases/demo-fixture';
+          if (file === 'ssh' && args.at(-1).startsWith('cat ')) return commit;
+          throw new Error('Unexpected publish operation in the dry-run fixture');
+        },
+        snapshot: async ({ onStock }) => {
+          const counts = { MATH: 40, READING: 20, SCIENCE: 40 };
+          onStock(counts);
+          checkStarted();
+          await allowSnapshot;
+          return { counts };
+        },
+      } });
     const origin = demo.origin;
     const jsonHeaders = { origin, 'content-type': 'application/json', connection: 'close' };
     const login = await fetch(`${origin}/local/admin/login`, { method: 'POST', headers: jsonHeaders,
@@ -329,6 +354,31 @@ test('the local admin can upload an exact 2 MiB figure through HTTP', { timeout:
     assert.equal(login.status, 200);
     const { csrf } = await login.json();
     const cookie = login.headers.getSetCookie()[0].split(';')[0];
+
+    const scopedCookie = login.headers.getSetCookie().find((value) => value.includes('Path=/api/admin/live/'));
+    assert.match(scopedCookie, /HttpOnly/);
+    const live = (route, init = {}) => fetch(origin + '/api/admin/live/' + route, {
+      ...init, headers: { ...jsonHeaders, ...init.headers },
+    });
+    const liveHeaders = { cookie: scopedCookie.split(';')[0], 'x-admin-csrf': csrf };
+    const submit = (body, headers = liveHeaders) => live('publish', { method: 'POST', headers, body: JSON.stringify(body) });
+    assert.equal((await live('status')).status, 401);
+    assert.equal((await submit({ mode: 'check' }, { cookie })).status, 403);
+    assert.equal((await submit({ mode: 'check' }, { ...liveHeaders, origin: 'http://foreign.example' })).status, 403);
+    assert.equal((await submit({ mode: 'publish', confirm: 'wrong' })).status, 400);
+    const status = async (query = '') => (await live('status' + query, { headers: liveHeaders })).json();
+    assert.equal((await status('?refresh=1')).live.release, 'demo-fixture');
+    assert.equal((await submit({ mode: 'check' })).status, 202);
+    try {
+      await reachedSnapshot;
+      assert.equal((await status()).job.state, 'running');
+      assert.equal((await submit({ mode: 'check' })).status, 409);
+    } finally {
+      finishSnapshot();
+    }
+    const finished = (await status()).job;
+    assert.equal(finished.state, 'succeeded');
+    assert.match(finished.lines.join('\n'), /Snapshot verified/);
 
     // Add standard PNG text metadata before IEND to hit the byte boundary exactly.
     const small = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } }).png().toBuffer();

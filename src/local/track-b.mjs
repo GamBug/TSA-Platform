@@ -188,7 +188,9 @@ export async function createTrackBRuntime({
   if (publicMode && env.LOCAL_STUDENT_ENABLED !== 'true') throw new Error('The public demo requires the local student runtime');
   if (prepareDatabase !== undefined && typeof prepareDatabase !== 'function') throw new TypeError('prepareDatabase must be a function');
   if (localRoutes === null || typeof localRoutes !== 'object' || Object.entries(localRoutes).some(([route, handler]) =>
-    !route.startsWith('/local/') || typeof handler !== 'function')) throw new TypeError('localRoutes must map /local/ paths to handlers');
+    !(route.startsWith('/local/') || /^\/api\/admin\/live\/(?:status|publish)$/.test(route)) || typeof handler !== 'function')) {
+    throw new TypeError('localRoutes must map local paths to handlers');
+  }
   if (env.LOCAL_STUDENT_ENABLED !== undefined && !['true', 'false'].includes(env.LOCAL_STUDENT_ENABLED)) {
     throw new Error('LOCAL_STUDENT_ENABLED must be true or false');
   }

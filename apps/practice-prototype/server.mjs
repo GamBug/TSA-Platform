@@ -158,6 +158,7 @@ async function readRequestBody(request, maxRequestBytes) {
 
 function requestLike(method, pathname) {
   return pathname.startsWith("/local-auth/") || pathname.startsWith("/local/")
+    || /^\/api\/admin\/live\/(?:status|publish)$/.test(pathname)
     || /^\/api\/v[1-5](?:\/|$)/.test(pathname);
 }
 

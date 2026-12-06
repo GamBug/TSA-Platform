@@ -24,6 +24,14 @@ Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-id
 
 Figure uploads accept PNG, JPEG and WebP files up to 2 MiB each. A ZIP holds up to 100 files and 24 MiB; figures in it must be named like `MATH-S261122A-000031_NEW-IMG-001.png` (any folder), and other files are ignored and listed. A ZIP with a bad figure, or with answers of different subjects, is refused whole.
 
+## Publish to the public demo
+
+Start the local demo from a terminal with the owner's deploy key loaded into its SSH agent (`ssh-add`).
+In **Import & publish**, open **Publish to the public demo**. **Check** verifies the live release, local offerings and
+Bank snapshot and prints the planned changes. **Publish to live** asks you to type `PUBLISH TO LIVE` and shows progress
+through release, Bank upload and public verification. Publishing clears guest attempts in progress. Use the
+[public demo runbook](PUBLIC_DEMO_RUNBOOK.md#publish-a-release-and-bank) for the CLI and rollback.
+
 ## AI studio
 
 The **AI studio** tab replaces the manual ChatGPT Projects (owner request and decisions of 2026-11-24,
