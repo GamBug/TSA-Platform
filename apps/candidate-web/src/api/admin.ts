@@ -154,6 +154,8 @@ export interface AgentSetting { provider: string; model: string; effort: string 
 export interface StudioSettings {
   section: Section; writer: AgentSetting | null; reviewer: AgentSetting | null; web: boolean; bankExamples: boolean; autoPublish: boolean
   questionTypes?: 'MIX' | 'CHOICE'
+  /** Plan each batch from what the Bank is missing (default on). */
+  gapFill?: boolean
 }
 export interface Review { verdict: 'PASS' | 'FIX' | 'REJECT'; myAnswer: string | null; issues: string[]; reviewer?: string }
 export interface BatchQuestion { id: string; type: string; difficulty: string | null; topic: string | null; passageRef: string | null; preview: string; review: Review | null }
@@ -162,7 +164,23 @@ export interface StudioBatch {
   questions: BatchQuestion[]; passages: Record<string, { title: string | null; preview: string; words: number }>; figures: string[]
   dropped: { id: string; reason: string }[]; rounds: number; reviewed: boolean; reviewNote: string | null; autoNote?: string
   document: { passages?: any[]; questions: any[] }; versionIds?: string[]; heldBack?: string[]; publishedCount?: number; publishedAt?: string
+  /** The batch plan (null for a transcription) and the accepted batch's types and levels. */
+  plan?: BatchPlan | null; planActual?: { types: Record<string, number>; levels: Record<string, number> } | null
 }
+export type Level = 'EASY' | 'MEDIUM' | 'HARD'
+export interface BatchPlan {
+  types: Record<string, number>; levels: Record<string, number>; slots: { type: string; level: Level }[]
+  gaps: { type: string; level: Level; deficit: number }[]; gapFill: boolean
+}
+export type LevelCounts = Record<Level, number>
+export interface SectionCoverage {
+  section: Section; served: number; rated: number; unrated: Record<string, number>; pending: number
+  cells: Record<string, LevelCounts>; pendingCells: Record<string, LevelCounts>; targets: Record<string, LevelCounts>; deficits: Record<string, LevelCounts>
+  targetTotal: number; testsOfStock: number; testsTarget: number
+  passageSets: { have: number; total: number; target: number } | null
+  plan: BatchPlan & { size: number }; request: string
+}
+export interface Coverage { readAt: string | null; sections: SectionCoverage[] }
 export interface DraftReview {
   section: Section; status: 'READY' | 'PUBLISHED'; publishedCount?: number; heldBack?: string[]
   items: { versionId: string; displayId: string; stimulusVersionId: string | null; preview: string; review: Review }[]
@@ -171,6 +189,7 @@ export interface StudioMessage {
   id: string; role: 'user' | 'assistant' | 'notice'; at: string; text: string; author?: string
   attachments?: { name: string; kind: 'image' | 'pdf' | 'text'; bytes: number }[]
   batch?: StudioBatch; draftReview?: DraftReview
+  fill?: boolean
   tone?: 'info' | 'error'; actions?: ('retry' | 'settings' | 'publish' | 'fix')[]; fix?: string; messageId?: string
 }
 export interface StudioTurn { id: string; kind: string; stage: string; note: string; startedAt: string; steps: { at: string; stage: string; note: string }[] }
@@ -189,6 +208,9 @@ export const retryChat = (id: string) => call<StudioSession>('ai/session/retry',
 export const stopChat = (id: string) => call<StudioSession>('ai/session/stop', { method: 'POST', body: { id } })
 export const publishBatch = (id: string, messageId: string, draftsOnly = false) =>
   call<StudioSession>('ai/session/publish', { method: 'POST', body: { id, messageId, draftsOnly } })
+export const loadCoverage = () => call<Coverage>('coverage')
+/** Run `batches` gap-planned batches one after another in a chat. */
+export const fillChat = (id: string, batches: number) => call<StudioSession>('ai/session/fill', { method: 'POST', body: { id, batches } })
 export const reviewDrafts = (id: string, section: Section, limit: number) =>
   call<StudioSession>('ai/session/review-drafts', { method: 'POST', body: { id, section, limit } })
 export const studioFileUrl = (session: string, kind: 'figure' | 'attachment', owner: string, name: string) =>
