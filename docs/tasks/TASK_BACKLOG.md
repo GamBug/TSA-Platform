@@ -28,9 +28,10 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Status: IN_PROGRESS (Claude Code, Opus 5.5, from `90cbcfc`; pull request 11) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
 - Progress 2026-12-06: engine, store, command, endpoint provider and admin display merged with tests; rehearsed on a
   copy; backfill applied to the retained Bank (978 of 989 served questions rated, 4 NEEDS_OWNER and 7 undecided listed;
-  [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Remaining: the gold agreement
-  report, which waits for the owner's 45 labels in `.local/difficulty-ratings/gold-labels.csv`, and the owner's
-  `set` decisions for the 4 NEEDS_OWNER questions.
+  [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Gold labels written by Claude Fable 5.2 on the owner's
+  decision of 2026-12-06; ensemble kappa 0.73 on 43 decided gold questions, 0 EASY-HARD
+  ([report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)). Remaining: deciding the 2 undecided gold
+  questions (G05, G08) for the formal verdict, and the owner's `set` decisions for the 4 NEEDS_OWNER questions.
 - Problem: difficulty is an unchecked author label. `difficulty.predicted` is empty for all 989 served questions, 376
   have no label, and the whole full-test pool is labelled MEDIUM.
 - Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
@@ -38,7 +39,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   OpenAI-compatible endpoint provider, ratings on the admin page. No contract or migration change. A write to the
   retained Bank follows a rehearsal on a copy and the command's backup (owner's standing authority of 2026-12-06).
 - Acceptance: every served question has a rating or is listed for the owner; a rating never blocks publication (test);
-  agreement with the owner's 45 gold labels is reported (target: quadratic-weighted kappa at least 0.60).
+  agreement with the 45 gold labels is reported (target: quadratic-weighted kappa at least 0.60).
 - Verify: `node --test tests/ai/difficulty-rating.test.mjs`, `npm run test:admin`, `npm run test:bank`,
   `npm run verify`, `npm run verify:student`.
 
