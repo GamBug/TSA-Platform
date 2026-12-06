@@ -19,6 +19,10 @@ export const REHEARSAL_DEFAULT_COUNTS = Object.freeze({ MATH: 100, READING: 50, 
 export const REHEARSAL_DEFAULT_QUEUE = Object.freeze({ inReview: 3, draft: 2 });
 // Published numeric-answer Math items (question/2) for the numeric practice; the tests opt in explicitly.
 export const REHEARSAL_DEFAULT_NUMERIC = 5;
+// Published Math cloze and matching items (question/3), this many of each, so the mixed tests draw drag-and-drop too.
+export const REHEARSAL_DEFAULT_INTERACTIONS = 15;
+const MATCH_TARGETS = Object.freeze([{ id: 'm1', label: 'Mục 1', maxUses: 1 }, { id: 'm2', label: 'Mục 2', maxUses: 1 }]);
+const CLOZE_WORDS = Object.freeze(['sông', 'núi', 'biển', 'rừng', 'đồng']);
 const DOMAINS = Object.freeze([
   { section: 'MATH', label: 'Toán học', skills: [['MATH_ALGEBRA', 'Đại số'], ['MATH_GEOMETRY', 'Hình học']] },
   { section: 'READING', label: 'Đọc hiểu', skills: [['READING_DETAIL', 'Tìm chi tiết'], ['READING_INFERENCE', 'Suy luận']] },
@@ -42,8 +46,8 @@ async function inBatches(items, action) {
  * Build the synthetic rehearsal Bank and return its archive.
  * `counts` are published items per section; `queue` adds unpublished staff-queue items.
  */
-export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, queue = REHEARSAL_DEFAULT_QUEUE, numeric = 0 } = {}) {
-  for (const value of [...DOMAINS.map((domain) => counts[domain.section]), queue.inReview, queue.draft, numeric]) {
+export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, queue = REHEARSAL_DEFAULT_QUEUE, numeric = 0, interactions = 0 } = {}) {
+  for (const value of [...DOMAINS.map((domain) => counts[domain.section]), queue.inReview, queue.draft, numeric, interactions]) {
     if (!Number.isSafeInteger(value) || value < 0 || value > 200) throw new RangeError('Rehearsal counts must be integers from 0 through 200');
   }
   const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-rehearsal-'));
@@ -123,6 +127,43 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
         await numericWorkflow.confirmSingleton(fixture.principals.reviewer, draft.versionId, randomUUID(), {
           expectedRevision: 2, contentHash: draft.contentHash, reason: 'Synthetic rehearsal item; no other version exists.' });
         await numericWorkflow.review(fixture.principals.reviewer, draft.versionId, randomUUID(), {
+          expectedRevision: 2, contentHash: draft.contentHash, decision: 'APPROVE', rubric: { ...RUBRIC },
+          reason: 'Synthetic rehearsal fixture only; not a human review of real content.' });
+      });
+    }
+    // Cloze and matching Math items are question/3; each names its own answer so browser checks can answer it.
+    if (interactions > 0) {
+      const interactionQuestions = await createQuestionService({ bankPool: fixture.bankPool, identityService: fixture.identityService, enableClozeMatching: true });
+      const interactionWorkflow = await createPublicationService({ bankPool: fixture.bankPool, identityService: fixture.identityService,
+        fixtureScopeId: fixture.fixtureScopeId, enableClozeMatching: true });
+      const mathDomain = domains[0];
+      const items = Array.from({ length: interactions }, (_, index) => index).flatMap((index) => {
+        const word = CLOZE_WORDS[index % CLOZE_WORDS.length], swapped = index % 2 === 0;
+        return [{
+          content: text(`Câu diễn tập điền khuyết ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú nêu từ cần điền: «${word}».`),
+          interaction: { type: 'CLOZE', fields: [{ id: 'tu', label: 'Từ cần điền' }], maxLength: 40,
+            normalization: { unicode: 'NFC', trim: 'OUTER', caseSensitive: true, diacritics: 'PRESERVE' } },
+          answerKey: { type: 'CLOZE', acceptedValues: { tu: [word] } },
+        }, {
+          content: text(`Câu diễn tập ghép nối ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú nêu cách ghép: A với ${swapped ? 'Mục 2' : 'Mục 1'}, B với ${swapped ? 'Mục 1' : 'Mục 2'}.`),
+          interaction: { type: 'MATCHING', rows: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], targets: MATCH_TARGETS.map((target) => ({ ...target })) },
+          answerKey: { type: 'MATCHING', answers: swapped ? { a: 'm2', b: 'm1' } : { a: 'm1', b: 'm2' } },
+        }];
+      });
+      await inBatches(items.map((item, index) => ({ ...item, index })), async ({ content, interaction, answerKey, index }) => {
+        const receipt = await interactionQuestions.createQuestionDraft(fixture.principals.author, randomUUID(), {
+          schemaVersion: 'question/3', language: 'vi-VN', section: 'MATH', taxonomyVersionId, domainId: mathDomain.domainId,
+          skillIds: [mathDomain.skills[index % mathDomain.skills.length].id], subskillIds: [], cognitiveLevel: null, targetDifficulty: 'EASY',
+          content, interaction, answerKey,
+          explanation: text('Câu hỏi tổng hợp chỉ dùng để diễn tập kỹ thuật; đáp án được nêu trong ghi chú.'),
+          stimulusVersionId: null, evidenceRefs: template.evidenceRefs, origin: 'MANUAL', provenance: template.provenance,
+        });
+        const draft = receipt.body;
+        if (receipt.status !== 201 || !draft?.versionId) throw new Error(`Rehearsal ${interaction.type} draft was rejected`);
+        await interactionWorkflow.submitReview(fixture.principals.author, draft.versionId, randomUUID(), { expectedRevision: 1 });
+        await interactionWorkflow.confirmSingleton(fixture.principals.reviewer, draft.versionId, randomUUID(), {
+          expectedRevision: 2, contentHash: draft.contentHash, reason: 'Synthetic rehearsal item; no other version exists.' });
+        await interactionWorkflow.review(fixture.principals.reviewer, draft.versionId, randomUUID(), {
           expectedRevision: 2, contentHash: draft.contentHash, decision: 'APPROVE', rubric: { ...RUBRIC },
           reason: 'Synthetic rehearsal fixture only; not a human review of real content.' });
       });

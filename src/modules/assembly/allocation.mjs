@@ -162,7 +162,7 @@ function statusResult(value) {
   return result;
 }
 
-export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableClozeMatching = false } = {}) {
+export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') throw new TypeError('identityService is required');
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
@@ -179,7 +179,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
       const result = await client.query(
         'SELECT tsa.assembly_creation_check($1,$2,$3) AS result', [key, requestHash, blueprintVersionId]);
       return statusResult(result.rows[0]?.result);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function runReceipt(principal, key, requestHash) {
@@ -188,7 +188,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
       const result = await client.query('SELECT tsa.assembly_receipt($1,$2) AS result', [key, requestHash]);
       const value = result.rows[0]?.result;
       return value === null || value === undefined ? null : statusResult(value);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function runCommit(principal, key, requestHash, plan) {
@@ -202,7 +202,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
         enableFullSimulation ? 'SELECT tsa.assembly_commit_simulation($1,$2,$3::jsonb) AS result' : 'SELECT tsa.assembly_commit_personal($1,$2,$3::jsonb) AS result',
         [key, requestHash, JSON.stringify(plan)]);
       return statusResult(result.rows[0]?.result);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function handlePreflight(result, blueprintVersionId, reuseMode = 'NEW_ONLY') {
@@ -298,7 +298,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
           reuseMode,
           limits: fixedLimits,
           enableTopicPractice,
-          enableNumericPractice, enableFullSimulation, enableClozeMatching,
+          enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching,
         });
         const numericProfile = captured.manifest.schemaVersion === 'assembly-manifest/2';
         if (numericProfile && (!enableNumericPractice || !parseNumericPracticeConfig(captured.manifest.blueprint) || reuseMode !== 'NEW_ONLY')) reject(422, 'UNSUPPORTED_TYPE');
@@ -326,7 +326,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
           if(!supported)reject(422,'UNSUPPORTED_TYPE');
           captured=restrictReadingExperimentUnits(captured);
         }
-        plan = await buildAllocationPlan(examPool, principal, captured, { enableNumericPractice, enableFullSimulation, enableClozeMatching });
+        plan = await buildAllocationPlan(examPool, principal, captured, { enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
         if (reuseMode === 'REVIEW_ALLOWED') plan.acknowledgeRepeats = request.acknowledgeRepeats;
         committed = await runCommit(principal, key, requestHash, plan);
       } catch (error) {

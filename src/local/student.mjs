@@ -90,7 +90,7 @@ function jsonResponse(status, payload) {
 }
 
 function unavailableResponse(pathname) {
-  if (/^\/api\/v[1234](?:\/|$)/.test(pathname)) {
+  if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
     const requestId = randomUUID();
     return new Response(JSON.stringify({ error: {
       code: 'TEMPORARILY_UNAVAILABLE',
@@ -220,11 +220,16 @@ export async function prepareStudentComponents({
         createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       const simulation = enableFullSimulation ? createAttemptHandler({examPool,identityService,trustedOrigin,
         enableFullSimulation:true,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate}) : null;
+      // The mixed full simulation (all six question types) is served beside the choice-only one.
+      const mixedSimulation = enableFullSimulation ? createAttemptHandler({ examPool, identityService, trustedOrigin,
+        enableFullSimulation: true, enableMixedSimulation: true, imageStore,
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableClozeMatching: true, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       return (request) => {
         const pathname = new URL(request.url).pathname;
         if (simulation && pathname.startsWith('/api/v3/')) return simulation(request);
+        if (mixedSimulation && pathname.startsWith('/api/v5/')) return mixedSimulation(request);
         if (numeric && pathname.startsWith('/api/v2/')) return numeric(request);
         if (clozeMatching && pathname.startsWith('/api/v4/')) return clozeMatching(request);
         return ['/api/v1/topics', '/api/v1/topic-practice'].includes(pathname) ? topics(request) : attempts(request);
@@ -247,7 +252,7 @@ export async function createStudentRuntime(options = {}) {
     if (pathname === '/local-auth' || pathname.startsWith('/local-auth/')) {
       return routes.authHandler(request);
     }
-    if (/^\/api\/v[1234](?:\/|$)/.test(pathname)) {
+    if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
       return routes.attemptHandler(request);
     }
     return jsonResponse(404, { error: 'NOT_FOUND' });

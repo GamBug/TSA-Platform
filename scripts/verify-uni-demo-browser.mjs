@@ -152,10 +152,33 @@ try {
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // 2. Student catalog in the React student app with the three notices.
+  // Mixed tests draw choice and typed questions; each rehearsal item names its own answer.
+  let typedAnswers = 0;
   const answerOnScreen = async (label) => {
-    const option = await evaluate(`(document.querySelector('#question-title')?.innerText.match(/nêu nhãn ([ABC])\./)||[])[1]?.toLowerCase()??''`);
-    assert.ok(option, `${label}: rehearsal item states its label`);
-    await click(`option-${option}`);
+    const title = await evaluate(`document.querySelector('#question-title')?.innerText??''`);
+    const number = title.match(/nêu số (\S+?)\.(?:\s|$)/u)?.[1];
+    const word = title.match(/nêu từ cần điền: «([^»]+)»/u)?.[1];
+    const pairs = [...title.matchAll(/([AB]) với Mục (\d)/gu)];
+    if (number) {
+      await waitFor(`Boolean(${query('numeric-answer-input')})`, `${label}: numeric input`);
+      await typeInto('numeric-answer-input', number.replace('.', ','));
+      await click('answer-save');
+      typedAnswers += 1;
+    } else if (word) {
+      await waitFor(`Boolean(${query('cloze-answer-tu')})`, `${label}: cloze input`);
+      await typeInto('cloze-answer-tu', word);
+      await click('answer-save');
+      typedAnswers += 1;
+    } else if (pairs.length) {
+      // The list fallback of the drag-and-drop control; the Playwright check drags the cards.
+      for (const [, row, target] of pairs) await chooseOption(`matching-answer-${row.toLowerCase()}`, `m${target}`);
+      await click('answer-save');
+      typedAnswers += 1;
+    } else {
+      const option = title.match(/nêu nhãn ([ABC])\./)?.[1]?.toLowerCase();
+      assert.ok(option, `${label}: rehearsal item states its label`);
+      await click(`option-${option}`);
+    }
     await waitFor(`/^Đã lưu/.test(${query('save-status')}?.textContent??'')`, `${label} saved`);
   };
   await navigate(ready.urls.student, `Boolean(${query('guest-start')})`, 'student start screen');
@@ -173,7 +196,7 @@ try {
   // 3. Section practice (topic practice is paused), answered correctly, to a released result.
   await click('start-MATH');
   await waitFor(`Boolean(${query('attempt-workspace')})&&Boolean(document.querySelector('#question-title'))`, 'practice attempt started');
-  const practiceAttempt = await activeAttempt('v1');
+  const practiceAttempt = await activeAttempt('v4');
   for (const [position] of practiceAttempt.slots.entries()) {
     if (position) await click('question-next');
     await answerOnScreen(`practice answer ${position + 1}`);
@@ -181,12 +204,12 @@ try {
   await click('submit-open');
   await click('submit-confirm');
   await waitFor(`Boolean(${query('result')})`, 'practice result released', 30_000);
-  const practiceResult = await evaluate(`fetch('/api/v1/attempts/${practiceAttempt.attemptId}/result').then(r=>r.json())`);
+  const practiceResult = await evaluate(`fetch('/api/v4/attempts/${practiceAttempt.attemptId}/result').then(r=>r.json())`);
   assert.equal(practiceResult.correctCount, practiceResult.totalCount);
   assert.equal(await evaluate(`Boolean(${query('result')}.querySelector('[data-testid="demo-notice"]'))`), true, 'notice sits on the result page');
   await readNotice('practice result');
   await capture('03-section-practice-result');
-  report.checks.push(`Section practice: ${practiceResult.totalCount} published Mathematics items answered, submitted and graded ${practiceResult.correctCount}/${practiceResult.totalCount}; notices visible on the result page`);
+  report.checks.push(`Section practice (mixed, v4): ${practiceResult.totalCount} published Mathematics items answered (${typedAnswers} numeric, cloze or matching), submitted and graded ${practiceResult.correctCount}/${practiceResult.totalCount}; notices visible on the result page`);
 
   // 4. Full simulation: three sections, return navigation, per-section and total correct counts.
   await navigate(ready.urls.simulation, `Boolean(${query('simulation-create')})`, 'full-simulation offering');
@@ -202,7 +225,7 @@ try {
       await click(`section-${sectionId}`);
       await waitFor(`${query(`section-${sectionId}`)}?.getAttribute('aria-selected')==='true'&&Boolean(document.querySelector('#question-title'))`, `${sectionId} opened`);
     }
-    const view = await activeAttempt('v3');
+    const view = await activeAttempt('v5');
     simulationId = view.attemptId;
     assert.equal(view.slots.filter((slot) => slot.sectionId === sectionId).length, total);
     for (let position = 0; position < answers; position++) {
@@ -274,7 +297,7 @@ try {
   report.cleanup = { orphans, leftovers, listening };
   if (report.launcherExitCode !== 0 || orphans.length || leftovers.length || listening) {
     process.exitCode = 1;
-    process.stderr.write(`Cleanup check failed: ${JSON.stringify(report.cleanup)} exit=${report.launcherExitCode}\n`);
+    process.stderr.write(`Cleanup check failed: ${JSON.stringify(report.cleanup)} exit=${report.launcherExitCode}\n--- launcher\n${launcherLog.slice(-2000)}\n`);
   } else if (process.exitCode !== 1) {
     report.checks.push('Ctrl+C stopped the launcher with exit code 0; no owned process, listening port or demo folder remained');
   }

@@ -2,7 +2,7 @@
 
 An independent educational practice platform inspired by the publicly documented HUST TSA assessment. Not affiliated with, endorsed by, or an official service of Hanoi University of Science and Technology. Practice scores must not be presented as official TSA scores.
 
-G1 is accepted; G2/G3 are owner accepted. Track B runs the PostgreSQL Bank, allocation, student delivery and grading services, with the React student app in `apps/candidate-web`. `npm start` serves only owner-published Bank items (on 2026-11-19: 446 Mathematics, 200 Reading and 195 Science). A public student-only demo runs on a shared server; production authentication is not in place. The old in-memory mock (B0) is retired and kept only for legacy checks. See [project state](docs/agents/PROJECT_STATE.md) for executed evidence.
+The PostgreSQL Bank, allocation, student delivery and grading services run with the React student app in `apps/candidate-web`; `npm start` serves only owner-published Bank items. A public student-only demo runs on a shared server; production authentication is not in place. See [project state](docs/agents/PROJECT_STATE.md) for verified facts and the [backlog](docs/tasks/TASK_BACKLOG.md) for the next work.
 
 ## Run the website locally
 
@@ -15,8 +15,8 @@ npm run setup:student   # once: the student app's dependencies
 npm start
 ```
 
-`npm start` shows students the owner's source credit, "Questions collected from public online sources,
-used non-profit." (2026-11-19). To show a different line, set `DEMO_UNI_SOURCE_CREDIT` before running it.
+`npm start` shows students the owner's source credit, "Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."
+(Vietnamese, as all student-facing text must be; owner decisions of 2026-11-19 and 2026-11-29). To show a different line, set `DEMO_UNI_SOURCE_CREDIT` before running it.
 Running `npm run demo:uni` directly still requires that variable.
 
 Open `http://127.0.0.1:4180/student/`; the terminal summary prints every other link, including the
@@ -34,7 +34,7 @@ Older commands (`dev:b0`, `dev:track-b`, `demo:student:*`, `demo:staff:review`) 
 
 ## Start here
 
-- New contributors: [AGENTS.md](AGENTS.md), then [agent onboarding](docs/agents/AGENT_ONBOARDING.md).
+- New contributors: [AGENTS.md](AGENTS.md), then [agent onboarding](docs/agents/AGENT_ONBOARDING.md) and the [codebase map](docs/architecture/CODEBASE_MAP.md). Before every commit: `npm run verify`.
 - Current position: [project state](docs/agents/PROJECT_STATE.md) and [latest handoff](docs/agents/LAST_HANDOFF.md).
 - Human review: [open decisions and ADRs](docs/decisions/OPEN_DECISIONS.md).
 - Product: [MVP scope](docs/specifications/MVP_SCOPE.md).
@@ -48,7 +48,7 @@ The product goal is a small, legally usable, human-reviewed question bank → as
 
 The repository is the persistent source of truth. Owner approval records establish decisions; specifications own domain behavior; architecture documents own technical boundaries and contracts; the backlog owns task status; project state and handoffs provide navigation and evidence. Research is evidence, not operational instructions or an approved specification. If documents conflict, record the conflict and resolve the authoritative document before dependent implementation.
 
-Do not infer approval from the existence of a document. No provider-specific instructions are needed. Do not initialize the application until the relevant decisions and task assignment are approved. These shared-contract checks do not start the application.
+Do not infer approval from the existence of a document. No provider-specific instructions are needed.
 
 ## Bounded database prerequisite verification
 

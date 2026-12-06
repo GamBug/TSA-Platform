@@ -15,7 +15,6 @@ import { createSourceService } from '../../../src/modules/sources/service.mjs';
 import { ownerApprove, ownerConfirmSingleton, listOwnerCandidates } from '../../../src/local/owner-publication.mjs';
 import { backupLocalDatabase } from '../../../src/local/database-backup.mjs';
 import { startUniDemo } from '../../../src/local/uni-demo.mjs';
-import { bankRequest, loginActor } from './harness.mjs';
 import { assertNewMathCaptures } from '../../../tools/corpus-ingest/import-math-interactions.mjs';
 import { parseManualFactoryPackageV4, buildManualFactoryPackageV4, digestManualCanonicalV4 } from '../../../packages/contracts/dist/internal.js';
 
@@ -116,40 +115,18 @@ test('Math cloze/matching imports preserve private source keys, strict projectio
   });
   for (const id of ids) await ownerApprove(f.database.pool, id);
   const archive = await backupLocalDatabase({ connectionConfig: f.database.connectionConfig, directory: join(f.root, 'demo-source') });
+  // Students see only public content: the stored question content and interaction carry no key or capture data.
+  const stored = (await f.database.pool.query(
+    'SELECT content::text AS content, interaction::text AS interaction FROM tsa.question_versions WHERE id = ANY($1::uuid[])', [ids])).rows;
+  assert.equal(stored.length, 4);
+  for (const row of stored) assert.doesNotMatch(row.content + row.interaction, /acceptedValues|answerKey|capturedTargetLabels|extractedKeyText/);
+  // The demo serves these questions only inside the mixed tests (ADR-009), which need 40 Math questions; the separate
+  // four-question cloze/matching practice is retired. Delivery and grading inside the mixed tests are covered by
+  // tests/integration/student-runtime/cloze-matching-practice.test.mjs and full-simulation.test.mjs.
   const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: archive }); t.after(() => demo.close());
   assert.deepEqual(demo.report.published, { MATH: 4, READING: 0, SCIENCE: 0 });
-  assert.deepEqual(demo.report.offerings.map((o) => o.kind), ['CLOZE_MATCHING_PRACTICE']);
-  assert.match(demo.urls.clozeMatching, /\/student\/\?mode=interactions$/);
-  const student = await loginActor(demo, 'studentA');
-  const body = async (response, status = 200) => { const value = await response.json(); assert.equal(response.status, status, JSON.stringify(value)); return value; };
-  const catalog = await body(await bankRequest(demo, student, '/api/v4/catalog', { query: 'limit=100' }));
-  assert.equal(catalog.items.length, 1);
-  assert.equal((await body(await bankRequest(demo, student, '/api/v2/catalog', { query: 'limit=100' }))).items.length, 0);
-  const attempt = await body(await bankRequest(demo, student, '/api/v4/attempts', { method: 'POST', key: randomUUID(),
-    body: { blueprintVersionId: catalog.items[0].blueprintVersionId } }), 201);
-  const route = `/api/v4/attempts/${attempt.attemptId}`;
-  await body(await bankRequest(demo, student, `${route}/start`, { method: 'POST', key: randomUUID(), body: {} }));
-  const view = await body(await bankRequest(demo, student, route));
-  assert.equal(view.slots.length, 4); assert.doesNotMatch(JSON.stringify(view), /acceptedValues|answerKey|capturedTargetLabels/);
-  for (const slot of view.slots) {
-    const index = Number(/exercise (\d+)/u.exec(slot.content[0].text)[1]) - 1;
-    const key = items()[index].private.answerKey;
-    const value = key.type === 'CLOZE' ? { type: 'CLOZE', values: Object.fromEntries(Object.entries(key.acceptedValues).map(([k, v]) => [k, v[0]])) }
-      : { type: 'MATCHING', assignments: key.answers };
-    await body(await bankRequest(demo, student, `${route}/answers/${slot.slotId}`, { method: 'PUT', key: randomUUID(), body: { expectedRevision: 0, value } }));
-  }
-  await body(await bankRequest(demo, student, `${route}/submit`, { method: 'POST', key: randomUUID(), body: {} }));
-  let result;
-  for (const until = Date.now() + 10_000; Date.now() < until;) {
-    const response = await bankRequest(demo, student, `${route}/result`);
-    if (response.status === 200) { result = await response.json(); break; }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  assert.ok(result, 'the Math interaction attempt is graded');
-  assert.equal(result.correctCount, 4); assert.equal(result.policyVersion, 'practice-binary-v3');
-  if (process.env.MATH_INTERACTIONS_BROWSER === 'true') {
-    const { verifyMathInteractionsBrowser } = await import('../../../scripts/math-interactions-browser-journey.mjs');
-    t.diagnostic(JSON.stringify(await verifyMathInteractionsBrowser(demo)));
-  }
+  assert.equal(demo.report.deliverable.MATH, 4, 'imported cloze and matching questions are deliverable stock');
+  assert.deepEqual(demo.report.offerings, [], 'four questions open no 40-question Math test and no separate practice');
+  assert.equal(demo.report.clozeMatchingPractice.offered, false);
   await demo.close();
 });

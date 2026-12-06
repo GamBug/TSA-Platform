@@ -25,6 +25,8 @@ import { AuthorizedReleasedReviewV3Schema } from '../../../packages/contracts/di
 import { AttemptViewV4Schema, AnswerAckV4Schema, AnswerSubmissionRequestV4Schema } from '../../../packages/contracts/dist/student-v4.js';
 import { ResponseValueV3Schema } from '../../../packages/contracts/dist/question-v3.js';
 import { AuthorizedReleasedReviewV4Schema } from '../../../packages/contracts/dist/released-review-v4.js';
+import { SimulationAttemptViewV5Schema } from '../../../packages/contracts/dist/student-v5.js';
+import { AuthorizedReleasedReviewV5Schema } from '../../../packages/contracts/dist/released-review-v5.js';
 
 const ROUTE_ONLY_STATUS = Object.freeze({
   NOT_FOUND: 404,
@@ -219,7 +221,7 @@ function parseReleasedReview(value, attemptId, schema = AuthorizedReleasedReview
  * budgets commit in separate PostgreSQL transactions; SQL owns each command's
  * persisted receipt, current lifecycle guards, and answer revision.
  */
-export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableClozeMatching = false } = {}) {
+export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') {
     throw new TypeError('identityService is required');
@@ -227,12 +229,15 @@ export function createAttemptService({ examPool, identityService, createRate, sa
   const rate = validateCreateRate(createRate);
   const saveRates = saveRate === undefined ? null : validateSaveRate(saveRate);
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
-  const allocation = createAllocationService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableTopicPractice, enableNumericPractice, enableFullSimulation, enableClozeMatching });
-  const viewSchema = enableFullSimulation ? SimulationAttemptViewV3Schema : enableClozeMatching ? AttemptViewV4Schema : enableNumericPractice ? AttemptViewV2Schema : AttemptViewSchema;
-  const ackSchema = enableClozeMatching ? AnswerAckV4Schema : enableNumericPractice ? AnswerAckV2Schema : AnswerAckSchema;
-  const requestSchema = enableClozeMatching ? AnswerSubmissionRequestV4Schema : enableNumericPractice ? AnswerSubmissionRequestV2Schema : AnswerSubmissionRequestSchema;
-  const responseSchema = enableClozeMatching ? ResponseValueV3Schema : enableNumericPractice ? ResponseValueV2Schema : ResponseValueSchema;
-  const reviewSchema = enableFullSimulation ? AuthorizedReleasedReviewV3Schema : enableClozeMatching ? AuthorizedReleasedReviewV4Schema : enableNumericPractice ? AuthorizedReleasedReviewV2Schema : AuthorizedReleasedReviewSchema;
+  if (typeof enableMixedSimulation !== 'boolean' || (enableMixedSimulation && !enableFullSimulation)) throw new TypeError('The mixed simulation is a simulation protocol');
+  // The mixed simulation answers every interaction type, like the cloze/matching protocol.
+  const allTypes = enableClozeMatching || enableMixedSimulation;
+  const allocation = createAllocationService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableTopicPractice, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
+  const viewSchema = enableMixedSimulation ? SimulationAttemptViewV5Schema : enableFullSimulation ? SimulationAttemptViewV3Schema : enableClozeMatching ? AttemptViewV4Schema : enableNumericPractice ? AttemptViewV2Schema : AttemptViewSchema;
+  const ackSchema = allTypes ? AnswerAckV4Schema : enableNumericPractice ? AnswerAckV2Schema : AnswerAckSchema;
+  const requestSchema = allTypes ? AnswerSubmissionRequestV4Schema : enableNumericPractice ? AnswerSubmissionRequestV2Schema : AnswerSubmissionRequestSchema;
+  const responseSchema = allTypes ? ResponseValueV3Schema : enableNumericPractice ? ResponseValueV2Schema : ResponseValueSchema;
+  const reviewSchema = enableMixedSimulation ? AuthorizedReleasedReviewV5Schema : enableFullSimulation ? AuthorizedReleasedReviewV3Schema : enableClozeMatching ? AuthorizedReleasedReviewV4Schema : enableNumericPractice ? AuthorizedReleasedReviewV2Schema : AuthorizedReleasedReviewSchema;
 
   async function runReceipt(principal, key, requestHash) {
     return withTransaction(examPool, async (client) => {
@@ -240,7 +245,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       const result = await client.query('SELECT tsa.assembly_receipt($1,$2) AS result', [key, requestHash]);
       const value = result.rows[0]?.result;
       return value === null || value === undefined ? null : statusResult(value);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function consumeCreateBudget(principal) {
@@ -252,7 +257,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       const budget = record(result.rows[0]?.result);
       if (!budget || typeof budget.allowed !== 'boolean') reject(503, 'TEMPORARILY_UNAVAILABLE');
       return budget;
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
     if (!budget.allowed) failCommand('RATE_LIMITED', budget);
   }
 
@@ -262,7 +267,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       const result = await client.query(
         'SELECT tsa.exam_attempt_start($1,$2,$3) AS result', [attemptId, key, bodyHash]);
       return statusResult(result.rows[0]?.result);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function authorizeSave(principal, attemptId, slotId) {
@@ -271,7 +276,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       const result = await client.query('SELECT tsa.exam_authorize_save($1,$2) AS authorized', [attemptId, slotId]);
       if (typeof result.rows[0]?.authorized !== 'boolean') reject(503, 'TEMPORARILY_UNAVAILABLE');
       return result.rows[0].authorized;
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function consumeSaveBudget(principal, attemptId, slotId, configured) {
@@ -291,7 +296,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       if (budget.allowed === true) return;
       if (budget.allowed === false) failCommand('RATE_LIMITED', budget);
       reject(503, 'TEMPORARILY_UNAVAILABLE');
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function runSave(principal, attemptId, slotId, key, bodyHash, request) {
@@ -301,7 +306,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
         'SELECT tsa.exam_answer_save($1,$2,$3,$4,$5::jsonb) AS result',
         [attemptId, slotId, key, bodyHash, JSON.stringify(request)]);
       return statusResult(result.rows[0]?.result);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function runSubmit(principal, attemptId, key, bodyHash) {
@@ -310,7 +315,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       const result = await client.query(
         'SELECT tsa.exam_attempt_submit($1,$2,$3) AS result', [attemptId, key, bodyHash]);
       return statusResult(result.rows[0]?.result);
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function readOnClient(client, principal, attemptId) {
@@ -487,7 +492,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
         active = false;
         latest = null;
       }
-    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
   async function read(principal, attemptIdInput) {
@@ -497,7 +502,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       return await withTransaction(examPool, async (client) => {
         await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
         return (await readOnClient(client, principal, attemptId))?.view ?? null;
-      }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching });
+      }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
     } catch (error) {
       if (typeof error?.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) mapPostgresError(error);
       throw error;
@@ -514,7 +519,7 @@ export function createAttemptService({ examPool, identityService, createRate, sa
       await client.query("SELECT set_config('tsa.local_user_id',$1,true)",[principal.userId]);
       return statusResult((await client.query('SELECT tsa.exam_simulation_switch($1,$2,$3,$4) AS result',
         [attemptId,key,jsonDigest(body.data),body.data.sectionId])).rows[0]?.result);
-    }, {role:'tsa_exam',enableFullSimulation:true});
+    }, {role:'tsa_exam',enableFullSimulation:true,enableMixedSimulation});
     if (result.status === 'ERROR') failCommand(result.code,result);
     const receipt=SimulationSectionSwitchReceiptV3Schema.safeParse(result.receipt);
     if (!['SWITCHED','REPLAY'].includes(result.status) || !receipt.success) reject(503,'TEMPORARILY_UNAVAILABLE');

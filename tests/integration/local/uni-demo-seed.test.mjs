@@ -49,6 +49,20 @@ test('every section test has the real length and time of that section in the ful
     { section: 'MATH', required: 40, durationSeconds: 3600, name: 'Phần thi Toán học', available: 39, offered: false, taxonomyVersionId: null });
 });
 
+test('a passage mixing choice, typed and drag-and-drop questions is delivered whole by the mixed tests', () => {
+  const bundles = new Map([['plain', 20], ['mixed', 10], ['broken', 5]]);
+  const reading = [...versions('READING', 20, { stimulusVersionId: 's1', bundleId: 'plain' }),
+    ...versions('READING', 8, { stimulusVersionId: 's2', bundleId: 'mixed' }),
+    ...versions('READING', 2, { stimulusVersionId: 's2', bundleId: 'mixed', schemaVersion: 'question/3', interactionType: 'MATCHING' }),
+    // A type no test delivers keeps its whole passage out, choice questions included.
+    ...versions('READING', 4, { stimulusVersionId: 's3', bundleId: 'broken' }),
+    ...versions('READING', 1, { stimulusVersionId: 's3', bundleId: 'broken', schemaVersion: 'question/2', interactionType: 'CLOZE' })];
+  const plan = planDemoOfferings({ versions: reading, bundles });
+  assert.equal(plan.deliverable.READING, 30);
+  assert.equal(plan.incompleteBundles.READING, 4);
+  assert.equal(plan.otherProtocols.READING, 1);
+});
+
 test('a partial section keeps the simulation and that section test closed while the other section tests stay open', () => {
   const plan = planDemoOfferings({ versions: [...versions('MATH', 40), ...versions('READING', 19), ...versions('SCIENCE', 40)] });
   assert.equal(plan.fullSimulation.offered, false);
@@ -92,44 +106,42 @@ test('stock split across taxonomy versions cannot form one simulation and says s
     [['MATH', T1], ['READING', T2], ['SCIENCE', T2]]);
 });
 
-test('other interaction protocols are published but not deliverable in this demo', () => {
+test('cloze in question/3 is deliverable; a type its schema version cannot hold is published but not deliverable', () => {
   const plan = planDemoOfferings({ versions: [...versions('MATH', 3),
     ...versions('MATH', 2, { schemaVersion: 'question/2', interactionType: 'NUMERIC' }),
     ...versions('READING', 1, { schemaVersion: 'question/3', interactionType: 'CLOZE' })] });
   assert.deepEqual(plan.published, { MATH: 5, READING: 1, SCIENCE: 0 });
-  assert.deepEqual(plan.deliverable, { MATH: 3, READING: 0, SCIENCE: 0 });
-  assert.deepEqual(plan.otherProtocols, { MATH: 2, READING: 1, SCIENCE: 0 });
+  assert.deepEqual(plan.deliverable, { MATH: 3, READING: 1, SCIENCE: 0 });
+  assert.deepEqual(plan.otherProtocols, { MATH: 2, READING: 0, SCIENCE: 0 });
   assert.equal(plan.sectionPractice.find((profile) => profile.section === 'MATH').offered, false);
 });
 
 const numeric = (section, count, overrides = {}) => versions(section, count,
   { schemaVersion: 'question/2', interactionType: 'NUMERIC_RESPONSE', ...overrides });
 
-test('Math cloze/matching stock fills a separate practice without mixing taxonomies or protocols', () => {
+test('Math cloze and matching questions count for the mixed tests; their separate practice is retired', () => {
   const interaction = (count, overrides = {}) => versions('MATH', count, { schemaVersion: 'question/3', interactionType: 'CLOZE', ...overrides });
-  const partial = planDemoOfferings({ versions: [...interaction(3), ...interaction(3, { taxonomyVersionId: T2 }), ...numeric('MATH', 4)] });
-  assert.equal(partial.clozeMatchingPractice.available, 3);
-  assert.equal(partial.clozeMatchingPractice.offered, false);
-  assert.equal(partial.numericPractice[0].offered, true);
-  const complete = planDemoOfferings({ versions: [...interaction(3), ...interaction(1, { interactionType: 'MATCHING' }),
+  const plan = planDemoOfferings({ versions: [...interaction(3), ...interaction(1, { interactionType: 'MATCHING' }),
     ...interaction(1, { stimulusVersionId: 'shared' }), ...interaction(1, { interactionType: 'NUMERIC_RESPONSE' })] });
-  assert.equal(complete.clozeMatchingPractice.available, 4);
-  assert.equal(complete.clozeMatchingPractice.offered, true);
-  assert.equal(complete.clozeMatchingPractice.taxonomyVersionId, T1);
-  assert.equal(complete.sectionPractice[0].offered, false);
-  assert.equal(complete.otherProtocols.MATH, 2);
+  assert.equal(plan.deliverable.MATH, 5, 'three cloze, one matching and one question/3 numeric question');
+  assert.equal(plan.incompleteBundles.MATH, 1, 'a passage-bound question without its bundle is still left out');
+  assert.equal(plan.clozeMatchingPractice.available, 4);
+  assert.equal(plan.clozeMatchingPractice.offered, false);
+  assert.equal(plan.clozeMatchingPractice.taxonomyVersionId, null);
+  const filled = planDemoOfferings({ versions: [...versions('MATH', 30), ...interaction(6), ...numeric('MATH', 4)] });
+  assert.equal(filled.sectionPractice[0].offered, true, '30 choice, 6 cloze and 4 numeric questions fill the 40-question Math test');
 });
 
 test('published numeric-answer stock offers its own practice and is not reported as undeliverable', () => {
   const plan = planDemoOfferings({ versions: [...versions('MATH', 3), ...numeric('MATH', 4)] });
   assert.deepEqual(plan.published, { MATH: 7, READING: 0, SCIENCE: 0 });
-  assert.deepEqual(plan.deliverable, { MATH: 3, READING: 0, SCIENCE: 0 });
+  assert.deepEqual(plan.deliverable, { MATH: 7, READING: 0, SCIENCE: 0 });
   assert.deepEqual(plan.otherProtocols, { MATH: 0, READING: 0, SCIENCE: 0 });
   assert.deepEqual(plan.numericStock, { MATH: 4, READING: 0, SCIENCE: 0 });
   assert.deepEqual(plan.numericPractice.map((profile) => [profile.section, profile.offered, profile.available, profile.required]),
     [['MATH', true, 4, 4], ['SCIENCE', false, 0, 4]]);
   assert.equal(plan.numericPractice[0].taxonomyVersionId, T1);
-  // Choice items stay in their own offering: three are not enough for the forty-question Math test.
+  // Seven questions of any type are not enough for the forty-question Math test.
   assert.equal(plan.sectionPractice.find((profile) => profile.section === 'MATH').offered, false);
 });
 

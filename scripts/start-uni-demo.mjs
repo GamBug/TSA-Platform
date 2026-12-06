@@ -115,8 +115,8 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
       imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images') });
   }
   // The fixture builder lives with the tests; it is loaded only for an explicit rehearsal.
-  const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC } = await import('./uni-demo-rehearsal-source.mjs');
-  const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC });
+  const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
+  const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
   try {
     return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, ...publicOptions, sourceArchive: source });
   } finally {

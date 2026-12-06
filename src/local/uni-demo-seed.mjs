@@ -10,8 +10,12 @@ import { withTransaction } from '../modules/database/pool.mjs';
 import { findPracticePool, PRACTICE_POOL_OFFERING_SUFFIX } from './practice-pool.mjs';
 
 export const DEMO_SECTIONS = Object.freeze(['MATH', 'READING', 'SCIENCE']);
-const DELIVERABLE_SCHEMA = 'question/1';
-const DELIVERABLE_TYPES = Object.freeze(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP']);
+const CHOICE_TYPES = Object.freeze(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP']);
+// Every test is mixed (ADR-009): each schema version delivers the types the Bank stores in it.
+const DELIVERABLE_TYPES = Object.freeze([...CHOICE_TYPES, 'NUMERIC_RESPONSE', 'CLOZE', 'MATCHING']);
+const DELIVERABLE_BY_SCHEMA = Object.freeze({
+  'question/1': CHOICE_TYPES, 'question/2': Object.freeze(['NUMERIC_RESPONSE']), 'question/3': DELIVERABLE_TYPES,
+});
 // Numeric short answers are question/2 and are delivered by their own practice, never mixed with choice items.
 const NUMERIC_SCHEMA = 'question/2';
 const NUMERIC_TYPE = 'NUMERIC_RESPONSE';
@@ -93,27 +97,28 @@ function planStock({ versions, bundles }) {
   const seenBundles = new Set();
   const numericByTaxonomy = new Map();
   const interactionsByTaxonomy = new Map();
+  const deliverableItem = (version) => (DELIVERABLE_BY_SCHEMA[version.schemaVersion] ?? []).includes(version.interactionType);
+  // A passage holding a question no test can deliver is not delivered whole, so none of its questions count.
+  const mixedBundles = new Set(versions.filter((version) => version.bundleId && !deliverableItem(version)).map((version) => version.bundleId));
   for (const version of versions) {
     if (version.section === 'MATH' && version.schemaVersion === 'question/3' && ['CLOZE', 'MATCHING'].includes(version.interactionType)
         && !version.bundleId && !version.stimulusVersionId) {
       interactionsByTaxonomy.set(version.taxonomyVersionId, (interactionsByTaxonomy.get(version.taxonomyVersionId) ?? 0) + 1);
-      continue;
     }
     if (version.schemaVersion === NUMERIC_SCHEMA && version.interactionType === NUMERIC_TYPE
         && !version.bundleId && !version.stimulusVersionId) {
       const counts = numericByTaxonomy.get(version.taxonomyVersionId) ?? emptySectionCounts();
       counts[version.section] += 1;
       numericByTaxonomy.set(version.taxonomyVersionId, counts);
-      continue;
     }
-    if (version.schemaVersion !== DELIVERABLE_SCHEMA || !DELIVERABLE_TYPES.includes(version.interactionType)) {
+    if (!deliverableItem(version)) {
       otherProtocols[version.section] += 1;
       continue;
     }
     let size;
     if (version.bundleId) {
       // A shared-passage bundle is delivered whole or not at all.
-      if (publishedBundleMembers.get(version.bundleId) !== bundles.get(version.bundleId)
+      if (publishedBundleMembers.get(version.bundleId) !== bundles.get(version.bundleId) || mixedBundles.has(version.bundleId)
           || bundleTaxonomies.get(version.bundleId).size !== 1) {
         incompleteBundles[version.section] += 1;
         continue;
@@ -190,7 +195,8 @@ function planStock({ versions, bundles }) {
     .sort(([a, ac], [b, bc]) => bc - ac || a.localeCompare(b))[0] ?? [null, 0];
   const clozeMatchingPractice = { section: 'MATH', required: 4, durationSeconds: 360,
     name: 'Luyện tập Toán học — điền khuyết và ghép nối', available: interactionAvailable,
-    offered: interactionAvailable >= 4, taxonomyVersionId: interactionAvailable >= 4 ? interactionTaxonomyId : null };
+    // Retired: these questions are served inside the mixed section tests.
+    offered: false, taxonomyVersionId: null };
   return {
     clozeMatchingPractice,
     published, deliverable, otherProtocols, incompleteBundles, numericStock, numericPractice,
@@ -252,8 +258,9 @@ export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {})
     const offerings = [];
     if (plan.fullSimulation.offered) {
       const taxonomyVersionId = plan.fullSimulation.taxonomyVersionId;
-      const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/3', taxonomyVersionId, config: {
-        ...base, schemaVersion: 'blueprint/3', name: SIMULATION_NAME, taxonomyVersionId, profileKind: 'FULL_SIMULATION',
+      // The mixed full simulation (blueprint/5): all six types, each question 0 or 1 under practice-binary-v3.
+      const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/5', taxonomyVersionId, config: {
+        ...base, schemaVersion: 'blueprint/5', scoringPolicy: 'practice-binary-v3', name: SIMULATION_NAME, taxonomyVersionId, profileKind: 'FULL_SIMULATION',
         sections: FULL_SIMULATION_SECTIONS.map((section) => ({ ...section })), allowedTypes: [...DELIVERABLE_TYPES] } });
       offerings.push({ kind: 'FULL_SIMULATION', blueprintVersionId, taxonomyVersionId });
     }
@@ -262,11 +269,14 @@ export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {})
       const mark = practicePool ? { practicePool: true } : {};
       for (const profile of practice.sectionPractice) {
         if (!profile.offered) continue;
-        const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/1', taxonomyVersionId: profile.taxonomyVersionId, config: {
-          ...base, schemaVersion: 'blueprint/1', name: `${profile.name}${suffix}`, taxonomyVersionId: profile.taxonomyVersionId,
-          profileKind: 'INDEPENDENT_PRACTICE', allowedTypes: [...DELIVERABLE_TYPES],
+        // Section tests are mixed one-section practice (blueprint/4), pinned like every blueprint/4 profile.
+        const config = { ...base, schemaVersion: 'blueprint/4', scoringPolicy: 'practice-binary-v3', name: `${profile.name}${suffix}`,
+          taxonomyVersionId: profile.taxonomyVersionId, profileKind: 'INDEPENDENT_PRACTICE', allowedTypes: [...DELIVERABLE_TYPES],
           sections: [{ id: sectionTestId(profile.section), section: profile.section,
-            count: profile.required, durationSeconds: profile.durationSeconds }] } });
+            count: profile.required, durationSeconds: profile.durationSeconds }] };
+        const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/4', taxonomyVersionId: profile.taxonomyVersionId, config });
+        await client.query('INSERT INTO tsa_private.cloze_matching_profiles(blueprint_version_id,blueprint_hash) VALUES($1,$2)',
+          [blueprintVersionId, contentHash(config)]);
         offerings.push({ kind: 'SECTION_PRACTICE', section: profile.section, blueprintVersionId, taxonomyVersionId: profile.taxonomyVersionId, ...mark });
       }
       for (const profile of practice.numericPractice) {
@@ -281,20 +291,8 @@ export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {})
           [blueprintVersionId, contentHash(config)]);
         offerings.push({ kind: 'NUMERIC_PRACTICE', section: profile.section, blueprintVersionId, taxonomyVersionId: profile.taxonomyVersionId, ...mark });
       }
-      const interactionProfile = practice.clozeMatchingPractice;
-      if (interactionProfile.offered) {
-        const config = { ...base, schemaVersion: 'blueprint/4', name: `${interactionProfile.name}${suffix}`,
-          taxonomyVersionId: interactionProfile.taxonomyVersionId, profileKind: 'INDEPENDENT_PRACTICE',
-          scoringPolicy: 'practice-binary-v3', allowedTypes: ['CLOZE', 'MATCHING'],
-          sections: [{ id: 'math-cloze-matching-practice', section: 'MATH', count: interactionProfile.required,
-            durationSeconds: interactionProfile.durationSeconds }] };
-        const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/4',
-          taxonomyVersionId: interactionProfile.taxonomyVersionId, config });
-        await client.query('INSERT INTO tsa_private.cloze_matching_profiles(blueprint_version_id,blueprint_hash) VALUES($1,$2)',
-          [blueprintVersionId, contentHash(config)]);
-        offerings.push({ kind: 'CLOZE_MATCHING_PRACTICE', section: 'MATH', blueprintVersionId,
-          taxonomyVersionId: interactionProfile.taxonomyVersionId, ...mark });
-      }
+      // The separate cloze/matching practice is no longer offered: its questions are in the mixed section tests,
+      // which share its /api/v4 catalog.
     }
     const approved = Object.fromEntries(DEMO_SECTIONS.map((section) => [section,
       workflow.find((row) => row.section === section && row.state === 'APPROVED')?.count ?? 0]));

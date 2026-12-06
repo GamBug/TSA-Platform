@@ -1,5 +1,209 @@
 # Architectural decisions and open questions
 
+## Owner decisions for the lecturer-pitch plan — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06.
+Evidence: after reading the plan summary and its decisions D1-D7 with a recommendation for each, the owner answered:
+"Duyệt hết D1–D7 theo đề xuất, push lên github để tôi có thể trực quan kiểm soát, mở các kiểu pr, issue […] có lẽ tôi sẽ
+dùng opus 5.5 để tiếp quản tiếp đó, à tôi có cả chatGPT plus lẫn Agy Google Jio đó, tối ưu usage AI nhé. […] tích cực đưa
+lên github chứ không phải chỉ mỗi git local […] máy tôi laptop nên không cài trên máy đâu đó, nóng lắm. Quyền full cho
+agent, cần kết quả chuẩn như yêu cầu."
+Scope: the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design record ADR-010
+below. Nothing outside the plan is approved by this record.
+
+1. **D1, one test pool: approved.** Published AI-studio questions may be drawn by the real section tests and the full
+   test. This supersedes the separation of 2026-11-20 (originals in their own practice pool, never in the full test).
+   Served typed and drag-and-drop questions move into the test pool as new versions; new studio batches are imported
+   there (CONTENT-102).
+2. **D2, difficulty rater: approved as recommended.** The owner's AI subscriptions are the raters of record; a
+   self-hosted model plugs in through a provider-neutral endpoint and is benchmarked on the same gold set. The owner's
+   laptop does not run models (owner, 2026-12-06), so the benchmark needs a cloud GPU machine that the owner provides. It
+   is a stretch item and never blocks the plan.
+3. **D3, ratings in the Bank: approved** (ADR-010 part A).
+4. **D4, per-test 4:3:3 shaping: approved as recommended.** Built and rehearsed; switched on for the live site on
+   Wednesday only when checkpoint CP-D of the plan is green.
+5. **D5, stock targets: approved.** Six different tests per section without repeats, the type shares of
+   `src/local/admin/question-mix.mjs`, levels 4:3:3. The type shares stay a practice choice (HUST publishes none: ASSUMPTION).
+6. **D6, live operation: approved for Tuesday 2026-12-08, 13:00-16:00.** The owner runs the publish action (a release
+   when needed, the Bank, the Vietnamese credit line); a restart clears guest attempts (OPS-102).
+7. **D7, gold labels: approved.** The owner labels 45 questions M1, M2 or M3 before seeing any AI rating.
+8. **GitHub.** For this plan the owner asked agents to push their branches and to open issues and pull requests, so the
+   work is visible and controllable on GitHub. One issue, one branch and one pull request per phase; the backlog stays the
+   status authority.
+9. **AI roster.** Claude Code with Opus 5.5 takes over as the orchestrating session; ChatGPT Plus (Codex) and
+   Antigravity are the other subscriptions; usage is to be spread across them
+   ([execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md)).
+
+**Standing authority for this plan (owner, 2026-12-06, second message).** Asked whether an agent should merge the base
+pull request and how far "Quyền full cho agent" reaches, the owner answered: "merge PR 10 đi. trừ khi bạn thấy đặt biệt
+nghiêm trọng và cần quyết định của tôi, còn không thì toàn quyền." Inside the approved plan an agent therefore proceeds
+without asking, including:
+
+- merging the plan's pull requests into `main` with a merge commit, once both CI jobs are green and the database and
+  browser suites named on the issue passed locally (results in the pull request);
+- the writes to the retained Bank that D1 and D3 need (applying ratings, moving questions), after a rehearsal on a
+  `cp -a` copy whose result is as expected and with the command's own backup.
+
+**What still goes to the owner (the agent's reading of "especially serious", 2026-12-06).** The hard rules of
+[AGENTS.md](../../AGENTS.md) stay as written. An agent stops and asks before:
+
+- anything on the live server or visible to students outside the planned Tuesday publish run, which the owner runs
+  (agents have no server access and run only the dry run);
+- putting AI-written questions in front of students: that stays the owner's Publish or a chat the owner switched to
+  auto-publish;
+- changing a published answer key, withholding or deleting questions, or a Bank write that was not rehearsed or whose
+  rehearsal differed from the expectation;
+- a change to a contract, a migration or a student route (it needs its own ADR);
+- anything paid, a new account, or a credential;
+- cutting a Must item of the plan, or a checkpoint criterion that still fails after its budgeted iteration;
+- rewriting the history of `main` or deleting a branch.
+
+## ADR-010 — Difficulty ratings, gap-planned generation, one test pool and owner-run publish (APPROVED, 2026-12-06)
+
+Status: APPROVED by the human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, as decisions D1-D7
+of the record above. The parts below are the design those decisions were presented with.
+
+**Context (VERIFIED 2026-12-06 on a `cp -a` copy of the retained Bank and in code).** The AI studio uses fixed type
+shares and never reads the Bank. Of 989 served questions, 376 have no difficulty label, all 195 Science questions and the
+whole full-test pool (465) are labelled MEDIUM, Reading has no HARD, typed or drag-and-drop question, and no question has
+an AI-rated level (`difficulty.predicted` is null everywhere; question versions are immutable, so it cannot be filled
+later). Tests are a random draw (`quotas: []`), and the database accepts section tests only without quotas
+(`tsa.section_test_config`, migration 034). Publishing to the live site needs two manual scripts and a closed local Bank.
+
+**Decision.**
+
+- **A. Difficulty ratings as validation records (D3).** Two independent AI raters score each question against
+  `docs/question-bank/DIFFICULTY_RUBRIC.md`; a fixed rule decides the level or leaves the question to the owner. A decided
+  rating is one append-only `tsa.validation_runs` row: `kind='DIFFICULTY_RATING'`,
+  `validator_version='difficulty-ensemble/1'`, `outcome='PASS'`, evidence holding the level, confidence, rubric version,
+  each rater's features and who decided. The outcome is always PASS because publication refuses a version with any other
+  outcome (`src/modules/bank/publication-gates.mjs`). Effective difficulty is the latest rating of the eligible version,
+  else the author's target, else unrated. Levels are AI-estimated against this project's rubric, never shown to students
+  and never presented as measured difficulty or official scoring.
+- **B. Gap-planned generation (D5).** The studio plans each batch from Bank coverage against stated targets (types,
+  rated levels, test-shaped passage sets) and enforces the plan like the type mix. New loopback-only admin routes:
+  `GET /api/admin/coverage`, `POST /api/admin/studio/fill`.
+- **C. One test pool (D1).** A question moves into the test pool as a new version of the same question (the mechanism of
+  the section move), so no copy and no twin relation is created; the studio imports new batches into the test pool.
+- **D. Per-test difficulty shaping as a selection preference (D4).** The allocator's candidates are narrowed to the
+  4:3:3 shape before planning (the seam already used for the Reading experiment in
+  `src/modules/assembly/allocation.mjs`). Blueprints keep `quotas: []`; a test start falls back to the unshaped draw and
+  never fails because of shaping; a launcher setting keeps it off until checkpoint CP-D.
+- **E. Owner-run publish (D6).** `npm run publish:live` and the loopback-only routes `GET /api/admin/live/status` and
+  `POST /api/admin/live/publish` (absent in public mode) check, snapshot, upload, switch, verify and print the rollback.
+  Agents run only `--dry-run`.
+- **F. Self-hosted endpoint (D2).** A provider for any OpenAI-compatible chat URL (`AI_ENDPOINT_URL`,
+  `AI_ENDPOINT_MODEL`, `AI_ENDPOINT_KEY`), used only with a model on a machine the owner provides. The rule "make no paid
+  LLM API calls" is unchanged.
+
+**Contracts and migrations.** No change to `packages/contracts`, `db/migrations` or the student routes `/api/v1` to
+`/api/v5`. Part A writes rows of a new kind into an existing table; parts B and E add admin-only local routes. A part
+that turns out to need a contract or migration change stops and gets its own ADR.
+
+**Alternatives.** A new ratings table and difficulty quotas in the blueprints (a migration plus rewriting allocation
+functions that public mode already rewrites for speed) are rejected for the three-day window and stay open for later. A
+JSON side file for ratings is rejected: it does not reach the live site and cannot shape tests. Importing copies into the
+test pool is rejected: copies of served questions hide the originals (finding of 2026-11-18).
+
+**Impact and rollback.** A: rows are append-only and inert when unread; removing the reader restores the author's
+targets. B: the chat setting `gapFill` off restores the fixed shares. C: a moved question keeps its earlier version as
+history; the command's backup restores the Bank. D: the setting off. E: the rollback commands of the
+[runbook](../guides/PUBLIC_DEMO_RUNBOOK.md). F: unset the variables.
+
+## Owner decisions after the engineering rebaseline — 2026-11-29
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.
+Evidence: the owner answered the six questions of the rebaseline report: "push the branch", "confirm the AGENTS.md
+change", "I want student could use typed and drap&drop ques", "remove", "I will do it lately, need to improve localhost
+first", "student are Vietnamese, we just talk by English but test MUST in Vietnamese".
+
+1. **Push.** `feat/track-b-data-auth` was pushed to GitHub on 2026-11-29 (OPS-101).
+2. **AGENTS.md.** The rule "Phase 02.75 is documentation only; do not create application code" is retired; the rewritten
+   [AGENTS.md](../../AGENTS.md) is confirmed.
+3. **Typed and drag-and-drop answers in the tests.** The owner wants students to answer numeric, cloze and matching
+   questions inside the section tests and the full test. The design is the proposed ADR-009 below; implementation waits
+   for its approval (EXAM-101).
+4. **Second copies removed.** All 51 questions of batch `MATH-S261122A` are the same questions as `MATH-S261124A`
+   (matched one to one by number and text; 47 with identical keys, 3 with renamed blank ids only, and `000014` whose
+   height key differs: 2√6 in the served copy, 3√2 in the withheld one, because "tứ diện đều S.ABCD" reads as either a
+   tetrahedron or a square pyramid; the owner may want to reword it). They were withheld in the retained Bank (51 backups in `.local/track-b-backups/`); all 111
+   questions of `MATH-S261124A` stay served. Served stock is now Math 564, Reading 230, Science 195. The earlier "49 of
+   51" estimate counted two reworded pairs as different; they are the same questions.
+5. **Live Bank later.** The upload to the server waits; the owner improves the local site first (OPS-102).
+6. **Students see Vietnamese only.** Every student-facing text, including test content, notices and the source
+   credit, is Vietnamese; agent communication and engineering artifacts stay English. The default source credit is now
+   "Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận." The live server keeps its own
+   `DEMO_UNI_SOURCE_CREDIT` until the owner changes `/etc/tsa/demo.env`.
+
+## ADR-009 — Mixed question types in the section tests and the full test (APPROVED, 2026-11-29)
+
+Status: APPROVED by the human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29: "approve ADR-009,
+draw freely, all-or-nothing, mixed only." Choices: (a) tests draw freely from all eligible questions, no per-type quota;
+(b) cloze and matching are all-or-nothing; (c) only the mixed tests are offered, the choice-only tests are retired from
+the demo.
+
+**Context (VERIFIED in code).** Section tests use `blueprint/1` and the full test `blueprint/3`; both allow only single
+choice, multiple choice and true/false groups. Numeric questions are `question/2` (scored by `practice-binary-v2`),
+cloze and matching `question/3` (`practice-binary-v3`), and they reach students only through their own one-section
+practices (`blueprint/2`, `blueprint/4`). The database binds each blueprint version to one question schema version
+and each question schema version to one scoring policy (`db/migrations/031_cloze_matching.sql`, lines 295–324). The
+student contracts of `/api/v1` and `/api/v3` carry only choice slots. The React app already renders numeric, cloze
+and matching answers (`apps/candidate-web/src/attempt/Interactions.tsx`), and `practice-binary-v3` already marks all
+six types as 0 or 1 per question.
+
+**Decision (proposed).** Add new versions beside the old ones; change no existing contract.
+
+1. `blueprint/5` (one section test) and `blueprint/6` (full test: 40/20/40, same clocks and navigation) allow all six
+   types and may select `question/1`, `question/2` and `question/3` versions in one attempt.
+2. Scoring policy `practice-binary-v4`: each question is worth 1 point and is marked with the existing rule of its type
+   (a cloze or matching question needs every blank or row right). Results keep correct counts per section and in total.
+3. Migration `035` (additive): allows the new blueprints, mixed question versions under `practice-binary-v4`, and their
+   attempts; existing rows and attempts keep their rules.
+4. Student routes `/api/v5` for the mixed tests, reusing the existing slot, answer and review shapes of the three
+   types; `/api/v1`–`/api/v4` stay unchanged. OpenAPI documents are regenerated.
+5. Assembly: selects from all eligible types; a passage with typed or drag-and-drop questions becomes usable.
+6. The local demo offers the mixed tests instead of the choice-only ones once the browser check passes on a copy of the
+   retained Bank; the old blueprints stay in the database for history.
+
+**Alternatives.** Changing `blueprint/1` and `blueprint/3` in place is rejected: it breaks frozen contracts and the
+records of existing attempts. Keeping separate typed practices does not meet the owner's request.
+
+**Open choices for the owner.** (a) Whether a test has a fixed number of typed and drag-and-drop questions per section
+or simply draws from all eligible questions (HUST publishes no ratio: ASSUMPTION). (b) Whether all-or-nothing marking
+of cloze and matching is right. (c) Whether to keep a choice-only test beside the mixed one.
+
+**Impact.** Contracts package (new schemas, routes, OpenAPI), one migration, assembly, scoring, HTTP handlers, demo
+seeding, the React test screens, and new integration and browser tests. Rough size: several focused commits; the
+public site changes only at the owner's next release.
+
+**Implementation note (2026-11-29, Claude Code; same outcome, simpler means).** Section tests reuse the existing
+`blueprint/4` protocol (`/api/v4`), whose contracts already allowed all six types; migration 035 only lets it select
+`question/1` and `question/2` versions as well. The full test is `blueprint/5` on `/api/v5` (migration 036) rather
+than `blueprint/6`. No new scoring policy was needed: `practice-binary-v3` already marks every type 0 or 1 by its own rule,
+and grading uses it for any v3 form whose slots carry v1, v2 or v3 labels. The separate cloze/matching practice is no
+longer seeded, because it would share the `/api/v4` catalog with the section tests. OpenAPI documents cover only the
+v1 routes, as for v3 and v4, so none was regenerated. Commits `d1adfa6`, `058d914`, `2f7e56c`.
+Known limit (VERIFIED on a copy of the retained Bank): the full test draws from one taxonomy, and the combined
+simulation taxonomy holds no typed or drag-and-drop question yet, so the real full test is still all choice until such
+questions are filed there; the real Math section test already mixes them.
+
+## Question type mix and section re-filing — 2026-11-29
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.
+Evidence: the owner asked (in Vietnamese) to reorganise the question bank because some questions are in the wrong
+section, and to configure AI question generation for a sensible ratio of four-option choice, Đúng/Sai, drag-and-drop,
+text entry and similar types.
+
+1. **Re-filing.** The 20 Reading questions of the batches `SRC-MATH-261125-B-P1` and `-C-P1` that were saved as Math are
+   published again in Reading (new ids `READ-S261125B-*` and `READ-S261125C-*`; content, keys and passages unchanged)
+   and the Math versions are withheld. The question-move command cannot move passage questions, so they were imported
+   through the inbox.
+2. **Type mix.** The AI studio asks for a fixed share per subject (default) or choice types only
+   ([guide](../guides/ADMIN_PAGE.md#question-types-and-sections)). The shares are the implementer's choice, informed by
+   Bank stock; HUST publishes none (ASSUMPTION). This replaces the 2026-11-24 studio limit to the three choice types.
+3. **Not decided.** The student tests still deliver only choice and Đúng/Sai (decision of 2026-11-21). Delivering typed
+   and drag-and-drop answers inside the section and full tests needs new contracts and a separate owner approval.
+
 ## AI studio: chat writer and reviewer agents on the admin page — 2026-11-24
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-24.

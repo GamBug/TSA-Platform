@@ -53,6 +53,19 @@ async function newGuest(demo, options = {}) {
   return { response, jar: response.status === 201 ? jarFrom(response) : null };
 }
 
+/** PIDs of every process below `root`, read from one process-table snapshot. */
+const descendantsOf = async (root) => {
+  const rows = (await run('ps', ['-e', '-o', 'pid=,ppid='])).stdout.trim().split('\n')
+    .map((line) => line.trim().split(/\s+/).map(Number));
+  const found = new Set([root]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [pid, ppid] of rows) if (found.has(ppid) && !found.has(pid)) { found.add(pid); grew = true; }
+  }
+  found.delete(root);
+  return found;
+};
+
 const processesOf = async (pattern) => {
   try { return (await run('pgrep', ['-f', pattern])).stdout.split('\n').filter(Boolean); }
   catch (error) { if (error.code === 1) return []; throw error; }
@@ -128,7 +141,8 @@ test('the guest limiter slides, isolates addresses and fails closed when full', 
 });
 
 test('public mode serves the student app only, to one guest per browser', { timeout: 180_000 }, async (t) => {
-  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  // Section tests have real length (Math 40), so a smaller Math stock offers no Math test to start.
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   t.after(() => source.close());
   const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source,
     publicOrigin: PUBLIC_ORIGIN, guestPool: 3, guestsPerHour: 100, adminEnv: { DEMO_ADMIN_PASSWORD: 'public-secret' } });
@@ -274,22 +288,24 @@ test('public mode serves the student app only, to one guest per browser', { time
     assert.equal(GUEST_POOL_EXHAUSTED_MESSAGE, 'Bản demo đã đủ lượt truy cập, vui lòng thử lại sau.');
     assert.equal((await call(demo, '/local-auth/guest', { method: 'POST', body: {}, jar: first.jar })).status, 200, 'holders keep working');
 
-    const catalog = await call(demo, '/api/v1/catalog?limit=100', { jar: first.jar });
+    // Section tests (v4) and the full test (v5) are mixed; choice-only v1 lists nothing.
+    const catalog = await call(demo, '/api/v4/catalog?limit=100', { jar: first.jar });
     assert.equal(catalog.status, 200, catalog.text);
-    assert.equal((await call(demo, '/api/v3/catalog?limit=100', { jar: first.jar })).status, 200);
-    assert.equal((await call(demo, '/api/v1/catalog?limit=100')).status, 401, 'no cookie, no catalog');
+    assert.equal((await call(demo, '/api/v5/catalog?limit=100', { jar: first.jar })).status, 200);
+    assert.deepEqual((await call(demo, '/api/v1/catalog?limit=100', { jar: first.jar })).json().items, []);
+    assert.equal((await call(demo, '/api/v4/catalog?limit=100')).status, 401, 'no cookie, no catalog');
     const math = demo.report.offerings.find((offering) => offering.section === 'MATH');
-    const created = await call(demo, '/api/v1/attempts', { method: 'POST', jar: first.jar, headers: { 'idempotency-key': randomUUID() },
+    const created = await call(demo, '/api/v4/attempts', { method: 'POST', jar: first.jar, headers: { 'idempotency-key': randomUUID() },
       body: { blueprintVersionId: math.blueprintVersionId } });
     assert.equal(created.status, 201, created.text);
     const { attemptId } = created.json();
-    assert.equal((await call(demo, `/api/v1/attempts/${attemptId}/start`, { method: 'POST', jar: first.jar,
+    assert.equal((await call(demo, `/api/v4/attempts/${attemptId}/start`, { method: 'POST', jar: first.jar,
       headers: { 'idempotency-key': randomUUID() }, body: {} })).status, 200);
-    assert.equal((await call(demo, `/api/v1/attempts/${attemptId}`, { jar: first.jar })).status, 200);
-    const foreign = await call(demo, `/api/v1/attempts/${attemptId}`, { jar: second.jar });
+    assert.equal((await call(demo, `/api/v4/attempts/${attemptId}`, { jar: first.jar })).status, 200);
+    const foreign = await call(demo, `/api/v4/attempts/${attemptId}`, { jar: second.jar });
     assert.ok([403, 404].includes(foreign.status), `another guest reads nothing (got ${foreign.status})`);
     assert.doesNotMatch(foreign.text, /slots|Câu diễn tập/);
-    const foreignStart = await call(demo, `/api/v1/attempts/${attemptId}/start`, { method: 'POST', jar: second.jar,
+    const foreignStart = await call(demo, `/api/v4/attempts/${attemptId}/start`, { method: 'POST', jar: second.jar,
       headers: { 'idempotency-key': randomUUID() }, body: {} });
     assert.ok([403, 404].includes(foreignStart.status), `another guest cannot act on it (got ${foreignStart.status})`);
   });
@@ -340,16 +356,16 @@ test('public mode proves its test-creation speedups and still builds a complete 
   assert.equal(demo.report.fullSimulation.offered, true);
 
   const guest = (await newGuest(demo)).jar;
-  const offers = (await call(demo, '/api/v3/catalog?limit=100', { jar: guest })).json().items;
+  const offers = (await call(demo, '/api/v5/catalog?limit=100', { jar: guest })).json().items;
   const started = Date.now();
-  const created = await call(demo, '/api/v3/attempts', { method: 'POST', jar: guest,
+  const created = await call(demo, '/api/v5/attempts', { method: 'POST', jar: guest,
     headers: { 'idempotency-key': randomUUID() }, body: { blueprintVersionId: offers[0].blueprintVersionId } });
   assert.equal(created.status, 201, created.text);
   assert.ok(Date.now() - started < 30_000, 'creation finishes in a bounded time');
   const attempt = created.json();
   assert.equal(attempt.questionCount, 100);
-  await call(demo, `/api/v3/attempts/${attempt.attemptId}/start`, { method: 'POST', jar: guest, headers: { 'idempotency-key': randomUUID() }, body: {} });
-  const view = (await call(demo, `/api/v3/attempts/${attempt.attemptId}`, { jar: guest })).json();
+  await call(demo, `/api/v5/attempts/${attempt.attemptId}/start`, { method: 'POST', jar: guest, headers: { 'idempotency-key': randomUUID() }, body: {} });
+  const view = (await call(demo, `/api/v5/attempts/${attempt.attemptId}`, { jar: guest })).json();
   assert.equal(view.slots.length, 40, 'the first section delivers its 40 questions');
   assert.ok(view.slots.every((slot) => slot.sectionId === view.slots[0].sectionId));
 });
@@ -360,7 +376,6 @@ test('SIGTERM stops the public launcher and leaves no database process behind', 
     probe.once('error', reject);
     probe.listen(0, '127.0.0.1', () => { const { port: free } = probe.address(); probe.close(() => resolve(free)); });
   });
-  const known = new Set(await processesOf('tsa-uni-demo-'));
   const launcher = spawn(process.execPath, ['scripts/start-uni-demo.mjs', '--rehearsal'], {
     env: { ...process.env, DEMO_PUBLIC: 'true', DEMO_PUBLIC_ORIGIN: PUBLIC_ORIGIN, DEMO_GUEST_POOL: '5', DEMO_UNI_PORT: String(port) },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -379,12 +394,16 @@ test('SIGTERM stops the public launcher and leaves no database process behind', 
   assert.equal(readyEvent.urls.staff, null);
   assert.equal((await call({ port }, '/healthz')).status, 200);
   assert.equal((await call({ port }, '/')).status, 404);
-  assert.ok((await processesOf('tsa-uni-demo-')).some((pid) => !known.has(pid)), 'the launcher owns a database process while running');
+  // Other test files run their own demo clusters at the same time, so only this launcher's descendants count.
+  const descendants = await descendantsOf(launcher.pid);
+  const owned = (await processesOf('tsa-uni-demo-')).filter((pid) => descendants.has(Number(pid)));
+  assert.ok(owned.length > 0, 'the launcher owns a database process while running');
 
   launcher.kill('SIGTERM');
   const [code] = await once(launcher, 'close');
   assert.equal(code, 0, errors);
-  assert.deepEqual((await processesOf('tsa-uni-demo-')).filter((pid) => !known.has(pid)), [], 'no new postgres process remains');
+  // An orphaned postmaster keeps its PID after reparenting, so this still catches a leak.
+  assert.deepEqual((await processesOf('tsa-uni-demo-')).filter((pid) => owned.includes(pid)), [], 'no postgres process of this launcher remains');
   await assert.rejects(call({ port }, '/healthz'), 'the listener is closed');
 });
 

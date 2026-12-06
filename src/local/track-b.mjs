@@ -140,7 +140,7 @@ function normalizeLocalGuests(localGuests, publicMode) {
 }
 
 function notFoundResponse(pathname) {
-  if (/^\/api\/v[1234](?:\/|$)/.test(pathname)) {
+  if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
     const requestId = randomUUID();
     return response(404, { error: { code: 'NOT_FOUND', message: 'Resource not found', requestId, details: {} } },
       { 'x-request-id': requestId });
@@ -284,7 +284,7 @@ export async function createTrackBRuntime({
     }) : null;
 
     const isStudentApiPath = (pathname) => student && (
-      (fullSimulationEnabled && pathname.startsWith('/api/v3/'))
+      (fullSimulationEnabled && (pathname.startsWith('/api/v3/') || pathname.startsWith('/api/v5/')))
       || pathname === '/api/v1/topics' || pathname === '/api/v1/topic-practice'
       || pathname === '/api/v1/catalog' || pathname === '/api/v1/attempts'
       || pathname.startsWith('/api/v1/attempts/')
@@ -296,7 +296,7 @@ export async function createTrackBRuntime({
       if (!routeHandlers) {
         const requestId = randomUUID();
         const pathName = new URL(request.url).pathname;
-        if (/^\/api\/v[1234]\//.test(pathName)) return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId);
+        if (/^\/api\/v[1-5]\//.test(pathName)) return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId);
         return response(503, { error: 'LOCAL_WORKSPACE_UNAVAILABLE' });
       }
       const pathname = new URL(request.url).pathname;

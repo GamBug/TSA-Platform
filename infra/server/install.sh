@@ -76,8 +76,8 @@ DEMO_GUESTS_PER_HOUR=300
 TRACK_B_DATA_DIRECTORY=/var/lib/tsa/track-b
 TSA_IMAGE_STORE_DIRECTORY=/var/lib/tsa/track-b-images
 PG_BIN=/usr/lib/postgresql/18/bin
-# Required before the service can start. The text is shown to every student, so set the real wording:
-# DEMO_UNI_SOURCE_CREDIT=
+# Required before the service can start. The text is shown to every student and must be Vietnamese:
+# DEMO_UNI_SOURCE_CREDIT="Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."
 EOF
   sudo chown root:tsa "$CONFIG_ROOT/demo.env"
   sudo chmod 640 "$CONFIG_ROOT/demo.env"

@@ -42,6 +42,8 @@ function answerText(detail) {
   if (typeof key.optionId === 'string') return key.optionId;
   if (key.values && typeof key.values === 'object') return Object.entries(key.values).map(([id, value]) => `${id}: ${value ? 'Đúng' : 'Sai'}`).join('; ');
   if (key.value !== undefined) return String(key.value);
+  if (key.answers && typeof key.answers === 'object') return Object.entries(key.answers).map(([row, target]) => `${row} → ${target}`).join('; ');
+  if (key.acceptedValues && typeof key.acceptedValues === 'object') return Object.entries(key.acceptedValues).map(([id, values]) => `${id}: ${[values].flat().join(' / ')}`).join('; ');
   return JSON.stringify(key);
 }
 
@@ -52,7 +54,21 @@ function optionsText(detail) {
   const lines = [];
   for (const option of options) lines.push(`  ${option.id ?? option.optionId ?? '?'}. ${blocksToText(option.content ?? option.blocks ?? [])}`);
   for (const statement of statements) lines.push(`  (${statement.label ?? statement.id ?? '?'}) ${statement.content ? blocksToText(statement.content) : statement.text ?? ''}`);
+  for (const field of interaction.fields ?? []) lines.push(`  [ô ${field.id}] ${field.label ?? ''}`);
+  for (const row of interaction.rows ?? []) lines.push(`  [dòng ${row.id}] ${row.label ?? ''}`);
+  for (const target of interaction.targets ?? []) lines.push(`  [thẻ ${target.id}, dùng tối đa ${target.maxUses ?? 1}] ${target.label ?? ''}`);
   return lines.join('\n');
+}
+
+/** The best-ranked entries, taking the question types in turn so the writer sees every format the section has. Pure. */
+function spreadTypes(ranked, count) {
+  const byType = new Map();
+  for (const entry of ranked) { const type = entry.detail.interactionType; if (!byType.has(type)) byType.set(type, []); byType.get(type).push(entry); }
+  const picked = [];
+  while (picked.length < count && [...byType.values()].some((list) => list.length)) {
+    for (const list of byType.values()) if (list.length && picked.length < count) picked.push(list.shift());
+  }
+  return picked;
 }
 
 /** One question as the writer sees it. Pure. */
@@ -74,9 +90,9 @@ export function selectBankExamples(snapshot, { section, request = '', questions 
   const details = snapshot.summaries.map((summary) => snapshot.detail(summary.versionId)).filter((detail) => usable(detail, section));
   const parts = [], ids = [];
   if (section === 'MATH') {
-    const ranked = details.filter((detail) => detail.stimulusVersionId === null)
+    const ranked = spreadTypes(details.filter((detail) => detail.stimulusVersionId === null)
       .map((detail) => ({ detail, value: score(requestWords, blocksToText(detail.content), request, detail.versionId) }))
-      .sort((a, b) => b.value - a.value).slice(0, questions);
+      .sort((a, b) => b.value - a.value), questions);
     ranked.forEach(({ detail }, index) => { parts.push(questionText(detail, index + 1)); ids.push(detail.displayId); });
   } else {
     const groups = new Map();

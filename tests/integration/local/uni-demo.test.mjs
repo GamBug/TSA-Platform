@@ -50,7 +50,8 @@ test('the demo serves only published versions of its source Bank and removes its
   assert.equal((await fetch(`${demo.origin}/local/demo-notice`, { method: 'POST' })).status, 405);
 
   const student = await loginActor(demo, 'studentA');
-  const catalogResponse = await bankRequest(demo, student, '/api/v1/catalog', { query: 'limit=100' });
+  // Section tests are mixed (all six question types) and served by the v4 protocol.
+  const catalogResponse = await bankRequest(demo, student, '/api/v4/catalog', { query: 'limit=100' });
   const unauthenticated = await fetch(`${demo.origin}/api/v1/catalog`);
   assert.equal(unauthenticated.status, 401);
   const app = await fetch(`${demo.origin}/student/`);
@@ -67,17 +68,20 @@ test('the demo serves only published versions of its source Bank and removes its
   const catalog = await json(catalogResponse);
   assert.deepEqual(catalog.items.map((item) => [item.domain, item.questionCount, item.blueprintVersionId]).sort(),
     report.offerings.map((offering) => [offering.section, offering.section === 'READING' ? 20 : 40, offering.blueprintVersionId]).sort());
-  assert.deepEqual((await json(await bankRequest(demo, student, '/api/v3/catalog', { query: 'limit=100' }))).items, []);
+  // Only mixed tests are offered: no choice-only section test (v1) or full test (v3), and no full test without Science.
+  for (const version of ['v1', 'v3', 'v5']) {
+    assert.deepEqual((await json(await bankRequest(demo, student, `/api/${version}/catalog`, { query: 'limit=100' }))).items, [], version);
+  }
   const topics = await json(await bankRequest(demo, student, '/api/v1/topics'));
   // The empty local authoring taxonomy is also listed; only published topics carry stock.
   assert.deepEqual(topics.groups.filter((group) => group.eligibleCount > 0).map((group) => [group.code, group.eligibleCount]),
     [['MATH', 40], ['READING', 20], ['SCIENCE', 39]]);
 
   const math = report.offerings.find((offering) => offering.section === 'MATH');
-  const receipt = await json(await bankRequest(demo, student, '/api/v1/attempts', {
+  const receipt = await json(await bankRequest(demo, student, '/api/v4/attempts', {
     method: 'POST', key: randomUUID(), body: { blueprintVersionId: math.blueprintVersionId } }), 201);
-  await json(await bankRequest(demo, student, `/api/v1/attempts/${receipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
-  const view = await json(await bankRequest(demo, student, `/api/v1/attempts/${receipt.attemptId}`));
+  await json(await bankRequest(demo, student, `/api/v4/attempts/${receipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
+  const view = await json(await bankRequest(demo, student, `/api/v4/attempts/${receipt.attemptId}`));
   // A section test has the real section length and time.
   assert.equal(view.slots.length, 40);
   assert.equal(Date.parse(view.deadlineAt) - Date.parse(view.startedAt), 3_600_000);
@@ -88,10 +92,10 @@ test('the demo serves only published versions of its source Bank and removes its
   // A twenty-question Reading section test is not mistaken for the Reading experiment profile.
   const reading = report.offerings.find((offering) => offering.section === 'READING');
   const otherStudent = await loginActor(demo, 'studentB');
-  const readingReceipt = await json(await bankRequest(demo, otherStudent, '/api/v1/attempts', {
+  const readingReceipt = await json(await bankRequest(demo, otherStudent, '/api/v4/attempts', {
     method: 'POST', key: randomUUID(), body: { blueprintVersionId: reading.blueprintVersionId } }), 201);
-  await json(await bankRequest(demo, otherStudent, `/api/v1/attempts/${readingReceipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
-  const readingView = await json(await bankRequest(demo, otherStudent, `/api/v1/attempts/${readingReceipt.attemptId}`));
+  await json(await bankRequest(demo, otherStudent, `/api/v4/attempts/${readingReceipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
+  const readingView = await json(await bankRequest(demo, otherStudent, `/api/v4/attempts/${readingReceipt.attemptId}`));
   assert.equal(readingView.slots.length, 20);
   assert.equal(Date.parse(readingView.deadlineAt) - Date.parse(readingView.startedAt), 1_800_000);
 
@@ -206,8 +210,10 @@ test('published numeric-answer items get their own practice, delivered and grade
   const choiceOffering = report.offerings.find((offering) => offering.kind === 'SECTION_PRACTICE');
   const numericCatalog = await json(await bankRequest(demo, student, '/api/v2/catalog', { query: 'limit=100' }));
   assert.deepEqual(numericCatalog.items.map((item) => item.blueprintVersionId), [numericOffering.blueprintVersionId]);
-  const choiceCatalog = await json(await bankRequest(demo, student, '/api/v1/catalog', { query: 'limit=100' }));
-  assert.deepEqual(choiceCatalog.items.map((item) => item.blueprintVersionId), [choiceOffering.blueprintVersionId]);
+  // The mixed Math section test (v4) may draw these numeric questions too; no choice-only test (v1) is offered.
+  const sectionCatalog = await json(await bankRequest(demo, student, '/api/v4/catalog', { query: 'limit=100' }));
+  assert.deepEqual(sectionCatalog.items.map((item) => item.blueprintVersionId), [choiceOffering.blueprintVersionId]);
+  assert.deepEqual((await json(await bankRequest(demo, student, '/api/v1/catalog', { query: 'limit=100' }))).items, []);
 
   const receipt = await json(await bankRequest(demo, student, '/api/v2/attempts', {
     method: 'POST', key: randomUUID(), body: { blueprintVersionId: numericOffering.blueprintVersionId } }), 201);
@@ -248,11 +254,11 @@ test('the demo delivers private library images to the owning student and guards 
   t.after(() => demo.close());
   const student = await loginActor(demo, 'studentA');
   const other = await loginActor(demo, 'studentB');
-  const catalog = await json(await bankRequest(demo, student, '/api/v1/catalog', { query: 'limit=100' }));
-  const receipt = await json(await bankRequest(demo, student, '/api/v1/attempts', {
+  const catalog = await json(await bankRequest(demo, student, '/api/v4/catalog', { query: 'limit=100' }));
+  const receipt = await json(await bankRequest(demo, student, '/api/v4/attempts', {
     method: 'POST', key: randomUUID(), body: { blueprintVersionId: catalog.items[0].blueprintVersionId } }), 201);
-  await json(await bankRequest(demo, student, `/api/v1/attempts/${receipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
-  const route = `/api/v1/attempts/${receipt.attemptId}/assets/`;
+  await json(await bankRequest(demo, student, `/api/v4/attempts/${receipt.attemptId}/start`, { method: 'POST', key: randomUUID(), body: {} }));
+  const route = `/api/v4/attempts/${receipt.attemptId}/assets/`;
   const question = await bankRequest(demo, student, `${route}${fixture.assets.QUESTION.id}`, { query: 'purpose=question' });
   assert.equal(question.status, 200, await question.clone().text());
   assert.equal(question.headers.get('content-type'), 'image/png');
@@ -261,10 +267,10 @@ test('the demo delivers private library images to the owning student and guards 
   assert.deepEqual(Buffer.from(await question.arrayBuffer()), fixture.assets.QUESTION.bytes);
   assert.equal((await bankRequest(demo, other, `${route}${fixture.assets.QUESTION.id}`, { query: 'purpose=question' })).status, 404);
   assert.equal((await bankRequest(demo, student, `${route}${fixture.assets.EXPLANATION.id}`, { query: 'purpose=explanation' })).status, 404);
-  await json(await bankRequest(demo, student, `/api/v1/attempts/${receipt.attemptId}/submit`, { method: 'POST', key: randomUUID(), body: {} }));
+  await json(await bankRequest(demo, student, `/api/v4/attempts/${receipt.attemptId}/submit`, { method: 'POST', key: randomUUID(), body: {} }));
   let result;
   for (let tries = 0; tries < 100; tries += 1) {
-    const response = await bankRequest(demo, student, `/api/v1/attempts/${receipt.attemptId}/result`);
+    const response = await bankRequest(demo, student, `/api/v4/attempts/${receipt.attemptId}/result`);
     if (response.status === 200) { result = await response.json(); break; }
     await new Promise(resolve => setTimeout(resolve, 50));
   }
@@ -276,12 +282,12 @@ test('the demo delivers private library images to the owning student and guards 
     imageStoreDirectory: path.join(fixture.directory, 'no-image-store') });
   t.after(() => missing.close());
   const missingStudent = await loginActor(missing, 'studentA');
-  const missingCatalog = await json(await bankRequest(missing, missingStudent, '/api/v1/catalog', { query: 'limit=100' }));
-  const missingReceipt = await json(await bankRequest(missing, missingStudent, '/api/v1/attempts', {
+  const missingCatalog = await json(await bankRequest(missing, missingStudent, '/api/v4/catalog', { query: 'limit=100' }));
+  const missingReceipt = await json(await bankRequest(missing, missingStudent, '/api/v4/attempts', {
     method: 'POST', key: randomUUID(), body: { blueprintVersionId: missingCatalog.items[0].blueprintVersionId } }), 201);
-  await json(await bankRequest(missing, missingStudent, `/api/v1/attempts/${missingReceipt.attemptId}/start`, {
+  await json(await bankRequest(missing, missingStudent, `/api/v4/attempts/${missingReceipt.attemptId}/start`, {
     method: 'POST', key: randomUUID(), body: {} }));
-  assert.equal((await bankRequest(missing, missingStudent, `/api/v1/attempts/${missingReceipt.attemptId}/assets/${fixture.assets.QUESTION.id}`,
+  assert.equal((await bankRequest(missing, missingStudent, `/api/v4/attempts/${missingReceipt.attemptId}/assets/${fixture.assets.QUESTION.id}`,
     { query: 'purpose=question' })).status, 404, 'a real owned attempt still cannot read images without a store');
   await absent(path.join(fixture.directory, 'no-image-store'));
 });

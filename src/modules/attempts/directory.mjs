@@ -202,8 +202,8 @@ function parseHistoryEnvelope(value, limit) {
   return page.data;
 }
 
-async function runQuery(examPool, work, enableNumericPractice = false, enableFullSimulation = false, enableClozeMatching = false) {
-  try { return await withTransaction(examPool, work, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableClozeMatching }); }
+async function runQuery(examPool, work, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false) {
+  try { return await withTransaction(examPool, work, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching }); }
   catch (error) {
     if (error instanceof BankCommandError) throw error;
     reject(503, 'TEMPORARILY_UNAVAILABLE');
@@ -211,7 +211,7 @@ async function runQuery(examPool, work, enableNumericPractice = false, enableFul
 }
 
 /** Owner-scoped catalog and compact attempt-history reads over the restricted exam role. */
-export function createStudentDirectoryService({ examPool, identityService, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableNumericPractice = false, enableFullSimulation = false, enableClozeMatching = false } = {}) {
+export function createStudentDirectoryService({ examPool, identityService, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') {
     throw new TypeError('identityService is required');
@@ -259,7 +259,7 @@ export function createStudentDirectoryService({ examPool, identityService, enabl
       if (remaining === 0) return {items:personal.items,nextCursor:fixed.items.length
         ? encodeCursor({v:2,kind:'catalog',phase:'fixed',afterFormId:null}) : null};
       return CatalogPageSchema.parse({items:[...personal.items,...fixed.items],nextCursor:fixed.nextCursor});
-    }, enableNumericPractice, enableFullSimulation, enableClozeMatching);
+    }, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching);
     // Capability flags only advertise their own mode; fixed rows never gain reviewAllowed.
     return enableReviewPractice && !enableNumericPractice && !enableClozeMatching ? {...page,items:page.items.map(entry => entry.mode === 'PERSONALIZED_PRACTICE'
       && !(['MATH','SCIENCE'].includes(entry.domain)&&entry.questionCount===2&&entry.durationSeconds===180)
@@ -278,7 +278,7 @@ export function createStudentDirectoryService({ examPool, identityService, enabl
         [query.limit, cursor?.beforeCreatedAt ?? null, cursor?.beforeId ?? null],
       );
       return result.rows[0]?.result;
-    }, enableNumericPractice, enableFullSimulation, enableClozeMatching);
+    }, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching);
     if (enableFullSimulation) {
       if (!value || !Array.isArray(value.items) || value.items.length>query.limit || (value.next!==null && (!isUtcMicrosecondInstant(value.next?.createdAt) || !UUID_PATTERN.test(value.next?.id)))) reject(503,'TEMPORARILY_UNAVAILABLE');
       return SimulationAttemptHistoryPageV3Schema.parse({items:value.items,nextCursor:value.next===null?null:encodeCursor({v:1,kind:'history',beforeCreatedAt:value.next.createdAt,beforeId:value.next.id})});

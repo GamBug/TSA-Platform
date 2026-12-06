@@ -142,3 +142,40 @@ test('paused simulation cannot resume after source rights expire without a live 
   const revoked=await s.read(owner,id);assert.equal(revoked.state,'INVALIDATED');assert.equal(revoked.slots.length,0);assert.equal(revoked.activeSectionId,null);
  } finally {await rm(directory,{recursive:true,force:true});}
 });
+
+test('the mixed full simulation delivers, saves and grades numeric, cloze and matching questions beside choice ones',{timeout:90000},async t=>{
+ const f=await createSimulationFixture({mixed:true});let pool;t.after(async()=>{await pool?.end();await f.close();});
+ const mixed=createAttemptService({examPool:f.examPool,identityService:f.identityService,enableFullSimulation:true,enableMixedSimulation:true,
+  createRate:rate,saveRate:{user:rate,attempt:rate}});
+ const owner=f.principals.studentA,choiceOnly=service(f);
+ await assert.rejects(choiceOnly.create(owner,randomUUID(),{blueprintVersionId:f.blueprint.versionId}),e=>['NOT_FOUND','FORM_UNAVAILABLE','FORM_NOT_OPEN','UNSUPPORTED_TYPE','VALIDATION_ERROR'].includes(e.code),
+  'the choice-only simulation protocol cannot start a mixed simulation');
+ const created=await mixed.create(owner,randomUUID(),{blueprintVersionId:f.blueprint.versionId}),id=created.body.attemptId;
+ assert.equal(await choiceOnly.read(owner,id),null,'a mixed attempt is invisible to the choice-only protocol');
+ await mixed.start(owner,id,randomUUID());
+ const answer=key=>key.type==='CLOZE'?{type:'CLOZE',values:{word:' ba '}}:key.type==='MATCHING'?{type:'MATCHING',assignments:key.answers}
+  :key.type==='NUMERIC_RESPONSE'?{type:'NUMERIC_RESPONSE',value:'2,5'}:{type:'SINGLE_CHOICE',optionId:key.optionId};
+ const keyOf=async slotId=>f.keys.get((await f.pool.query('SELECT question_version_id FROM tsa.form_slots WHERE slot_id=$1',[slotId])).rows[0].question_version_id);
+ for(const section of ['math','reading','science']){
+  if(section!=='math')await mixed.switchSection(owner,id,randomUUID(),{sectionId:section});
+  const view=await mixed.read(owner,id);
+  const slots=view.slots.filter(slot=>slot.sectionId===section);
+  assert.deepEqual(new Set(slots.map(slot=>slot.interaction.type)),new Set(['SINGLE_CHOICE','NUMERIC_RESPONSE','CLOZE','MATCHING']));
+  assert.doesNotMatch(JSON.stringify(view),/SIMULATION_PRIVATE|answerKey|acceptedValues/);
+  // Answer the typed and drag-and-drop questions and the first two choice questions; in Science the matching one is wrong.
+  for(const slot of slots.filter(slot=>slot.interaction.type!=='SINGLE_CHOICE').concat(slots.filter(slot=>slot.interaction.type==='SINGLE_CHOICE').slice(0,2))){
+   const key=await keyOf(slot.slotId);
+   const value=section==='science'&&key.type==='MATCHING'?{type:'MATCHING',assignments:{'row-a':'two','row-b':'one'}}:answer(key);
+   await mixed.save(owner,id,slot.slotId,randomUUID(),{expectedRevision:0,value});
+  }
+ }
+ await mixed.submit(owner,id,randomUUID());
+ pool=await grader(f);
+ assert.equal((await createExamWorker({workerPool:pool,executorId:'mixed-simulation',leaseSeconds:30,retrySeconds:1}).runOnce()).status,'GRADED');
+ const result=await mixed.withReadBoundary(owner,async ports=>{const access=await ports.readAccess({attemptId:id,userId:owner.userId});return ports.loadReleasedReview({attemptId:id,userId:owner.userId,access});});
+ assert.equal(result.policyVersion,'practice-binary-v3');
+ assert.equal(result.totalCount,100);
+ assert.deepEqual(result.sections.map(section=>section.correctCount),[5,5,4],'three typed and two choice per section; the wrong Science matching scores 0');
+ assert.equal(result.correctCount,14);
+ assert.deepEqual(new Set(result.items.map(item=>item.correctAnswer.type)),new Set(['SINGLE_CHOICE','NUMERIC_RESPONSE','CLOZE','MATCHING']));
+});
