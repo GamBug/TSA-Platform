@@ -26,7 +26,7 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Served stock VERIFIED on 2026-11-29 after the duplicate removal: Math 564, Reading 230, Science 195. Section tests
+Served stock VERIFIED on 2026-12-06 after the owner withheld 4 defective Math questions: Math 560, Reading 230, Science 195. Section tests
 draw every type; the full test draws from the combined simulation taxonomy, which holds only choice questions, so it is
 still all choice with real stock (CONTENT-102). Corpus rights are owner-attested (2026-11-11).
 
@@ -39,9 +39,10 @@ AI difficulty ratings VERIFIED on 2026-12-06 in the retained Bank (AI-102): 978 
 `DIFFICULTY_RATING` validation record (EASY 213, MEDIUM 531, HARD 234; all outcome PASS; served stock unchanged); 4
 wait for the owner (EASY against HARD) and 7 were left undecided by the raters. Agreement with the owner's gold labels
 is not yet measured. These are AI estimates, not measured difficulty
-([report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Five served Math questions (none in
-the full-test pool) have stored explanations saying their key is doubtful or no option is correct; 833 served
-questions have no explanation.
+([report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). The 4 served Math questions whose
+stored explanations called their key doubtful were withheld on the owner's decision of 2026-12-06
+([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)); 833
+served questions have no explanation.
 
 ## Verified baseline
 
@@ -72,9 +73,7 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 None may be assumed.
 
 1. A cloud GPU machine for the self-hosted rater benchmark (optional stretch; the owner's laptop does not run models).
-2. AI-102: the 45 gold labels, the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`), and
-   what to do with the five Math questions whose explanations call their key doubtful (repair or withhold is the
-   owner's act).
+2. AI-102: the 45 gold labels and the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`).
 3. WEB-105: go-ahead before deleting the legacy student screens.
 
 Decided on 2026-12-06 (no longer open): D1-D7 of the
