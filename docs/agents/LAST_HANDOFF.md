@@ -1,47 +1,44 @@
-# Handoff: AI-102 difficulty decision engine (2026-12-06)
+# Handoff: AI-103 gap-compensating generation and AI-104 thinking-demand quality (2026-12-06)
 
-- Date/time and agent: 2026-12-06, 15:23-17:20 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer.
-- Task: AI-102, GitHub issue 2, pull request 11 (branch `feat/difficulty-engine` from `90cbcfc`). Status IN_PROGRESS:
-  everything except the gold agreement report, which waits for the owner's labels.
-- Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md) under
-  decisions D2, D3, D7 and the owner's standing authority of 2026-12-06. No contract, migration or student route change.
-- Files changed: `src/local/admin/difficulty-rating.mjs` (pure engine), `src/local/difficulty-store.mjs` (ratings as
-  validation records, gold hiding), `scripts/difficulty-rate.mjs` (`npm run bank:rate-difficulty`),
-  `src/local/admin/ai-agents.mjs` (`endpoint` provider), `src/local/admin/admin-bank.mjs`, `src/local/uni-demo.mjs`,
-  `src/local/uni-demo-seed.mjs` (exports `readStock`), admin page (`apps/candidate-web/src/api/admin.ts`,
-  `AdminScreen.tsx`), tests (`tests/ai/difficulty-rating.test.mjs`, `difficulty-rate-command.test.mjs`,
-  `agent-endpoint.test.mjs`, `tests/integration/local/difficulty-store.test.mjs`, `difficulty-command.test.mjs`,
-  fixture hook), docs (`docs/question-bank/DIFFICULTY_RUBRIC.md`, `docs/guides/ai-studio/RATER.md`,
-  `docs/guides/DIFFICULTY_RATINGS.md`, codebase map, backlog, project state, this handoff,
-  [backfill report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)).
-- Bank: rehearsal on a `cp -a` copy (30 ratings) passed; then `apply` on the retained Bank wrote 978 PASS rows after
-  the backup `.local/track-b-backups/before-start-MslKDW`. Private files: `.local/difficulty-ratings/`.
+- Date/time and agent: 2026-12-06, 17:20-20:05 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer.
+- Task: AI-103 (GitHub issue 3, pull request 13, merged `4fa454b`) DONE; AI-104 (issue 4, pull request 14) DONE.
+- Scope: phases 3 and 4 of the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) under the
+  owner's standing authority. No contract, migration or student route change; nothing was published; the retained Bank
+  was not written.
+- Starting state: branch `feat/gap-generation` from `main` after pull request 12; `feat/thinking-quality` from it.
+- Files changed (AI-103): `src/local/admin/coverage-targets.mjs`, `bank-coverage.mjs`, `question-mix.mjs`,
+  `ai-studio.mjs`, `admin-routes.mjs`, the Coverage tab (`CoveragePanel.tsx`, `AdminScreen.tsx`, `AiStudio.tsx`,
+  `api/admin.ts`), tests, `docs/guides/ADMIN_PAGE.md`, `WRITER.md`.
+- Files changed (AI-104): `docs/guides/ai-studio/THINKING_DEMAND.md`, `WRITER.md`, `REVIEWER.md`,
+  `src/local/admin/thinking-lint.mjs`, `difficulty-rating.mjs` (`exchangeRaterView`), `ai-review.mjs` (paragraph
+  audit), `bank-examples.mjs` (HARD examples first), `ai-studio.mjs` (lint, audit, blueprints, raters, "harder" round,
+  strongest writer), the batch card, `docs/question-bank/examples/valid/reading-passage-inductive.json`, tests, docs.
+- Decisions: owner decision of 2026-12-06 "Antigravity replaces Codex in the AI studio"
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-antigravity-replaces-codex-in-the-ai-studio--2026-12-06)).
+  Deviations from the phase files: admin routes use the existing `/local/admin/` prefix; Math keeps at least 2
+  questions per level in a batch of 10; tags are `blueprint-<name>` and `skill-<name>` (the exchange Tag pattern has no
+  colon).
 
 ## Verification evidence (2026-12-06, Node.js 24.18.0, PostgreSQL 18.6)
 
 | Command | Result |
 |---|---|
-| `node --test tests/ai/difficulty-rating.test.mjs tests/ai/difficulty-rate-command.test.mjs tests/ai/agent-endpoint.test.mjs` | 16 pass, 0 fail |
-| `node scripts/verify-db.mjs test:bank test:admin test:local test:demo:uni test:demo:public` | 190, 20, 134, 21, 15 pass; 0 fail |
-| `node scripts/verify-db.mjs test:admin test:bank` after the review fixes | 20 and 190 pass, 0 fail |
-| `npm run verify` | PASS before each commit |
-| `npm run verify:student` | PASS (typecheck, build, 8 tests) |
-| Admin page on a demo started from the rehearsal copy (Playwright, Chromium) | rated question shows "Target MEDIUM · AI-rated HARD, high confidence" with both raters' reasons; demo stopped |
-| GitHub CI on pull request 11 | both jobs green |
+| `node --test tests/ai/thinking-lint.test.mjs tests/ai/bank-coverage.test.mjs` | 10 pass, 0 fail |
+| `node --test tests/integration/local/ai-studio.test.mjs` | 12 pass, 0 fail |
+| `npm run test:admin` | 24 pass, 0 fail (on `767704f`) |
+| `npm run test:docs` | 13 pass, 0 fail |
+| `npm run questions:validate -- docs/question-bank/examples/valid/reading-passage-inductive.json` | VALID, 10 questions |
+| `npm run verify` | exit 0 before every commit |
+| `npm run verify:student` | exit 0 (typecheck, build, 8 tests) |
+| Real batches on `cp -a` copies | [report](../../plans/reports/thinking-quality-261206-1955-real-batches.md) |
 
 Tests not executed: the full `verify:db` and the browser suites (no student-facing change).
-Independent review: Codex (`codex review --base main`, read-only) raised 8 findings; all were fixed in `cdfbbc4`.
+Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Owner: label `.local/difficulty-ratings/gold-labels.csv` (M1, M2 or M3; read `gold-candidates.md`), then run
-  `npm run bank:rate-difficulty -- agreement --report plans/reports/difficulty-agreement-261207-gold.md`. G05 and G08
-  were withheld as defective on the owner's decision; leave them unlabelled.
-- Owner: decide the 4 NEEDS_OWNER questions with `npm run bank:rate-difficulty -- set --version <uuid> --level M1|M2|M3`
-  (the uuids are printed by `apply`); the 7 undecided ones are in `.local/difficulty-ratings/unresolved.txt`.
-- Next block: issue 3 (AI-103), prompt 2 of the
-  [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md).
-- Withheld on the owner's decision (17:16): 4 defective Math questions; served Math is now 560
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
-- Recovery: `rate` resumes from `ratings.jsonl`; `apply` writes only changed ratings; restore from the backup above if
-  a Bank write must be undone.
+- Known issues: Codex reached its usage limit at about 17:58; the owner then ruled out Codex. The 978 ratings in the
+  Bank still come from Claude Sonnet and Codex; `bank:rate-difficulty` still defaults to Codex as rater B.
+  Gemini 4 Hydrogen as a writer left 4 first-sentence paragraphs in its Reading passage; keep Claude Opus as writer.
+- Remaining work: none on issues 3 and 4. Next: the overnight content campaign (phase 7, part 1), then issue 5 (CONTENT-102 and EXAM-102).
+- Recovery: real-batch tools and copies were in `.local/studio-trials-261206/` (git-ignored, removed at the end).
