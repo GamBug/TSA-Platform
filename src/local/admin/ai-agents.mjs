@@ -14,9 +14,9 @@ const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
-const SECRET_ENV = Object.freeze(['DEMO_ADMIN_PASSWORD', 'OPENAI_API_KEY', 'TRACK_B_DATA_DIRECTORY', 'PGPASSWORD']);
+const SECRET_ENV = Object.freeze(['DEMO_ADMIN_PASSWORD', 'OPENAI_API_KEY', 'AI_ENDPOINT_KEY', 'TRACK_B_DATA_DIRECTORY', 'PGPASSWORD']);
 
-export const PROVIDER_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', openai: 'OpenAI API' });
+export const PROVIDER_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', openai: 'OpenAI API', endpoint: 'Self-hosted endpoint' });
 const COMMANDS = Object.freeze({ claude: 'claude', codex: 'codex', agy: 'agy' });
 
 /** The full path of a command on PATH, or null. */
@@ -198,7 +198,19 @@ export async function collectFigures(directory) {
   return names.filter((name) => /\.(png|jpe?g|webp)$/i.test(name)).map((name) => path.join(directory, 'figures', name));
 }
 
-async function askOpenAi({ prompt, attachments, model, env, fetchImpl, signal }) {
+/**
+ * The chat-completions URL of an OpenAI-compatible endpoint (AI_ENDPOINT_URL), e.g. a self-hosted model server: a full
+ * .../chat/completions URL is used as it is, a base URL such as http://127.0.0.1:11434/v1 gets /chat/completions. Pure.
+ */
+export function endpointChatUrl(value) {
+  let url;
+  try { url = new URL(String(value ?? '').trim()); } catch { return null; }
+  if (!['http:', 'https:'].includes(url.protocol)) return null;
+  if (!url.pathname.endsWith('/chat/completions')) url.pathname = `${url.pathname.replace(/\/+$/, '')}/chat/completions`;
+  return url.href;
+}
+
+async function askOpenAi({ prompt, attachments, model, env, fetchImpl, signal, url = OPENAI_URL, key = env.OPENAI_API_KEY?.trim(), provider = 'openai' }) {
   const parts = [{ type: 'text', text: prompt }];
   for (const file of imageFiles(attachments)) {
     const extension = path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg');
@@ -206,15 +218,15 @@ async function askOpenAi({ prompt, attachments, model, env, fetchImpl, signal })
   }
   let response;
   try {
-    response = await fetchImpl(OPENAI_URL, { method: 'POST', signal: signal ?? AbortSignal.timeout(AGENT_TIMEOUT_MS),
-      headers: { authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`, 'content-type': 'application/json' },
+    response = await fetchImpl(url, { method: 'POST', signal: signal ?? AbortSignal.timeout(AGENT_TIMEOUT_MS),
+      headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'content-type': 'application/json' },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: parts }] }) });
   } catch (error) {
-    return { ok: false, error: signal?.aborted ? { kind: 'STOPPED', retry: false, message: 'Stopped.' } : { kind: 'BUSY', retry: true, message: 'OpenAI could not be reached.' } };
+    return { ok: false, error: signal?.aborted ? { kind: 'STOPPED', retry: false, message: 'Stopped.' } : { kind: 'BUSY', retry: true, message: `${PROVIDER_LABELS[provider]} could not be reached.` } };
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    return { ok: false, error: explainFailure('openai', { exitCode: response.status, stderr: `${response.status} ${String(body?.error?.message ?? '')}` }) };
+    return { ok: false, error: explainFailure(provider, { exitCode: response.status, stderr: `${response.status} ${String(body?.error?.message ?? '')}` }) };
   }
   return { ok: true, text: String(body?.choices?.[0]?.message?.content ?? '') };
 }
@@ -228,6 +240,14 @@ export async function runAgentTask({ provider, model = null, effort = null, prom
   if (provider === 'openai') {
     if (!(typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim())) return { ok: false, error: { kind: 'NOT_INSTALLED', retry: false, message: 'OpenAI needs OPENAI_API_KEY.' } };
     const answer = await askOpenAi({ prompt, attachments, model: model || env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL, env, fetchImpl, signal });
+    return answer.ok ? { ...answer, figures: [] } : answer;
+  }
+  if (provider === 'endpoint') {
+    // Any OpenAI-compatible chat endpoint (a self-hosted model server); the key is optional.
+    const url = endpointChatUrl(env.AI_ENDPOINT_URL);
+    const endpointModel = model || env.AI_ENDPOINT_MODEL?.trim();
+    if (!url || !endpointModel) return { ok: false, error: { kind: 'NOT_INSTALLED', retry: false, message: 'The self-hosted endpoint needs AI_ENDPOINT_URL (http or https) and AI_ENDPOINT_MODEL.' } };
+    const answer = await askOpenAi({ prompt, attachments, model: endpointModel, env, fetchImpl, signal, url, key: env.AI_ENDPOINT_KEY?.trim() || null, provider });
     return answer.ok ? { ...answer, figures: [] } : answer;
   }
   if (!COMMANDS[provider]) return { ok: false, error: { kind: 'NOT_INSTALLED', retry: false, message: 'Unknown agent.' } };

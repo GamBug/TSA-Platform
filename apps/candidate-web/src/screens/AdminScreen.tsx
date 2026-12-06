@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, changeQuestion, generate, loadInbox, loadOverview, loadQuestion, loadQuestions,
+  ADMIN_STATES, AdminError, adminImageUrl, difficultyLine, adminLogin, adminLogout, adminSession, changeQuestion, generate, loadInbox, loadOverview, loadQuestion, loadQuestions,
   refreshBank, retryRejected, runInbox, runPublish, saveArchive, saveFigure, saveInboxFile, SECTION_NAMES, SECTIONS, setupPool,
   type AdminState, type GenerateResult, type InboxFile, type InboxListing, type JobResult, type Overview, type QuestionAction, type QuestionDetail,
   type QuestionSummary, type Section,
@@ -304,6 +304,19 @@ function QuestionPanel({ versionId, bankVersion, canChange, onError, onBankChang
         <dt className="font-semibold">State</dt><dd><StateBadge state={detail.state} eligible={detail.eligible} />{detail.quarantineReason ? ` · ${detail.quarantineReason}` : ''}</dd>
         <dt className="font-semibold">Section</dt><dd>{SECTION_NAMES[detail.section]} · {detail.domainId} · {detail.skillIds.join(', ')}</dd>
         <dt className="font-semibold">Type</dt><dd>{detail.interactionType} · {detail.schemaVersion}{detail.difficulty?.target ? ` · ${detail.difficulty.target}` : ''}</dd>
+        <dt className="font-semibold">Difficulty</dt><dd data-testid="admin-detail-difficulty">
+          {difficultyLine(detail)}
+          {detail.rating && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-ink-secondary">AI-estimated, not measured · {detail.rating.rubricVersion}</summary>
+              <ul className="mt-1 space-y-1">
+                {detail.rating.raters.map((rater) => (
+                  <li key={rater.role}><span className="font-mono">{rater.role} {rater.rater}</span> {rater.level}{rater.reason ? ` · ${rater.reason}` : ''}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </dd>
         <dt className="font-semibold">Taxonomy</dt><dd>{detail.taxonomy}</dd>
         {detail.exchangeId && <><dt className="font-semibold">Exchange id</dt><dd className="font-mono">{detail.exchangeId} ({detail.batchId})</dd></>}
         {codes.length > 0 && <><dt className="font-semibold">Images</dt><dd className="font-mono" data-testid="admin-detail-images">{codes.join(', ')}</dd></>}

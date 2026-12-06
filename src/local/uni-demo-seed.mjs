@@ -207,7 +207,7 @@ function planStock({ versions, bundles }) {
   };
 }
 
-async function readStock(client) {
+export async function readStock(client) {
   // question/2 counts as selectable only while the numeric-practice setting is on, as it is when students are served.
   await client.query("SELECT set_config('tsa.enable_numeric_practice','true',true), set_config('tsa.enable_cloze_matching','true',true)");
   const versions = (await client.query(`

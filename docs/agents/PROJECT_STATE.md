@@ -32,9 +32,16 @@ still all choice with real stock (CONTENT-102). Corpus rights are owner-attested
 
 Composition VERIFIED on 2026-12-06 on a copy: Reading is 220 single choice, 5 multiple choice and 5 true/false with no
 typed, drag-and-drop or HARD question (23 passages); Science has choice types only, every question labelled MEDIUM;
-Math has 15 HARD and 276 unlabelled questions; no question has an AI-rated difficulty; the full-test pool (465) is
-labelled MEDIUM throughout. The AI studio has produced 5 batches. Numbers and causes:
+Math has 15 HARD and 276 unlabelled questions; the full-test pool (465) is labelled MEDIUM throughout. The AI studio has produced 5 batches. Numbers and causes:
 [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md).
+
+AI difficulty ratings VERIFIED on 2026-12-06 in the retained Bank (AI-102): 978 of 989 served questions carry a
+`DIFFICULTY_RATING` validation record (EASY 213, MEDIUM 531, HARD 234; all outcome PASS; served stock unchanged); 4
+wait for the owner (EASY against HARD) and 7 were left undecided by the raters. Agreement with the owner's gold labels
+is not yet measured. These are AI estimates, not measured difficulty
+([report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Five served Math questions (none in
+the full-test pool) have stored explanations saying their key is doubtful or no option is correct; 833 served
+questions have no explanation.
 
 ## Verified baseline
 
@@ -65,7 +72,10 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 None may be assumed.
 
 1. A cloud GPU machine for the self-hosted rater benchmark (optional stretch; the owner's laptop does not run models).
-2. WEB-105: go-ahead before deleting the legacy student screens.
+2. AI-102: the 45 gold labels, the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`), and
+   what to do with the five Math questions whose explanations call their key doubtful (repair or withhold is the
+   owner's act).
+3. WEB-105: go-ahead before deleting the legacy student screens.
 
 Decided on 2026-12-06 (no longer open): D1-D7 of the
 [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design ADR-010, all approved as

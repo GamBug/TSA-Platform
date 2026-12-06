@@ -25,7 +25,12 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-102 Difficulty decision engine
 
-- Status: READY · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Status: IN_PROGRESS (Claude Code, Opus 5.5, from `90cbcfc`; pull request 11) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Progress 2026-12-06: engine, store, command, endpoint provider and admin display merged with tests; rehearsed on a
+  copy; backfill applied to the retained Bank (978 of 989 served questions rated, 4 NEEDS_OWNER and 7 undecided listed;
+  [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Remaining: the gold agreement
+  report, which waits for the owner's 45 labels in `.local/difficulty-ratings/gold-labels.csv`, and the owner's
+  `set` decisions for the 4 NEEDS_OWNER questions.
 - Problem: difficulty is an unchecked author label. `difficulty.predicted` is empty for all 989 served questions, 376
   have no label, and the whole full-test pool is labelled MEDIUM.
 - Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
