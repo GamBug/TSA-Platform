@@ -30,6 +30,12 @@ Served stock VERIFIED on 2026-11-29 after the duplicate removal: Math 564, Readi
 draw every type; the full test draws from the combined simulation taxonomy, which holds only choice questions, so it is
 still all choice with real stock (CONTENT-102). Corpus rights are owner-attested (2026-11-11).
 
+Composition VERIFIED on 2026-12-06 on a copy: Reading is 220 single choice, 5 multiple choice and 5 true/false with no
+typed, drag-and-drop or HARD question (23 passages); Science has choice types only, every question labelled MEDIUM;
+Math has 15 HARD and 276 unlabelled questions; no question has an AI-rated difficulty; the full-test pool (465) is
+labelled MEDIUM throughout. The AI studio has produced 5 batches. Numbers and causes:
+[plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md).
+
 ## Verified baseline
 
 Commands run on 2026-11-29 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6) at the commits of this rebaseline.
@@ -61,3 +67,6 @@ Each has a backlog card; none may be assumed.
 1. Which typed and drag-and-drop questions to file into the full test's taxonomy: CONTENT-102.
 2. Upload the local Bank, the Vietnamese credit line and a release with the mixed tests to the live site, deferred by
    the owner: OPS-102.
+3. Decisions D1-D7 of the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/phase-01-start.md)
+   (one test pool, difficulty rater, where ratings live, per-test shaping, stock targets, the Tuesday live operation,
+   gold labels).

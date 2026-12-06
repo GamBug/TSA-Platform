@@ -1,4 +1,34 @@
-# Handoff: mixed question types in the section tests and the full test (2026-11-29)
+# Handoff: three-day plan for the lecturer pitch (2026-12-06)
+
+- Agent: Claude Code (Fable 5.2), single agent, planning only, on the owner's request of 2026-12-06 (gap-compensating
+  generation, an AI difficulty decision, harder thinking, a TSA-like test, one-action publish to live; pitch on
+  Wednesday 2026-12-09). Branch `feat/track-b-data-auth`, starting commit `8a87b5b`, clean tree.
+- Outcome: [plan](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) with seven phase files. No code, contract,
+  migration, Bank content or server change. Nothing is approved yet: the plan waits for the owner's decisions D1-D7
+  ([phase 1](../../plans/261206-0405-tsa-exam-grade-generation/phase-01-start.md)); ADR-010 is written in that phase.
+- Files changed: the plan folder, the backlog roadmap line, two project state entries, this handoff.
+
+## Verification evidence (2026-12-06, PostgreSQL 18.6)
+
+| Check | Result |
+|---|---|
+| Counts on a `cp -a` copy of the retained Bank (private PostgreSQL on a Unix socket, stopped and deleted afterwards) | Served Math 564, Reading 230, Science 195; type, level and pool numbers as recorded in the plan and the project state |
+| `.local/ai-studio` session records | 5 batches; the two Reading batches hold 0 HARD of 17 |
+| `ak plan validate plans/261206-0405-tsa-exam-grade-generation` | valid plan directory |
+| `npm run verify` (includes `docs:check`) | PASS, exit 0 |
+
+Not run: `verify:student`, `verify:db` and every browser suite (no code changed). Independent review:
+NOT PERFORMED. Web facts used for decision D2 (GitHub Models retired, Copilot Student sign-ups paused) come from a web
+search on 2026-12-06 and should be re-checked on the owner's own account.
+
+## Continuation
+
+- Next: the owner answers D1-D7; then phase 1 (ADR-010, backlog cards, gold candidates), then phase 2.
+- Blockers: D1 and D4 gate phase 5, D2 and D3 gate phase 2, D6 gates the live operation of phase 7.
+- Processes: the scratch PostgreSQL and the Bank copy of this session were stopped and removed; port 5435 was already
+  in use by a process this session did not start and was left alone.
+
+# Previous handoff: mixed question types in the section tests and the full test (2026-11-29)
 
 - Implementer: Claude Code (Opus 5.5), single agent, on the owner's approval of ADR-009 ("approve ADR-009, draw freely,
   all-or-nothing, mixed only"). Branch `feat/track-b-data-auth`, starting commit `419d4b8`. Plan:

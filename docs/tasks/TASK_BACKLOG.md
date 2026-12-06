@@ -11,7 +11,10 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Now:** typed questions in the full test's taxonomy (CONTENT-102, owner decision); the localhost improvements the owner asks for.
+- **Now:** the three-day plan for the lecturer pitch of 2026-12-09,
+  [exam-grade generation](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) (owner request 2026-12-06; waits for
+  the owner's decisions D1-D7 in its phase 1, which also adds the plan's backlog cards and updates CONTENT-102 and
+  OPS-102).
 - **Next:** student-facing QA leftovers (WEB-101, WEB-102, WEB-104), question tooling checks (AI-101).
 - **Later:** the live Bank upload (OPS-102, when the owner is ready), PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
   legacy student screens once their suites are ported (WEB-105).
