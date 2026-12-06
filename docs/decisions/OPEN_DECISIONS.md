@@ -1,5 +1,16 @@
 # Architectural decisions and open questions
 
+## Owner decision: Jev on OpenRouter with a $1 limit — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 21:49.
+Evidence: after asking for a decision model and the cheapest API with a $1 deposit, the owner created an OpenRouter key
+with a $1 total limit (expiring 2027-01-05), gave it to the agent and wrote that with $1 "nên tin tưởng giao luôn cho
+bạn" (so it is entrusted to the agent).
+Scope: paid calls to the Jev decision model (TypeSafe, via OpenRouter) within that $1 limit, for difficulty rating
+experiments. This is the only exception to "no paid LLM API calls". The key is never written to the repository or to a
+file by the agent; the owner sets `OPENROUTER_API_KEY` in the shell for later runs.
+First use: [Jev difficulty benchmark](../../plans/reports/jev-difficulty-rater-261206-2155.md), $0.050 spent.
+
 ## Owner decision: Antigravity replaces Codex in the AI studio — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 18:04 and 19:29.
