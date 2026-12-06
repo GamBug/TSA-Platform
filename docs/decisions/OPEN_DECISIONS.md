@@ -34,17 +34,29 @@ below. Nothing outside the plan is approved by this record.
    Antigravity are the other subscriptions; usage is to be spread across them
    ([execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md)).
 
-**How the agent read "Quyền full cho agent" (agent's interpretation, 2026-12-06).** Work through the approved plan
-without asking for routine confirmations. It is not read as a change to the hard rules of [AGENTS.md](../../AGENTS.md),
-which stay as written. In particular:
+**Standing authority for this plan (owner, 2026-12-06, second message).** Asked whether an agent should merge the base
+pull request and how far "Quyền full cho agent" reaches, the owner answered: "merge PR 10 đi. trừ khi bạn thấy đặt biệt
+nghiêm trọng và cần quyết định của tôi, còn không thì toàn quyền." Inside the approved plan an agent therefore proceeds
+without asking, including:
 
-- Merging a pull request into `main` stays the owner's act unless the owner asks a session to merge.
-- The live server operation stays the owner's; agents have no server access and run only the dry run.
-- A write to the retained Bank that D1 or D3 needs (applying ratings, moving questions) follows a rehearsal on a `cp -a`
-  copy, the command's own backup, and the owner's go-ahead in the session that runs it.
-- AI-written questions reach students only through the owner's Publish or a chat the owner switched to auto-publish.
-- No agent starts a paid LLM API, a paid cloud resource or an account.
-- A change to a contract, a migration or a student route needs its own ADR.
+- merging the plan's pull requests into `main` with a merge commit, once both CI jobs are green and the database and
+  browser suites named on the issue passed locally (results in the pull request);
+- the writes to the retained Bank that D1 and D3 need (applying ratings, moving questions), after a rehearsal on a
+  `cp -a` copy whose result is as expected and with the command's own backup.
+
+**What still goes to the owner (the agent's reading of "especially serious", 2026-12-06).** The hard rules of
+[AGENTS.md](../../AGENTS.md) stay as written. An agent stops and asks before:
+
+- anything on the live server or visible to students outside the planned Tuesday publish run, which the owner runs
+  (agents have no server access and run only the dry run);
+- putting AI-written questions in front of students: that stays the owner's Publish or a chat the owner switched to
+  auto-publish;
+- changing a published answer key, withholding or deleting questions, or a Bank write that was not rehearsed or whose
+  rehearsal differed from the expectation;
+- a change to a contract, a migration or a student route (it needs its own ADR);
+- anything paid, a new account, or a credential;
+- cutting a Must item of the plan, or a checkpoint criterion that still fails after its budgeted iteration;
+- rewriting the history of `main` or deleting a branch.
 
 ## ADR-010 — Difficulty ratings, gap-planned generation, one test pool and owner-run publish (APPROVED, 2026-12-06)
 

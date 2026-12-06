@@ -31,7 +31,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
   two-rater decision rule, ratings as `tsa.validation_runs` rows with outcome PASS, `npm run bank:rate-difficulty`, the
   OpenAI-compatible endpoint provider, ratings on the admin page. No contract or migration change. A write to the
-  retained Bank follows a rehearsal on a copy and the owner's go-ahead.
+  retained Bank follows a rehearsal on a copy and the command's backup (owner's standing authority of 2026-12-06).
 - Acceptance: every served question has a rating or is listed for the owner; a rating never blocks publication (test);
   agreement with the owner's 45 gold labels is reported (target: quadratic-weighted kappa at least 0.60).
 - Verify: `node --test tests/ai/difficulty-rating.test.mjs`, `npm run test:admin`, `npm run test:bank`,
@@ -83,8 +83,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
 - Scope: [phase 5, part A](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
   move served typed and drag-and-drop questions into that taxonomy as new versions of the same questions (no copies),
-  and import new studio batches there. The move on the retained Bank follows a rehearsal on a copy and the owner's
-  go-ahead; the command backs up first.
+  and import new studio batches there. The move on the retained Bank follows a rehearsal on a copy and the command's
+  backup (owner's standing authority of 2026-12-06).
 - Acceptance: a full test assembled from a copy of the retained Bank contains typed and drag-and-drop questions; served
   stock per section is unchanged by the move.
 - Verify: start the launcher on a `cp -a` copy (`TRACK_B_DATA_DIRECTORY`) and count slot types of one `/api/v5` attempt;

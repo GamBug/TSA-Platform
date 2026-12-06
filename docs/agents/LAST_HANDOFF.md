@@ -10,7 +10,7 @@
   No code, contract, migration, Bank content or server change.
 - GitHub (owner instruction: push, open issues and pull requests): milestone "Lecturer pitch 2026-12-09", labels
   `pitch-plan`, `must`, `should`, `owner-action`, tracking issue 9 (pinned), work issues 2 to 7, owner checklist issue 8,
-  and a pull request from this branch into `main`. Merging stays the owner's act.
+  and pull request 10 from this branch into `main`, merged at the owner's request on 2026-12-06.
 - Files changed: the plan folder, the decisions record, the backlog (cards AI-102, AI-103, AI-104, OPS-104, EXAM-102
   added; CONTENT-102 now READY; OPS-102 scheduled), the project state, this handoff.
 
@@ -29,11 +29,12 @@ come from web searches on 2026-12-06 and should be re-checked on the owner's own
 
 ## Continuation
 
-- Next: the owner merges the base pull request, then starts a Claude Code session (Opus 5.5) with prompt 1 of the
-  execution guide: backlog card AI-102, GitHub issue 2. The 45 gold candidates are its first deliverable.
-- Limits a session must keep (decisions record): no merge without the owner's request; a write to the retained Bank
-  only after a rehearsal on a copy and the owner's go-ahead in that session's prompt; the live operation is the owner's;
-  nothing paid.
+- Next: the owner starts a Claude Code session (Opus 5.5) with prompt 1 of the execution guide: backlog card AI-102,
+  GitHub issue 2. The 45 gold candidates are its first deliverable.
+- Authority (owner, 2026-12-06, decisions record): inside the plan an agent proceeds without asking, merges its pull
+  requests when the merge conditions hold, and applies the planned Bank writes after a rehearsal on a copy. It still
+  stops for the serious acts listed there: the live server, publication of AI-written questions, answer keys, deleting
+  questions, contract or migration changes, anything paid, cutting a Must item.
 - Open with the owner: a cloud GPU machine for the optional self-hosted rater benchmark (none exists; the laptop does
   not run models).
 - Processes: the scratch PostgreSQL and the Bank copy of this session were stopped and removed; port 5435 was already

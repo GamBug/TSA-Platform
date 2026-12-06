@@ -45,9 +45,8 @@ Usage rules:
 
 ## 3. GitHub flow for every agent
 
-1. Start from `main` (after the base pull request from `feat/track-b-data-auth` is merged). If the pull request of the
-   previous issue is not merged yet, branch from that issue's branch and write "Stacked on" with its number in the new
-   pull request.
+1. Start from an up-to-date `main`. If the pull request of the previous issue is not merged yet, branch from that
+   issue's branch and write "Stacked on" with its number in the new pull request.
 2. One issue, one branch, one pull request:
 
    | Issue | Branch |
@@ -63,8 +62,10 @@ Usage rules:
    is visible, and open the pull request as a draft early.
 4. The pull request body holds: `Closes #N`; what changed; every command run with its result (CI runs only the offline
    gate and the student app, so the database and browser suites are pasted from the local run); what was cut and why.
-5. Merging is the owner's click, unless the owner tells a session to merge a named pull request. Never force-push or
-   rewrite `main`.
+5. The agent merges its own pull request with a merge commit (`gh pr merge <number> --merge`) once both CI jobs are
+   green and the database and browser suites named on the issue passed locally (owner's standing authority of
+   2026-12-06). If a check is red or a suite was not run, the pull request stays open and the checkpoint says why. Never
+   force-push or rewrite `main`; never squash a phase into one commit.
 6. Never commit `.local/`, corpus or question text, labels of the gold set, secrets, or key file names. Reports under
    `plans/reports/` hold numbers only.
 7. At every stop, post a checkpoint comment on issue 9:
@@ -83,13 +84,16 @@ Usage rules:
 It keeps working inside its block until the acceptance list of the issue is closed. It does not stop for routine
 confirmations, for a choice between equivalent implementations, or for a failing test it can repair.
 
-It stops and reports when:
+The owner's rule of 2026-12-06: full authority inside the plan, except for what is especially serious. It stops and
+reports when:
 
-- the block is done (pull request open, checkpoint posted);
-- the next step is an owner-only act: a write to the retained Bank without a go-ahead in the prompt, the live server
-  operation, publication of AI-written questions, a merge, anything paid;
+- the block is done (pull requests merged or left open with the reason, checkpoint posted);
+- the next step is one of the serious acts listed in the
+  [decisions record](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06):
+  the live server or anything students see, publication of AI-written questions, a published answer key, deleting or
+  withholding questions, an unrehearsed Bank write or a rehearsal that differed from the expectation, a contract,
+  migration or student-route change, anything paid, cutting a Must item, rewriting `main`;
 - a checkpoint criterion of the plan fails after the one budgeted iteration;
-- the work turns out to need a contract, migration or student-route change (that needs its own ADR);
 - a subscription limit is reached (it records where the job stopped and how to resume).
 
 ## 5. Blocks and prompts
@@ -111,11 +115,9 @@ Start a Claude Code session from the repository root:
 claude --model opus --effort high --permission-mode auto
 ```
 
-Two optional switches belong to the owner and are marked in the prompts:
-
-- `[SUBAI]` as the very first characters of a prompt allows sub-agents; without it the session works alone.
-- The line that begins "Owner go-ahead" allows the named write to the retained Bank after its rehearsal on a copy.
-  Delete the line to be asked first.
+One optional switch belongs to the owner: `[SUBAI]` as the very first characters of a prompt allows sub-agents;
+without it the session works alone. The writes to the retained Bank that the plan needs are covered by the owner's
+standing authority; each prompt repeats the condition (rehearsal on a copy first, the command's backup).
 
 ### Prompt 1: Day 1, difficulty engine (issue 2)
 
@@ -129,14 +131,14 @@ phase-02-difficulty-decision-engine.md. Decisions D1-D7 are approved (docs/decis
 Block: GitHub issue 2 (backlog card AI-102). Close every item of its acceptance list, or cut an item with its reason.
 Export the 45 gold candidates early and tell me when the file is ready, so I can label while you continue.
 Follow the GitHub flow and the stop rules of the execution guide: branch feat/difficulty-engine, focused commits,
-npm run verify before each commit, push, pull request with "Closes #2" and the pasted local results, checkpoint comment
-on issue 9. Do not merge.
+npm run verify before each commit, push, pull request with "Closes #2" and the pasted local results, merge it when the
+merge conditions of the guide hold, checkpoint comment on issue 9.
 
-Owner go-ahead: when the rehearsal on a cp -a copy has passed, run the rating export on the retained Bank, start the
-rating backfill tonight (full-test pool first, raters as in the execution guide), and apply the decided ratings to the
-retained Bank with the command's backup.
+When the rehearsal on a cp -a copy has passed, run the rating export on the retained Bank, start the rating backfill
+tonight (full-test pool first, raters as in the execution guide), and apply the decided ratings to the retained Bank
+with the command's backup.
 
-Stop when the pull request is open and the checkpoint is posted.
+Stop when the checkpoint is posted, or earlier only for a serious act of the guide's stop list.
 ```
 
 ### Prompt 2: Day 2, gap-compensating generation and thinking quality (issues 3 and 4)
@@ -151,10 +153,11 @@ issue 9, and phase-03-gap-compensating-generation.md and phase-04-thinking-deman
 
 Block: GitHub issue 3 (card AI-103), then issue 4 (card AI-104), without waiting between them. For each: its own branch
 (feat/gap-generation, feat/thinking-quality), npm run verify before each commit, push, pull request with "Closes #N" and
-the pasted local results, checkpoint comment on issue 9. Do not merge. Real batches run on a cp -a copy of the Bank only.
-If checkpoint CP-C is met by 20:00, tell me exactly how to start the overnight content campaign with auto-publish off.
+the pasted local results, merge it when the merge conditions of the guide hold, checkpoint comment on issue 9. Real
+batches run on a cp -a copy of the Bank only. If checkpoint CP-C is met by 20:00, tell me exactly how to start the
+overnight content campaign with auto-publish off.
 
-Stop when both pull requests are open and both checkpoints are posted.
+Stop when both checkpoints are posted, or earlier only for a serious act of the guide's stop list.
 ```
 
 ### Prompt 3: Day 2 in parallel, publish to live (issue 6, Codex)
@@ -178,7 +181,8 @@ Block: GitHub issue 6 (card OPS-104) on branch feat/publish-live in this worktre
 the must; the admin button is cut first if time runs out. You have no server access: build and test with injected
 runners, and prove the snapshot on a cp -a copy of the Bank from the main checkout (TRACK_B_DATA_DIRECTORY). Never run a
 real publish. npm run verify before each commit; push; pull request with "Closes #6" and the pasted local results;
-checkpoint comment on issue 9. Do not merge. If your sandbox blocks git push or gh, say so and stop there.
+checkpoint comment on issue 9. Leave the merge to the Claude Code session, which reviews this pull request first. If
+your sandbox blocks git push or gh, say so and stop there.
 
 Stop when the pull request is open and the checkpoint is posted.
 ```
@@ -199,12 +203,13 @@ issue 9, and phase-05-real-tsa-test-composition.md.
 Block: GitHub issue 5 (cards CONTENT-102 and EXAM-102) on branch feat/test-composition. Part A is the must: finish it
 and rehearse it on a cp -a copy before part B. Write the go or no-go for per-test shaping on the issue by 12:00.
 npm run verify and npm run verify:db before the pull request; push; pull request with "Closes #5" and the pasted local
-results; checkpoint comment on issue 9. Do not merge.
+results; merge it when the merge conditions of the guide hold; checkpoint comment on issue 9. Review and merge the
+pull request of issue 6 first if it is still open.
 
-Owner go-ahead: when the rehearsal on a copy shows a full test with all six question types and unchanged served stock
-per section, apply the question move to the retained Bank with the command's backup.
+When the rehearsal on a copy shows a full test with all six question types and unchanged served stock per section,
+apply the question move to the retained Bank with the command's backup. If the rehearsal shows anything else, stop.
 
-Stop when the pull request is open and the checkpoint is posted.
+Stop when the checkpoint is posted, or earlier only for a serious act of the guide's stop list.
 ```
 
 ### Prompt 5: Day 3 afternoon, release and pitch pack (issue 7)
@@ -219,9 +224,10 @@ issue 9, and phase-07-content-campaign-release-and-pitch.md.
 Block: GitHub issue 7 (card OPS-102). Run the release gate at the release commit and the copy rehearsal, then guide me
 through my publish run step by step; you run only the dry run. After my run passes, write the run of show and the
 evidence page (numbers only), update the backlog, the project state and the handoff, push, open the pull request with
-"Closes #7", and post the checkpoint on issue 9. Nothing is deployed after 18:00.
+"Closes #7", merge it when the merge conditions of the guide hold, and post the checkpoint on issue 9. Nothing is
+deployed after 18:00.
 
-Stop when the pull request is open and the checkpoint is posted.
+Stop when the checkpoint is posted.
 ```
 
 ### Continuing after a stop
@@ -233,12 +239,11 @@ asked: <answer>.
 
 ## 6. What the owner does, in order
 
-1. Now: merge the base pull request (`feat/track-b-data-auth` into `main`) when its checks are green; run
-   `sudo apt install socat`; start a Claude Code session and paste prompt 1.
+1. Now: run `sudo apt install socat`; start a Claude Code session and paste prompt 1.
 2. Sunday: label the 45 gold questions when the agent says the file is ready (about 30 minutes, before looking at any
    AI rating).
-3. Each morning: read the newest checkpoint on issue 9, merge the green pull requests in issue order, paste the next
-   prompt. Monday also: start the Codex session with prompt 3.
+3. Each morning: read the newest checkpoint on issue 9 and paste the next prompt. Monday also: start the Codex session
+   with prompt 3.
 4. Monday evening: load the deploy key with `ssh-add`, run `npm run publish:live -- --dry-run`, start the campaign.
 5. Tuesday: review and publish batches 08:00-10:00, paste prompt 4, then prompt 5 at 13:00 and run the publish action,
    rehearse 19:00-21:00.

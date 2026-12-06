@@ -64,13 +64,13 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 
 None may be assumed.
 
-1. Merge of the plan's pull requests into `main`: the owner's click on GitHub, or a named request to a session.
-2. A cloud GPU machine for the self-hosted rater benchmark (optional stretch; the owner's laptop does not run models).
-3. WEB-105: go-ahead before deleting the legacy student screens.
+1. A cloud GPU machine for the self-hosted rater benchmark (optional stretch; the owner's laptop does not run models).
+2. WEB-105: go-ahead before deleting the legacy student screens.
 
 Decided on 2026-12-06 (no longer open): D1-D7 of the
 [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design ADR-010, all approved as
-recommended ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). The
+recommended, with standing authority for agents inside the plan except for especially serious acts
+([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). The
 typed questions move into the full test's pool (CONTENT-102, READY); the live operation is approved for Tuesday
 2026-12-08, 13:00-16:00 and stays the owner's act (OPS-102). Work is tracked on GitHub: milestone "Lecturer pitch
 2026-12-09", tracking issue 9, issues 2 to 8; how to run it is in the
