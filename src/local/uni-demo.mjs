@@ -14,6 +14,7 @@ import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
 import { DEMO_SECTIONS, seedUniDemoOfferings } from './uni-demo-seed.mjs';
 import { createAdminAuth } from './admin/admin-auth.mjs';
 import { readBankSnapshot } from './admin/admin-bank.mjs';
+import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
 import { ADMIN_POST_BODY_LIMITS, ADMIN_ROUTE_PREFIX, createAdminRoutes } from './admin/admin-routes.mjs';
@@ -150,6 +151,8 @@ export async function startUniDemo({
   inboxDirectory = fileURLToPath(new URL('../../question-inbox', import.meta.url)),
   // AI studio chats; beside a custom inbox (tests) so a test never writes the owner's .local folder.
   aiStudioDirectory = null,
+  // Difficulty ratings folder: while its gold set is not fully labelled, the admin page hides those questions' ratings.
+  difficultyDirectory = fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
   adminEnv = process.env,
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
@@ -195,7 +198,7 @@ export async function startUniDemo({
       localPostBodyLimits: local ? ADMIN_POST_BODY_LIMITS : {},
       prepareDatabase: async (ownerPool) => {
         // The admin page reads the whole Bank once here, while the migration-owner connection is still open.
-        snapshot = await readBankSnapshot(ownerPool);
+        snapshot = await readBankSnapshot(ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) });
         // Public mode freezes the content for the life of this copy, so test creation can use cached checks.
         const speedups = publicOrigin === undefined ? null : await applyPublicDemoSpeedups(ownerPool);
         const report = await seedUniDemoOfferings(ownerPool, { offeringDays });
@@ -215,7 +218,7 @@ export async function startUniDemo({
       const retained = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
       const refreshSnapshot = retained ? async () => {
         const database = await startPersistentPostgres(retained, { pgBin });
-        try { snapshot = await readBankSnapshot(database.ownerPool); } finally { await database.stop(); }
+        try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
       const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
         ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });

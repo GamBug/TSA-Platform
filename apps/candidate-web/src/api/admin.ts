@@ -29,6 +29,24 @@ export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'ha
   content: ContentBlock[]; interaction: Record<string, any>; passage: ContentBlock[] | null
   answerKey: Record<string, any> | null; explanation: ContentBlock[]; origin: string; createdBy: string
   taxonomyVersionId: string; batchId: string | null; sources: string[]
+  /** The latest AI difficulty rating (or the owner's decision); null when unrated or hidden while the gold set is labelled. */
+  rating: DifficultyRating | null
+  /** The rating's level, else the author's target, else unrated. */
+  effectiveDifficulty: { level: string | null; source: 'AI' | 'OWNER' | 'AUTHOR' | null; confidence: string | null }
+}
+
+export interface DifficultyRating {
+  level: 'EASY' | 'MEDIUM' | 'HARD'; confidence: 'HIGH' | 'MEDIUM' | 'OWNER'; decidedBy: 'ensemble' | 'owner'; rubricVersion: string; at: string
+  raters: { role: string; rater: string; level: string; reason?: string }[]
+}
+
+/** "Target MEDIUM · AI-rated HARD, high confidence" for the question panel. */
+export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rating'>): string {
+  const target = detail.difficulty?.target ? `Target ${detail.difficulty.target}` : 'No target'
+  const rating = detail.rating
+  if (!rating) return `${target} · not rated`
+  if (rating.decidedBy === 'owner') return `${target} · owner-set ${rating.level}`
+  return `${target} · AI-rated ${rating.level}, ${rating.confidence.toLowerCase()} confidence`
 }
 
 export interface Overview {
