@@ -96,7 +96,7 @@ its provider at high effort) reads the thinking-demand rules; a Reading passage 
 deterministic lint refuses stems that name a paragraph (more than 2 per passage, or any MEDIUM or HARD one), a Reading
 skill mix heavy on detail, HARD questions whose explanation names fewer than two paragraphs and passages outside
 800-1,000 words; the reviewer reports where each paragraph's main idea sits, and a passage with more than 2
-first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and Codex,
+first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and Gemini 4 Hydrogen in Antigravity,
 a third on a one-level split) rate each new question; a question rated below its slot gets one "make it harder" round,
 then keeps the rated level, which is the level saved in the Bank. Each of these is asked once; what remains is shown on
 the batch card.

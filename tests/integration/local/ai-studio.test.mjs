@@ -218,7 +218,7 @@ test('the studio plans each batch from the Bank, asks once for the plan, records
 test('thinking demand: the lint and the paragraph audit are asked once, a blueprint is assigned, and the batch keeps what remains', { timeout: 60_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-thinking-'));
   try {
-    const bin = await fakeBin(root, ['claude', 'codex']);
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
     const calls = [], log = [];
     const pointing = structuredClone(EXAMPLE);
     pointing.questions[1].content_blocks[0].content = 'Theo đoạn 1, mỗi tối đọc mười lăm phút thì sau một năm đọc được khoảng';
@@ -255,7 +255,7 @@ test('thinking demand: the lint and the paragraph audit are asked once, a bluepr
 test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" round, then keeps the rated level', { timeout: 60_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-raters-'));
   try {
-    const bin = await fakeBin(root, ['claude', 'codex']);
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
     const calls = [], log = [];
     const run = fakeRun(async ({ role, prompt }) => {
       if (role === 'reviewer') {
@@ -301,7 +301,7 @@ test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" ro
 test('a rater out of quota leaves the writer\'s labels and says why on the batch', { timeout: 60_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-limit-'));
   try {
-    const bin = await fakeBin(root, ['claude', 'codex']);
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
     const calls = [], log = [];
     const run = fakeRun(async ({ role, prompt }) => {
       if (role === 'reviewer') {
@@ -310,7 +310,7 @@ test('a rater out of quota leaves the writer\'s labels and says why on the batch
       }
       return { text: fence(mathBatch(slotsOf(prompt))) };
     }, calls, async ({ name, prompt }) => {
-      if (name === 'codex') return { exitCode: 1, stderr: 'ERROR: You have hit your usage limit.' };
+      if (name === 'agy') return { exitCode: 1, stderr: 'Error: quota exceeded for this model.' };
       const items = JSON.parse(prompt.split('## Items (JSON)\n\n')[1]);
       return { text: JSON.stringify({ ratings: items.map((item) => ({ id: item.id, steps: 1, sources: 1, transformation: 'RECALL', familiarity: 'ROUTINE', lures: 0, seconds: 30, reason: 'One step.', level: 'M1' })) }) };
     });
@@ -321,7 +321,7 @@ test('a rater out of quota leaves the writer\'s labels and says why on the batch
     await studio.settle(chat.id);
     const batch = (await studio.get(chat.id)).messages.at(-1).batch;
     assert.equal(batch?.status, 'READY');
-    assert.match(batch.ratingNote, /rating run\(s\) did not answer \(Codex has reached its usage limit for now\./);
+    assert.match(batch.ratingNote, /rating run\(s\) did not answer \(Antigravity has reached its usage limit for now\./);
     assert.deepEqual(batch.planActual.levels, Object.fromEntries(Object.entries(batch.plan.levels).filter(([, count]) => count > 0)), 'one rater is not a decision');
     assert.ok(batch.questions.every((question) => question.rating?.status !== 'DECIDED'));
   } finally { await rm(root, { recursive: true, force: true }); }

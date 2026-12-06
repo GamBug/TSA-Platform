@@ -39,10 +39,10 @@ const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json
 /** Curated hard exemplars, shown to the writer of their section only. */
 export const HARD_EXEMPLARS = Object.freeze({ READING: 'reading-passage-inductive.json' });
 /** The difficulty raters of a new batch (the raters of record of ADR-010): two model families; a third only on a one-level split. */
-export const STUDIO_RATERS = Object.freeze([Object.freeze({ provider: 'claude', model: 'sonnet', effort: 'medium' }), Object.freeze({ provider: 'codex', model: '', effort: 'medium' })]);
+export const STUDIO_RATERS = Object.freeze([Object.freeze({ provider: 'claude', model: 'sonnet', effort: 'medium' }), Object.freeze({ provider: 'agy', model: 'gemini-4-hydrogen-medium', effort: 'medium' })]);
 export const STUDIO_THIRD_RATER = Object.freeze({ provider: 'claude', model: 'opus', effort: 'medium' });
 /** The writer default: the strongest model of the provider at high effort (writing never uses a weak model). */
-export const STRONGEST_WRITER = Object.freeze({ claude: Object.freeze({ model: 'opus', effort: 'high' }), codex: Object.freeze({ model: '', effort: 'high' }) });
+export const STRONGEST_WRITER = Object.freeze({ claude: Object.freeze({ model: 'opus', effort: 'high' }), codex: Object.freeze({ model: '', effort: 'high' }), agy: Object.freeze({ model: 'gemini-4-hydrogen-high', effort: 'high' }) });
 const LEVEL_RANK = Object.freeze({ EASY: 0, MEDIUM: 1, HARD: 2 });
 /** A Math passage this long is reading material: the real Math section has no long texts. */
 const MATH_PASSAGE_WORD_LIMIT = 300;
@@ -183,7 +183,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   /** Default writer and reviewer: the first available agents, the reviewer different from the writer. */
   async function defaults(section = 'MATH') {
     const available = (await catalog()).filter((entry) => entry.available);
-    const ranked = ['claude', 'codex', 'agy', 'openai'].map((id) => available.find((entry) => entry.id === id)).filter(Boolean);
+    const ranked = ['claude', 'agy', 'codex', 'openai'].map((id) => available.find((entry) => entry.id === id)).filter(Boolean);
     const writer = ranked[0] ?? null;
     const reviewer = ranked.find((entry) => entry.id !== writer?.id) ?? writer;
     const agent = (entry) => (entry ? { provider: entry.id, model: '', effort: '' } : null);
@@ -474,7 +474,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const section = session.settings.section;
     const entries = await catalog();
     const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available);
-    if (!STUDIO_RATERS.every(available)) return { note: 'The difficulty raters (Claude Code and Codex) are not both available here, so the levels are the writer\'s labels.' };
+    if (!STUDIO_RATERS.every(available)) return { note: 'The difficulty raters (Claude Code and Antigravity) are not both available here, so the levels are the writer\'s labels.' };
     const passages = new Map((document.passages ?? []).map((passage) => [passage.passage_id, passage]));
     const hashOf = (question) => questionHash(question, passages.get(question.passage_ref));
     const todo = (document.questions ?? []).filter((question) => cache.get(question.question_id)?.hash !== hashOf(question));

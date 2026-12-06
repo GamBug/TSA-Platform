@@ -1,5 +1,16 @@
 # Architectural decisions and open questions
 
+## Owner decision: Antigravity replaces Codex in the AI studio — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 18:04 and 19:29.
+Evidence: after Codex reached its usage limit during the AI-104 real batches (reset announced for 20:31), the owner wrote
+"Also try Agy Gemini [...], 4 Hydrogen is good tho." and then "I want you won't touch Codex from now, just Agy."
+Scope: the AI studio's second difficulty rater (part of D2) is Gemini 4 Hydrogen in Antigravity (`agy`, model
+`gemini-4-hydrogen-medium`, medium effort) instead of Codex; Claude Sonnet stays the first rater and Claude Opus the
+third. Agents run no Codex calls from now on; real batches use Claude Code and Antigravity as writer and reviewer.
+Not changed: the 978 ratings already in the Bank (raters Claude Sonnet and Codex), the `bank:rate-difficulty` command's
+defaults, and Codex as a choice in the studio's agent pickers for the owner.
+
 ## Owner decision: withhold defective served Math questions — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 17:16.

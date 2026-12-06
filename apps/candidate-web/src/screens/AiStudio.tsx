@@ -142,7 +142,7 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
       {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
         <p className="text-[11px] text-ink-secondary">Tip: a different agent as reviewer catches more mistakes.</p>
       )}
-      {toggle('rateDifficulty', 'Rate the difficulty', 'Two raters (Claude Sonnet and Codex) decide each new question\'s level; a question below its slot gets one "make it harder" round, then keeps the rated level.')}
+      {toggle('rateDifficulty', 'Rate the difficulty', 'Two raters (Claude Sonnet and Gemini 4 Hydrogen in Antigravity) decide each new question\'s level; a question below its slot gets one "make it harder" round, then keeps the rated level.')}
       {toggle('gapFill', 'Fill the Bank\'s gaps', 'Plan each batch from what the Bank is missing (types and levels); the platform checks the batch against the plan. Off: the standard mix.')}
       {toggle('web', 'Web research', 'The writer searches the web for TSA style and checks facts.')}
       {toggle('bankExamples', 'Learn from the Bank', 'The writer sees matching real questions from the Bank as style examples.')}
