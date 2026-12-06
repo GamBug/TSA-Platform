@@ -45,5 +45,5 @@ Independent review: NOT PERFORMED for pull request 18 (proposed reviewer was Cod
 - Ownership transfer: the Codex worktree `../TSA-Platform-publish` is still open with a Codex session in it; remove it after
   that session ends (`git worktree remove ../TSA-Platform-publish`).
 - State updates: backlog, project state and phase file updated by this session.
-- Recovery notes: to undo the Bank moves restore the backups `before-start-123PvQ` and `before-start-3XjgTC` (and the one
-  taken before the rating carry) with the documented restore; the moved questions' old versions stay as history.
+- Recovery notes: to undo the Bank moves restore the backups `before-start-123PvQ` and `before-start-3XjgTC` (moves) and
+  `before-start-pvCsim` (before the rating carry) with the documented restore; the moved questions' old versions stay as history.
