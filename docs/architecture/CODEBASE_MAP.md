@@ -62,6 +62,7 @@ the owner's machine) and create their own disposable clusters.
 | Assembly, attempts, scoring | PG: `test:assembly`, `test:attempts`, `test:grading`, `test:scoring`, `test:simulation` |
 | Launcher, demo seed, public mode | PG: `test:demo:uni`, `test:demo:public`, then `test:demo:uni:browser` |
 | Admin page, inbox, AI studio | PG: `test:admin`, `test:question-inbox`, `test:exchange-import` |
+| Difficulty ratings (`src/local/admin/difficulty-rating.mjs`, `src/local/difficulty-store.mjs`, `bank:rate-difficulty`) | `node --test tests/ai/difficulty-rating.test.mjs` (in `verify`), then PG: `test:admin` |
 | Images | PG: `test:media`, `test:image-library` |
 | Security and privacy boundaries | PG: `test:auth`, `test:critical:privacy`, `test:critical:student` |
 | Corpus import into the Bank | PG: `test:corpus:import` |
