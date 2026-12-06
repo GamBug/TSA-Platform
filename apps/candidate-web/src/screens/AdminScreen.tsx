@@ -512,18 +512,18 @@ function InboxTab({ overview, onError, onBankChanged }: { overview: Overview; on
 
       <section className="border border-rule-strong rounded-[3px] bg-paper-sheet p-4">
         <h2 className="font-semibold">2. Check and import as drafts</h2>
-        <p className="mt-1 text-sm text-ink-secondary">The check writes nothing. Import backs up the Bank first, imports good files as DRAFTs into the practice pool and moves rejected files aside with a message to paste back into ChatGPT.</p>
+        <p className="mt-1 text-sm text-ink-secondary">The check writes nothing. Import backs up the Bank first, imports good files as DRAFTs into the test pool (the pool the section tests and the full test draw from) and moves rejected files aside with a message to paste back into ChatGPT.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => runCheck()} data-testid="admin-inbox-check">Check the inbox</button>
           {checkedImport && <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => runCheck(checkedImport)} data-testid="admin-inbox-import">Import ({checkedImport})</button>}
-          {!overview.practicePoolTaxonomyId && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => runSetup()}>Register the practice pool</button>}
+          {!overview.importTaxonomyId && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => runSetup()}>Register the practice pool</button>}
           {checkedSetup && <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => runSetup(checkedSetup)}>Confirm: register the pool</button>}
         </div>
         {busy && <p role="status" className="mt-3 text-sm text-ink-secondary">Working… (a job can take a minute)</p>}
         <JobOutput result={check} testId="admin-inbox-output" />
 
         <h2 className="mt-6 font-semibold">3. Approve and publish</h2>
-        <p className="mt-1 text-sm text-ink-secondary">Read the drafts in "All questions" first. Publishing approves every eligible draft of the practice pool, after a backup. Students see them after you restart the demo (or upload the Bank to the server).</p>
+        <p className="mt-1 text-sm text-ink-secondary">Read the drafts in "All questions" first. Publishing approves every eligible draft of the test pool, after a backup. Students see them after you restart the demo (or upload the Bank to the server).</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm font-semibold">Section
             <select className={inputClass} value={publishSection} onChange={(e) => setPublishSection(e.target.value as Section | '')}>
@@ -533,7 +533,7 @@ function InboxTab({ overview, onError, onBankChanged }: { overview: Overview; on
           <label className="flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" checked={keepOneOfTwins} onChange={(e) => setKeepOneOfTwins(e.target.checked)} /> Keep one of exact twins</label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={buttonClass.secondary} disabled={busy || !overview.practicePoolTaxonomyId} onClick={() => runPublishJob()} data-testid="admin-publish-check">Check what would be published</button>
+          <button type="button" className={buttonClass.secondary} disabled={busy || !overview.importTaxonomyId} onClick={() => runPublishJob()} data-testid="admin-publish-check">Check what would be published</button>
           {confirmedPublish && <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => runPublishJob(confirmedPublish)} data-testid="admin-publish-confirm">Publish ({confirmedPublish})</button>}
           {overview.canRefresh && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={refresh}>Re-read the Bank</button>}
         </div>

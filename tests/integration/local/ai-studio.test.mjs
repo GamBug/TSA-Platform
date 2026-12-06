@@ -55,7 +55,7 @@ function fakeJobs(log) {
   };
 }
 
-const emptySnapshot = { summaries: [], detail: () => null, practicePoolTaxonomyId: 'pool' };
+const emptySnapshot = { summaries: [], detail: () => null, importTaxonomyId: 'pool' };
 
 test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists, failures', () => {
   const ids = batchIds({ section: 'READING', yymmdd: '261124', letter: 'B' });
@@ -178,7 +178,7 @@ test('the studio plans each batch from the Bank, asks once for the plan, records
     // The Bank already holds many easy single-choice questions, so the plan asks for the other levels first.
     const easy = Array.from({ length: 60 }, (_, index) => ({ versionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, section: 'MATH', state: 'APPROVED', eligible: true,
       interactionType: 'SINGLE_CHOICE', stimulusVersionId: null, effectiveDifficulty: { level: 'EASY' } }));
-    const snapshot = { readAt: 'now', summaries: easy.map((item) => ({ versionId: item.versionId })), detail: (id) => easy.find((item) => item.versionId === id) ?? null, practicePoolTaxonomyId: 'pool' };
+    const snapshot = { readAt: 'now', summaries: easy.map((item) => ({ versionId: item.versionId })), detail: (id) => easy.find((item) => item.versionId === id) ?? null, importTaxonomyId: 'pool' };
     const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => snapshot,
       env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
     const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });

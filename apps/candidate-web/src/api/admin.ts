@@ -54,7 +54,8 @@ export interface Overview {
   studio?: boolean
   livePublish?: boolean
   contentMode: 'PUBLISHED' | 'REHEARSAL'; readAt: string; total: number
-  counts: Partial<Record<Section, Record<string, number>>>; practicePoolTaxonomyId: string | null
+  counts: Partial<Record<Section, Record<string, number>>>; /** Where imports go and what Publish approves: the test pool, or the practice pool before one exists. */
+  importTaxonomyId: string | null
   jobs: { available: boolean; running: string | null }; canRefresh: boolean
   generation: { configured: boolean; model: string | null; providers: GenerationProvider[] }
   /** The public site: the Bank can be viewed, nothing can be changed. */

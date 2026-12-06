@@ -80,7 +80,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: IN_PROGRESS (Codex, based on `f4dbd3b`; owner dry run and Claude Code PR review pending) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: IN_PROGRESS (Codex; pull request 15 reviewed by Claude Code and merged as `1fc8849` on 2026-12-06; only the owner's dry run is pending) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
 - Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
   disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
@@ -95,7 +95,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## CONTENT-102 Typed and drag-and-drop questions in the full test's taxonomy
 
-- Status: READY · Priority: P1 · Source: owner decision D1 of 2026-12-06 (one test pool, ADR-010 part C) · GitHub issue 5
+- Status: DONE (Claude Code, Opus 5.5, 2026-12-06; commits `eaf4176`, `583abf8`, pull request 18) · Priority: P1 · Source: owner decision D1 of 2026-12-06 (one test pool, ADR-010 part C) · GitHub issue 5
 - Context: the full test draws its 100 questions from one taxonomy (owner rule, 2026-11-18), the combined simulation
   taxonomy, which holds only choice questions. On a copy of the retained Bank the real Math section test drew 6 numeric,
   4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
@@ -107,6 +107,12 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   stock per section is unchanged by the move.
 - Verify: start the launcher on a `cp -a` copy (`TRACK_B_DATA_DIRECTORY`) and count slot types of one `/api/v5` attempt;
   `npm run test:question-change`, `npm run verify:db`, `npm run verify`.
+- Done 2026-12-06: `bank:question --taxonomy-version` moved 80 typed corpus Math questions and the 144 practice-pool
+  questions (114 Math, 3 Reading passages) into "TSA simulation taxonomy v1" as new versions, first on a `cp -a` copy and
+  then on the retained Bank with the command's backups; served stock stayed Math 560, Reading 230, Science 195, and the
+  219 AI ratings of the moved questions were carried over (`--carry-ratings`). One `/api/v5` full test on the copy drew
+  Math 12 numeric, 2 matching, 1 fill-in, 18 single, 1 multiple and 6 true/false; 4 full tests without repeats. New
+  inbox and studio batches import into the test pool (`TSA_IMPORT_TARGET=practice-pool` keeps the old pool).
 
 ## EXAM-102 Difficulty-shaped tests
 
@@ -118,6 +124,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: with the setting on, a test follows the shape when stock allows; a test start never fails because of
   shaping; the go or no-go for the live site is written on the issue at checkpoint CP-D.
 - Verify: `npm run test:assembly`, `npm run test:student`, `npm run test:simulation`, `npm run verify:db`, `npm run verify`.
+- CP-D 2026-12-06: NO-GO for the live site, not built (written on issue 5). The commit functions re-read the stock and
+  answer STALE for a narrowed manifest (only the Reading experiment is accepted, by migration 026), so shaping needs a
+  migration and its own ADR; and the test pool's rated stock holds 30 EASY Math, 6 HARD Reading and 26 HARD Science, enough
+  for one or two shaped tests per section. Next step when the owner wants it: an ADR for that migration, after the
+  campaign has closed the level gaps.
 
 ## WEB-101 Keep the student's question after a reload in the full test
 

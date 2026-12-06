@@ -85,10 +85,25 @@ export function sectionTaxonomy(nodes, section) {
   return { domainId: domain.id, skillIds: [skills[0].id] };
 }
 
+/**
+ * The domain, skills and subskills a question takes in another taxonomy version of the same section: the nodes with the
+ * same codes, or the section's general skill when a code has no counterpart (`general` is then true).
+ */
+export function retargetTaxonomy(nodes, version) {
+  const list = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
+  const domain = nodes.find((node) => node.kind === 'DOMAIN' && node.code === version.domain_id);
+  const skills = list(version.skill_ids).map((code) => nodes.find((node) => node.kind === 'SKILL' && node.code === code && node.parent_id === domain?.id));
+  if (!domain || skills.length === 0 || skills.some((node) => !node)) return { ...sectionTaxonomy(nodes, version.section), subskillIds: [], general: true };
+  const subskills = list(version.subskill_ids).map((code) => nodes.find((node) => node.code === code));
+  return { domainId: domain.id, skillIds: skills.map((node) => node.id),
+    subskillIds: subskills.every(Boolean) ? subskills.map((node) => node.id) : [], general: false };
+}
+
 /** Build the author draft for a revision from the stored parent and the requested changes. */
 export function buildRevisionDraft(target, item) {
   const { version, provenance, nodes } = target;
-  if (version.stimulus_version_id) throw new Error('Revising a version that belongs to a shared passage is not supported');
+  // A passage question is revised only by a whole-passage taxonomy move, which keeps the passage and bundles the new versions.
+  if (version.stimulus_version_id && !item.keepPassage) throw new Error('Revising a version that belongs to a shared passage is not supported');
   if (version.state === 'QUARANTINED') throw new Error('A quarantined version cannot be revised: its descendants stay blocked by the quarantine');
   if (version.version_no !== version.latest_version_no) throw new Error('Only the latest version of a question can be revised');
   if (provenance.length === 0 || provenance.some((entry) => !entry.decisionId)) throw new Error('Every source of the version needs a recorded rights decision');
@@ -103,7 +118,8 @@ export function buildRevisionDraft(target, item) {
   // A section change takes that section's domain and skill in the target taxonomy version (by default the same one).
   const section = set.section ?? version.section;
   const taxonomy = set.taxonomy ?? { taxonomyVersionId: version.taxonomy_version_id, nodes };
-  const moved = section !== version.section ? sectionTaxonomy(taxonomy.nodes, section) : null;
+  const moved = section !== version.section ? sectionTaxonomy(taxonomy.nodes, section)
+    : taxonomy.taxonomyVersionId !== version.taxonomy_version_id ? retargetTaxonomy(taxonomy.nodes, version) : null;
   return {
     schemaVersion: version.schema_version,
     language: version.language,
@@ -111,11 +127,11 @@ export function buildRevisionDraft(target, item) {
     taxonomyVersionId: moved ? taxonomy.taxonomyVersionId : version.taxonomy_version_id,
     domainId: moved ? moved.domainId : idOf(version.domain_id),
     skillIds: moved ? moved.skillIds : list(version.skill_ids).map(idOf),
-    subskillIds: moved ? [] : list(version.subskill_ids).map(idOf),
+    subskillIds: moved ? moved.subskillIds ?? [] : list(version.subskill_ids).map(idOf),
     cognitiveLevel: version.cognitive_level,
     targetDifficulty: list(version.difficulty)?.target ?? null,
     content: set.content ?? list(version.content),
-    stimulusVersionId: null,
+    stimulusVersionId: item.keepPassage ? version.stimulus_version_id : null,
     interaction: set.interaction ?? list(version.interaction),
     answerKey: set.answerKey ?? list(version.answer_key),
     explanation: set.explanation ?? list(version.explanation),

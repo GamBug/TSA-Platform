@@ -829,7 +829,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   async function draftReviewTurn(session, { section, limit, signal }) {
     const snapshot = getSnapshot?.();
-    const pool = snapshot?.practicePoolTaxonomyId ?? null;
+    const pool = snapshot?.importTaxonomyId ?? null;
     const drafts = (snapshot?.summaries ?? []).map((summary) => snapshot.detail(summary.versionId))
       .filter((detail) => detail && detail.section === section && detail.state === 'DRAFT' && detail.answerKey && pool !== null && detail.taxonomyVersionId === pool
         && reviewStore[detail.versionId]?.verdict !== 'PASS');

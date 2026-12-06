@@ -3,8 +3,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { changeQuestion, questionChangePhrase } from '../../../scripts/question-change.mjs';
+import { changeQuestion, moveToTaxonomy, questionChangePhrase, taxonomyMovePhrase } from '../../../scripts/question-change.mjs';
 import { runInbox, setupPracticePool } from '../../../scripts/questions-inbox.mjs';
+import { findPracticePool } from '../../../src/local/practice-pool.mjs';
+import { appendDifficultyRating, readLatestRatings } from '../../../src/local/difficulty-store.mjs';
 import { importQuestions } from '../../../scripts/questions-import.mjs';
 import { ownerPublish } from '../../../scripts/owner-publish.mjs';
 import { fileHash, writeSourceVersion } from '../../../scripts/register-corpus-source.mjs';
@@ -156,5 +158,110 @@ test('a corpus question moves to the taxonomy that serves the section, and dupli
     assert.deepEqual(await run(originalVersion.id, { confirm: questionChangePhrase('MOVE', originalVersion.id, 'SCIENCE') }), blocked);
     assert.deepEqual(await state(dataDirectory, original.question_id), before);
     assert.deepEqual((await readdir(`${dataDirectory}-backups`)).sort(), backups);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+// One test pool (owner decision D1, 2026-12-06): served questions move into the taxonomy the tests use as new versions of
+// the same questions. A passage moves whole with a new bundle, the old versions stay as history, no twin is opened, and
+// the served stock per section is the same before and after.
+test('served questions and whole passages move into the test pool without changing the served stock', { timeout: 900_000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'taxonomy-move-'));
+  try {
+    const dataDirectory = path.join(directory, 'bank');
+    const inbox = path.join(directory, 'inbox');
+    const imageStoreDirectory = path.join(directory, 'images');
+    await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
+    await setupPracticePool({ dataDirectory, confirm: 'REGISTER TAXONOMY', log: silent });
+    const testPool = await registerTaxonomy({ dataDirectory, name: 'Test pool', confirm: 'REGISTER TAXONOMY', log: silent,
+      domains: ['MATH', 'READING', 'SCIENCE'].map((domain) => ({ domain, skills: [`${domain}_REASONING`] })) });
+    const example = async (name) => JSON.parse(await readFile(new URL(`../../../docs/question-bank/examples/valid/${name}.json`, import.meta.url), 'utf8'));
+    const choice = (await example('single-choice')).questions[0];
+    const numeric = (await example('numeric')).questions[0];
+    const reading = await example('reading-passage');
+    await mkdir(path.join(inbox, 'math'), { recursive: true });
+    await mkdir(path.join(inbox, 'reading'), { recursive: true });
+    await writeFile(path.join(inbox, 'math', 'set.json'), JSON.stringify({ format: 'tsa-question-set/1', batch_id: 'GPT-M1', passages: [],
+      questions: [{ ...structuredClone(choice), question_id: 'MATH-M1-000001' }, { ...structuredClone(numeric), question_id: 'MATH-M1-000002' }] }));
+    await writeFile(path.join(inbox, 'reading', 'set.json'), JSON.stringify({ ...reading, batch_id: 'GPT-R1' }));
+    const dryInbox = await runInbox({ dataDirectory, inbox, imageStoreDirectory, log: silent });
+    const imported = await runInbox({ dataDirectory, inbox, imageStoreDirectory, confirm: dryInbox.phrase, log: silent });
+    assert.equal(imported.imported, 2 + reading.questions.length);
+    const database = await startPersistentPostgres(dataDirectory);
+    let pool;
+    try { pool = await findPracticePool(database.ownerPool); } finally { await database.stop(); }
+    const publication = { dataDirectory, imageStoreDirectory, taxonomyVersionId: pool, log: silent };
+    await ownerPublish({ ...publication, confirm: (await ownerPublish(publication)).phrase });
+
+    const snapshot = async () => {
+      const db = await startPersistentPostgres(dataDirectory);
+      try {
+        const q = async (sql, values = []) => (await db.ownerPool.query(sql, values)).rows;
+        return {
+          served: await q(`SELECT v.question_id, v.version_no, v.section::text AS section, v.taxonomy_version_id, v.stimulus_version_id, v.interaction->>'type' AS type
+            FROM tsa.questions q JOIN tsa.question_versions v ON v.id=q.eligible_version_id ORDER BY v.question_id`),
+          versions: Number((await q('SELECT count(*) AS n FROM tsa.question_versions'))[0].n),
+          openTwins: Number((await q("SELECT count(*) AS n FROM tsa.duplicate_relations WHERE resolution='OPEN'"))[0].n),
+          bundles: await q(`SELECT b.stimulus_version_id, array_agg(v.taxonomy_version_id::text ORDER BY bm.ordinal) AS taxonomies
+            FROM tsa.bundles b JOIN tsa.bundle_members bm ON bm.bundle_id=b.id JOIN tsa.question_versions v ON v.id=bm.question_version_id
+            GROUP BY b.id ORDER BY b.id`),
+        };
+      } finally { await db.stop(); }
+    };
+    // A rated question keeps its difficulty rating through the move (ratings are bound to a version).
+    const rated = await startPersistentPostgres(dataDirectory);
+    let ratedQuestion;
+    try {
+      const row = (await rated.ownerPool.query(`SELECT v.id, v.question_id, v.content_hash FROM tsa.questions q JOIN tsa.question_versions v ON v.id=q.eligible_version_id
+        WHERE v.interaction->>'type'='NUMERIC_RESPONSE'`)).rows[0];
+      ratedQuestion = row.question_id;
+      await appendDifficultyRating(rated.ownerPool, { versionId: row.id, contentHash: row.content_hash, actor: 'test', level: 'HARD',
+        confidence: 'HIGH', raters: ['a', 'b'], decidedBy: 'ensemble' });
+    } finally { await rated.stop(); }
+    const before = await snapshot();
+    assert.equal(before.served.length, 2 + reading.questions.length);
+    assert.ok(before.served.every((row) => row.taxonomy_version_id === pool));
+
+    const run = (extra) => moveToTaxonomy({ dataDirectory, imageStoreDirectory, taxonomyVersionId: testPool.taxonomyVersionId, log: silent, ...extra });
+    // A dry run plans the move inside a rolled-back transaction and writes nothing.
+    const typed = await run({ fromTaxonomy: pool, types: ['NUMERIC_RESPONSE'] });
+    assert.equal(typed.phrase, taxonomyMovePhrase(1, testPool.taxonomyVersionId));
+    assert.deepEqual(typed.summary.before, typed.summary.after);
+    assert.deepEqual(await snapshot(), before);
+    await assert.rejects(run({ fromTaxonomy: pool, types: ['NUMERIC_RESPONSE'], confirm: 'MOVE 9 TO wrong' }), /Expected exactly/);
+    await run({ fromTaxonomy: pool, types: ['NUMERIC_RESPONSE'], confirm: typed.phrase });
+
+    // Naming one question of a passage moves the whole passage.
+    const passageMember = before.served.find((row) => row.stimulus_version_id);
+    const db = await startPersistentPostgres(dataDirectory);
+    let memberVersion;
+    try { memberVersion = (await db.ownerPool.query('SELECT eligible_version_id AS id FROM tsa.questions WHERE id=$1', [passageMember.question_id])).rows[0].id; }
+    finally { await db.stop(); }
+    const passage = await run({ versionIds: [memberVersion] });
+    assert.equal(passage.phrase, taxonomyMovePhrase(reading.questions.length, testPool.taxonomyVersionId));
+    await run({ versionIds: [memberVersion], confirm: passage.phrase });
+    const rest = await run({ fromTaxonomy: pool });
+    assert.equal(rest.phrase, taxonomyMovePhrase(1, testPool.taxonomyVersionId));
+    await run({ fromTaxonomy: pool, confirm: rest.phrase });
+
+    const after = await snapshot();
+    // The same questions are served, each by a second version in the test pool; nothing was copied or lost.
+    assert.deepEqual(after.served.map((row) => [row.question_id, row.section, row.type, row.stimulus_version_id]),
+      before.served.map((row) => [row.question_id, row.section, row.type, row.stimulus_version_id]));
+    assert.ok(after.served.every((row) => row.version_no === 2 && row.taxonomy_version_id === testPool.taxonomyVersionId));
+    assert.equal(after.versions, before.versions + before.served.length);
+    assert.equal(after.openTwins, before.openTwins);
+    const check = await startPersistentPostgres(dataDirectory);
+    try {
+      const moved = (await check.ownerPool.query('SELECT eligible_version_id AS id FROM tsa.questions WHERE id=$1', [ratedQuestion])).rows[0].id;
+      assert.equal((await readLatestRatings(check.ownerPool, [moved])).get(moved)?.level, 'HARD');
+    } finally { await check.stop(); }
+    // The passage keeps its old bundle as history and gets a new one of the moved versions, in the same order.
+    assert.equal(after.bundles.length, before.bundles.length + 1);
+    assert.ok(after.bundles.some((bundle) => bundle.taxonomies.length === reading.questions.length
+      && bundle.taxonomies.every((id) => id === testPool.taxonomyVersionId)));
+    // Nothing is left to move.
+    const empty = await run({ fromTaxonomy: pool });
+    assert.equal(empty.phrase, null);
+    assert.equal(empty.ok, false);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { ownerPublish } from '../../../scripts/owner-publish.mjs';
 import { runInbox, setupPracticePool } from '../../../scripts/questions-inbox.mjs';
 import { startPersistentPostgres } from '../../../src/local/postgres.mjs';
-import { PRACTICE_POOL_OFFERING_SUFFIX } from '../../../src/local/practice-pool.mjs';
+import { PRACTICE_POOL_OFFERING_SUFFIX, TEST_POOL_NAME } from '../../../src/local/practice-pool.mjs';
+import { registerTaxonomy } from '../../../scripts/register-taxonomy.mjs';
 import { createTrackBRuntime } from '../../../src/local/track-b.mjs';
 import { seedUniDemoOfferings } from '../../../src/local/uni-demo-seed.mjs';
 
@@ -169,6 +170,41 @@ test('figure files named after their image requests are registered and imported 
       const codes = (await database.ownerPool.query(`SELECT asset_code, title FROM tsa.image_assets ORDER BY asset_code`)).rows;
       assert.deepEqual(codes.map((asset) => [asset.asset_code, asset.title]),
         [['IMG-MATH-000001', 'MATH-S6-000001_NEW-IMG-001'], ['IMG-MATH-000002', 'MATH-S6-000001_NEW-IMG-002']]);
+    } finally { await database.stop(); }
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+// One test pool (owner decision D1, 2026-12-06): once the test pool is registered, a pasted or studio batch is imported
+// there, so after Publish it is drawn by the real section test. TSA_IMPORT_TARGET=practice-pool keeps the old pool.
+test('new batches import into the test pool and are drawn by the real section test', { timeout: 600_000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'question-inbox-target-'));
+  try {
+    const dataDirectory = path.join(directory, 'bank');
+    const inbox = path.join(directory, 'inbox');
+    await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
+    const { taxonomyVersionId: practicePool } = await setupPracticePool({ dataDirectory, confirm: 'REGISTER TAXONOMY', log: silent });
+    const { taxonomyVersionId: testPool } = await registerTaxonomy({ dataDirectory, name: TEST_POOL_NAME, confirm: 'REGISTER TAXONOMY', log: silent,
+      domains: ['MATH', 'READING', 'SCIENCE'].map((domain) => ({ domain, skills: [`${domain}_REASONING`] })) });
+    await mkdir(path.join(inbox, 'math'), { recursive: true });
+    await writeFile(path.join(inbox, 'math', 'batch.json'), JSON.stringify(await mathSet('T1', 40)));
+    const kept = await runInbox({ dataDirectory, inbox, env: { TSA_IMPORT_TARGET: 'practice-pool' }, log: silent });
+    assert.equal(kept.taxonomyVersionId, practicePool);
+    await assert.rejects(runInbox({ dataDirectory, inbox, env: { TSA_IMPORT_TARGET: 'elsewhere' }, log: silent }), /TSA_IMPORT_TARGET/);
+    const dry = await runInbox({ dataDirectory, inbox, env: {}, log: silent });
+    assert.equal(dry.taxonomyVersionId, testPool);
+    const imported = await runInbox({ dataDirectory, inbox, env: {}, confirm: dry.phrase, log: silent });
+    assert.equal(imported.imported, 40);
+    const publication = { dataDirectory, taxonomyVersionId: testPool, log: silent };
+    const published = await ownerPublish({ ...publication, confirm: (await ownerPublish(publication)).phrase });
+    assert.equal(published.published, 40);
+
+    const database = await startPersistentPostgres(dataDirectory);
+    try {
+      const report = await seedUniDemoOfferings(database.ownerPool);
+      assert.deepEqual(report.practicePool.published, { MATH: 0, READING: 0, SCIENCE: 0 });
+      const math = report.offerings.find((offering) => offering.kind === 'SECTION_PRACTICE' && offering.section === 'MATH');
+      assert.equal(math?.taxonomyVersionId, testPool);
+      assert.equal(math.practicePool ?? false, false);
     } finally { await database.stop(); }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
