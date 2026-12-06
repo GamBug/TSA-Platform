@@ -10,8 +10,9 @@ as "AI-estimated, not measured". Measured difficulty needs student attempts and 
 
 - The level names M1, M2, M3 and the 4:3:3 ratio of a test come from the project's research on HUST's published scheme
   (SUPPORTED_BY_RESEARCH).
-- The feature rule below is this project's own operational definition (ASSUMPTION, checked against the owner's gold
-  labels; see the agreement report in `plans/reports/`).
+- The feature rule below is this project's own operational definition (ASSUMPTION, checked against the gold labels, which
+  Claude Fable 5.2 wrote on the owner's decision of 2026-12-06; see the
+  [agreement report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)).
 - Knowledge beyond upper-secondary school never makes a question HARD: it makes it out of scope.
 
 ## Features each rater returns

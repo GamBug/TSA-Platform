@@ -43,8 +43,10 @@ Reading batch written by Claude Opus had 4 of 10 questions rated HARD and no par
 
 AI difficulty ratings VERIFIED on 2026-12-06 in the retained Bank (AI-102): 978 of 989 served questions carry a
 `DIFFICULTY_RATING` validation record (EASY 213, MEDIUM 531, HARD 234; all outcome PASS; served stock unchanged); 4
-wait for the owner (EASY against HARD) and 7 were left undecided by the raters. Agreement with the owner's gold labels
-is not yet measured. These are AI estimates, not measured difficulty
+wait for the owner (EASY against HARD) and 7 were left undecided by the raters. Against the 45 gold labels written by Claude
+Fable 5.2 (owner decision of 2026-12-06) the ensemble reaches quadratic-weighted kappa 0.73 on the 43 decided gold
+questions with no EASY-HARD confusion; the formal verdict waits for 2 undecided Math gold questions
+([report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)). These are AI estimates, not measured difficulty
 ([report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). The 4 served Math questions whose
 stored explanations called their key doubtful were withheld on the owner's decision of 2026-12-06
 ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)); 833
@@ -79,7 +81,8 @@ suites, `test:student:*` journeys), `test:corpus:private`, and every server-side
 None may be assumed.
 
 1. A cloud GPU machine for the self-hosted rater benchmark (optional stretch; the owner's laptop does not run models).
-2. AI-102: the 45 gold labels and the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`).
+2. AI-102: the level of the 4 NEEDS_OWNER questions (`npm run bank:rate-difficulty -- set`) and how to decide the 2
+   undecided gold questions now that Codex is not used (the owner's `set`, or a run with another rater B).
 3. WEB-105: go-ahead before deleting the legacy student screens.
 
 Decided on 2026-12-06 (no longer open): D1-D7 of the
