@@ -14,7 +14,8 @@ export const choice = (stem, correct) => ({
 });
 export const silent = () => {};
 
-export async function buildPublishedBank(dataDirectory, questions) {
+/** `beforeApprove(ownerPool, versionIds)` runs while the versions are IN_REVIEW, right before the owner approves them. */
+export async function buildPublishedBank(dataDirectory, questions, { beforeApprove = null } = {}) {
   // The synthetic seed source must keep its original rights, so the fixture records its own source.
   const sourceId = randomUUID(), sourceVersionId = randomUUID();
   await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
@@ -47,6 +48,7 @@ export async function buildPublishedBank(dataDirectory, questions) {
   } finally { await runtime.close(); }
   const database = await startPersistentPostgres(dataDirectory);
   try {
+    await beforeApprove?.(database.ownerPool, versions);
     for (const id of versions) {
       await ownerConfirmSingleton(database.ownerPool, id, { reviewerId: '00000000-0000-4000-8000-000000000202' });
       await ownerApprove(database.ownerPool, id);

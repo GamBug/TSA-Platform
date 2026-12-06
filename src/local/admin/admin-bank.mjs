@@ -4,6 +4,8 @@
 // handlers never hold a database connection that can read private keys.
 
 import { findPracticePool } from '../practice-pool.mjs';
+import { readLatestRatings } from '../difficulty-store.mjs';
+import { effectiveDifficulty } from './difficulty-rating.mjs';
 
 const SNAPSHOT_SQL = `
   SELECT v.id, v.question_id, v.version_no, v.schema_version, v.section::text AS section, v.domain_id, v.skill_ids,
@@ -130,14 +132,19 @@ export function toSummary(detail) {
   });
 }
 
-/** Read the whole Bank through a connection that may read private keys (the migration owner). */
-export async function readBankSnapshot(pool) {
-  const [versions, images, practicePoolTaxonomyId] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
-    findPracticePool(pool)]);
+/**
+ * Read the whole Bank through a connection that may read private keys (the migration owner). Each version carries its
+ * latest AI difficulty rating (staff data) and its effective difficulty; `hideRatingsOf` (the gold questions while the
+ * owner labels them) shows those versions as unrated.
+ */
+export async function readBankSnapshot(pool, { hideRatingsOf = new Set() } = {}) {
+  const [versions, images, practicePoolTaxonomyId, ratings] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
+    findPracticePool(pool), readLatestRatings(pool)]);
   const codeOf = new Map(images.rows.map((row) => [row.id, row.asset_code ?? `IMG-${row.id.slice(0, 8).toUpperCase()}`]));
   // Each version carries the readable code of every image it shows, keyed by asset version id.
   const details = versions.rows.map((row) => {
-    const detail = toDetail(row);
+    const rating = hideRatingsOf.has(row.id) ? null : ratings.get(row.id) ?? null;
+    const detail = { ...toDetail(row), rating, effectiveDifficulty: effectiveDifficulty(rating, row.difficulty?.target ?? null) };
     const codes = Object.fromEntries(imageIds(detail.content, detail.interaction, detail.passage, detail.explanation)
       .map((id) => [id, codeOf.get(id) ?? `IMG-${id.slice(0, 8).toUpperCase()}`]));
     return Object.freeze({ ...detail, imageCodes: Object.freeze(codes) });
