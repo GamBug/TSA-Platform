@@ -298,6 +298,35 @@ test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" ro
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test('a rater out of quota leaves the writer\'s labels and says why on the batch', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-limit-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [], log = [];
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(MATH-[^"]+)"/g)].map((match) => match[1]))];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      return { text: fence(mathBatch(slotsOf(prompt))) };
+    }, calls, async ({ name, prompt }) => {
+      if (name === 'codex') return { exitCode: 1, stderr: 'ERROR: You have hit your usage limit.' };
+      const items = JSON.parse(prompt.split('## Items (JSON)\n\n')[1]);
+      return { text: JSON.stringify({ ratings: items.map((item) => ({ id: item.id, steps: 1, sources: 1, transformation: 'RECALL', familiarity: 'ROUTINE', lures: 0, seconds: 30, reason: 'One step.', level: 'M1' })) }) };
+    });
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+    const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    await studio.send(chat.id, { text: 'Mười câu' });
+    await studio.settle(chat.id);
+    const batch = (await studio.get(chat.id)).messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY');
+    assert.match(batch.ratingNote, /rating run\(s\) did not answer \(Codex has reached its usage limit for now\./);
+    assert.deepEqual(batch.planActual.levels, Object.fromEntries(Object.entries(batch.plan.levels).filter(([, count]) => count > 0)), 'one rater is not a decision');
+    assert.ok(batch.questions.every((question) => question.rating?.status !== 'DECIDED'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('bank examples give Reading whole passages with every question and their keys', () => {
   const passage = [{ type: 'text', text: 'Năng lượng mặt trời ở Việt Nam phát triển nhanh.' }];
   const detail = (index, extra = {}) => ({ versionId: `v${index}`, displayId: `READ-X-${index}`, section: 'READING', state: 'APPROVED', answerKey: { type: 'SINGLE_CHOICE', optionId: 'B' },

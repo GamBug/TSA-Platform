@@ -481,11 +481,12 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     if (todo.length === 0) return {};
     progress(session, 'rating', `Two difficulty raters rate ${todo.length} question(s)…`);
     const instructions = await readFile(path.join(GUIDE, 'ai-studio', 'RATER.md'), 'utf8');
+    const reasons = new Set();
     const runOne = async (agent, prompt, expected) => {
       const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-'));
       try {
         const answer = await callAgent(agent, { prompt, directory, attachments: [], figures: false, signal, web: false });
-        if (!answer.ok) { if (answer.error.kind === 'STOPPED') throw stopped(); return null; }
+        if (!answer.ok) { if (answer.error.kind === 'STOPPED') throw stopped(); reasons.add(answer.error.message); return null; }
         return parseRatings(answer.text, expected).ratings;
       } finally { await rm(directory, { recursive: true, force: true }); }
     };
@@ -515,7 +516,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
             sources: rating.sources, transformation: rating.transformation })) });
       });
     }
-    return failed ? { note: `${failed} rating run(s) did not answer; those questions keep the writer's label.` } : {};
+    return failed ? { note: `${failed} rating run(s) did not answer${reasons.size ? ` (${[...reasons].join(' ')})` : ''}; those questions keep the writer's label.` } : {};
   }
 
   /** Questions the raters decided below the level of their slot (their label). Pure given the cache. */
