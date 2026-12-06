@@ -52,6 +52,7 @@ export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rati
 export interface Overview {
   /** The AI studio chat is available (local demo). */
   studio?: boolean
+  livePublish?: boolean
   contentMode: 'PUBLISHED' | 'REHEARSAL'; readAt: string; total: number
   counts: Partial<Record<Section, Record<string, number>>>; practicePoolTaxonomyId: string | null
   jobs: { available: boolean; running: string | null }; canRefresh: boolean
@@ -63,6 +64,19 @@ export interface Overview {
 export interface GenerationProvider { id: string; label: string; available: boolean }
 
 export interface JobResult { ok: boolean; code?: string; exitCode?: number; output: string; confirmation: string | null }
+
+export interface LivePublishStatus {
+  live?: { release: string; commit: string | null } | null
+  lastPublish?: { release: string; at: string; result: string } | null
+  statusError?: string | null
+  job: { state: 'running' | 'succeeded' | 'failed'; lines: string[] } | null
+  confirmation: string
+  warning: string
+}
+
+export const loadLivePublish = (refresh = false) => call<LivePublishStatus>('/api/admin/live/status' + (refresh ? '?refresh=1' : ''))
+export const startLivePublish = (mode: 'check' | 'publish', confirm?: string) =>
+  call<{ started: true }>('/api/admin/live/publish', { method: 'POST', body: { mode, confirm } })
 
 /** `figures`: the figure file names the answer's image requests need, for pending and rejected answers. */
 export interface InboxFile { name: string; bytes: number; modifiedAt: string; errors?: string | null; figures?: string[] }
@@ -86,7 +100,7 @@ async function call<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unk
   if (method === 'POST') { headers['content-type'] = 'application/json'; if (csrf) headers['x-admin-csrf'] = csrf }
   let response: Response
   try {
-    response = await fetch(`/local/admin/${path}`, { method, headers, credentials: 'same-origin', cache: 'no-store',
+    response = await fetch(path.startsWith('/') ? path : `/local/admin/${path}`, { method, headers, credentials: 'same-origin', cache: 'no-store',
       ...(method === 'POST' ? { body: JSON.stringify(init.body ?? {}) } : {}) })
   } catch {
     throw new AdminError('The demo server is not reachable.', 'NETWORK', 0)

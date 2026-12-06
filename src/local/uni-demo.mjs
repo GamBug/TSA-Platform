@@ -18,6 +18,7 @@ import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
 import { ADMIN_POST_BODY_LIMITS, ADMIN_ROUTE_PREFIX, createAdminRoutes } from './admin/admin-routes.mjs';
+import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH, createLivePublishJob } from './admin/admin-publish.mjs';
 
 export const UNI_DEMO_DEFAULT_PORT = 4180;
 export const UNI_DEMO_MODES = Object.freeze(['PUBLISHED', 'REHEARSAL']);
@@ -156,6 +157,7 @@ export async function startUniDemo({
   adminEnv = process.env,
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
+  adminPublishOptions,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -173,6 +175,9 @@ export async function startUniDemo({
   let runtime, notice, closing;
   const local = publicOrigin === undefined;
   let snapshot = null, adminHandler = null;
+  const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
+    ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
+      (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
   try {
     const clusterDirectory = path.join(root, 'cluster');
     await restoreArchive({ archive: exported.archive, roles: exported.roles, clusterDirectory, workDirectory: root, pgBin });
@@ -206,7 +211,7 @@ export async function startUniDemo({
         notice = buildDemoNotice({ mode, report, sourceCredit });
         return report;
       },
-      localRoutes: { '/local/demo-notice': (request) => request.method === 'GET'
+      localRoutes: { ...liveRoutes, '/local/demo-notice': (request) => request.method === 'GET'
         // The student app reads where guests start: publicDemo.guestPath (public) or localGuests.guestPath (loopback).
         ? Response.json(local ? { ...notice, localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
           : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
@@ -225,7 +230,10 @@ export async function startUniDemo({
       const studioDirectory = aiStudioDirectory ?? (path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)))
         ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio'));
       const studio = createAiStudio({ rootDirectory: studioDirectory, inboxDirectory, jobs, getSnapshot: () => snapshot, env: adminEnv });
-      adminHandler = createAdminRoutes({ auth: createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv }), jobs, studio,
+      const livePublish = imageStore && retained ? createLivePublishJob({ ...adminPublishOptions,
+        env: { ...adminEnv, TRACK_B_DATA_DIRECTORY: retained, TSA_IMAGE_STORE_DIRECTORY: path.resolve(imageStoreDirectory),
+          ...(pgBin ? { PG_BIN: pgBin } : {}) } }) : null;
+      adminHandler = createAdminRoutes({ auth: createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv }), jobs, studio, livePublish,
         getSnapshot: () => snapshot, refreshSnapshot, imageStore, contentMode: mode, inboxDirectory, env: adminEnv });
     } else {
       // Public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.

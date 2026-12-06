@@ -8,6 +8,7 @@ import {
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
+import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 
@@ -117,7 +118,10 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
       {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
       <div className="mt-6">
         {tab === 'questions' && <QuestionsTab bankVersion={bankVersion} canChange={overview?.jobs.available === true && !overview.readOnly} onError={fail} onBankChanged={bankChanged} />}
-        {tab === 'inbox' && overview && !overview.readOnly && <InboxTab overview={overview} onError={fail} onBankChanged={bankChanged} />}
+        {tab === 'inbox' && overview && !overview.readOnly && <>
+          <InboxTab overview={overview} onError={fail} onBankChanged={bankChanged} />
+          {overview.livePublish && <PublishLivePanel onError={fail} />}
+        </>}
         {tab === 'coverage' && overview && !overview.readOnly && (
           <CoveragePanel bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
             onQueue={(section, batches) => toStudio({ section, batches })} />

@@ -24,6 +24,10 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 | Live Bank lacks the 2026-11-29 section re-filing and duplicate removal; live credit line still English | RECORDED 2026-11-29, not re-checked | the upload is an owner operation ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md)) |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
+OPS-104 verified locally on 2026-12-06. The owner command and loopback admin can check a Bank snapshot before publish.
+An open and a closed copy each matched 560 Math, 230 Reading and 195 Science published questions. The mixed-simulation
+smoke check passed over local HTTPS. The owner's VPS dry run and Claude Code's PR review are pending.
+
 ## Content (retained local Bank, `.local/track-b`)
 
 Served stock VERIFIED on 2026-12-06 after the owner withheld 4 defective Math questions: Math 560, Reading 230, Science 195. Section tests

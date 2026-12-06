@@ -1,44 +1,29 @@
-# Handoff: AI-103 gap-compensating generation and AI-104 thinking-demand quality (2026-12-06)
+# Handoff for OPS-104 one-action publish to live
 
-- Date/time and agent: 2026-12-06, 17:20-20:05 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer.
-- Task: AI-103 (GitHub issue 3, pull request 13, merged `4fa454b`) DONE; AI-104 (issue 4, pull request 14) DONE.
-- Scope: phases 3 and 4 of the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) under the
-  owner's standing authority. No contract, migration or student route change; nothing was published; the retained Bank
-  was not written.
-- Starting state: branch `feat/gap-generation` from `main` after pull request 12; `feat/thinking-quality` from it.
-- Files changed (AI-103): `src/local/admin/coverage-targets.mjs`, `bank-coverage.mjs`, `question-mix.mjs`,
-  `ai-studio.mjs`, `admin-routes.mjs`, the Coverage tab (`CoveragePanel.tsx`, `AdminScreen.tsx`, `AiStudio.tsx`,
-  `api/admin.ts`), tests, `docs/guides/ADMIN_PAGE.md`, `WRITER.md`.
-- Files changed (AI-104): `docs/guides/ai-studio/THINKING_DEMAND.md`, `WRITER.md`, `REVIEWER.md`,
-  `src/local/admin/thinking-lint.mjs`, `difficulty-rating.mjs` (`exchangeRaterView`), `ai-review.mjs` (paragraph
-  audit), `bank-examples.mjs` (HARD examples first), `ai-studio.mjs` (lint, audit, blueprints, raters, "harder" round,
-  strongest writer), the batch card, `docs/question-bank/examples/valid/reading-passage-inductive.json`, tests, docs.
-- Decisions: owner decision of 2026-12-06 "Antigravity replaces Codex in the AI studio"
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-antigravity-replaces-codex-in-the-ai-studio--2026-12-06)).
-  Deviations from the phase files: admin routes use the existing `/local/admin/` prefix; Math keeps at least 2
-  questions per level in a batch of 10; tags are `blueprint-<name>` and `skill-<name>` (the exchange Tag pattern has no
-  colon).
+- Date and implementer — 2026-12-06, Asia/Bangkok. Codex, single implementer.
+- Status — implementation and local rehearsal complete. See [OPS-104](../tasks/TASK_BACKLOG.md#ops-104-one-action-publish-to-live).
+- Branch — `feat/publish-live`, fast-forwarded from `d3cb87d` to `f4dbd3b` before integration.
+- Authority — [ADR-010 part E](../decisions/OPEN_DECISIONS.md#adr-010--difficulty-ratings-gap-planned-generation-one-test-pool-and-owner-run-publish-approved-2026-12-06).
+  The owner runs the VPS checks and live publish.
+- Changes — `npm run publish:live`, the snapshot and rollback workflow, server script inputs, the private admin panel
+  and endpoints, and the owner runbook. The public smoke check now selects the mixed full simulation when available.
 
-## Verification evidence (2026-12-06, Node.js 24.18.0, PostgreSQL 18.6)
+## Verification evidence
 
-| Command | Result |
+| Command or check | Result on Node.js 24.18.0 and PostgreSQL 18.6 |
 |---|---|
-| `node --test tests/ai/thinking-lint.test.mjs tests/ai/bank-coverage.test.mjs` | 10 pass, 0 fail |
-| `node --test tests/integration/local/ai-studio.test.mjs` | 12 pass, 0 fail |
-| `npm run test:admin` | 24 pass, 0 fail (on `767704f`) |
-| `npm run test:docs` | 13 pass, 0 fail |
-| `npm run questions:validate -- docs/question-bank/examples/valid/reading-passage-inductive.json` | VALID, 10 questions |
-| `npm run verify` | exit 0 before every commit |
-| `npm run verify:student` | exit 0 (typecheck, build, 8 tests) |
-| Real batches on `cp -a` copies | [report](../../plans/reports/thinking-quality-261206-1955-real-batches.md) |
-
-Tests not executed: the full `verify:db` and the browser suites (no student-facing change).
-Independent review: NOT PERFORMED.
+| `node --test --test-isolation=none tests/ai/live-publish.test.mjs` | 9 passed, including injected rsync failure before the Bank switch |
+| `npm run test:admin` | 24 passed, including authenticated dry-run job progress and CSRF |
+| `npm run test:demo:public` | 15 passed, including both live publish endpoints returning 404 |
+| `npm run verify` | Exit 0. The sandbox denied subprocesses on the first attempt. The full gate passed with local execution approval. |
+| `npm run verify:student` | Typecheck, build and student tests passed |
+| `npm run test:student-web:browser` | PASS in Chromium on the disposable rehearsal, including section and full-test journeys |
+| Bank and image directories copied with `cp -a`, then selected through `TRACK_B_DATA_DIRECTORY` and `TSA_IMAGE_STORE_DIRECTORY` | A running copy used `pg_basebackup` and `pg_verifybackup`. A closed copy used a locked filesystem snapshot. Each snapshot restarted and matched 560 Math, 230 Reading and 195 Science questions. |
+| `node scripts/verify-public-live.mjs https://127.0.0.1:4447 --skip-load` | All 17 checks passed through a disposable local HTTPS proxy using the snapshot. |
 
 ## Continuation
 
-- Known issues: Codex reached its usage limit at about 17:58; the owner then ruled out Codex. The 978 ratings in the
-  Bank still come from Claude Sonnet and Codex; `bank:rate-difficulty` still defaults to Codex as rater B.
-  Gemini 4 Hydrogen as a writer left 4 first-sentence paragraphs in its Reading passage; keep Claude Opus as writer.
-- Remaining work: none on issues 3 and 4. Next: the overnight content campaign (phase 7, part 1), then issue 5 (CONTENT-102 and EXAM-102).
-- Recovery: real-batch tools and copies were in `.local/studio-trials-261206/` (git-ignored, removed at the end).
+- Claude Code reviews the PR before merging. Recommended reviewer is Claude Code with Opus 5.5 at high effort for
+  shell ordering, rollback and HTTP authorization. The owner can review if that model is unavailable.
+- The owner runs `npm run publish:live -- --dry-run` with the deploy key loaded. The first live publish is part of
+  OPS-102. The rehearsal made no VPS calls and removed its copied Bank, snapshots and processes.

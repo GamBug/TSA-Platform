@@ -122,17 +122,24 @@ note((await fetch(origin + '/local-auth/guest', { method: 'POST', headers: { 'co
 
 const alice = new Guest(), bob = new Guest();
 await alice.start(); await bob.start();
-const catalogA = (await alice.call('GET', '/api/v3/catalog?limit=100')).json;
-const offer = catalogA.items[0];
-const created = await alice.call('POST', '/api/v3/attempts', { blueprintVersionId: offer.blueprintVersionId });
+// Mixed simulations use v5. The old choice-only deployment still uses v3.
+let fullApi = '/api/v5';
+let offer = (await alice.call('GET', fullApi + '/catalog?limit=100')).json?.items?.[0];
+if (!offer) {
+  fullApi = '/api/v3';
+  offer = (await alice.call('GET', fullApi + '/catalog?limit=100')).json?.items?.[0];
+}
+if (!offer) throw new Error('The public demo has no full simulation offering.');
+const created = await alice.call('POST', fullApi + '/attempts', { blueprintVersionId: offer.blueprintVersionId });
 note(created.status === 201, 'guest A creates a full test', `status ${created.status} ${created.status === 201 ? '' : created.text.slice(0, 200)}`);
-const aBase = `/api/v3/attempts/${created.json.attemptId}`;
+if (created.status !== 201) process.exit(1);
+const aBase = `${fullApi}/attempts/${created.json.attemptId}`;
 await alice.call('POST', `${aBase}/start`, {});
 const view = await alice.call('GET', aBase);
 note(view.status === 200 && view.json.slots?.length === 40, 'first section delivers 40 slots', `slots ${view.json?.slots?.length}`);
 note((await bob.call('GET', aBase)).status >= 400, 'guest B cannot read guest A attempt');
 note((await bob.call('POST', `${aBase}/submit`, {})).status >= 400, 'guest B cannot submit guest A attempt');
-note(!(await bob.call('GET', '/api/v3/attempts?limit=100')).text.includes(created.json.attemptId), 'guest B history does not list guest A attempt');
+note(!(await bob.call('GET', fullApi + '/attempts?limit=100')).text.includes(created.json.attemptId), 'guest B history does not list guest A attempt');
 
 const names = new Set();
 (function walk(value) { if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { names.add(k); walk(v); } })(view.json);

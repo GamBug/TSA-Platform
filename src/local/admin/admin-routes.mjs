@@ -3,6 +3,7 @@
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES } from './ai-studio.mjs';
+import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
 import { coverageReport } from './bank-coverage.mjs';
 
 export const ADMIN_ROUTE_PREFIX = '/local/admin/';
@@ -52,7 +53,7 @@ const section = (value) => (Object.hasOwn(INBOX_FOLDERS, value) ? value : null);
  * One handler for every /local/admin/ path. `getSnapshot()` returns the current Bank snapshot; `refreshSnapshot()`
  * re-reads it from the retained Bank (null in rehearsal). `imageStore` reads library images for the question view.
  */
-export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapshot, refreshSnapshot = null, imageStore = null, contentMode,
+export function createAdminRoutes({ auth, jobs = null, studio = null, livePublish = null, getSnapshot, refreshSnapshot = null, imageStore = null, contentMode,
   inboxDirectory, env = process.env, readOnly = false }) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
   const overview = async () => {
@@ -60,14 +61,37 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapsho
     const common = { contentMode, readAt: snapshot.readAt, total: snapshot.total, counts: snapshot.counts, readOnly };
     if (readOnly) return { ...common, practicePoolTaxonomyId: null, jobs: { available: false, running: null },
       generation: { configured: false, model: null, providers: [] }, canRefresh: false };
-    return { ...common, practicePoolTaxonomyId: snapshot.practicePoolTaxonomyId, jobs: jobs.status(), studio: studio !== null,
+    return { ...common, practicePoolTaxonomyId: snapshot.practicePoolTaxonomyId, jobs: jobs.status(), studio: studio !== null, livePublish: livePublish !== null,
       generation: await generationStatus(env), canRefresh: refreshSnapshot !== null };
+  };
+  const sessionResponse = (payload, cookieFor) => {
+    const response = json(200, payload, { 'set-cookie': cookieFor() });
+    if (livePublish) response.headers.append('set-cookie', cookieFor('/api/admin/live/'));
+    return response;
   };
 
   return async function handleAdmin(request, context = {}) {
     const url = new URL(request.url);
     const route = url.pathname.slice(ADMIN_ROUTE_PREFIX.length);
     const method = request.method;
+
+    if (url.pathname === LIVE_STATUS_PATH || url.pathname === LIVE_PUBLISH_PATH) {
+      if (readOnly || !livePublish) return error(404, 'NOT_FOUND');
+      if (url.pathname === LIVE_STATUS_PATH && method === 'GET') {
+        if (!auth.session(request)) return error(401, 'UNAUTHENTICATED');
+        return json(200, await livePublish.status({ refresh: url.searchParams.get('refresh') === '1' }));
+      }
+      if (url.pathname === LIVE_PUBLISH_PATH && method === 'POST') {
+        if (!auth.mutation(request)) return error(403, 'FORBIDDEN');
+        const body = await readBody(request);
+        if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
+        if (!body.ok) return error(400, 'INVALID_REQUEST');
+        const result = livePublish.start(body.value);
+        if (result.status === 202) return json(202, { started: true });
+        return error(result.status, result.status === 409 ? 'BUSY' : 'INVALID_REQUEST', result.message);
+      }
+      return error(405, 'METHOD_NOT_ALLOWED');
+    }
 
     if (route === 'session' && method === 'GET') {
       const session = auth.session(request);
@@ -83,7 +107,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapsho
         if (result.code === 'ORIGIN_REJECTED') return error(403, 'ORIGIN_REJECTED');
         return error(401, 'INVALID_CREDENTIALS', 'Wrong username or password.');
       }
-      return json(200, { authenticated: true, csrf: result.csrf }, { 'set-cookie': auth.cookie(result.token, result.expiresAt) });
+      return sessionResponse({ authenticated: true, csrf: result.csrf }, (cookiePath) => auth.cookie(result.token, result.expiresAt, cookiePath));
     }
 
     // Everything else needs the admin session; state changes also need the same origin and the CSRF header.
@@ -133,7 +157,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapsho
     if (method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED');
     if (route === 'logout') {
       auth.logout(session);
-      return json(200, { authenticated: false }, { 'set-cookie': auth.clearedCookie() });
+      return sessionResponse({ authenticated: false }, auth.clearedCookie);
     }
     // The public site only shows the Bank: every route that writes, imports, publishes or generates is absent there.
     if (readOnly) return error(404, 'NOT_FOUND');
