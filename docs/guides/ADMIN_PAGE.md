@@ -72,8 +72,30 @@ says so and offers **Try again**.
 | **TSA mix** (default) | Math: 3 single choice, 2 Đúng/Sai, 3 typed number, 1 fill-in, 1 drag-and-drop. Reading: 4 single, 2 Đúng/Sai, 1 multiple, 1 fill-in, 2 drag-and-drop. Science: 3 single, 2 Đúng/Sai, 1 multiple, 2 typed number, 1 fill-in, 1 drag-and-drop. |
 | **Test-ready** | 6 single choice, 3 Đúng/Sai, 1 multiple choice. |
 
-The shares live in [question-mix.mjs](../../src/local/admin/question-mix.mjs); HUST publishes none, so they are a
-practice choice. Transcriptions keep the source's types under either setting.
+The shares live in [coverage-targets.mjs](../../src/local/admin/coverage-targets.mjs); HUST publishes none, so they are
+a practice choice. Transcriptions keep the source's types under either setting.
+
+### Coverage and gap planning
+
+The **Coverage** tab shows, per section, a table of question type by level (EASY, MEDIUM, HARD, unrated): each cell is
+"served / target", with pending questions (written in a chat but not published) in brackets, and turns red while
+questions are missing. Under it: the test-shaped passage sets of Reading and Science (at least 3 types, one of them
+fill-in, typed or drag-and-drop, every question rated, levels within one question of 4:3:3), tests of stock without
+repeats, and the plan of the next batch. Targets (owner decision D5, 2026-12-06): 6 tests of stock per section, the type
+shares above and levels 4:3:3; levels are the AI difficulty ratings, else the author's label.
+
+With **Fill the Bank's gaps** on (chat settings, default), each batch is planned from these deficits: a numbered list of
+type and level slots in "This batch". The platform checks the returned batch against the plan (types and levels, within
+one question each) and sends it back once with a PLAN message; an owner message that names types, levels or counts
+still wins. Limits: a Math batch holds at most 5 HARD and at least 2 of each level in 10; a Reading or Science passage
+keeps its test shape and moves at most one question per passage toward the largest type deficit and toward HARD. The
+batch card shows the plan against the accepted batch.
+
+**Fill the biggest gap** opens a new chat for the section with the planned request written in, to edit and send.
+**Fill N batches** runs N planned batches one after another in a new chat, re-planning before each; it stops at
+**Stop**, at the first failure (an agent's usage limit too) or when the writer answers without a batch. Auto-publish
+keeps the chat's own switch and is off by default. The Coverage tab and its routes (`GET /local/admin/coverage`,
+`POST /local/admin/ai/session/fill`) exist only on the local demo.
 
 **What students see.** Since 2026-11-29 the section tests and the full test deliver all six types
 ([ADR-009](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)),

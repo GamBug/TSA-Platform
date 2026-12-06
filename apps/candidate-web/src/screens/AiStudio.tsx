@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  createChat, deleteChat, loadAgents, loadChat, loadChats, publishBatch, retryChat, reviewDrafts, SECTION_NAMES, SECTIONS, sendChat, stopChat,
+  createChat, deleteChat, fillChat, loadAgents, loadChat, loadChats, publishBatch, retryChat, reviewDrafts, SECTION_NAMES, SECTIONS, sendChat, stopChat,
   studioFileUrl, updateChat,
   type AgentProvider, type AgentSetting, type BatchQuestion, type DraftReview, type Overview, type Review, type Section, type StudioBatch, type StudioMessage,
   type StudioSession, type StudioSettings, type StudioSummary,
@@ -21,6 +21,9 @@ const IDEAS: Record<Section, string[]> = {
   READING: ['1 bài đọc 900 từ về năng lượng tái tạo, 10 câu hỏi', '1 bài đọc 500 từ về y học, 5 câu: suy luận, đánh giá lập luận', 'Chép bài đọc trong ảnh đính kèm cùng các câu hỏi của nó'],
   SCIENCE: ['2 tình huống thí nghiệm (Vật lý, Sinh học), mỗi tình huống 5 câu, có bảng số liệu', '1 tình huống Hóa học về cân bằng, 5 câu, mức khó', 'Chép các câu Khoa học trong PDF đính kèm'],
 }
+
+/** A request the coverage panel hands over: a planned message to edit and send, or a queue of planned batches. */
+export interface StudioDraft { section: Section; text?: string; batches?: number }
 
 const messageOf = (error: unknown) => (error as Error)?.message || 'The request did not complete.'
 
@@ -109,9 +112,9 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
 function SettingsPanel({ settings, providers, disabled, onChange }: {
   settings: StudioSettings; providers: AgentProvider[]; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
 }) {
-  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish', text: string, hint: string) => (
+  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill', text: string, hint: string) => (
     <label className="flex gap-2 items-start text-sm cursor-pointer">
-      <input type="checkbox" className="mt-1" checked={settings[key]} disabled={disabled} onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
+      <input type="checkbox" className="mt-1" checked={settings[key] !== false} disabled={disabled} onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
       <span><span className="font-semibold">{text}</span><span className="block text-[11px] text-ink-secondary">{hint}</span></span>
     </label>
   )
@@ -129,7 +132,7 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
         </select>
         <span className="font-normal text-[11px] text-ink-secondary">
           {(settings.questionTypes ?? 'MIX') === 'MIX'
-            ? 'A fixed share per subject. The student tests do not deliver typed or drag-and-drop answers yet, nor a passage that has one.'
+            ? 'Every type, in shares per subject (planned from the Bank\'s gaps when that is on). The student tests do not deliver typed or drag-and-drop answers yet, nor a passage that has one.'
             : 'Every question can appear in the student tests. Transcriptions still keep the source’s type.'}
         </span>
       </label>
@@ -138,6 +141,7 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
       {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
         <p className="text-[11px] text-ink-secondary">Tip: a different agent as reviewer catches more mistakes.</p>
       )}
+      {toggle('gapFill', 'Fill the Bank\'s gaps', 'Plan each batch from what the Bank is missing (types and levels); the platform checks the batch against the plan. Off: the standard mix.')}
       {toggle('web', 'Web research', 'The writer searches the web for TSA style and checks facts.')}
       {toggle('bankExamples', 'Learn from the Bank', 'The writer sees matching real questions from the Bank as style examples.')}
       {toggle('autoPublish', 'Auto-publish', 'Publish a batch as soon as every question passes the checks and the AI review. Off: you press Publish.')}
@@ -219,6 +223,23 @@ function QuestionView({ question, figure }: { question: any; figure: (owner: str
   )
 }
 
+/** The batch's plan against what was accepted: per type and per level, marked where they differ by more than one. */
+function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; actual: NonNullable<StudioBatch['planActual']> }) {
+  const row = (wanted: Record<string, number>, found: Record<string, number>, names: Record<string, string>) => [...new Set([...Object.keys(wanted), ...Object.keys(found)])]
+    .filter((key) => (wanted[key] ?? 0) > 0 || (found[key] ?? 0) > 0)
+    .map((key) => {
+      const off = Math.abs((wanted[key] ?? 0) - (found[key] ?? 0)) > 1
+      return <span key={key} className={off ? 'text-pen-red font-semibold' : ''}>{names[key] ?? key.toLowerCase()} {found[key] ?? 0}/{wanted[key] ?? 0}</span>
+    })
+  const join = (items: React.ReactNode[]) => items.flatMap((item, index) => (index ? [' · ', item] : [item]))
+  return (
+    <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-plan">
+      <span className="font-semibold text-ink">{plan.gapFill ? 'Gap plan' : 'Standard plan'}</span> (accepted / planned): {join(row(plan.types, actual.types, TYPE_NAMES))}
+      {' — '}{join(row(plan.levels, actual.levels, {}))}
+    </p>
+  )
+}
+
 function BatchCard({ session, message, busy, onPublish }: { session: StudioSession; message: StudioMessage; busy: boolean; onPublish: (draftsOnly: boolean) => void }) {
   const batch = message.batch as StudioBatch
   const [open, setOpen] = useState<string | null>(null)
@@ -249,6 +270,7 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
         {types.mix}
         {types.outsideTests > 0 && ` — ${types.outsideTests} question(s) will not appear in the student tests yet (typed or drag-and-drop answers, or a passage that has one).`}
       </p>
+      {batch.plan && batch.planActual && <PlanLine plan={batch.plan} actual={batch.planActual} />}
       {batch.reviewNote && <div className="px-3 pt-2"><Notice tone="info">{batch.reviewNote}</Notice></div>}
       {batch.autoNote && <div className="px-3 pt-2"><Notice tone="info">{batch.autoNote}</Notice></div>}
       {batch.dropped.length > 0 && (
@@ -398,7 +420,10 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
 
 // ---------------------------------------------------------------- the studio
 
-export function AiStudio({ overview, onError, onBankChanged }: { overview: Overview; onError: (error: unknown) => void; onBankChanged: () => Promise<void> }) {
+export function AiStudio({ overview, onError, onBankChanged, draft = null, onDraftUsed, onShowCoverage }: {
+  overview: Overview; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
+  draft?: StudioDraft | null; onDraftUsed?: () => void; onShowCoverage?: () => void
+}) {
   const [providers, setProviders] = useState<AgentProvider[] | null>(null)
   const [chats, setChats] = useState<StudioSummary[]>([])
   const [session, setSession] = useState<StudioSession | null>(null)
@@ -438,6 +463,19 @@ export function AiStudio({ overview, onError, onBankChanged }: { overview: Overv
     setProblem(null)
     try { const next = await work(); if (next) setSession(next); void refreshChats() } catch (failure) { setProblem(messageOf(failure)) }
   }
+
+  // A request from the coverage panel opens a new chat for its section: the planned message waits for the owner to
+  // edit and send it, or the queue of planned batches starts at once.
+  useEffect(() => {
+    if (!draft) return
+    onDraftUsed?.()
+    void act(async () => {
+      const chat = await createChat({ section: draft.section })
+      if (draft.batches) return fillChat(chat.id, draft.batches)
+      setText(draft.text ?? '')
+      return chat
+    })
+  }, [draft])
 
   const newChat = (section?: Section) => act(async () => createChat({ section: section ?? session?.settings.section ?? 'MATH' }))
   const changeSettings = (patch: Partial<StudioSettings>) => {
@@ -488,6 +526,7 @@ export function AiStudio({ overview, onError, onBankChanged }: { overview: Overv
     <section className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="admin-ai">
       <aside className="grid gap-3 content-start min-w-0">
         <button type="button" className={buttonClass.primary} onClick={() => newChat()} data-testid="studio-new-chat">+ New chat</button>
+        {onShowCoverage && <button type="button" className={buttonClass.secondary} onClick={onShowCoverage} data-testid="studio-show-coverage">What is the Bank missing?</button>}
         {chats.length > 0 && (
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-1 max-h-[260px] overflow-y-auto" data-testid="studio-chats">
             {chats.map((chat) => (

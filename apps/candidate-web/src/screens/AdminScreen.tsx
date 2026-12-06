@@ -6,7 +6,8 @@ import {
   type QuestionSummary, type Section,
 } from '@/api/admin'
 import { ContentBlocks } from '@/content/ContentBlocks'
-import { AiStudio } from './AiStudio'
+import { AiStudio, type StudioDraft } from './AiStudio'
+import { CoveragePanel } from './CoveragePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 
@@ -27,7 +28,7 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type Tab = 'questions' | 'inbox' | 'ai'
+type Tab = 'questions' | 'inbox' | 'coverage' | 'ai'
 
 export function AdminScreen() {
   const [state, setState] = useState<'loading' | 'login' | 'in'>('loading')
@@ -78,12 +79,14 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
   const [overview, setOverview] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [bankVersion, setBankVersion] = useState(0)
+  const [draft, setDraft] = useState<StudioDraft | null>(null)
   const fail = useCallback((failure: unknown) => { if (sessionLost(failure)) onSessionLost(); else setError(messageOf(failure)) }, [onSessionLost])
   const reloadOverview = useCallback(async () => {
     try { setOverview(await loadOverview()) } catch (failure) { fail(failure) }
   }, [fail])
   useEffect(() => { void reloadOverview() }, [reloadOverview])
-  const tabs: Tab[] = overview?.readOnly ? ['questions'] : ['questions', 'inbox', 'ai']
+  const tabs: Tab[] = overview?.readOnly ? ['questions'] : ['questions', 'inbox', 'coverage', 'ai']
+  const toStudio = (next: StudioDraft) => { setDraft(next); setTab('ai') }
   const bankChanged = useCallback(async () => { await reloadOverview(); setBankVersion((value) => value + 1) }, [reloadOverview])
   const signOut = async () => { try { await adminLogout() } catch { /* the session ends either way */ } onSignedOut() }
 
@@ -103,7 +106,7 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
           {tabs.map((key) => (
             <button key={key} type="button" aria-pressed={tab === key} data-testid={`admin-tab-${key}`} onClick={() => setTab(key)}
               className={`px-3 min-h-[40px] text-xs font-semibold border rounded-[3px] cursor-pointer ${tab === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'}`}>
-              {key === 'questions' ? 'All questions' : key === 'inbox' ? 'Import & publish' : overview?.studio ? 'AI studio' : 'AI questions'}
+              {key === 'questions' ? 'All questions' : key === 'inbox' ? 'Import & publish' : key === 'coverage' ? 'Coverage' : overview?.studio ? 'AI studio' : 'AI questions'}
             </button>
           ))}
           <button type="button" onClick={signOut} data-testid="admin-logout"
@@ -115,8 +118,12 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
       <div className="mt-6">
         {tab === 'questions' && <QuestionsTab bankVersion={bankVersion} canChange={overview?.jobs.available === true && !overview.readOnly} onError={fail} onBankChanged={bankChanged} />}
         {tab === 'inbox' && overview && !overview.readOnly && <InboxTab overview={overview} onError={fail} onBankChanged={bankChanged} />}
+        {tab === 'coverage' && overview && !overview.readOnly && (
+          <CoveragePanel bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
+            onQueue={(section, batches) => toStudio({ section, batches })} />
+        )}
         {tab === 'ai' && overview && !overview.readOnly && (overview.studio
-          ? <AiStudio overview={overview} onError={fail} onBankChanged={bankChanged} />
+          ? <AiStudio overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => setTab('coverage')} />
           : <AiTab overview={overview} onError={fail} onGoToInbox={() => setTab('inbox')} />)}
       </div>
     </main>

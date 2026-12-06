@@ -8,7 +8,7 @@ import { parseReview } from '../../../src/local/admin/ai-review.mjs';
 import { createAiStudio, freeBatchLetter, localProblems, otherSection } from '../../../src/local/admin/ai-studio.mjs';
 import { selectBankExamples } from '../../../src/local/admin/bank-examples.mjs';
 import { batchIds, normalizeExchange } from '../../../src/local/admin/exchange-normalize.mjs';
-import { CHOICE_TYPES, MIX_MODES, TYPE_SHARES, mixInstructions, mixProblem, typeTargets } from '../../../src/local/admin/question-mix.mjs';
+import { CHOICE_TYPES, MIX_MODES, TYPE_SHARES, fixedPlan, mixInstructions, mixProblem, typeTargets } from '../../../src/local/admin/question-mix.mjs';
 
 const EXAMPLE = JSON.parse(await readFile(new URL('../../../docs/question-bank/examples/valid/reading-passage.json', import.meta.url), 'utf8'));
 const fence = (value) => `Report line.\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
@@ -83,11 +83,12 @@ test('the type mix scales to the batch, flags only a lopsided new batch, and kee
       for (let count = 1; count <= 40; count += 1) assert.equal(Object.values(typeTargets(section, mode, count)).reduce((sum, value) => sum + value, 0), count);
     }
   }
-  const batch = (counts) => ({ questions: Object.entries(counts).flatMap(([question_type, count]) => Array.from({ length: count }, () => ({ question_type }))) });
-  assert.equal(mixProblem(batch(typeTargets('MATH', 'MIX', 10)), 'MATH', 'MIX'), null);
-  assert.equal(mixProblem(batch(typeTargets('SCIENCE', 'MIX', 5)), 'SCIENCE', 'MIX'), null);
-  assert.match(mixProblem(batch({ SINGLE_CHOICE: 10 }), 'READING', 'MIX'), /TYPE_MIX.*MATCHING 2.*SINGLE_CHOICE 10/);
-  assert.equal(mixProblem(batch({ SINGLE_CHOICE: 4 }), 'MATH', 'MIX'), null, 'a small batch is a targeted request');
+  const batch = (plan) => ({ questions: plan.slots.map((slot) => ({ question_type: slot.type, difficulty: slot.level })) });
+  assert.equal(mixProblem(batch(fixedPlan('MATH', 'MIX')), fixedPlan('MATH', 'MIX')), null);
+  assert.equal(mixProblem(batch(fixedPlan('SCIENCE', 'MIX', 5)), fixedPlan('SCIENCE', 'MIX', 5)), null);
+  const singles = (count) => ({ questions: Array.from({ length: count }, () => ({ question_type: 'SINGLE_CHOICE', difficulty: 'EASY' })) });
+  assert.match(mixProblem(singles(10), fixedPlan('READING', 'MIX')), /PLAN: .*MATCHING 2.*SINGLE_CHOICE 10/);
+  assert.equal(mixProblem(singles(4), fixedPlan('MATH', 'MIX')), null, 'a small batch is a targeted request');
   assert.match(mixInstructions('MATH', 'CHOICE'), /only SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE_GROUP/);
 
   const text = (words) => [{ type: 'text', content: Array.from({ length: words }, () => 'chữ').join(' ') }];
@@ -125,8 +126,9 @@ test('a lopsided batch is sent back once, and material of another subject stops 
     assert.equal(kept.batch?.status, 'READY', String(kept.text));
     assert.equal(kept.batch.rounds, 1, 'the mix is asked for once; an unchanged reply is accepted');
     assert.deepEqual(calls.map((call) => call.role), ['writer', 'writer', 'reviewer']);
-    assert.match(calls[0].prompt, /Type mix: a batch of 10 holds SINGLE_CHOICE 4, TRUE_FALSE_GROUP 2, MATCHING 2/);
-    assert.match(calls[1].prompt, /FIX · TYPE_MIX/);
+    assert.match(calls[0].prompt, /Batch plan: the platform planned these 10 questions from what the Bank is missing/);
+    assert.match(calls[0].prompt, /Totals: types SINGLE_CHOICE 4, TRUE_FALSE_GROUP 2, MATCHING 2, MULTIPLE_CHOICE 1, CLOZE 1; levels EASY 4, MEDIUM 3, HARD 3/);
+    assert.match(calls[1].prompt, /FIX · PLAN:/);
 
     const math = await studio.create({ section: 'MATH' });
     await studio.send(math.id, { text: 'Chép các câu trong ảnh' });
@@ -135,6 +137,75 @@ test('a lopsided batch is sent back once, and material of another subject stops 
     assert.equal(stopped.role, 'notice');
     assert.match(stopped.text, /belongs to Reading, but the chat is set to Math/);
     assert.deepEqual(stopped.actions, ['settings', 'retry']);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+
+const MATH_TEMPLATES = Object.fromEntries(await Promise.all([['SINGLE_CHOICE', 'single-choice.json'], ['TRUE_FALSE_GROUP', 'true-false-group.json'], ['MULTIPLE_CHOICE', 'multiple-choice.json']]
+  .map(async ([type, file]) => [type, JSON.parse(await readFile(new URL(`../../../docs/question-bank/examples/valid/${file}`, import.meta.url), 'utf8')).questions[0]])));
+/** A Math batch with one question per slot (types and levels as given). */
+function mathBatch(slots) {
+  return { format: 'tsa-question-set/1', batch_id: 'GPT-MATH-261206-Z', questions: slots.map(([type, level], index) => {
+    const question = structuredClone(MATH_TEMPLATES[type]);
+    question.question_id = `MATH-PLAN-${String(index + 1).padStart(6, '0')}`;
+    question.difficulty = level;
+    question.content_blocks = [...question.content_blocks, { type: 'text', content: `(biến thể ${index + 1})` }];
+    return question;
+  }) };
+}
+const slotsOf = (prompt) => [...prompt.split('===== This batch =====')[1].matchAll(/^\d+\. ([A-Z_]+) · (EASY|MEDIUM|HARD)$/gm)].map((match) => [match[1], match[2]]);
+
+test('the studio plans each batch from the Bank, asks once for the plan, records plan against result, and fills a queue', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-plan-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [], log = [];
+    let mode = 'all-easy';
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(MATH-[^"]+)"/g)].map((match) => match[1]))];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      const slots = slotsOf(prompt);
+      return { text: fence(mathBatch(mode === 'all-easy' ? slots.map(([type]) => [type, 'EASY']) : slots)) };
+    }, calls);
+    // The Bank already holds many easy single-choice questions, so the plan asks for the other levels first.
+    const easy = Array.from({ length: 60 }, (_, index) => ({ versionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, section: 'MATH', state: 'APPROVED', eligible: true,
+      interactionType: 'SINGLE_CHOICE', stimulusVersionId: null, effectiveDifficulty: { level: 'EASY' } }));
+    const snapshot = { readAt: 'now', summaries: easy.map((item) => ({ versionId: item.versionId })), detail: (id) => easy.find((item) => item.versionId === id) ?? null, practicePoolTaxonomyId: 'pool' };
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => snapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+    const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    assert.equal(chat.settings.gapFill, true, 'gap filling is on by default');
+    await studio.send(chat.id, { text: 'Mười câu trắc nghiệm' });
+    await studio.settle(chat.id);
+    const first = (await studio.get(chat.id)).messages.at(-1);
+    assert.equal(first.batch?.status, 'READY', String(first.text));
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'writer', 'reviewer']);
+    assert.match(calls[1].prompt, /FIX · PLAN: a batch of 10 should hold about types .* and levels EASY \d, MEDIUM \d, HARD \d; this one holds .*levels EASY 10/);
+    assert.equal(first.batch.rounds, 1, 'the plan is asked for once; an unchanged reply is accepted');
+    assert.equal(first.batch.plan.slots.length, 10);
+    assert.ok(first.batch.plan.levels.EASY < 4, 'the Bank\'s easy stock lowers the EASY share');
+    assert.deepEqual(first.batch.planActual.levels, { EASY: 10 });
+    assert.deepEqual(Object.keys(first.batch.plan.types).sort(), [...CHOICE_TYPES].sort());
+
+    mode = 'follow';
+    calls.length = 0;
+    await studio.fill(chat.id, { batches: 2 });
+    await studio.settle(chat.id);
+    const view = await studio.get(chat.id);
+    const fills = view.messages.filter((message) => message.role === 'user' && message.fill);
+    assert.deepEqual(fills.map((message) => message.text.match(/gap fill \d of \d/)?.[0]), ['gap fill 1 of 2', 'gap fill 2 of 2']);
+    const batches = view.messages.filter((message) => message.batch).map((message) => message.batch);
+    assert.deepEqual(batches.map((batch) => [batch.status, batch.rounds]), [['READY', 1], ['READY', 0], ['READY', 0]]);
+    assert.notEqual(batches[1].batchId, batches[2].batchId, 'a gap fill writes a new batch, never a revision');
+    assert.deepEqual(batches[2].planActual.levels, Object.fromEntries(Object.entries(batches[2].plan.levels).filter(([, count]) => count > 0)));
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
+    assert.doesNotMatch(calls[0].prompt, /The current unsaved batch is/);
+    const coverage = await studio.coverage();
+    const math = coverage.sections.find((entry) => entry.section === 'MATH');
+    assert.equal(math.pending, 30, 'unpublished batches count as pending stock');
+    assert.equal(math.served, 60);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

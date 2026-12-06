@@ -19,6 +19,7 @@ import { agentCatalog, PROVIDER_LABELS, runAgentTask, runProcess } from './ai-ag
 import { parseReview, questionHash, reviewerPrompt, reviewFixMessage, reviewSubset } from './ai-review.mjs';
 import { blocksToText, questionText, selectBankExamples } from './bank-examples.mjs';
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
+import { coverageReport, deficits, inventory, planBatch, planRequestText } from './bank-coverage.mjs';
 import { ALL_TYPES, CHOICE_TYPES, MIX_MODES, mixInstructions, mixProblem } from './question-mix.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -175,7 +176,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const writer = ranked[0] ?? null;
     const reviewer = ranked.find((entry) => entry.id !== writer?.id) ?? writer;
     const agent = (entry) => (entry ? { provider: entry.id, model: '', effort: '' } : null);
-    return { section, writer: agent(writer), reviewer: agent(reviewer), questionTypes: 'MIX', web: true, bankExamples: true, autoPublish: false };
+    return { section, writer: agent(writer), reviewer: agent(reviewer), questionTypes: 'MIX', gapFill: true, web: true, bankExamples: true, autoPublish: false };
   }
 
   /** Validated settings, merged over the current ones. Throws a TypeError with a readable message. */
@@ -193,7 +194,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       return { provider: entry.id, model, effort };
     };
     return { section: merged.section, writer: agent(merged.writer, 'writer'), reviewer: agent(merged.reviewer ?? null, 'reviewer'),
-      questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX',
+      questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX', gapFill: merged.gapFill !== false,
       web: merged.web !== false, bankExamples: merged.bankExamples !== false, autoPublish: merged.autoPublish === true };
   }
 
@@ -260,7 +261,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ prompts
 
-  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, fix = null, current = null }) {
+  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, plan, fix = null, current = null }) {
     const read = (file) => readFile(file, 'utf8');
     const section = session.settings.section;
     const parts = [
@@ -276,7 +277,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       `Today: ${nowIso(now).slice(0, 10)} (yymmdd ${batchDate(now())}). Subject: ${section}.`,
       `New questions: batch_id ${ids.create.batchId}; question ids ${ids.create.questionPrefix}000001 up; passage ids ${ids.create.passagePrefix}000001 up.`,
       `Transcription of the owner's material: batch_id ${ids.transcribe.batchId}; question ids ${ids.transcribe.questionPrefix}000001 up; passage ids ${ids.transcribe.passagePrefix}000001 up.`,
-      mixInstructions(section, session.settings.questionTypes ?? 'MIX'),
+      mixInstructions(section, session.settings.questionTypes ?? 'MIX', plan),
       `Section check: set each question's "subject" to the section the material really belongs to (a text with comprehension questions is READING even in a Math chat). The platform stops a batch of another section and asks the owner to switch the chat.`,
       pending ? `The current unsaved batch is ${pending.batchId}. To change it, send it again with batch_id ${pending.batchId} and the same ids.` : '',
       session.settings.web ? 'Web search: available. Use it for TSA style and to check facts.' : 'Web search: off for this chat.',
@@ -398,6 +399,19 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ the write turn
 
+  /** Questions written but not published yet, in every chat: they count as pending stock so a gap is not filled twice. */
+  const pendingQuestions = () => [...sessions.values()].flatMap((other) => other.messages)
+    .filter((message) => message.batch && ['READY', 'SAVED'].includes(message.batch.status))
+    .flatMap((message) => message.batch.questions.map((question) => ({ section: message.batch.section, type: question.type, level: question.difficulty })));
+
+  /** The plan of the chat's next batch: from the Bank's deficits when gap filling is on, else the fixed mix. */
+  function planFor(session) {
+    const section = session.settings.section, mode = session.settings.questionTypes ?? 'MIX';
+    if (session.settings.gapFill === false) return planBatch({ section, mode });
+    const stock = inventory(getSnapshot?.(), { pending: pendingQuestions() })[section];
+    return planBatch({ section, mode, deficit: deficits(section, stock) });
+  }
+
   const latestPending = (session) => [...session.messages].reverse().find((message) => message.batch && message.batch.status === 'READY')?.batch ?? null;
 
   async function assignIds(session) {
@@ -420,15 +434,17 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const writerEntry = writer ? await provider(writer.provider) : null;
     if (!writerEntry?.available) throw failure(`${writer ? PROVIDER_LABELS[writer.provider] ?? writer.provider : 'No writer'} is not installed or not set up on this computer. Choose another writer.`, { actions: ['settings'] });
     const canDraw = writerEntry.abilities.figures === true;
-    const pending = latestPending(session);
+    // A gap-fill request always writes a new batch, never a revision of the chat's unsaved one.
+    const pending = userMessage.fill ? null : latestPending(session);
     const ids = await assignIds(session);
+    const plan = planFor(session);
     const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-'));
     try {
       await mkdir(path.join(directory, 'figures'), { recursive: true });
       const attachments = await copyAttachments(session, directory);
       const examples = settings.bankExamples ? selectBankExamples(getSnapshot?.(), { section, request: userMessage.text }) : null;
       progress(session, 'writing', `${agentLabel(writer)} is writing${examples?.count ? ` (with ${examples.count} Bank examples${settings.web ? ' and web research' : ''})` : ''}…`);
-      const first = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples }),
+      const first = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples, plan }),
         directory, attachments, figures: canDraw, signal });
       if (!first.ok) throw failure(first.error.message, { kind: first.error.kind, actions: ['retry', 'settings'] });
       let reply = first.text;
@@ -463,7 +479,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       const writerFix = async (fix, note) => {
         rounds += 1;
         progress(session, 'fixing', `${note} → ${agentLabel(writer)} fixes them (round ${rounds} of ${maxRounds})…`);
-        const answer = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, fix, current: document }),
+        const answer = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, plan, fix, current: document }),
           directory, attachments, figures: canDraw, signal });
         if (!answer.ok) throw failure(answer.error.message, { kind: answer.error.kind, actions: ['retry', 'settings'] });
         reply = answer.text;
@@ -481,9 +497,9 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
             continue;
           }
         }
-        // Asked once: an owner request for particular types wins, so an unchanged second reply is accepted.
-        const unbalanced = mixAsked || finalPass || rounds >= maxRounds ? null : mixProblem(document, section, questionTypes);
-        if (unbalanced) { mixAsked = true; await writerFix(`FIX · ${unbalanced}`, 'The question types are unbalanced'); continue; }
+        // Asked once: an owner request for particular types or levels wins, so an unchanged second reply is accepted.
+        const unbalanced = mixAsked || finalPass || rounds >= maxRounds ? null : mixProblem(document, plan);
+        if (unbalanced) { mixAsked = true; await writerFix(`FIX · ${unbalanced}`, 'The batch does not follow its plan'); continue; }
         progress(session, 'checking', 'Checking the batch…');
         const local = localProblems(document, new Set(figures.keys()), { allowed });
         if (local.missing.length && local.problems.length === 0 && rounds < maxRounds && !finalPass) {
@@ -569,7 +585,8 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       }
       return { message: { role: 'assistant', text: reply.split('```')[0].trim().slice(0, 8000), author: agentLabel(writer) },
         batch: { document, figures: kept, staging, batchId: batch.batchId, kind: batch.kind, letter: revision ? pending.letter : ids.letter, yymmdd: revision ? pending.yymmdd : batchDate(now()),
-          section, reviews, reviewed, reviewNote, dropped, rounds, replaces: revision ? pending.messageId : null } };
+          section, reviews, reviewed, reviewNote, dropped, rounds, replaces: revision ? pending.messageId : null,
+          plan: transcription ? null : { types: plan.types, levels: plan.levels, slots: plan.slots, gaps: plan.gaps, gapFill: plan.gapFill } } };
     } finally {
       reservedLetters.delete(ids.letter);
       await rm(directory, { recursive: true, force: true });
@@ -761,13 +778,24 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       }));
       message.batch = { messageId: message.id, batchId: batch.batchId, kind: batch.kind, letter: batch.letter, yymmdd: batch.yymmdd, section: batch.section,
         questions: questionRows(batch.document, batch.reviews), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
-        reviewed: batch.reviewed, reviewNote: batch.reviewNote, status: 'READY', document: batch.document };
+        reviewed: batch.reviewed, reviewNote: batch.reviewNote, status: 'READY', document: batch.document,
+        plan: batch.plan, planActual: batch.plan ? countsOf(batch.document) : null };
     }
     if (outcome.draftReview) message.draftReview = outcome.draftReview;
     session.messages.push(message);
     await save(session);
     return message;
   }
+
+  /** Types and levels of an accepted batch, to show against its plan. Pure. */
+  const countsOf = (document) => {
+    const types = {}, levels = {};
+    for (const question of document.questions ?? []) {
+      types[question.question_type] = (types[question.question_type] ?? 0) + 1;
+      levels[question.difficulty ?? 'NONE'] = (levels[question.difficulty ?? 'NONE'] ?? 0) + 1;
+    }
+    return { types, levels };
+  };
 
   const allPassed = (batch) => batch.reviewed && batch.questions.length > 0 && batch.questions.every((question) => question.review?.verdict === 'PASS');
 
@@ -861,6 +889,38 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       if (!message?.batch || !['READY', 'SAVED'].includes(message.batch.status)) throw new TypeError('That batch cannot be saved or published any more.');
       startTurn(session, 'publish', () => publishTurn(session, message, { draftsOnly }));
       return view(session);
+    },
+
+    /**
+     * Fill the Bank's gaps: run `batches` planned batches one after another in this chat, re-planning before each (the
+     * batches already written count as pending). The queue stops at Stop, at the first failure (an agent limit too) or
+     * when the writer answers without a batch. Auto-publish keeps the chat's own switch.
+     */
+    async fill(id, { batches = 1 } = {}) {
+      await loaded;
+      const session = getSession(id);
+      const count = Math.max(1, Math.min(10, Math.floor(Number(batches)) || 1));
+      if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+      startTurn(session, 'write', async (signal) => {
+        for (let index = 0; index < count; index += 1) {
+          if (signal.aborted) throw stopped();
+          const plan = planFor(session);
+          const message = { id: randomUUID(), role: 'user', at: nowIso(now), text: `${planRequestText(plan)}${count > 1 ? ` (gap fill ${index + 1} of ${count})` : ''}`, attachments: [], fill: true };
+          session.messages.push(message);
+          if (session.title === 'New chat') session.title = `${SECTION_LABELS[session.settings.section]} · gap fill`;
+          await save(session);
+          await writeAndMaybePublish(session, message, signal);
+          if (!session.messages.at(-1)?.batch) break;
+        }
+      });
+      return view(session);
+    },
+
+    /** The Bank's coverage per section with the written but unpublished questions as pending stock. */
+    async coverage() {
+      await loaded;
+      const snapshot = getSnapshot?.();
+      return { readAt: snapshot?.readAt ?? null, sections: coverageReport(snapshot, { pending: pendingQuestions() }) };
     },
 
     /** Review DRAFTs of the practice pool already in the Bank. */

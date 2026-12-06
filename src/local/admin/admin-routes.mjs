@@ -3,6 +3,7 @@
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES } from './ai-studio.mjs';
+import { coverageReport } from './bank-coverage.mjs';
 
 export const ADMIN_ROUTE_PREFIX = '/local/admin/';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -98,6 +99,10 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapsho
         }) : getSnapshot().summaries;
         return json(200, { readAt: getSnapshot().readAt, items });
       }
+      // Coverage and deficits drive the studio, so they exist only where the studio can run (never on the public site).
+      if (!readOnly && route === 'coverage') {
+        return studio ? studioCall(() => studio.coverage()) : json(200, { readAt: getSnapshot().readAt, sections: coverageReport(getSnapshot()) });
+      }
       if (!readOnly && studio && route === 'ai/catalog') return studioCall(() => studio.catalog({ fresh: url.searchParams.get('fresh') === '1' }));
       if (!readOnly && studio && route === 'ai/sessions') return studioCall(() => studio.list());
       if (!readOnly && studio && route === 'ai/session') return studioCall(() => studio.get(url.searchParams.get('id')));
@@ -180,6 +185,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, getSnapsho
       if (action === 'retry') return studioCall(() => studio.retry(id));
       if (action === 'stop') return studioCall(() => studio.stop(id));
       if (action === 'publish') return studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true }));
+      if (action === 'fill') return studioCall(() => studio.fill(id, { batches: input.batches }));
       if (action === 'review-drafts') return studioCall(() => studio.reviewDrafts(id, { section: input.section, limit: input.limit }));
       return error(404, 'NOT_FOUND');
     }

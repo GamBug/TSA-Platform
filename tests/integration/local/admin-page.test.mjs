@@ -291,6 +291,14 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   assert.equal(items.find((item) => item.versionId === draft.versionId).displayId, detail.displayId);
   assert.ok(items.some((item) => item.state === 'DRAFT' && detail.workflowState) && items.every((item) => ['DRAFT', 'APPROVED', 'QUARANTINED'].includes(item.state)));
   assert.equal((await fetch(`${origin}/local/admin/question?id=not-a-uuid`, { headers: admin })).status, 404);
+  assert.equal((await fetch(`${origin}/local/admin/coverage`)).status, 401, 'coverage needs the admin session');
+  const coverage = await (await fetch(`${origin}/local/admin/coverage`, { headers: admin })).json();
+  assert.deepEqual(coverage.sections.map((entry) => entry.section), ['MATH', 'READING', 'SCIENCE']);
+  for (const entry of coverage.sections) {
+    const served = items.filter((item) => item.section === entry.section && item.state === 'APPROVED' && item.eligible).length;
+    assert.equal(entry.served, served, `${entry.section}: the panel's total equals the served count of the Bank`);
+    assert.equal(entry.plan.slots.length, 10);
+  }
 
   const mutate = (route, body, headers = {}) => fetch(`${origin}/local/admin/${route}`, { method: 'POST',
     headers: { ...admin, origin, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -298,6 +306,7 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   assert.equal((await mutate('inbox/run', {}, { 'x-admin-csrf': csrf })).status, 200);
   assert.equal((await (await mutate('inbox/run', {}, { 'x-admin-csrf': csrf })).json()).code, 'NO_RETAINED_BANK');
   assert.equal((await mutate('inbox/file', { section: 'MATH', fileName: 'a.json', text: '{}' }, { 'x-admin-csrf': csrf })).status, 409);
+  assert.equal((await mutate('ai/session/fill', { id: '00000000-0000-4000-8000-000000000000', batches: 2 }, { 'x-admin-csrf': csrf })).status, 404, 'an unknown chat');
   const logout = await mutate('logout', {}, { 'x-admin-csrf': csrf });
   assert.equal(logout.status, 200);
   assert.equal((await fetch(`${origin}/local/admin/overview`, { headers: admin })).status, 401, 'the session ends at sign-out');
