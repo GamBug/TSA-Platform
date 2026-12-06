@@ -1,7 +1,7 @@
 ---
 title: "Exam-grade question generation, difficulty engine and one-action live publish"
 description: "Three days to turn the demo into a self-correcting TSA practice product before the lecturer pitch on Wednesday 2026-12-09."
-status: pending
+status: in-progress
 priority: P1
 effort: "34h agent work + about 3h owner time"
 branch: feat/track-b-data-auth
@@ -65,11 +65,19 @@ owner request ------------------------------------------------------------------
 | Tue 18:00 | Freeze | No code or Bank change after this; rehearsal 19:00-21:00 |
 | Wed 12-09, 07:30 | Health check only | `curl https://tsa.smartnovi.tech/healthz` and one guest test |
 
+## Execution
+
+Decisions D1-D7 were approved by the owner on 2026-12-06
+([record and ADR-010](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)).
+Who runs what, the GitHub flow, the stop rules and the prompts are in the [execution guide](./execution-guide.md).
+GitHub: tracking issue 9, milestone "Lecturer pitch 2026-12-09"; phases 2 to 7 are issues 2, 3, 4, 5, 6 and 7, the
+owner checklist is issue 8.
+
 ## Phases
 
 | # | Phase | Priority | Depends on | Status |
 |---|-------|----------|------------|--------|
-| 1 | [Start: owner decisions and decision record](./phase-01-start.md) | P1 | none | Pending |
+| 1 | [Start: owner decisions and decision record](./phase-01-start.md) | P1 | none | Done |
 | 2 | [Difficulty decision engine](./phase-02-difficulty-decision-engine.md) | P1 | 1 | Pending |
 | 3 | [Gap-compensating generation](./phase-03-gap-compensating-generation.md) | P1 | 2 | Pending |
 | 4 | [Thinking-demand quality](./phase-04-thinking-demand-quality.md) | P1 | 2, 3 | Pending |
@@ -77,7 +85,7 @@ owner request ------------------------------------------------------------------
 | 6 | [One-action publish to live](./phase-06-one-action-publish-to-live.md) | P1 | 1 | Pending |
 | 7 | [Content campaign, live release and pitch](./phase-07-content-campaign-release-and-pitch.md) | P1 | 2-6 | Pending |
 
-## Owner decisions needed on Sunday (details and options in phase 1)
+## Owner decisions (all approved as recommended on 2026-12-06; details and options in phase 1)
 
 | # | Decision | Recommendation |
 |---|---|---|

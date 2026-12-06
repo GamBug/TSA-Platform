@@ -10,7 +10,7 @@ dependencies: [2, 3]
 # Phase 4: Thinking-demand quality
 
 When: Monday 14:00-20:00. Backlog card AI-104.
-Agent recommendation: implementer Claude Code (Fable 5.2, high effort) because this phase is mostly instruction design
+Agent recommendation: implementer Claude Code (Opus 5.5, high effort) because this phase is mostly instruction design
 in Vietnamese exam terms plus small deterministic checks; fallback Codex at high effort. Proposed reviewer: the owner,
 by reading two real batches.
 

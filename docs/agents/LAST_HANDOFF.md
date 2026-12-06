@@ -1,12 +1,18 @@
-# Handoff: three-day plan for the lecturer pitch (2026-12-06)
+# Handoff: pitch plan approved and set up for takeover (2026-12-06)
 
-- Agent: Claude Code (Fable 5.2), single agent, planning only, on the owner's request of 2026-12-06 (gap-compensating
-  generation, an AI difficulty decision, harder thinking, a TSA-like test, one-action publish to live; pitch on
-  Wednesday 2026-12-09). Branch `feat/track-b-data-auth`, starting commit `8a87b5b`, clean tree.
-- Outcome: [plan](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) with seven phase files. No code, contract,
-  migration, Bank content or server change. Nothing is approved yet: the plan waits for the owner's decisions D1-D7
-  ([phase 1](../../plans/261206-0405-tsa-exam-grade-generation/phase-01-start.md)); ADR-010 is written in that phase.
-- Files changed: the plan folder, the backlog roadmap line, two project state entries, this handoff.
+- Agent: Claude Code (Fable 5.2), single agent, planning and project set-up only, on the owner's request of 2026-12-06
+  (gap-compensating generation, an AI difficulty decision, harder thinking, a TSA-like test, one-action publish to
+  live; pitch on Wednesday 2026-12-09). Branch `feat/track-b-data-auth`, starting commit `8a87b5b`, clean tree.
+- Outcome: [plan](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) with seven phase files and an
+  [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md) (roles, GitHub flow, stop
+  rules, one prompt per day). The owner approved decisions D1-D7 as recommended; the record and ADR-010 are in
+  [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06). Phase 1 is done.
+  No code, contract, migration, Bank content or server change.
+- GitHub (owner instruction: push, open issues and pull requests): milestone "Lecturer pitch 2026-12-09", labels
+  `pitch-plan`, `must`, `should`, `owner-action`, tracking issue 9 (pinned), work issues 2 to 7, owner checklist issue 8,
+  and a pull request from this branch into `main`. Merging stays the owner's act.
+- Files changed: the plan folder, the decisions record, the backlog (cards AI-102, AI-103, AI-104, OPS-104, EXAM-102
+  added; CONTENT-102 now READY; OPS-102 scheduled), the project state, this handoff.
 
 ## Verification evidence (2026-12-06, PostgreSQL 18.6)
 
@@ -18,13 +24,18 @@
 | `npm run verify` (includes `docs:check`) | PASS, exit 0 |
 
 Not run: `verify:student`, `verify:db` and every browser suite (no code changed). Independent review:
-NOT PERFORMED. Web facts used for decision D2 (GitHub Models retired, Copilot Student sign-ups paused) come from a web
-search on 2026-12-06 and should be re-checked on the owner's own account.
+NOT PERFORMED. Web facts (GitHub Models retired, Copilot Student sign-ups paused, no GPU in the student cloud offers)
+come from web searches on 2026-12-06 and should be re-checked on the owner's own account.
 
 ## Continuation
 
-- Next: the owner answers D1-D7; then phase 1 (ADR-010, backlog cards, gold candidates), then phase 2.
-- Blockers: D1 and D4 gate phase 5, D2 and D3 gate phase 2, D6 gates the live operation of phase 7.
+- Next: the owner merges the base pull request, then starts a Claude Code session (Opus 5.5) with prompt 1 of the
+  execution guide: backlog card AI-102, GitHub issue 2. The 45 gold candidates are its first deliverable.
+- Limits a session must keep (decisions record): no merge without the owner's request; a write to the retained Bank
+  only after a rehearsal on a copy and the owner's go-ahead in that session's prompt; the live operation is the owner's;
+  nothing paid.
+- Open with the owner: a cloud GPU machine for the optional self-hosted rater benchmark (none exists; the laptop does
+  not run models).
 - Processes: the scratch PostgreSQL and the Bank copy of this session were stopped and removed; port 5435 was already
   in use by a process this session did not start and was left alone.
 

@@ -10,7 +10,7 @@ dependencies: [1, 2]
 # Phase 5: Real-TSA test composition
 
 When: Tuesday 07:30-12:30. Backlog cards CONTENT-102 (part A) and EXAM-102 (part B). Needs D1 and D4.
-Agent recommendation: implementer Claude Code (Fable 5.2, high effort) because both parts touch the Bank and the
+Agent recommendation: implementer Claude Code (Opus 5.5, high effort) because both parts touch the Bank and the
 allocation path; no fallback agent for part A without the owner watching. Proposed reviewer (read-only): Codex on part B.
 
 ## Overview

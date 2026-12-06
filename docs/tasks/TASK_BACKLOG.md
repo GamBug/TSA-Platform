@@ -12,14 +12,94 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## Roadmap
 
 - **Now:** the three-day plan for the lecturer pitch of 2026-12-09,
-  [exam-grade generation](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) (owner request 2026-12-06; waits for
-  the owner's decisions D1-D7 in its phase 1, which also adds the plan's backlog cards and updates CONTENT-102 and
-  OPS-102).
+  [exam-grade generation](../../plans/261206-0405-tsa-exam-grade-generation/plan.md), approved by the owner on 2026-12-06
+  ([record and ADR-010](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order:
+  AI-102, AI-103, AI-104, OPS-104 in parallel, CONTENT-102 with EXAM-102, then OPS-102. Who runs what, the GitHub flow
+  and the prompts are in the [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md);
+  each card names its GitHub issue.
 - **Next:** student-facing QA leftovers (WEB-101, WEB-102, WEB-104), question tooling checks (AI-101).
 - **Later:** the live Bank upload (OPS-102, when the owner is ready), PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
   legacy student screens once their suites are ported (WEB-105).
 
 ## Ready
+
+## AI-102 Difficulty decision engine
+
+- Status: READY · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Problem: difficulty is an unchecked author label. `difficulty.predicted` is empty for all 989 served questions, 376
+  have no label, and the whole full-test pool is labelled MEDIUM.
+- Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
+  two-rater decision rule, ratings as `tsa.validation_runs` rows with outcome PASS, `npm run bank:rate-difficulty`, the
+  OpenAI-compatible endpoint provider, ratings on the admin page. No contract or migration change. A write to the
+  retained Bank follows a rehearsal on a copy and the owner's go-ahead.
+- Acceptance: every served question has a rating or is listed for the owner; a rating never blocks publication (test);
+  agreement with the owner's 45 gold labels is reported (target: quadratic-weighted kappa at least 0.60).
+- Verify: `node --test tests/ai/difficulty-rating.test.mjs`, `npm run test:admin`, `npm run test:bank`,
+  `npm run verify`, `npm run verify:student`.
+
+## AI-103 Gap-compensating generation
+
+- Status: READY (after AI-102) · Priority: P1 · Source: owner request and decision D5 of 2026-12-06 (ADR-010 part B) · GitHub issue 3
+- Problem: `src/local/admin/question-mix.mjs` uses fixed type shares whatever the Bank lacks; only the type mix is
+  enforced, the level mix is prompt text.
+- Scope: [phase 3](../../plans/261206-0405-tsa-exam-grade-generation/phase-03-gap-compensating-generation.md): coverage
+  targets, a pure coverage and batch-planning module, the plan check in the studio, `GET /api/admin/coverage`,
+  `POST /api/admin/studio/fill` (loopback only, absent in public mode), the coverage panel.
+- Acceptance: a batch plan follows the largest deficits and is enforced; the panel's totals equal a direct count on a
+  copy of the Bank; one real gap-planned batch is recorded.
+- Verify: `node --test tests/ai/bank-coverage.test.mjs`, `npm run test:admin`, `npm run verify`, `npm run verify:student`.
+
+## AI-104 Thinking-demand quality for generated questions
+
+- Status: READY (after AI-102 and AI-103) · Priority: P1 · Source: owner request of 2026-12-06 · GitHub issue 4
+- Problem: AI Reading batches are easy to scan: most paragraphs open with their main idea, 8 of 10 stems in one batch
+  name the paragraph, 6 of 10 are plain detail questions, and none of 17 questions is HARD.
+- Scope: [phase 4](../../plans/261206-0405-tsa-exam-grade-generation/phase-04-thinking-demand-quality.md): design rules
+  for passages and questions inside upper-secondary knowledge, a deterministic lint, the reviewer's paragraph audit, the
+  rater step with one "make it harder" round, level-aware examples, strongest-model writer default.
+- Acceptance: in each real Reading batch on a copy at most 2 stems name a paragraph, at least 3 of 10 questions are
+  rated HARD, at most 2 paragraphs are first-sentence, DETAIL is at most 2.
+- Verify: `node --test tests/ai/thinking-lint.test.mjs`, `npm run test:admin`, `npm run questions:validate`,
+  `npm run verify`, `npm run verify:student`.
+
+## OPS-104 One-action publish to live
+
+- Status: READY · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
+  recorded result.
+- Scope: [phase 6](../../plans/261206-0405-tsa-exam-grade-generation/phase-06-one-action-publish-to-live.md):
+  `npm run publish:live` (dry run, rollback), a snapshot of the open Bank, loopback-only admin routes and button. Agents
+  run only the dry run; the real run is the owner's.
+- Acceptance: the command stops before the switch on any failed check and prints the rollback; the owner's dry run
+  passes; the routes are absent in public mode.
+- Verify: `node --test tests/ai/live-publish.test.mjs`, `npm run test:admin`, `npm run test:demo:public`,
+  `npm run verify`, `npm run verify:student`.
+
+## CONTENT-102 Typed and drag-and-drop questions in the full test's taxonomy
+
+- Status: READY · Priority: P1 · Source: owner decision D1 of 2026-12-06 (one test pool, ADR-010 part C) · GitHub issue 5
+- Context: the full test draws its 100 questions from one taxonomy (owner rule, 2026-11-18), the combined simulation
+  taxonomy, which holds only choice questions. On a copy of the retained Bank the real Math section test drew 6 numeric,
+  4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
+- Scope: [phase 5, part A](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
+  move served typed and drag-and-drop questions into that taxonomy as new versions of the same questions (no copies),
+  and import new studio batches there. The move on the retained Bank follows a rehearsal on a copy and the owner's
+  go-ahead; the command backs up first.
+- Acceptance: a full test assembled from a copy of the retained Bank contains typed and drag-and-drop questions; served
+  stock per section is unchanged by the move.
+- Verify: start the launcher on a `cp -a` copy (`TRACK_B_DATA_DIRECTORY`) and count slot types of one `/api/v5` attempt;
+  `npm run test:question-change`, `npm run verify:db`, `npm run verify`.
+
+## EXAM-102 Difficulty-shaped tests
+
+- Status: READY (after AI-102; Should, cut before any Must) · Priority: P2 · Source: owner decision D4 of 2026-12-06 (ADR-010 part D) · GitHub issue 5
+- Problem: every test is a random draw (`quotas: []`), so the level mix of a test is whatever the pool holds.
+- Scope: [phase 5, part B](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
+  narrow the allocator's candidates to the 4:3:3 shape in `src/modules/assembly`; no blueprint, migration or SQL change;
+  a launcher setting keeps it off.
+- Acceptance: with the setting on, a test follows the shape when stock allows; a test start never fails because of
+  shaping; the go or no-go for the live site is written on the issue at checkpoint CP-D.
+- Verify: `npm run test:assembly`, `npm run test:student`, `npm run test:simulation`, `npm run verify:db`, `npm run verify`.
 
 ## WEB-101 Keep the student's question after a reload in the full test
 
@@ -89,22 +169,12 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-102 Put the re-filed Bank on the live site
 
-- Status: BLOCKED (owner operation on the server; deferred by the owner on 2026-11-29 until the local site is improved) · Priority: P2
+- Status: BLOCKED (owner operation on the server, approved by the owner for Tuesday 2026-12-08, 13:00-16:00, decision D6; it
+  runs after OPS-104 and the release gate of [phase 7](../../plans/261206-0405-tsa-exam-grade-generation/phase-07-content-campaign-release-and-pitch.md)) · Priority: P1 · GitHub issue 7
 - Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
   server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
 - Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
-
-## CONTENT-102 Typed and drag-and-drop questions in the full test's taxonomy
-
-- Status: BLOCKED (owner decision: which typed and drag-and-drop questions to file into the combined simulation taxonomy) · Priority: P1
-- Context: the full test draws its 100 questions from one taxonomy (owner rule, 2026-11-18), the combined simulation
-  taxonomy, which holds only choice questions. On a copy of the retained Bank the real Math section test drew 6 numeric,
-  4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
-- After the decision: import or move the chosen questions into that taxonomy (inbox import or `npm run bank:question
-  -- --section` style tooling, on the retained Bank with its backup), then rerun the copy rehearsal below.
-- Acceptance: a full test assembled from a copy of the retained Bank contains typed and drag-and-drop questions.
-- Verify: start the launcher on a `cp -a` copy (`TRACK_B_DATA_DIRECTORY`) and count slot types of one `/api/v5` attempt.
 
 ## WEB-105 Retire the legacy student screens
 

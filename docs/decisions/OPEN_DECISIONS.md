@@ -1,5 +1,103 @@
 # Architectural decisions and open questions
 
+## Owner decisions for the lecturer-pitch plan — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06.
+Evidence: after reading the plan summary and its decisions D1-D7 with a recommendation for each, the owner answered:
+"Duyệt hết D1–D7 theo đề xuất, push lên github để tôi có thể trực quan kiểm soát, mở các kiểu pr, issue […] có lẽ tôi sẽ
+dùng opus 5.5 để tiếp quản tiếp đó, à tôi có cả chatGPT plus lẫn Agy Google Jio đó, tối ưu usage AI nhé. […] tích cực đưa
+lên github chứ không phải chỉ mỗi git local […] máy tôi laptop nên không cài trên máy đâu đó, nóng lắm. Quyền full cho
+agent, cần kết quả chuẩn như yêu cầu."
+Scope: the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design record ADR-010
+below. Nothing outside the plan is approved by this record.
+
+1. **D1, one test pool: approved.** Published AI-studio questions may be drawn by the real section tests and the full
+   test. This supersedes the separation of 2026-11-20 (originals in their own practice pool, never in the full test).
+   Served typed and drag-and-drop questions move into the test pool as new versions; new studio batches are imported
+   there (CONTENT-102).
+2. **D2, difficulty rater: approved as recommended.** The owner's AI subscriptions are the raters of record; a
+   self-hosted model plugs in through a provider-neutral endpoint and is benchmarked on the same gold set. The owner's
+   laptop does not run models (owner, 2026-12-06), so the benchmark needs a cloud GPU machine that the owner provides. It
+   is a stretch item and never blocks the plan.
+3. **D3, ratings in the Bank: approved** (ADR-010 part A).
+4. **D4, per-test 4:3:3 shaping: approved as recommended.** Built and rehearsed; switched on for the live site on
+   Wednesday only when checkpoint CP-D of the plan is green.
+5. **D5, stock targets: approved.** Six different tests per section without repeats, the type shares of
+   `src/local/admin/question-mix.mjs`, levels 4:3:3. The type shares stay a practice choice (HUST publishes none: ASSUMPTION).
+6. **D6, live operation: approved for Tuesday 2026-12-08, 13:00-16:00.** The owner runs the publish action (a release
+   when needed, the Bank, the Vietnamese credit line); a restart clears guest attempts (OPS-102).
+7. **D7, gold labels: approved.** The owner labels 45 questions M1, M2 or M3 before seeing any AI rating.
+8. **GitHub.** For this plan the owner asked agents to push their branches and to open issues and pull requests, so the
+   work is visible and controllable on GitHub. One issue, one branch and one pull request per phase; the backlog stays the
+   status authority.
+9. **AI roster.** Claude Code with Opus 5.5 takes over as the orchestrating session; ChatGPT Plus (Codex) and
+   Antigravity are the other subscriptions; usage is to be spread across them
+   ([execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md)).
+
+**How the agent read "Quyền full cho agent" (agent's interpretation, 2026-12-06).** Work through the approved plan
+without asking for routine confirmations. It is not read as a change to the hard rules of [AGENTS.md](../../AGENTS.md),
+which stay as written. In particular:
+
+- Merging a pull request into `main` stays the owner's act unless the owner asks a session to merge.
+- The live server operation stays the owner's; agents have no server access and run only the dry run.
+- A write to the retained Bank that D1 or D3 needs (applying ratings, moving questions) follows a rehearsal on a `cp -a`
+  copy, the command's own backup, and the owner's go-ahead in the session that runs it.
+- AI-written questions reach students only through the owner's Publish or a chat the owner switched to auto-publish.
+- No agent starts a paid LLM API, a paid cloud resource or an account.
+- A change to a contract, a migration or a student route needs its own ADR.
+
+## ADR-010 — Difficulty ratings, gap-planned generation, one test pool and owner-run publish (APPROVED, 2026-12-06)
+
+Status: APPROVED by the human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, as decisions D1-D7
+of the record above. The parts below are the design those decisions were presented with.
+
+**Context (VERIFIED 2026-12-06 on a `cp -a` copy of the retained Bank and in code).** The AI studio uses fixed type
+shares and never reads the Bank. Of 989 served questions, 376 have no difficulty label, all 195 Science questions and the
+whole full-test pool (465) are labelled MEDIUM, Reading has no HARD, typed or drag-and-drop question, and no question has
+an AI-rated level (`difficulty.predicted` is null everywhere; question versions are immutable, so it cannot be filled
+later). Tests are a random draw (`quotas: []`), and the database accepts section tests only without quotas
+(`tsa.section_test_config`, migration 034). Publishing to the live site needs two manual scripts and a closed local Bank.
+
+**Decision.**
+
+- **A. Difficulty ratings as validation records (D3).** Two independent AI raters score each question against
+  `docs/question-bank/DIFFICULTY_RUBRIC.md`; a fixed rule decides the level or leaves the question to the owner. A decided
+  rating is one append-only `tsa.validation_runs` row: `kind='DIFFICULTY_RATING'`,
+  `validator_version='difficulty-ensemble/1'`, `outcome='PASS'`, evidence holding the level, confidence, rubric version,
+  each rater's features and who decided. The outcome is always PASS because publication refuses a version with any other
+  outcome (`src/modules/bank/publication-gates.mjs`). Effective difficulty is the latest rating of the eligible version,
+  else the author's target, else unrated. Levels are AI-estimated against this project's rubric, never shown to students
+  and never presented as measured difficulty or official scoring.
+- **B. Gap-planned generation (D5).** The studio plans each batch from Bank coverage against stated targets (types,
+  rated levels, test-shaped passage sets) and enforces the plan like the type mix. New loopback-only admin routes:
+  `GET /api/admin/coverage`, `POST /api/admin/studio/fill`.
+- **C. One test pool (D1).** A question moves into the test pool as a new version of the same question (the mechanism of
+  the section move), so no copy and no twin relation is created; the studio imports new batches into the test pool.
+- **D. Per-test difficulty shaping as a selection preference (D4).** The allocator's candidates are narrowed to the
+  4:3:3 shape before planning (the seam already used for the Reading experiment in
+  `src/modules/assembly/allocation.mjs`). Blueprints keep `quotas: []`; a test start falls back to the unshaped draw and
+  never fails because of shaping; a launcher setting keeps it off until checkpoint CP-D.
+- **E. Owner-run publish (D6).** `npm run publish:live` and the loopback-only routes `GET /api/admin/live/status` and
+  `POST /api/admin/live/publish` (absent in public mode) check, snapshot, upload, switch, verify and print the rollback.
+  Agents run only `--dry-run`.
+- **F. Self-hosted endpoint (D2).** A provider for any OpenAI-compatible chat URL (`AI_ENDPOINT_URL`,
+  `AI_ENDPOINT_MODEL`, `AI_ENDPOINT_KEY`), used only with a model on a machine the owner provides. The rule "make no paid
+  LLM API calls" is unchanged.
+
+**Contracts and migrations.** No change to `packages/contracts`, `db/migrations` or the student routes `/api/v1` to
+`/api/v5`. Part A writes rows of a new kind into an existing table; parts B and E add admin-only local routes. A part
+that turns out to need a contract or migration change stops and gets its own ADR.
+
+**Alternatives.** A new ratings table and difficulty quotas in the blueprints (a migration plus rewriting allocation
+functions that public mode already rewrites for speed) are rejected for the three-day window and stay open for later. A
+JSON side file for ratings is rejected: it does not reach the live site and cannot shape tests. Importing copies into the
+test pool is rejected: copies of served questions hide the originals (finding of 2026-11-18).
+
+**Impact and rollback.** A: rows are append-only and inert when unread; removing the reader restores the author's
+targets. B: the chat setting `gapFill` off restores the fixed shares. C: a moved question keeps its earlier version as
+history; the command's backup restores the Bank. D: the setting off. E: the rollback commands of the
+[runbook](../guides/PUBLIC_DEMO_RUNBOOK.md). F: unset the variables.
+
 ## Owner decisions after the engineering rebaseline — 2026-11-29
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-11-29.

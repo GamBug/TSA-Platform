@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Start: owner decisions and decision record"
-status: todo
+status: completed
 priority: P1
 effort: "1.5h agent, 45 min owner"
 dependencies: []
@@ -83,15 +83,17 @@ if checkpoint CP-D is green. Alternative: commit to it regardless (higher risk o
 
 ## Todo
 
-- [ ] D1-D7 answered and quoted in ADR-010
-- [ ] Backlog cards added, CONTENT-102 and OPS-102 updated
-- [ ] Gold candidates exported; labels file received
-- [ ] Environment checklist confirmed
+- [x] D1-D7 answered and quoted in ADR-010 (all approved as recommended, 2026-12-06)
+- [x] Backlog cards added, CONTENT-102 and OPS-102 updated
+- [x] GitHub milestone, issues 2 to 9 and the [execution guide](./execution-guide.md) created
+
+Moved, with the reason: the gold candidate export needs the export command of phase 2 and is the first deliverable
+of GitHub issue 2; the environment checklist is the owner's and lives on GitHub issue 8.
 
 ## Success criteria
 
 ADR-010 exists with the owner's identity, date, scope and evidence for each part; `npm run docs:check` and
-`npm run verify` pass; the gold candidate file exists and is untracked (`git status --short` shows nothing under `.local`).
+`npm run verify` pass. (The gold candidate file moved to phase 2.)
 
 ## Risks
 

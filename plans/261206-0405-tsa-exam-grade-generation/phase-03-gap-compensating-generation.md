@@ -10,7 +10,7 @@ dependencies: [2]
 # Phase 3: Gap-compensating generation
 
 When: Monday 08:00-14:00. Backlog card AI-103. Needs D5.
-Agent recommendation: implementer Claude Code (Fable 5.2, high effort); the planner is pure logic with exact tests, so
+Agent recommendation: implementer Claude Code (Opus 5.5, medium to high effort); the planner is pure logic with exact tests, so
 Codex at high effort is a sound fallback. Proposed reviewer: none required beyond the tests; the owner checks the panel.
 
 ## Overview

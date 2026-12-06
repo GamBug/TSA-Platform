@@ -11,7 +11,8 @@ dependencies: [2, 3, 4, 5, 6]
 
 When: Monday 20:00 to Tuesday 21:00; health check on Wednesday 07:30. Backlog cards OPS-102 and the campaign note on AI-103.
 Agent recommendation: the campaign runs inside the product (writer: the strongest Claude Code model at high effort;
-reviewer and second rater: Codex; Antigravity unused). Documentation by Claude Code (Fable 5.2). The live operation is
+reviewer and second rater: Codex; Antigravity only as a third rater when its quota allows). Documentation by Claude Code
+(Opus 5.5). The live operation is
 the owner's.
 
 ## Overview

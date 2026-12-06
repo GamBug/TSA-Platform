@@ -10,7 +10,7 @@ dependencies: [1]
 # Phase 2: Difficulty decision engine
 
 When: Sunday 15:00-23:00; backfill overnight; closed Monday 10:00. Backlog card AI-102. Needs D2 and D3.
-Agent recommendation: implementer Claude Code (Fable 5.2, high effort) because the rubric, the decision rule and the
+Agent recommendation: implementer Claude Code (Opus 5.5, high effort) because the rubric, the decision rule and the
 Bank storage must agree; fallback Codex at high effort. Proposed reviewer (read-only): Codex on the decision rule and
 the publication-gate test.
 
