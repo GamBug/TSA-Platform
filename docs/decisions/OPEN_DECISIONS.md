@@ -1,5 +1,18 @@
 # Architectural decisions and open questions
 
+## Owner decision: Claude Fable labels the gold set — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, about 22:05.
+Evidence: after the agent explained that the 45 gold labels are the human reference for the AI raters, the owner wrote:
+"I want to use Fable as even I am a human, I am not an expert. Fable is no.1 agent at the present, it gonna be ok as it
+just a uni project not commercial project. Make it Search Web if needed to measure and anything gonna be fine."
+Scope: replaces D7 of the lecturer-pitch record (the owner labels the 45 gold questions). Claude Fable 5.2
+(`claude-fable-5-2`, effort high, through the Claude Code subscription) labels them blind to every rating, with web
+search allowed. The agreement report states that the reference is a model, not a human expert.
+Not changed: the gold set itself, the rubric, the 978 ratings in the Bank, and the owner's `set` decisions for the 4
+NEEDS_OWNER questions.
+First use: [agreement report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md).
+
 ## Owner decision: Jev on OpenRouter with a $1 limit — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 21:49.
@@ -60,7 +73,8 @@ below. Nothing outside the plan is approved by this record.
    `src/local/admin/question-mix.mjs`, levels 4:3:3. The type shares stay a practice choice (HUST publishes none: ASSUMPTION).
 6. **D6, live operation: approved for Tuesday 2026-12-08, 13:00-16:00.** The owner runs the publish action (a release
    when needed, the Bank, the Vietnamese credit line); a restart clears guest attempts (OPS-102).
-7. **D7, gold labels: approved.** The owner labels 45 questions M1, M2 or M3 before seeing any AI rating.
+7. **D7, gold labels: approved.** The owner labels 45 questions M1, M2 or M3 before seeing any AI rating. Replaced on
+   2026-12-06: Claude Fable labels them ([record](#owner-decision-claude-fable-labels-the-gold-set--2026-12-06)).
 8. **GitHub.** For this plan the owner asked agents to push their branches and to open issues and pull requests, so the
    work is visible and controllable on GitHub. One issue, one branch and one pull request per phase; the backlog stays the
    status authority.

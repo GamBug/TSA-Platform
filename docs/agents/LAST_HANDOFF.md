@@ -1,44 +1,40 @@
-# Handoff: AI-103 gap-compensating generation and AI-104 thinking-demand quality (2026-12-06)
+# Handoff: AI-102 gold labels by Claude Fable and the agreement report (2026-12-06)
 
-- Date/time and agent: 2026-12-06, 17:20-20:05 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer.
-- Task: AI-103 (GitHub issue 3, pull request 13, merged `4fa454b`) DONE; AI-104 (issue 4, pull request 14) DONE.
-- Scope: phases 3 and 4 of the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) under the
-  owner's standing authority. No contract, migration or student route change; nothing was published; the retained Bank
-  was not written.
-- Starting state: branch `feat/gap-generation` from `main` after pull request 12; `feat/thinking-quality` from it.
-- Files changed (AI-103): `src/local/admin/coverage-targets.mjs`, `bank-coverage.mjs`, `question-mix.mjs`,
-  `ai-studio.mjs`, `admin-routes.mjs`, the Coverage tab (`CoveragePanel.tsx`, `AdminScreen.tsx`, `AiStudio.tsx`,
-  `api/admin.ts`), tests, `docs/guides/ADMIN_PAGE.md`, `WRITER.md`.
-- Files changed (AI-104): `docs/guides/ai-studio/THINKING_DEMAND.md`, `WRITER.md`, `REVIEWER.md`,
-  `src/local/admin/thinking-lint.mjs`, `difficulty-rating.mjs` (`exchangeRaterView`), `ai-review.mjs` (paragraph
-  audit), `bank-examples.mjs` (HARD examples first), `ai-studio.mjs` (lint, audit, blueprints, raters, "harder" round,
-  strongest writer), the batch card, `docs/question-bank/examples/valid/reading-passage-inductive.json`, tests, docs.
-- Decisions: owner decision of 2026-12-06 "Antigravity replaces Codex in the AI studio"
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-antigravity-replaces-codex-in-the-ai-studio--2026-12-06)).
-  Deviations from the phase files: admin routes use the existing `/local/admin/` prefix; Math keeps at least 2
-  questions per level in a batch of 10; tags are `blueprint-<name>` and `skill-<name>` (the exchange Tag pattern has no
-  colon).
+- Date/time and agent identity/role: 2026-12-06, 22:03-22:20 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer.
+- Task ID / status / accountable implementer: AI-102 (GitHub issue 2), still IN_PROGRESS; this session filled the gold
+  labels and wrote the agreement report.
+- Scope and exclusions: the owner replaced D7 (owner labels the gold set) with Claude Fable 5.2 labels
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-claude-fable-labels-the-gold-set--2026-12-06)). No code, contract
+  or migration change; the retained Bank was not opened.
+- Starting repository state: `main` at `30aba73`, clean; open draft pull request 15 (`feat/publish-live`) untouched.
+- Current Git reference: branch `docs/fable-gold-labels`.
+- Files changed: `plans/reports/difficulty-agreement-261206-2203-fable-gold.md` (new), `docs/decisions/OPEN_DECISIONS.md`,
+  `docs/question-bank/DIFFICULTY_RUBRIC.md`, `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md`, this handoff.
+  Private, not committed: `.local/difficulty-ratings/gold-labels.csv` (filled; the blank original is
+  `gold-labels.blank-backup.csv`) and `gold-labels-fable-reasons.md`.
+- Decisions: owner decision of 2026-12-06 "Claude Fable labels the gold set".
+- Outcome: 45 of 45 gold questions labelled (M1 17, M2 21, M3 7). Ensemble against the labels: kappa 0.73 on 43
+  decided questions, 79% exact, 0 EASY-HARD; rater A (Sonnet) 0.77, rater B (Codex) 0.62, Jev 0.70.
 
-## Verification evidence (2026-12-06, Node.js 24.18.0, PostgreSQL 18.6)
+## Verification evidence
 
-| Command | Result |
-|---|---|
-| `node --test tests/ai/thinking-lint.test.mjs tests/ai/bank-coverage.test.mjs` | 10 pass, 0 fail |
-| `node --test tests/integration/local/ai-studio.test.mjs` | 12 pass, 0 fail |
-| `npm run test:admin` | 24 pass, 0 fail (on `767704f`) |
-| `npm run test:docs` | 13 pass, 0 fail |
-| `npm run questions:validate -- docs/question-bank/examples/valid/reading-passage-inductive.json` | VALID, 10 questions |
-| `npm run verify` | exit 0 before every commit |
-| `npm run verify:student` | exit 0 (typecheck, build, 8 tests) |
-| Real batches on `cp -a` copies | [report](../../plans/reports/thinking-quality-261206-1955-real-batches.md) |
+| Executed command/check | Environment and date | Observed result | Limitations |
+|---|---|---|---|
+| `claude -p --model claude-fable-5-2 --effort high --tools WebSearch,WebFetch`, one call per section | Claude Code 2.1.337, 2026-12-06 | exit 0 three times, 45 labels parsed, 0 web searches | prompts and outputs were in the session scratchpad only |
+| `npm run bank:rate-difficulty -- agreement --report plans/reports/difficulty-agreement-261206-2203-fable-gold.md` | Node.js 24.18.0 | 45 of 45 labelled; NO VERDICT YET (2 not yet decided) | numbers in the report |
+| `npm run verify` | Node.js 24.18.0 | exit 0 (docs check: 0 errors) | |
 
-Tests not executed: the full `verify:db` and the browser suites (no student-facing change).
+Tests not executed: `verify:db` and browser suites (documentation-only change).
 Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues: Codex reached its usage limit at about 17:58; the owner then ruled out Codex. The 978 ratings in the
-  Bank still come from Claude Sonnet and Codex; `bank:rate-difficulty` still defaults to Codex as rater B.
-  Gemini 4 Hydrogen as a writer left 4 first-sentence paragraphs in its Reading passage; keep Claude Opus as writer.
-- Remaining work: none on issues 3 and 4. Next: the overnight content campaign (phase 7, part 1), then issue 5 (CONTENT-102 and EXAM-102).
-- Recovery: real-batch tools and copies were in `.local/studio-trials-261206/` (git-ignored, removed at the end).
+- Known issues / blockers: G05 and G08 (Math) have no decided rating, so the formal verdict is open; Codex, the command's
+  default rater B, is no longer used. The reference is a model of the same family as raters A and C, which can inflate
+  their agreement.
+- Remaining work: decide G05 and G08 (owner `set`, or a run with another rater B), then rerun `agreement`; the owner's
+  `set` for the 4 NEEDS_OWNER questions.
+- Recommended next action: the overnight content campaign (phase 7, part 1), then issue 5 (CONTENT-102 and EXAM-102).
+- Ownership transfer: no files reserved.
+- State updates: backlog AI-102, project state and decisions updated by this session.
+- Recovery notes: to relabel, restore `gold-labels.blank-backup.csv` over `gold-labels.csv`; the gold set itself is never regenerated.
