@@ -152,7 +152,7 @@ export async function startUniDemo({
   // AI studio chats; beside a custom inbox (tests) so a test never writes the owner's .local folder.
   aiStudioDirectory = null,
   // Difficulty ratings folder: while its gold set is not fully labelled, the admin page hides those questions' ratings.
-  difficultyDirectory = fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
+  difficultyDirectory = process.env.TSA_DIFFICULTY_DIRECTORY ?? fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
   adminEnv = process.env,
   // Injectable for tests: runs one admin job command.
   adminRunCommand,

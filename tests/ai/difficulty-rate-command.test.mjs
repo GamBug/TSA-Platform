@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  agreementReport, applyPhrase, indexRatings, parseArgs, parseLabels, parseRater, planApply, raterView, runRate,
+  agreementReport, applyPhrase, indexRatings, parseArgs, parseLabels, parseRater, planApply, raterView, runRate, tieredRuns,
 } from '../../scripts/difficulty-rate.mjs';
 
 const FEATURES = {
@@ -27,6 +27,8 @@ test('command parsing, rater specs and labels', () => {
   assert.throws(() => parseArgs(['rate', '--limit']), /needs a value/);
   assert.deepEqual(parseRater('codex::medium'), { spec: 'codex::medium', provider: 'codex', model: null, effort: 'medium' });
   assert.throws(() => parseRater('gpt:x'), /Unknown rater/);
+  assert.throws(() => parseRater('openai:gpt-5-mini'), /Unknown rater/, 'the paid API is never a rater');
+  assert.equal(parseRater('endpoint').provider, 'endpoint');
   const labels = parseLabels('gold,section,type,label\nG01,MATH,SINGLE_CHOICE,m3\nG02,MATH,CLOZE,\nG03,READING,SINGLE_CHOICE,M5\r\nG04,SCIENCE,SINGLE_CHOICE,M1\r\n');
   assert.deepEqual([...labels], [['G01', 'M3'], ['G04', 'M1']]);
   assert.equal(applyPhrase(12), 'APPLY 12 RATINGS');
@@ -52,6 +54,7 @@ test('apply plans only decided questions, skips unchanged and owner-decided ones
   assert.deepEqual(plan.writes[0].raters.map((rater) => rater.role), ['A', 'B']);
   assert.deepEqual(plan.counts, { DECIDED: 3, NEEDS_THIRD: 1, NEEDS_OWNER: 1, PENDING: 1, unchanged: 2 });
   assert.deepEqual(plan.needsOwner, [{ versionId: 'b', section: 'MATH', why: 'EASY_AGAINST_HARD' }]);
+  assert.deepEqual(plan.unresolved, [{ versionId: 'c', section: 'MATH', status: 'NEEDS_THIRD' }, { versionId: 'f', section: 'MATH', status: 'PENDING' }]);
 });
 
 test('the agreement report holds numbers only and states the target', () => {
@@ -64,6 +67,29 @@ test('the agreement report holds numbers only and states the target', () => {
   assert.equal(report.met, true);
   assert.match(report.text, /Target .*: MET/);
   assert.doesNotMatch(report.text, /question a|sha256/);
+  // No verdict while a gold question is unlabelled or not yet decided, however good the partial numbers look.
+  const partial = agreementReport({ gold, labels: new Map([['G01', 'M1'], ['G03', 'M3']]), records, indexed, raters: {} });
+  assert.equal(partial.kappa, 1);
+  assert.equal(partial.met, false);
+  assert.match(partial.text, /NO VERDICT YET \(1 unlabelled, 0 not yet decided\)/);
+  const undecided = agreementReport({ gold, labels, records, indexed: indexRatings([line('a', 'A', 'M1'), line('a', 'B', 'M1'), line('c', 'A', 'M3'), line('c', 'B', 'M3')]), raters: {} });
+  assert.match(undecided.text, /NO VERDICT YET \(0 unlabelled, 1 not yet decided\)/);
+});
+
+test('runs keep the full-test pool ahead of the rest, passages and standalone questions alike', () => {
+  const runs = tieredRuns([record('rest-passage', { fullTestPool: false, stimulusVersionId: 'P9', section: 'READING' }), record('pool-standalone'),
+    record('pool-passage', { stimulusVersionId: 'P1', section: 'READING' }), record('rest-standalone', { fullTestPool: false })]);
+  assert.deepEqual(runs.map((run) => run.questions.map((item) => item.versionId)), [['pool-passage'], ['pool-standalone'], ['rest-passage'], ['rest-standalone']]);
+});
+
+test('rate refuses raters of one family and a ratings file written by other raters', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-difficulty-config-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, 'questions.jsonl'), JSON.stringify(record('a')) + '\n');
+  const runAgent = async () => { throw new Error('no rater may run'); };
+  await assert.rejects(runRate({ outDir: directory, raters: 'claude:sonnet:medium,claude:haiku:medium', runAgent, log: () => {} }), /different providers/);
+  await writeFile(path.join(directory, 'ratings.jsonl'), JSON.stringify({ ...line('a', 'A', 'M2'), rater: 'agy::medium', rubricVersion: 'difficulty-rubric/1' }) + '\n');
+  await assert.rejects(runRate({ outDir: directory, runAgent, log: () => {} }), /fresh --out-dir/);
 });
 
 test('rate: two raters, a third only on adjacent disagreements, failures stop a rater and the job resumes', async (t) => {

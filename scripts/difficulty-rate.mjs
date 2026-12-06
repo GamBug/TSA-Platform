@@ -35,7 +35,7 @@ const say = (line) => process.stdout.write(`${line}\n`);
 
 const files = (outDir) => ({
   questions: path.join(outDir, 'questions.jsonl'), ratings: path.join(outDir, 'ratings.jsonl'), gold: path.join(outDir, 'gold.json'),
-  goldSheet: path.join(outDir, 'gold-candidates.md'), labels: path.join(outDir, 'gold-labels.csv'),
+  goldSheet: path.join(outDir, 'gold-candidates.md'), labels: path.join(outDir, 'gold-labels.csv'), unresolved: path.join(outDir, 'unresolved.txt'),
 });
 
 const readJsonl = async (file) => (await readFile(file, 'utf8').catch((error) => (error.code === 'ENOENT' ? '' : Promise.reject(error))))
@@ -51,7 +51,8 @@ async function privateWrite(file, text) {
 /** Parse "provider:model:effort" (model and effort may be empty). Pure. */
 export function parseRater(spec) {
   const [provider, model = '', effort = ''] = String(spec).split(':');
-  if (!['claude', 'codex', 'agy', 'openai', 'endpoint'].includes(provider)) throw new TypeError(`Unknown rater ${spec}`);
+  // Subscription CLIs and the owner's own endpoint only: the paid OpenAI API is never a rater (no paid LLM calls).
+  if (!['claude', 'codex', 'agy', 'endpoint'].includes(provider)) throw new TypeError(`Unknown rater ${spec}: use claude, codex, agy or endpoint`);
   return { spec: String(spec), provider, model: model || null, effort: effort || null };
 }
 
@@ -124,7 +125,7 @@ export function goldSheet(gold, byId) {
     'Judge how hard the question is for a strong grade-12 student under exam time, using the levels below.', '',
     '| Level | Meaning |', '|---|---|',
     '| M1 | One step, one place in the text or data, the answer is stated or only reworded, a routine task |',
-    '| M3 | Four or more steps; or combining two or more places with inference or evaluation; or an unfamiliar task of three or more steps |',
+    '| M3 | Four or more steps; or two or more places combined into a conclusion none of them states, or judged against a criterion (best fit, strongest argument, flaw); or an unfamiliar task of three or more steps |',
     '| M2 | Everything in between |', ''];
   for (const entry of gold) {
     const record = byId.get(entry.versionId), view = record.view;
@@ -209,6 +210,8 @@ export async function runRate({ outDir, section = null, limit = null, gold = fal
   const target = files(outDir);
   const [first, second] = raters.split(',').map(parseRater);
   if (!first || !second) throw new TypeError('--raters needs two raters');
+  // Agreement counts as evidence only between independent model families.
+  if (first.provider === second.provider) throw new TypeError('--raters needs two different providers (independent model families)');
   const thirdRater = parseRater(third);
   const instructions = await readFile(path.join(ROOT, 'docs', 'guides', 'ai-studio', 'RATER.md'), 'utf8');
   let records = await readJsonl(target.questions);
@@ -222,6 +225,13 @@ export async function runRate({ outDir, section = null, limit = null, gold = fal
   records = [...records.filter((record) => record.fullTestPool), ...records.filter((record) => !record.fullTestPool)];
   if (limit !== null) records = records.slice(0, limit);
   const lines = await readJsonl(target.ratings);
+  // A ratings file belongs to one rater configuration: resuming with other raters would mix their results.
+  const configured = { A: first.spec, B: second.spec, C: thirdRater.spec };
+  for (const line of lines) {
+    if (line.rater !== configured[line.role] || line.rubricVersion !== RUBRIC_VERSION) {
+      throw new Error(`${target.ratings} holds ${line.role} ratings by ${line.rater} (${line.rubricVersion}); this run uses ${configured[line.role]} (${RUBRIC_VERSION}). Use the same raters, or a fresh --out-dir.`);
+    }
+  }
   const stopped = new Set();
   const counts = { runs: 0, rated: 0, missing: 0, failed: 0 };
 
@@ -261,7 +271,7 @@ export async function runRate({ outDir, section = null, limit = null, gold = fal
   };
   // Raters A and B work side by side (one run each at a time), so both progress even if one reaches its limit.
   const share = Math.max(1, Math.floor(concurrency / 2));
-  await Promise.all([pass('A', first, planRuns(missingFor('A')), null, share), pass('B', second, planRuns(missingFor('B')), null, share)]);
+  await Promise.all([pass('A', first, tieredRuns(missingFor('A')), null, share), pass('B', second, tieredRuns(missingFor('B')), null, share)]);
   const indexed = indexRatings(lines);
   const needThird = records.filter((record) => decisionFor(record, indexed).decision.status === 'NEEDS_THIRD');
   if (needThird.length) {
@@ -272,13 +282,18 @@ export async function runRate({ outDir, section = null, limit = null, gold = fal
       return [record.versionId, ['A', 'B'].map((role) => ({ level: roles[role].level, steps: roles[role].steps, sources: roles[role].sources,
         transformation: roles[role].transformation, familiarity: roles[role].familiarity, reason: roles[role].reason }))];
     })) : null;
-    await pass('C', thirdRater, planRuns(needThird), peers);
+    await pass('C', thirdRater, tieredRuns(needThird), peers);
   }
   const summary = summarize(records, indexRatings(lines));
   log(`Runs ${counts.runs} (failed ${counts.failed}); ratings written ${counts.rated}; entries missing ${counts.missing}.`);
   log(`Questions ${records.length}: decided ${summary.DECIDED}, needs third ${summary.NEEDS_THIRD}, needs owner ${summary.NEEDS_OWNER}, pending ${summary.PENDING}.`);
   if (stopped.size) log(`Stopped raters: ${[...stopped].join(", ")}. Run the same command again later to resume.`);
   return { counts, summary, stopped: [...stopped] };
+}
+
+/** Runs for the full-test pool first (passages and standalone questions), then runs for the rest. Pure. */
+export function tieredRuns(records) {
+  return [...planRuns(records.filter((record) => record.fullTestPool)), ...planRuns(records.filter((record) => !record.fullTestPool))];
 }
 
 /** Counts of decision states over records. Pure. */
@@ -333,9 +348,12 @@ export function agreementReport({ gold, labels, records, indexed, raters }) {
     'Ensemble confusion matrix (rows gold, columns ensemble):', '', '| | M1 | M2 | M3 |', '|---|---|---|---|', matrix(series.ensemble), '');
   const kappa = weightedKappa(series.ensemble);
   const easyHard = series.ensemble.filter(([x, y]) => Math.abs(LEVELS.indexOf(x) - LEVELS.indexOf(y)) === 2).length;
-  const met = kappa !== null && kappa >= 0.6 && series.ensemble.length > 0 && easyHard / series.ensemble.length < 0.05;
-  rows.push(`Target (kappa at least 0.60 and under 5% EASY-HARD confusions for the ensemble): ${met ? "MET" : "NOT MET"}.`);
-  return { text: rows.join('\n'), kappa, met, labelled: labelled.length, series };
+  // A verdict needs the whole gold set: every question labelled, and each one decided or left to the owner.
+  const complete = labelled.length === gold.length && pending === 0;
+  const met = complete && kappa !== null && kappa >= 0.6 && series.ensemble.length > 0 && easyHard / series.ensemble.length < 0.05;
+  const verdict = complete ? (met ? 'MET' : 'NOT MET') : `NO VERDICT YET (${gold.length - labelled.length} unlabelled, ${pending} not yet decided)`;
+  rows.push(`Target (kappa at least 0.60 and under 5% EASY-HARD confusions for the ensemble): ${verdict}.`);
+  return { text: rows.join('\n'), kappa, met, complete, labelled: labelled.length, series };
 }
 
 export async function runAgreement({ outDir, report = null, log = say }) {
@@ -372,11 +390,12 @@ const raterEvidence = (roles) => ['A', 'B', 'C'].filter((role) => roles[role]).m
 export function planApply(records, indexed, stored) {
   const writes = [], counts = { DECIDED: 0, NEEDS_THIRD: 0, NEEDS_OWNER: 0, PENDING: 0, unchanged: 0 };
   const levels = { EASY: 0, MEDIUM: 0, HARD: 0 };
-  const needsOwner = [];
+  const needsOwner = [], unresolved = [];
   for (const record of records) {
     const { roles, decision } = decisionFor(record, indexed);
     counts[decision.status] += 1;
     if (decision.status === 'NEEDS_OWNER') needsOwner.push({ versionId: record.versionId, section: record.section, why: decision.why });
+    if (['PENDING', 'NEEDS_THIRD'].includes(decision.status)) unresolved.push({ versionId: record.versionId, section: record.section, status: decision.status });
     if (decision.status !== 'DECIDED') continue;
     const level = STORED_LEVEL[decision.level];
     const current = stored.get(record.versionId);
@@ -386,7 +405,7 @@ export function planApply(records, indexed, stored) {
     writes.push({ versionId: record.versionId, contentHash: record.contentHash, level, confidence: decision.confidence,
       raters: raterEvidence(roles), decidedBy: 'ensemble', rubricVersion: RUBRIC_VERSION });
   }
-  return { writes, counts, levels, needsOwner };
+  return { writes, counts, levels, needsOwner, unresolved };
 }
 
 export const applyPhrase = (count) => `APPLY ${count} RATINGS`;
@@ -411,6 +430,9 @@ export async function runApply({ dataDirectory, outDir, confirm, log = say }) {
     log(`Decided ${plan.counts.DECIDED} (unchanged ${plan.counts.unchanged}), needs third ${plan.counts.NEEDS_THIRD}, needs owner ${plan.counts.NEEDS_OWNER}, pending ${plan.counts.PENDING}.`);
     log(`To write: ${plan.writes.length} (EASY ${plan.levels.EASY}, MEDIUM ${plan.levels.MEDIUM}, HARD ${plan.levels.HARD}).`);
     for (const item of plan.needsOwner) log(`NEEDS_OWNER ${item.versionId} ${item.section} ${item.why}`);
+    // Questions no rating run settled yet (a rater left them out, or the third rating is missing): listed in a file to rerun or decide.
+    await privateWrite(target.unresolved, plan.unresolved.map((item) => `${item.status} ${item.versionId} ${item.section}`).join('\n') + (plan.unresolved.length ? '\n' : ''));
+    if (plan.unresolved.length) log(`Not yet decided: ${plan.unresolved.length}, listed in ${target.unresolved} (run rate again, or decide with set).`);
     if (confirm === undefined) { log(plan.writes.length ? `Dry run only. To apply, run again with --confirm "${phrase}".` : 'Dry run only. Nothing to write.'); return { applied: 0, phrase, plan }; }
     if (confirm !== phrase) throw new Error(`Confirmation does not match. Expected exactly: "${phrase}"`);
     if (!plan.writes.length) { log('Nothing to write.'); return { applied: 0, phrase, plan }; }
@@ -471,7 +493,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   try {
     const { command, options } = parseArgs(process.argv.slice(2));
     const dataDirectory = process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
-    const outDir = path.resolve(options['out-dir'] ?? path.join(ROOT, '.local', 'difficulty-ratings'));
+    const outDir = path.resolve(options['out-dir'] ?? process.env.TSA_DIFFICULTY_DIRECTORY ?? path.join(ROOT, '.local', 'difficulty-ratings'));
     const limit = options.limit === undefined ? null : Number(options.limit);
     if (limit !== null && (!Number.isInteger(limit) || limit < 1)) throw new TypeError('--limit must be a positive integer');
     if (options.section && !['MATH', 'READING', 'SCIENCE'].includes(options.section)) throw new TypeError('--section must be MATH, READING or SCIENCE');
