@@ -36,10 +36,12 @@ Independent review: Codex (`codex review --base main`, read-only) raised 8 findi
 
 - Owner: label `.local/difficulty-ratings/gold-labels.csv` (M1, M2 or M3; read `gold-candidates.md`), then run
   `npm run bank:rate-difficulty -- agreement --report plans/reports/difficulty-agreement-261207-gold.md`. G05 and G08
-  carry explanations calling their key doubtful; they may stay unlabelled.
+  were withheld as defective on the owner's decision; leave them unlabelled.
 - Owner: decide the 4 NEEDS_OWNER questions with `npm run bank:rate-difficulty -- set --version <uuid> --level M1|M2|M3`
   (the uuids are printed by `apply`); the 7 undecided ones are in `.local/difficulty-ratings/unresolved.txt`.
 - Next block: issue 3 (AI-103), prompt 2 of the
   [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md).
+- Withheld on the owner's decision (17:16): 4 defective Math questions; served Math is now 560
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
 - Recovery: `rate` resumes from `ratings.jsonl`; `apply` writes only changed ratings; restore from the backup above if
   a Bank write must be undone.

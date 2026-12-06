@@ -1,5 +1,17 @@
 # Architectural decisions and open questions
 
+## Owner decision: withhold defective served Math questions — 2026-12-06
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, 17:16.
+Evidence: after the AI-102 checkpoint reported served Math questions whose stored explanations say the key is doubtful or
+no option is correct, the owner answered: "withhold the 5 defective Math questions."
+Scope: those questions only. The report had double-counted one question (it matched two search patterns); there are 4
+distinct versions, none in the full-test pool: `03bd6927`, `a9385dad`, `aae4416b`, `e1a13b0f`.
+Execution: `npm run bank:correct` with WITHHOLD (classifications INVALID_PROBLEM and AMBIGUOUS_QUESTION), rehearsed on a
+`cp -a` copy first (Math served 564 to 560, Reading and Science unchanged), then run on the retained Bank after a
+byte-for-byte copy (`.local/track-b-backups/pre-withhold-261206`); the result matched the rehearsal. The versions stay as
+history and can be repaired later only as new questions (a quarantined version blocks its descendants).
+
 ## Owner decisions for the lecturer-pitch plan — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06.
