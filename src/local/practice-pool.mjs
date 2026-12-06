@@ -43,6 +43,25 @@ export const isTranscription = (document) => typeof document?.batch_id === 'stri
 /** Offerings drawn from the pool carry this suffix so students can tell them from the real-content practice. */
 export const PRACTICE_POOL_OFFERING_SUFFIX = ' — câu hỏi luyện thêm';
 
+/** The taxonomy version the real section tests and the full test draw from (one test pool, owner decision D1 of 2026-12-06). */
+export const TEST_POOL_NAME = 'TSA simulation taxonomy v1';
+export const IMPORT_TARGETS = Object.freeze(['test-pool', 'practice-pool']);
+
+/**
+ * Where the question inbox and the AI studio import new drafts: the test pool once it is registered, so a published batch
+ * reaches the real tests; the practice pool when the owner sets TSA_IMPORT_TARGET=practice-pool or no test pool exists.
+ * Returns the taxonomy version id, or null when neither is registered. Read-only.
+ */
+export async function findImportTarget(client, env = process.env) {
+  const setting = env.TSA_IMPORT_TARGET ?? 'test-pool';
+  if (!IMPORT_TARGETS.includes(setting)) throw new Error(`TSA_IMPORT_TARGET must be one of ${IMPORT_TARGETS.join(', ')}`);
+  if (setting === 'test-pool') {
+    const testPool = (await client.query('SELECT id FROM tsa.taxonomy_versions WHERE name = $1', [TEST_POOL_NAME])).rows[0]?.id;
+    if (testPool) return testPool;
+  }
+  return findPracticePool(client);
+}
+
 /** The pool's taxonomy version id, or null while it is not registered. Read-only. */
 export async function findPracticePool(client) {
   return (await client.query('SELECT id FROM tsa.taxonomy_versions WHERE name = $1', [PRACTICE_POOL_NAME])).rows[0]?.id ?? null;

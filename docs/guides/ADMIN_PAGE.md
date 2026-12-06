@@ -19,7 +19,7 @@ Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-id
 | Tab | What it does |
 |---|---|
 | **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`). Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state and type; search text, question id, image code or taxonomy. On the local real Bank, **Change status or section** changes the open question (below). |
-| **Import & publish** | 1. Upload what ChatGPT gave you with **Upload ZIP or files**: the one ZIP it offers (answer plus figures), or the answer file (`.json`, `.txt`, `.md`) and figure images together; or paste an answer. Everything is saved to `question-inbox/<subject>/`, sorted by the subject written in the answer. A figure can also be added with **add image** next to each figure a waiting or rejected answer needs; **Back to the inbox** returns a rejected answer for the next check. 2. **Check the inbox** (writes nothing), then **Import** with the phrase the check printed: good files become DRAFTs in the practice pool, rejected files move aside with a message to paste back into ChatGPT. 3. **Check what would be published**, then **Publish** with the printed phrase: approves and publishes the practice pool's eligible drafts. |
+| **Import & publish** | 1. Upload what ChatGPT gave you with **Upload ZIP or files**: the one ZIP it offers (answer plus figures), or the answer file (`.json`, `.txt`, `.md`) and figure images together; or paste an answer. Everything is saved to `question-inbox/<subject>/`, sorted by the subject written in the answer. A figure can also be added with **add image** next to each figure a waiting or rejected answer needs; **Back to the inbox** returns a rejected answer for the next check. 2. **Check the inbox** (writes nothing), then **Import** with the phrase the check printed: good files become DRAFTs in the test pool (the pool the section tests and the full test draw from), rejected files move aside with a message to paste back into ChatGPT. 3. **Check what would be published**, then **Publish** with the printed phrase: approves and publishes the test pool's eligible drafts. |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 
 Figure uploads accept PNG, JPEG and WebP files up to 2 MiB each. A ZIP holds up to 100 files and 24 MiB; figures in it must be named like `MATH-S261122A-000031_NEW-IMG-001.png` (any folder), and other files are ignored and listed. A ZIP with a bad figure, or with answers of different subjects, is refused whole.
@@ -62,7 +62,7 @@ for the three agents.
    **Publish N questions** saves it as drafts (backup first) and publishes exactly those versions; **Save as drafts
    only** stops after saving. A passage is published only whole; a question that copies one already in the Bank stays a
    draft with its passage. Ask for changes in the chat before publishing: the writer revises the same batch.
-5. **Review drafts** (left column) lets the reviewer check drafts of the practice pool already in the Bank, for example
+5. **Review drafts** (left column) lets the reviewer check drafts of the test pool already in the Bank, for example
    files imported through the inbox; publish the passages that passed with one click.
 
 The All questions list marks reviewed versions (**AI-checked ✓** or the verdict), and the state filter has
@@ -154,8 +154,17 @@ A move preview runs the workflow and approval checks in a transaction that is ro
 a confirmed equivalent fails the singleton check. A confirmed move commits the new version only if every required
 check succeeds.
 
+**One test pool (owner decision D1, 2026-12-06).** New batches go to the taxonomy the real tests use, "TSA simulation
+taxonomy v1"; set `TSA_IMPORT_TARGET=practice-pool` to keep them in the separate practice pool (also the fallback when
+no test pool exists). Served questions move there from the terminal as new versions of the same questions:
+`npm run bank:question -- --taxonomy-version <test pool> --from-taxonomy <uuid> [--section MATH] [--types NUMERIC_RESPONSE,CLOZE,MATCHING]`
+(or `--version <uuid>` for one question; a passage moves whole). The dry run lists what moves, what is skipped and why
+(an identical question already in the test pool, a passage not served whole), and the served stock per section before
+and after; the command refuses to commit if that stock would change. Moved questions keep their difficulty ratings;
+`npm run bank:question -- --carry-ratings` repairs versions moved before ratings were carried.
+
 Import and publication run the same owner commands as the terminal (`npm run questions:inbox` and
-`npm run bank:owner-publish -- --taxonomy-version <practice pool>`), one at a time, on the owner's retained Bank
+`npm run bank:owner-publish -- --taxonomy-version <test pool>`), one at a time, on the owner's retained Bank
 (`.local/track-b`). Each command backs up the Bank before it writes. Nothing is approved without the admin pressing
 **Publish** with the confirmation phrase, and AI-written questions are never published automatically.
 

@@ -59,9 +59,9 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
   const overview = async () => {
     const snapshot = getSnapshot();
     const common = { contentMode, readAt: snapshot.readAt, total: snapshot.total, counts: snapshot.counts, readOnly };
-    if (readOnly) return { ...common, practicePoolTaxonomyId: null, jobs: { available: false, running: null },
+    if (readOnly) return { ...common, importTaxonomyId: null, jobs: { available: false, running: null },
       generation: { configured: false, model: null, providers: [] }, canRefresh: false };
-    return { ...common, practicePoolTaxonomyId: snapshot.practicePoolTaxonomyId, jobs: jobs.status(), studio: studio !== null, livePublish: livePublish !== null,
+    return { ...common, importTaxonomyId: snapshot.importTaxonomyId, jobs: jobs.status(), studio: studio !== null, livePublish: livePublish !== null,
       generation: await generationStatus(env), canRefresh: refreshSnapshot !== null };
   };
   const sessionResponse = (payload, cookieFor) => {
@@ -191,7 +191,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
     if (route === 'inbox/run') return json(200, await jobs.inbox({ confirm }));
     if (route === 'pool/setup') return json(200, await jobs.setupPool({ confirm }));
     if (route === 'publish') {
-      return json(200, await jobs.publish({ taxonomyVersionId: getSnapshot().practicePoolTaxonomyId,
+      return json(200, await jobs.publish({ taxonomyVersionId: getSnapshot().importTaxonomyId,
         section: input.section ? section(input.section) ?? 'INVALID' : null, keepOneOfTwins: input.keepOneOfTwins === true, confirm }));
     }
     if (route === 'refresh') {

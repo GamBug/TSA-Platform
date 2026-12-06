@@ -1,4 +1,5 @@
-// Owner command: import question sets pasted from ChatGPT into the separate practice pool, as DRAFTs.
+// Owner command: import question sets pasted from ChatGPT as DRAFTs into the test pool the real tests draw from (owner
+// decision D1 of 2026-12-06), or into the separate practice pool with TSA_IMPORT_TARGET=practice-pool or no test pool.
 //   npm run questions:inbox                                         dry run: checks every pasted file, writes nothing
 //   npm run questions:inbox -- --confirm "IMPORT 20"                imports the importable files and sorts every file
 //   npm run questions:inbox -- --setup [--confirm "REGISTER TAXONOMY"]   one time: register the practice pool
@@ -22,7 +23,7 @@ import { importConfirmation, planExchangeImport } from '../src/local/exchange-im
 import { attachFigures, isFigureFile, matchFigures, questionsWithAllFigures } from '../src/local/inbox-figures.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import {
-  findPracticePool, isTranscription, ORIGINAL_RIGHTS, ORIGINAL_SOURCE_PREFIX, PRACTICE_POOL_DOMAINS, PRACTICE_POOL_NAME, poolSkill,
+  findImportTarget, isTranscription, ORIGINAL_RIGHTS, ORIGINAL_SOURCE_PREFIX, PRACTICE_POOL_DOMAINS, PRACTICE_POOL_NAME, poolSkill,
   TRANSCRIBED_RIGHTS, TRANSCRIBED_SOURCE_PREFIX,
 } from '../src/local/practice-pool.mjs';
 import { validateExchange } from '../tools/question-bank/validate.mjs';
@@ -160,12 +161,12 @@ export function inboxReport(result) {
   };
 }
 
-export async function runInbox({ dataDirectory, inbox, confirm, only = null, imageStoreDirectory = DEFAULT_IMAGE_STORE(), log = (line) => process.stdout.write(`${line}\n`) }) {
+export async function runInbox({ dataDirectory, inbox, confirm, only = null, imageStoreDirectory = DEFAULT_IMAGE_STORE(), env = process.env, log = (line) => process.stdout.write(`${line}\n`) }) {
   const files = await pastedFiles(inbox, only);
   const database = await startPersistentPostgres(dataDirectory);
   let taxonomyVersionId, checked = [];
   try {
-    taxonomyVersionId = await findPracticePool(database.ownerPool);
+    taxonomyVersionId = await findImportTarget(database.ownerPool, env);
     const seenIds = new Map();
     for (const entry of files) checked.push(await checkFile(database.ownerPool, entry, taxonomyVersionId, seenIds));
   } finally { await database.stop(); }
@@ -233,7 +234,7 @@ export async function runInbox({ dataDirectory, inbox, confirm, only = null, ima
   const twins = twinVersionIds.length;
   if (twins) log(`WARNING: ${twins} imported question(s) are exact copies of a question already in the Bank. While a twin is open, neither copy is served.\n`
     + '  Publish with --keep-one-of-twins to keep one of each pair.');
-  log(`Imported ${imported} DRAFT(s) into the practice pool${figuresRegistered ? ` with ${figuresRegistered} figure(s)` : ''}. Review them, then publish:\n`
+  log(`Imported ${imported} DRAFT(s) into taxonomy version ${taxonomyVersionId}${figuresRegistered ? ` with ${figuresRegistered} figure(s)` : ''}. Review them, then publish:\n`
     + `  npm run bank:owner-publish -- --taxonomy-version ${taxonomyVersionId}${twins ? ' --keep-one-of-twins' : ''}\n`
     + 'Then restart the local demo, or upload the Bank to the live server (bash infra/server/upload-bank.sh).');
   return { taxonomyVersionId, imported, phrase, checked, createdVersionIds, twins, twinVersionIds, figuresRegistered };

@@ -3,7 +3,7 @@
 // that connection is open at startup (or from the retained Bank after an admin job) and kept in memory; request
 // handlers never hold a database connection that can read private keys.
 
-import { findPracticePool } from '../practice-pool.mjs';
+import { findImportTarget } from '../practice-pool.mjs';
 import { readLatestRatings } from '../difficulty-store.mjs';
 import { effectiveDifficulty } from './difficulty-rating.mjs';
 
@@ -138,8 +138,8 @@ export function toSummary(detail) {
  * owner labels them) shows those versions as unrated.
  */
 export async function readBankSnapshot(pool, { hideRatingsOf = new Set() } = {}) {
-  const [versions, images, practicePoolTaxonomyId, ratings] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
-    findPracticePool(pool), readLatestRatings(pool)]);
+  const [versions, images, importTaxonomyId, ratings] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
+    findImportTarget(pool), readLatestRatings(pool)]);
   const codeOf = new Map(images.rows.map((row) => [row.id, row.asset_code ?? `IMG-${row.id.slice(0, 8).toUpperCase()}`]));
   // Each version carries the readable code of every image it shows, keyed by asset version id.
   const details = versions.rows.map((row) => {
@@ -159,7 +159,8 @@ export async function readBankSnapshot(pool, { hideRatingsOf = new Set() } = {})
   }
   return Object.freeze({
     readAt: new Date().toISOString(),
-    practicePoolTaxonomyId,
+    // Where the inbox and the studio import drafts and what Publish approves (the test pool since D1).
+    importTaxonomyId,
     total: details.length,
     counts,
     summaries: Object.freeze(details.map(toSummary)),
