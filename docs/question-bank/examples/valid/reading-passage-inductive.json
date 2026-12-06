@@ -1,0 +1,882 @@
+{
+  "format": "tsa-question-set/1",
+  "batch_id": "EXAMPLE-READING-INDUCTIVE-001",
+  "passages": [
+    {
+      "passage_id": "READ-INDUP-000001",
+      "title": "Lùi giờ vào lớp: một đòn bẩy, không phải lời giải",
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Sáu giờ ba mươi sáng, cổng trường đã đông học sinh. Có em vừa đi vừa ăn vội ổ bánh mì, có em tranh thủ nhắm mắt trên yên sau xe máy của bố mẹ, có em tựa đầu vào cửa kính xe buýt cho đến khi xe dừng hẳn. Tiết một bắt đầu lúc sáu giờ bốn mươi lăm. Trong lớp, giáo viên đã quen với những cái ngáp kéo dài, những đôi mắt đỏ và những câu trả lời chậm hơn thường lệ. Cảnh ấy lặp lại ở rất nhiều trường, đến mức ít ai còn coi đó là chuyện cần bàn."
+        },
+        {
+          "type": "text",
+          "content": "Năm ngoái, một trường trung học phổ thông ở một thị xã ven biển quyết định làm khác. Trong một học kì, giờ vào lớp được lùi từ sáu giờ bốn mươi lăm sang bảy giờ ba mươi cho mười hai lớp tình nguyện tham gia. Nhà trường ghi lại số lượt đi muộn, phát phiếu hỏi học sinh về giờ đi ngủ và giờ thức dậy, đồng thời so sánh điểm các bài kiểm tra ngắn ở tiết đầu với học kì trước. Số lượt đi muộn giảm gần một nửa. Tỉ lệ học sinh tự nhận buồn ngủ trong tiết một giảm rõ rệt, còn điểm kiểm tra tiết đầu nhích lên chút ít. Những con số ấy nhanh chóng được chia sẻ rộng rãi, và không ít phụ huynh tin rằng chỉ cần lùi giờ học là học sinh sẽ học tốt hơn."
+        },
+        {
+          "type": "text",
+          "content": "Ở tuổi dậy thì, đồng hồ sinh học của cơ thể dịch chuyển muộn hơn so với lúc còn nhỏ. Đồng hồ sinh học dịch muộn khiến cảm giác buồn ngủ cũng đến muộn, thường sau mười một giờ đêm. Buồn ngủ đến muộn mà giờ dậy vẫn cố định thì tổng thời gian ngủ bị cắt bớt. Thời gian ngủ bị cắt bớt kéo theo khả năng tập trung giảm sút, nhất là vào sáng sớm. Khả năng tập trung giảm sút vào sáng sớm lại biến những tiết học đầu tiên, vốn hay dành cho các môn đòi hỏi tư duy, thành những tiết kém hiệu quả nhất. Niềm tin của các phụ huynh, vì thế, không phải là không có cơ sở."
+        },
+        {
+          "type": "text",
+          "content": "Phải thừa nhận rằng lùi giờ học không phải là một thay đổi không tốn kém. Nhiều phụ huynh đưa con đến trường trước giờ làm việc của chính mình; khi giờ vào lớp muộn hơn, họ hoặc phải xin đi làm muộn, hoặc để con tự đi. Các tuyến xe buýt đưa đón học sinh phải sắp xếp lại lịch chạy. Buổi học kết thúc muộn hơn cũng đẩy các hoạt động thể thao, câu lạc bộ và giờ học thêm buổi chiều sang buổi tối, nghĩa là một phần thời gian vừa được trả lại vào buổi sáng có thể bị lấy đi vào buổi tối."
+        },
+        {
+          "type": "text",
+          "content": "Thử nghiệm của ngôi trường kia chỉ diễn ra ở một trường, trong một học kì, với những lớp tự nguyện đăng kí, tức là những lớp mà giáo viên chủ nhiệm và phụ huynh vốn đã quan tâm đến giấc ngủ của học sinh. Học kì thử nghiệm lại rơi vào thời điểm không có kì thi lớn nào. Khi xem kĩ phiếu trả lời, người ta còn thấy những học sinh ngủ thêm được nhiều nhất phần lớn là những em không đi học thêm buổi tối. Với ngần ấy yếu tố đan xen, kết quả của trường chỉ cho thấy một khả năng, chưa thể xem là bằng chứng rằng giờ vào lớp muộn tự nó làm học sinh học tốt hơn."
+        },
+        {
+          "type": "text",
+          "content": "Một mối lo khác thường được nêu ra: nếu được vào học muộn, học sinh sẽ thức khuya hơn tương ứng, và mọi lợi ích sẽ biến mất. Số liệu của chính ngôi trường ấy cho thấy điều này không xảy ra trọn vẹn. Giờ đi ngủ trung bình chỉ muộn hơn khoảng mười phút, trong khi giờ thức dậy muộn hơn khoảng bốn mươi phút, nên mỗi đêm học sinh ngủ thêm được chừng nửa giờ. Nhưng con số trung bình ấy che khuất những em vẫn học đến khuya và chỉ đơn giản là dậy muộn hơn mà không ngủ nhiều hơn. Điều quyết định, rốt cuộc, không nằm ở tiếng trống vào lớp mà ở tổng số giờ ngủ được giữ lại; giờ vào lớp chỉ là một đòn bẩy, và đòn bẩy ấy chỉ phát huy tác dụng khi buổi tối của học sinh cũng được giữ gìn."
+        },
+        {
+          "type": "text",
+          "content": "Vội vàng ban hành một quy định chung về giờ vào học muộn cho mọi trường vì thế có lẽ chưa phải là bước đi khôn ngoan. Một hướng đi chắc chắn hơn là để các trường thử nghiệm trong thời gian đủ dài, đo cả giờ ngủ lẫn kết quả học tập, so sánh với những lớp không thay đổi giờ học, rồi công bố kết quả một cách trung thực, kể cả khi kết quả không như mong đợi. Song song với đó, gia đình và nhà trường cần cùng nhau bảo vệ khoảng thời gian trước khi ngủ, bởi một giờ ngủ được trả lại vào buổi sáng sẽ chẳng còn ý nghĩa nếu nó bị đánh đổi bằng một giờ thức khuya vào buổi tối."
+        }
+      ],
+      "asset_refs": []
+    }
+  ],
+  "questions": [
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000001",
+      "question_type": "SINGLE_CHOICE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "subtopic": "Classical probability",
+      "difficulty": "HARD",
+      "tags": [
+        "skill-main-idea",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Ý chính của toàn bài là gì?"
+        }
+      ],
+      "options": [
+        {
+          "option_id": "A",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Đồng hồ sinh học của tuổi dậy thì dịch muộn hơn nên học sinh khó ngủ sớm."
+            }
+          ]
+        },
+        {
+          "option_id": "B",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Lùi giờ vào lớp chỉ có ích khi giữ được tổng thời gian ngủ của học sinh, nên cần thử nghiệm có đo đạc thay vì áp dụng đại trà."
+            }
+          ]
+        },
+        {
+          "option_id": "C",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Mọi trường nên lùi giờ vào lớp vì thử nghiệm đã chứng minh học sinh học tốt hơn."
+            }
+          ]
+        },
+        {
+          "option_id": "D",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Học sinh ngủ muộn là vì các tiết học đầu tiên kém hiệu quả."
+            }
+          ]
+        }
+      ],
+      "response_config": {
+        "selection": "SINGLE"
+      },
+      "answer": {
+        "option_id": "B"
+      },
+      "answer_validation": {
+        "match": "EXACT_SELECTION"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Đoạn 1 đến đoạn 5 chỉ nêu hiện tượng, thử nghiệm, cơ chế và giới hạn; luận điểm chỉ xuất hiện ở cuối đoạn 6 (điều quyết định là tổng số giờ ngủ được giữ lại, giờ vào lớp chỉ là một đòn bẩy) và được triển khai thành đề xuất ở đoạn 7 (thử nghiệm có đo đạc, bảo vệ buổi tối). A đúng trong bài (đoạn 3) nhưng chỉ là cơ chế, không phải ý chính; C khái quát quá mức, trái với đoạn 7; D đảo quan hệ nhân quả của đoạn 3."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000002",
+      "question_type": "TRUE_FALSE_GROUP",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "EASY",
+      "tags": [
+        "skill-detail",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Theo đoạn 3, các nhận định sau đây đúng hay sai?"
+        }
+      ],
+      "response_config": {
+        "statements": [
+          {
+            "statement_id": "a",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Ở tuổi dậy thì, đồng hồ sinh học dịch chuyển muộn hơn so với lúc còn nhỏ."
+              }
+            ]
+          },
+          {
+            "statement_id": "b",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Cảm giác buồn ngủ ở tuổi dậy thì thường đến trước chín giờ tối."
+              }
+            ]
+          },
+          {
+            "statement_id": "c",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Thời gian ngủ bị cắt bớt làm khả năng tập trung giảm, nhất là vào sáng sớm."
+              }
+            ]
+          },
+          {
+            "statement_id": "d",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Những tiết học cuối buổi là những tiết kém hiệu quả nhất."
+              }
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "values": {
+          "a": true,
+          "b": false,
+          "c": true,
+          "d": false
+        }
+      },
+      "answer_validation": {
+        "match": "ALL_STATEMENTS_CORRECT"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Đoạn 3: đồng hồ sinh học tuổi dậy thì dịch muộn hơn (a đúng); cảm giác buồn ngủ thường đến sau mười một giờ đêm (b sai); ngủ ít làm giảm tập trung, nhất là sáng sớm (c đúng); bài nói các tiết đầu kém hiệu quả nhất, không nói các tiết cuối (d sai)."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000003",
+      "question_type": "TRUE_FALSE_GROUP",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "EASY",
+      "tags": [
+        "skill-detail",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Các nhận định sau về thử nghiệm lùi giờ vào lớp của ngôi trường được nói đến trong bài đúng hay sai?"
+        }
+      ],
+      "response_config": {
+        "statements": [
+          {
+            "statement_id": "a",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Thử nghiệm kéo dài trọn một năm học."
+              }
+            ]
+          },
+          {
+            "statement_id": "b",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Số lượt đi muộn giảm gần một nửa."
+              }
+            ]
+          },
+          {
+            "statement_id": "c",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Giờ đi ngủ trung bình của học sinh muộn hơn khoảng mười phút."
+              }
+            ]
+          },
+          {
+            "statement_id": "d",
+            "content_blocks": [
+              {
+                "type": "text",
+                "content": "Điểm kiểm tra ở tiết đầu tăng mạnh so với học kì trước."
+              }
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "values": {
+          "a": false,
+          "b": true,
+          "c": true,
+          "d": false
+        }
+      },
+      "answer_validation": {
+        "match": "ALL_STATEMENTS_CORRECT"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Thử nghiệm kéo dài một học kì, không phải một năm học (a sai); số lượt đi muộn giảm gần một nửa (b đúng); giờ đi ngủ trung bình muộn hơn khoảng mười phút (c đúng); điểm kiểm tra tiết đầu chỉ nhích lên chút ít (d sai)."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000004",
+      "question_type": "SINGLE_CHOICE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "subtopic": "Classical probability",
+      "difficulty": "MEDIUM",
+      "tags": [
+        "skill-inference",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Tác giả nhắc đến việc những học sinh ngủ thêm được nhiều nhất phần lớn là những em không đi học thêm buổi tối nhằm mục đích gì?"
+        }
+      ],
+      "options": [
+        {
+          "option_id": "A",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Để chứng minh rằng học thêm buổi tối là nguyên nhân duy nhất khiến học sinh thiếu ngủ."
+            }
+          ]
+        },
+        {
+          "option_id": "B",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Để cho thấy phần cải thiện có thể do một yếu tố khác ngoài giờ vào lớp gây ra."
+            }
+          ]
+        },
+        {
+          "option_id": "C",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Để khuyên học sinh bỏ hẳn việc học thêm."
+            }
+          ]
+        },
+        {
+          "option_id": "D",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Để khẳng định thử nghiệm đã chọn mẫu ngẫu nhiên và đáng tin cậy."
+            }
+          ]
+        }
+      ],
+      "response_config": {
+        "selection": "SINGLE"
+      },
+      "answer": {
+        "option_id": "B"
+      },
+      "answer_validation": {
+        "match": "EXACT_SELECTION"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Chi tiết này nằm giữa các giới hạn của thử nghiệm (đoạn 5): nó cho thấy phần cải thiện có thể đến từ một yếu tố khác (không học thêm buổi tối) chứ không chỉ từ giờ vào lớp, nên kết quả chưa phải là bằng chứng."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000005",
+      "question_type": "MATCHING",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "HARD",
+      "tags": [
+        "skill-inference",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Kéo mỗi bằng chứng trong bài vào nhận định mà nó trực tiếp ủng hộ. Có hai thẻ thừa."
+        }
+      ],
+      "response_config": {
+        "rows": [
+          {
+            "row_id": "r1",
+            "label": "Giờ vào lớp muộn hơn giúp học sinh đến trường đúng giờ hơn."
+          },
+          {
+            "row_id": "r2",
+            "label": "Học sinh không thức khuya hơn đúng bằng thời gian được ngủ thêm buổi sáng."
+          },
+          {
+            "row_id": "r3",
+            "label": "Phần cải thiện có thể đến từ yếu tố khác ngoài giờ vào lớp."
+          }
+        ],
+        "targets": [
+          {
+            "target_id": "t1",
+            "label": "Số lượt đi muộn giảm gần một nửa.",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t2",
+            "label": "Giờ ngủ muộn hơn khoảng mười phút, giờ dậy muộn hơn khoảng bốn mươi phút.",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t3",
+            "label": "Nhóm ngủ thêm nhiều nhất phần lớn là các em không học thêm buổi tối.",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t4",
+            "label": "Đồng hồ sinh học tuổi dậy thì dịch muộn hơn.",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t5",
+            "label": "Phụ huynh phải sắp xếp lại giờ đi làm.",
+            "max_uses": 1
+          }
+        ]
+      },
+      "answer": {
+        "assignments": {
+          "r1": "t1",
+          "r2": "t2",
+          "r3": "t3"
+        }
+      },
+      "answer_validation": {
+        "match": "EXACT_ASSIGNMENT"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Nhận định 1 dựa vào số lượt đi muộn giảm gần một nửa (đoạn 2). Nhận định 2 dựa vào chênh lệch giữa giờ đi ngủ (muộn hơn mười phút) và giờ thức dậy (muộn hơn bốn mươi phút) ở đoạn 6. Nhận định 3 dựa vào việc nhóm ngủ thêm nhiều nhất là nhóm không học thêm buổi tối (đoạn 5). Thẻ về đồng hồ sinh học (đoạn 3) và về lịch làm việc của phụ huynh (đoạn 4) đúng trong bài nhưng không ủng hộ nhận định nào trong ba nhận định."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000006",
+      "question_type": "SINGLE_CHOICE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "subtopic": "Classical probability",
+      "difficulty": "HARD",
+      "tags": [
+        "skill-evaluation",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Nếu được xác nhận, thông tin nào sau đây làm suy yếu nhiều nhất việc dùng điểm kiểm tra tiết đầu làm bằng chứng rằng học sinh học tốt hơn nhờ giờ vào lớp muộn?"
+        }
+      ],
+      "options": [
+        {
+          "option_id": "A",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Ở tuổi dậy thì, cảm giác buồn ngủ thường đến sau mười một giờ đêm."
+            }
+          ]
+        },
+        {
+          "option_id": "B",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Trong học kì thử nghiệm, các bài kiểm tra ở tiết đầu ngắn hơn và dễ hơn so với học kì trước."
+            }
+          ]
+        },
+        {
+          "option_id": "C",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Một số phụ huynh phải xin đi làm muộn để đưa con đến trường."
+            }
+          ]
+        },
+        {
+          "option_id": "D",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Mọi trường ở thị xã đều có học sinh buồn ngủ trong tiết một."
+            }
+          ]
+        }
+      ],
+      "response_config": {
+        "selection": "SINGLE"
+      },
+      "answer": {
+        "option_id": "B"
+      },
+      "answer_validation": {
+        "match": "EXACT_SELECTION"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Điểm kiểm tra tiết đầu nhích lên (đoạn 2) chỉ là bằng chứng khi các bài kiểm tra của hai học kì so sánh được với nhau; đó là giả định ngầm của lập luận. Đoạn 5 đã chỉ ra các yếu tố đan xen. Nếu đề học kì thử nghiệm ngắn và dễ hơn (B), mức tăng điểm có thể hoàn toàn do đề, nên bằng chứng bị suy yếu nhiều nhất. A đúng trong bài nhưng củng cố chứ không làm suy yếu; C nói về chi phí (đoạn 4), không liên quan đến điểm; D khái quát từ một trường sang mọi trường và cũng không làm suy yếu bằng chứng."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000007",
+      "question_type": "SINGLE_CHOICE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "subtopic": "Classical probability",
+      "difficulty": "MEDIUM",
+      "tags": [
+        "skill-author-view",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Thái độ của tác giả đối với việc ban hành ngay một quy định chung về giờ vào học muộn cho mọi trường là gì?"
+        }
+      ],
+      "options": [
+        {
+          "option_id": "A",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Hoàn toàn ủng hộ, vì lợi ích đã được thử nghiệm chứng minh."
+            }
+          ]
+        },
+        {
+          "option_id": "B",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Thận trọng: chưa ủng hộ áp dụng đại trà mà muốn có thêm thử nghiệm được đo đạc."
+            }
+          ]
+        },
+        {
+          "option_id": "C",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Phản đối mọi thay đổi giờ học vì chi phí quá lớn."
+            }
+          ]
+        },
+        {
+          "option_id": "D",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Thờ ơ, vì cho rằng giấc ngủ là việc riêng của từng gia đình."
+            }
+          ]
+        }
+      ],
+      "response_config": {
+        "selection": "SINGLE"
+      },
+      "answer": {
+        "option_id": "B"
+      },
+      "answer_validation": {
+        "match": "EXACT_SELECTION"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Tác giả gọi việc đó là \"vội vàng\" và \"có lẽ chưa phải là bước đi khôn ngoan\", đồng thời đề xuất thử nghiệm đủ dài, có đo đạc và so sánh (đoạn 7): đó là thái độ thận trọng, không phản đối ý tưởng lùi giờ học nhưng chưa ủng hộ áp dụng đại trà."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000008",
+      "question_type": "CLOZE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "EASY",
+      "tags": [
+        "skill-vocabulary",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Điền một từ có trong bài vào chỗ trống: Tác giả ví giờ vào lớp như một (1), chỉ phát huy tác dụng khi buổi tối của học sinh cũng được giữ gìn."
+        }
+      ],
+      "response_config": {
+        "fields": [
+          {
+            "field_id": "f1",
+            "label": "(1) Từ được dùng để ví giờ vào lớp"
+          }
+        ],
+        "max_length": 20
+      },
+      "answer": {
+        "accepted_values": {
+          "f1": [
+            "đòn bẩy",
+            "Đòn bẩy"
+          ]
+        }
+      },
+      "answer_validation": {
+        "match": "EXACT_AFTER_NFC_TRIM",
+        "case_sensitive": true,
+        "diacritics": "PRESERVE"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Câu gốc: \"giờ vào lớp chỉ là một đòn bẩy, và đòn bẩy ấy chỉ phát huy tác dụng khi buổi tối của học sinh cũng được giữ gìn\"."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000009",
+      "question_type": "MATCHING",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "MEDIUM",
+      "tags": [
+        "skill-structure",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Ghép mỗi phần của bài với vai trò của nó trong lập luận."
+        }
+      ],
+      "response_config": {
+        "rows": [
+          {
+            "row_id": "r1",
+            "label": "Phần mở đầu bằng \"Phải thừa nhận rằng…\""
+          },
+          {
+            "row_id": "r2",
+            "label": "Phần nói thử nghiệm chỉ diễn ra ở một trường, trong một học kì"
+          },
+          {
+            "row_id": "r3",
+            "label": "Phần kết thúc bằng câu về \"đòn bẩy\""
+          }
+        ],
+        "targets": [
+          {
+            "target_id": "t1",
+            "label": "Nhượng bộ: thừa nhận cái giá của đề xuất",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t2",
+            "label": "Chỉ ra giới hạn của bằng chứng",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t3",
+            "label": "Nêu luận điểm chính của bài",
+            "max_uses": 1
+          },
+          {
+            "target_id": "t4",
+            "label": "Đưa ra số liệu thống kê toàn quốc",
+            "max_uses": 1
+          }
+        ]
+      },
+      "answer": {
+        "assignments": {
+          "r1": "t1",
+          "r2": "t2",
+          "r3": "t3"
+        }
+      },
+      "answer_validation": {
+        "match": "EXACT_ASSIGNMENT"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Phần mở đầu bằng \"Phải thừa nhận rằng…\" là một nhượng bộ: tác giả thừa nhận cái giá của việc lùi giờ học. Phần nói thử nghiệm \"chỉ diễn ra ở một trường, trong một học kì\" nêu giới hạn của bằng chứng. Phần kết thúc bằng câu về \"đòn bẩy\" là nơi luận điểm chính xuất hiện. Thẻ \"đưa ra số liệu thống kê toàn quốc\" không khớp phần nào vì bài không có số liệu toàn quốc."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    },
+    {
+      "schema_version": "tsa-question/1",
+      "question_id": "READ-INDU-000010",
+      "question_type": "MULTIPLE_CHOICE",
+      "subject": "READING",
+      "topic": "READING_COMPREHENSION",
+      "difficulty": "EASY",
+      "tags": [
+        "skill-evaluation",
+        "blueprint-delayed-thesis"
+      ],
+      "content_blocks": [
+        {
+          "type": "text",
+          "content": "Những hạn chế nào của thử nghiệm được chính bài viết chỉ ra? Chọn tất cả các đáp án đúng."
+        }
+      ],
+      "options": [
+        {
+          "option_id": "A",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Chỉ diễn ra ở một trường."
+            }
+          ]
+        },
+        {
+          "option_id": "B",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Chỉ kéo dài một học kì."
+            }
+          ]
+        },
+        {
+          "option_id": "C",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Các lớp tham gia là lớp tự nguyện đăng kí."
+            }
+          ]
+        },
+        {
+          "option_id": "D",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Không ghi nhận giờ ngủ của học sinh."
+            }
+          ]
+        },
+        {
+          "option_id": "E",
+          "content_blocks": [
+            {
+              "type": "text",
+              "content": "Điểm kiểm tra tiết đầu giảm sút."
+            }
+          ]
+        }
+      ],
+      "response_config": {
+        "selection": "MULTIPLE",
+        "min_selections": 1,
+        "max_selections": 4
+      },
+      "answer": {
+        "option_ids": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      "answer_validation": {
+        "match": "EXACT_SELECTION"
+      },
+      "asset_refs": [],
+      "explanation": [
+        {
+          "type": "text",
+          "content": "Bài nêu: chỉ một trường, chỉ một học kì, các lớp tự nguyện đăng kí, học kì không có kì thi lớn (A, B, C). Bài có hỏi giờ ngủ qua phiếu (D sai) và điểm không giảm mà nhích lên (E sai)."
+        }
+      ],
+      "scoring_config": {
+        "policy": "BINARY_ALL_OR_NOTHING",
+        "points": 1
+      },
+      "metadata": {
+        "created_at": "2026-12-06T00:00:00Z",
+        "updated_at": "2026-12-06T00:00:00Z",
+        "status": "DRAFT",
+        "content_version": 1
+      },
+      "passage_ref": "READ-INDUP-000001"
+    }
+  ]
+}
