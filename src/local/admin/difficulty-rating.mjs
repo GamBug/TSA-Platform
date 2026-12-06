@@ -120,6 +120,21 @@ export function decide(ratings, { figure = false } = {}) {
   return { status: 'NEEDS_OWNER', why: 'NO_MAJORITY' };
 }
 
+/** What a rater reads about one new studio question (exchange format): text, options or fields, key, explanation. Pure. */
+export function exchangeRaterView(question, section, render) {
+  const config = question?.response_config ?? {};
+  const view = { section, type: question?.question_type, prompt: render(question?.content_blocks ?? []) };
+  if (Array.isArray(question?.options)) view.options = question.options.map((option) => ({ id: option.option_id, text: render(option.content_blocks ?? []) }));
+  if (Array.isArray(config.statements)) view.statements = config.statements.map((statement) => ({ id: statement.statement_id, text: render(statement.content_blocks ?? []) }));
+  if (config.label) view.label = config.label;
+  if (Array.isArray(config.fields)) view.fields = config.fields.map((field) => ({ id: field.field_id, label: field.label }));
+  if (Array.isArray(config.rows)) view.rows = config.rows.map((row) => ({ id: row.row_id, label: row.label }));
+  if (Array.isArray(config.targets)) view.targets = config.targets.map((target) => ({ id: target.target_id, label: target.label }));
+  view.key = question?.answer ?? null;
+  view.explanation = render(question?.explanation ?? []);
+  return view;
+}
+
 /** Effective difficulty: the latest rating, else the author's target, else unrated. Pure. */
 export function effectiveDifficulty(rating, target) {
   if (rating?.level) return { level: rating.level, source: rating.decidedBy === 'owner' ? 'OWNER' : 'AI', confidence: rating.confidence ?? null };

@@ -78,20 +78,24 @@ export function questionText(detail, number) {
     detail.explanation?.length ? `Lời giải: ${blocksToText(detail.explanation)}` : ''].filter(Boolean).join('\n');
 }
 
+/** When the plan has HARD slots, rated-HARD examples (or passages rich in them) come first. */
+const HARD_BONUS = 100;
+const isHard = (detail) => (detail.effectiveDifficulty?.level ?? detail.difficulty?.target) === 'HARD';
+
 const usable = (detail, section) => detail && detail.section === section && detail.state === 'APPROVED' && detail.answerKey !== null;
 
 /**
  * Pick examples for one request from the snapshot. Math: up to `questions` single questions. Reading/Science: up to
  * `passages` whole passages with all their approved questions. Resolves { text, count, ids }. Pure given the snapshot.
  */
-export function selectBankExamples(snapshot, { section, request = '', questions = 6, passages = section === 'SCIENCE' ? 2 : 1 } = {}) {
+export function selectBankExamples(snapshot, { section, request = '', questions = 6, passages = section === 'SCIENCE' ? 2 : 1, hardFirst = false } = {}) {
   if (!snapshot?.summaries) return { text: '', count: 0, ids: [] };
   const requestWords = words(request);
   const details = snapshot.summaries.map((summary) => snapshot.detail(summary.versionId)).filter((detail) => usable(detail, section));
   const parts = [], ids = [];
   if (section === 'MATH') {
     const ranked = spreadTypes(details.filter((detail) => detail.stimulusVersionId === null)
-      .map((detail) => ({ detail, value: score(requestWords, blocksToText(detail.content), request, detail.versionId) }))
+      .map((detail) => ({ detail, value: score(requestWords, blocksToText(detail.content), request, detail.versionId) + (hardFirst && isHard(detail) ? HARD_BONUS : 0) }))
       .sort((a, b) => b.value - a.value), questions);
     ranked.forEach(({ detail }, index) => { parts.push(questionText(detail, index + 1)); ids.push(detail.displayId); });
   } else {
@@ -102,7 +106,7 @@ export function selectBankExamples(snapshot, { section, request = '', questions 
       groups.get(detail.stimulusVersionId).push(detail);
     }
     const ranked = [...groups.entries()].filter(([, members]) => members.length >= 2)
-      .map(([id, members]) => ({ members, value: score(requestWords, blocksToText(members[0].passage), request, id) }))
+      .map(([id, members]) => ({ members, value: score(requestWords, blocksToText(members[0].passage), request, id) + (hardFirst ? HARD_BONUS * members.filter(isHard).length / members.length : 0) }))
       .sort((a, b) => b.value - a.value).slice(0, passages);
     ranked.forEach(({ members }, index) => {
       parts.push([`--- Bài đọc mẫu ${index + 1} (${members.length} câu hỏi) ---`, blocksToText(members[0].passage), '',

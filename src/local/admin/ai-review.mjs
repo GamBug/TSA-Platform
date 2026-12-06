@@ -58,7 +58,11 @@ export function parseReview(text, questionIds) {
   }
   const reviews = new Map(questionIds.map((id) => [id, byId.get(id) ?? { verdict: 'FIX', myAnswer: null, issues: ['The reviewer returned no verdict for this question.'] }]));
   const summary = typeof extracted.document.summary === 'string' ? extracted.document.summary.slice(0, 2000) : '';
-  return { reviews, summary };
+  // The paragraph audit of new Reading passages: where each paragraph's main idea sits.
+  const paragraphs = (Array.isArray(extracted.document.paragraphs) ? extracted.document.paragraphs : [])
+    .filter((entry) => entry && typeof entry.passage_id === 'string' && Number.isInteger(entry.paragraph))
+    .map((entry) => ({ passage_id: entry.passage_id, paragraph: entry.paragraph, main_idea: String(entry.main_idea ?? '').toUpperCase().slice(0, 12) }));
+  return { reviews, summary, paragraphs };
 }
 
 /** The FIX message for the writer from the reviewer's verdicts. Pure. */
