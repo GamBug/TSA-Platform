@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { PUBLISH_CONFIRMATION, publishLive } from '../../src/local/live-publish.mjs';
+import { PUBLISH_CONFIRMATION, publishLive, runPublishCommand } from '../../src/local/live-publish.mjs';
 
 const commit = 'a'.repeat(40);
 const oldCommit = 'b'.repeat(40);
@@ -152,4 +152,9 @@ test('the upload script cleans its stage and never switches if rsync fails', asy
   assert.match(steps[0], /mktemp -d/);
   assert.equal(steps[1], 'rsync');
   assert.match(steps[2], /rm -rf -- \/var\/tmp\/tsa-incoming\.AbCd1234$/);
+});
+
+test('a failing command reports the tail of its own output', async () => {
+  await assert.rejects(runPublishCommand(process.execPath, ['-e', 'console.log("step one"); console.error("Bank restoration is incomplete."); process.exit(3)']),
+    (error) => /failed \(-e\)/.test(error.message) && error.message.includes('step one') && error.message.includes('Bank restoration is incomplete.'));
 });

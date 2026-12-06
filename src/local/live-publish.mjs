@@ -20,8 +20,10 @@ export async function runPublishCommand(file, args, { env = process.env } = {}) 
   try {
     const { stdout } = await exec(file, args, { cwd: ROOT, env, maxBuffer: 1024 * 1024 });
     return stdout.trim();
-  } catch {
-    throw new Error(path.basename(file) + ' failed (' + (args[0] ?? 'startup') + ')');
+  } catch (error) {
+    // Keep the tail of the command's own output: the server scripts print their recovery instructions there.
+    const detail = [error.stdout, error.stderr].filter(Boolean).join('\n').trim().split('\n').slice(-20).join('\n');
+    throw new Error(path.basename(file) + ' failed (' + (args[0] ?? 'startup') + ')' + (detail ? ':\n' + detail : ''));
   }
 }
 
