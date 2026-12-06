@@ -23,7 +23,7 @@
       "topic": "READING_COMPREHENSION",
       "difficulty": "EASY",
       "tags": [
-        "main-idea"
+        "skill-main-idea"
       ],
       "content_blocks": [
         {
@@ -105,7 +105,7 @@
       "topic": "READING_COMPREHENSION",
       "difficulty": "EASY",
       "tags": [
-        "detail"
+        "skill-detail"
       ],
       "content_blocks": [
         {

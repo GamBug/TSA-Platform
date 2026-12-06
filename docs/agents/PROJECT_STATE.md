@@ -35,6 +35,12 @@ typed, drag-and-drop or HARD question (23 passages); Science has choice types on
 Math has 15 HARD and 276 unlabelled questions; the full-test pool (465) is labelled MEDIUM throughout. The AI studio has produced 5 batches. Numbers and causes:
 [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md).
 
+AI studio VERIFIED on 2026-12-06 on copies (AI-103, AI-104): each batch is planned from the Bank's coverage gaps and the
+accepted batch matched its plan; a thinking-demand lint, a paragraph audit and two difficulty raters (Claude Sonnet and
+Gemini 4 Hydrogen in Antigravity; Codex is no longer used, owner decision of 2026-12-06) run in the write loop. A real
+Reading batch written by Claude Opus had 4 of 10 questions rated HARD and no paragraph-citing stem
+([report](../../plans/reports/thinking-quality-261206-1955-real-batches.md)). No AI batch of this kind is published yet.
+
 AI difficulty ratings VERIFIED on 2026-12-06 in the retained Bank (AI-102): 978 of 989 served questions carry a
 `DIFFICULTY_RATING` validation record (EASY 213, MEDIUM 531, HARD 234; all outcome PASS; served stock unchanged); 4
 wait for the owner (EASY against HARD) and 7 were left undecided by the raters. Agreement with the owner's gold labels

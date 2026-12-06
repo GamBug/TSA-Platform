@@ -112,7 +112,7 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
 function SettingsPanel({ settings, providers, disabled, onChange }: {
   settings: StudioSettings; providers: AgentProvider[]; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
 }) {
-  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill', text: string, hint: string) => (
+  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint: string) => (
     <label className="flex gap-2 items-start text-sm cursor-pointer">
       <input type="checkbox" className="mt-1" checked={settings[key] !== false} disabled={disabled} onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
       <span><span className="font-semibold">{text}</span><span className="block text-[11px] text-ink-secondary">{hint}</span></span>
@@ -137,10 +137,12 @@ function SettingsPanel({ settings, providers, disabled, onChange }: {
         </span>
       </label>
       <AgentPicker label="Writer" value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
+      <p className="text-[11px] text-ink-secondary" data-testid="studio-writer-hint">Use the strongest model at high effort (default: Claude Opus, high). Measured on 2026-12-06: batches written by Haiku and a medium Gemini model had 0 HARD questions of 17.</p>
       <AgentPicker label="Reviewer" value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
       {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
         <p className="text-[11px] text-ink-secondary">Tip: a different agent as reviewer catches more mistakes.</p>
       )}
+      {toggle('rateDifficulty', 'Rate the difficulty', 'Two raters (Claude Sonnet and Gemini 4 Hydrogen in Antigravity) decide each new question\'s level; a question below its slot gets one "make it harder" round, then keeps the rated level.')}
       {toggle('gapFill', 'Fill the Bank\'s gaps', 'Plan each batch from what the Bank is missing (types and levels); the platform checks the batch against the plan. Off: the standard mix.')}
       {toggle('web', 'Web research', 'The writer searches the web for TSA style and checks facts.')}
       {toggle('bankExamples', 'Learn from the Bank', 'The writer sees matching real questions from the Bank as style examples.')}
@@ -223,6 +225,28 @@ function QuestionView({ question, figure }: { question: any; figure: (owner: str
   )
 }
 
+/** Thinking demand of a batch: blueprints, the paragraph audit, rated levels and the lint problems left. */
+function ThinkingLine({ batch }: { batch: StudioBatch }) {
+  const rated = batch.questions.filter((question) => question.rating?.status === 'DECIDED')
+  const audit = Object.entries(batch.paragraphAudit ?? {})
+  if (!batch.blueprints?.length && !audit.length && !rated.length && !batch.lint?.length && !batch.ratingNote) return null
+  return (
+    <div className="px-3 pt-2 text-xs text-ink-secondary grid gap-1" data-testid="studio-thinking">
+      {(batch.blueprints?.length || audit.length) ? (
+        <p>{batch.blueprints?.length ? <>Blueprint: {batch.blueprints.join(', ')}. </> : null}
+          {audit.map(([passage, count]) => <span key={passage} className={count > 2 ? 'text-pen-red font-semibold' : ''}>Paragraphs opening with their main idea: {count}{count > 2 ? ' (more than 2)' : ''}. </span>)}</p>
+      ) : null}
+      {rated.length > 0 && <p data-testid="studio-rated">Rated by two raters: {rated.length}/{batch.questions.length} · HARD {rated.filter((question) => question.rating?.level === 'HARD').length}, MEDIUM {rated.filter((question) => question.rating?.level === 'MEDIUM').length}, EASY {rated.filter((question) => question.rating?.level === 'EASY').length}</p>}
+      {batch.ratingNote && <p>{batch.ratingNote}</p>}
+      {batch.lint?.length ? (
+        <details><summary className="cursor-pointer text-pen-red">{batch.lint.length} thinking-demand problem(s) left after the fix round</summary>
+          <ul className="mt-1 grid gap-1">{batch.lint.map((problem, index) => <li key={index}><span className="font-mono">{problem.questionId ?? 'passage'}</span> [{problem.code}] {problem.message}</li>)}</ul>
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
 /** The batch's plan against what was accepted: per type and per level, marked where they differ by more than one. */
 function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; actual: NonNullable<StudioBatch['planActual']> }) {
   const row = (wanted: Record<string, number>, found: Record<string, number>, names: Record<string, string>) => [...new Set([...Object.keys(wanted), ...Object.keys(found)])]
@@ -271,6 +295,7 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
         {types.outsideTests > 0 && ` — ${types.outsideTests} question(s) will not appear in the student tests yet (typed or drag-and-drop answers, or a passage that has one).`}
       </p>
       {batch.plan && batch.planActual && <PlanLine plan={batch.plan} actual={batch.planActual} />}
+      <ThinkingLine batch={batch} />
       {batch.reviewNote && <div className="px-3 pt-2"><Notice tone="info">{batch.reviewNote}</Notice></div>}
       {batch.autoNote && <div className="px-3 pt-2"><Notice tone="info">{batch.autoNote}</Notice></div>}
       {batch.dropped.length > 0 && (
@@ -295,13 +320,16 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
                 <li key={question.id} className="min-w-0 border border-rule rounded-[3px]">
                   <button type="button" className="w-full text-left flex flex-wrap items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-paper-recessed" onClick={() => setOpen(open === question.id ? null : question.id)}>
                     <span className="font-mono text-[11px]">{question.id.split('-').at(-1)}</span>
-                    <span className="text-[11px] text-ink-secondary">{question.type.replace(/_/g, ' ').toLowerCase()} · {(question.difficulty ?? '').toLowerCase()}</span>
+                    <span className="text-[11px] text-ink-secondary">{question.type.replace(/_/g, ' ').toLowerCase()} · {(question.difficulty ?? '').toLowerCase()}{question.rating?.status === 'DECIDED' ? ' (rated)' : ''}{question.skill ? ` · ${question.skill}` : ''}</span>
                     <span className="text-sm flex-1 min-w-[12rem] truncate">{question.preview}</span>
                     <Verdict review={question.review} />
                   </button>
                   {open === question.id && byId.get(question.id) && (
                     <div className="px-3 pb-3 pt-1 border-t border-rule grid gap-2">
                       <QuestionView question={byId.get(question.id)} figure={figureFile} />
+                      {question.rating?.raters?.length ? (
+                        <p className="text-xs text-ink-secondary">Difficulty raters: {question.rating.raters.map((rater) => `${rater.rater}: ${rater.level} (${rater.reason})`).join(' · ')}{question.rating.status !== 'DECIDED' ? ' — undecided, the writer\'s label stays' : ''}</p>
+                      ) : null}
                       {question.review && (question.review.issues.length > 0 || question.review.myAnswer) && (
                         <p className="text-xs text-ink-secondary">Reviewer ({question.review.reviewer}){question.review.myAnswer ? `, solved: ${question.review.myAnswer}` : ''}{question.review.issues.length ? ` — ${question.review.issues.join(' ')}` : ''}</p>
                       )}

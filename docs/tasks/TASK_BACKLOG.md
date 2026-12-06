@@ -44,7 +44,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-103 Gap-compensating generation
 
-- Status: READY (after AI-102) · Priority: P1 · Source: owner request and decision D5 of 2026-12-06 (ADR-010 part B) · GitHub issue 3
+- Status: DONE 2026-12-06 (pull request 13, merged `4fa454b`) · Priority: P1 · Source: owner request and decision D5 of 2026-12-06 (ADR-010 part B) · GitHub issue 3
+- Outcome: coverage targets in `src/local/admin/coverage-targets.mjs`, the pure planner `bank-coverage.mjs`, the plan
+  check for types and levels, `GET /local/admin/coverage` and `POST /local/admin/ai/session/fill` (absent on the public
+  site), the Coverage tab and the fill queue. A real gap-planned Math batch on a copy matched its plan exactly.
+  Deviations: routes use the existing `/local/admin/` prefix; Math keeps at least 2 questions per level in 10.
 - Problem: `src/local/admin/question-mix.mjs` uses fixed type shares whatever the Bank lacks; only the type mix is
   enforced, the level mix is prompt text.
 - Scope: [phase 3](../../plans/261206-0405-tsa-exam-grade-generation/phase-03-gap-compensating-generation.md): coverage
@@ -56,7 +60,13 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-104 Thinking-demand quality for generated questions
 
-- Status: READY (after AI-102 and AI-103) · Priority: P1 · Source: owner request of 2026-12-06 · GitHub issue 4
+- Status: DONE 2026-12-06 (pull request 14) · Priority: P1 · Source: owner request of 2026-12-06 · GitHub issue 4
+- Outcome: `docs/guides/ai-studio/THINKING_DEMAND.md`, the lint `src/local/admin/thinking-lint.mjs`, the reviewer's
+  paragraph audit, blueprints, a curated inductive Reading exemplar, two difficulty raters in the write loop with one
+  "make it harder" round, strongest-model writer default. Real Reading batch on a copy (Claude Opus writer): 0
+  paragraph-citing stems, 4 of 10 rated HARD, 2 first-sentence paragraphs, DETAIL 2
+  ([report](../../plans/reports/thinking-quality-261206-1955-real-batches.md)). Since the owner's decision of
+  2026-12-06 the second rater and the default reviewer are Gemini 4 Hydrogen in Antigravity, not Codex.
 - Problem: AI Reading batches are easy to scan: most paragraphs open with their main idea, 8 of 10 stems in one batch
   name the paragraph, 6 of 10 are plain detail questions, and none of 17 questions is HARD.
 - Scope: [phase 4](../../plans/261206-0405-tsa-exam-grade-generation/phase-04-thinking-demand-quality.md): design rules

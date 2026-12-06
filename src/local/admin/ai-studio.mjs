@@ -20,6 +20,8 @@ import { parseReview, questionHash, reviewerPrompt, reviewFixMessage, reviewSubs
 import { blocksToText, questionText, selectBankExamples } from './bank-examples.mjs';
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
 import { coverageReport, deficits, inventory, planBatch, planRequestText } from './bank-coverage.mjs';
+import { decide, exchangeRaterView, parseRatings, raterPrompt, STORED_LEVEL } from './difficulty-rating.mjs';
+import { assignBlueprints, blueprintInstructions, firstSentenceCounts, harderMessage, paragraphProblem, thinkingProblems } from './thinking-lint.mjs';
 import { ALL_TYPES, CHOICE_TYPES, MIX_MODES, mixInstructions, mixProblem } from './question-mix.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -34,6 +36,14 @@ const ATTACHMENT_TYPES = Object.freeze({ '.png': 'image', '.jpg': 'image', '.jpe
   '.pdf': 'pdf', '.txt': 'text', '.md': 'text', '.csv': 'text', '.json': 'text' });
 const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'numeric.json', 'cloze.json',
   'matching.json', 'reading-passage.json', 'image-needed.json']);
+/** Curated hard exemplars, shown to the writer of their section only. */
+export const HARD_EXEMPLARS = Object.freeze({ READING: 'reading-passage-inductive.json' });
+/** The difficulty raters of a new batch (the raters of record of ADR-010): two model families; a third only on a one-level split. */
+export const STUDIO_RATERS = Object.freeze([Object.freeze({ provider: 'claude', model: 'sonnet', effort: 'medium' }), Object.freeze({ provider: 'agy', model: 'gemini-4-hydrogen-medium', effort: 'medium' })]);
+export const STUDIO_THIRD_RATER = Object.freeze({ provider: 'claude', model: 'opus', effort: 'medium' });
+/** The writer default: the strongest model of the provider at high effort (writing never uses a weak model). */
+export const STRONGEST_WRITER = Object.freeze({ claude: Object.freeze({ model: 'opus', effort: 'high' }), codex: Object.freeze({ model: '', effort: 'high' }), agy: Object.freeze({ model: 'gemini-4-hydrogen-high', effort: 'high' }) });
+const LEVEL_RANK = Object.freeze({ EASY: 0, MEDIUM: 1, HARD: 2 });
 /** A Math passage this long is reading material: the real Math section has no long texts. */
 const MATH_PASSAGE_WORD_LIMIT = 300;
 const SECTION_LABELS = Object.freeze({ MATH: 'Math', READING: 'Reading', SCIENCE: 'Science' });
@@ -103,11 +113,12 @@ function idsOwning(document, ownerIds) {
   return (document.questions ?? []).filter((question) => owners.has(question.question_id) || (question.passage_ref && owners.has(question.passage_ref))).map((question) => question.question_id);
 }
 
-function questionRows(document, reviews) {
+function questionRows(document, reviews, ratings = new Map()) {
   return (document.questions ?? []).map((question) => ({
     id: question.question_id, type: question.question_type, difficulty: question.difficulty ?? null, topic: question.topic ?? null,
     passageRef: question.passage_ref ?? null, preview: blocksToText(question.content_blocks ?? []).slice(0, 240),
-    review: reviews.get(question.question_id) ?? null,
+    review: reviews.get(question.question_id) ?? null, rating: ratings.get(question.question_id) ?? null,
+    skill: (question.tags ?? []).find((tag) => typeof tag === 'string' && tag.startsWith('skill-'))?.slice(6) ?? null,
   }));
 }
 
@@ -122,7 +133,7 @@ function groupByPassage(items, keyOf) {
  * snapshot. `run`, `fetchImpl` and `now` are injectable for tests.
  */
 export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapshot, env = process.env, run = runProcess, fetchImpl = fetch,
-  now = () => new Date(), maxRounds = 3 }) {
+  now = () => new Date(), maxRounds = 4 }) {
   const sessionsDirectory = path.join(rootDirectory, 'sessions');
   const reviewsFile = path.join(rootDirectory, 'reviews.json');
   const sessions = new Map();
@@ -172,11 +183,12 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   /** Default writer and reviewer: the first available agents, the reviewer different from the writer. */
   async function defaults(section = 'MATH') {
     const available = (await catalog()).filter((entry) => entry.available);
-    const ranked = ['claude', 'codex', 'agy', 'openai'].map((id) => available.find((entry) => entry.id === id)).filter(Boolean);
+    const ranked = ['claude', 'agy', 'codex', 'openai'].map((id) => available.find((entry) => entry.id === id)).filter(Boolean);
     const writer = ranked[0] ?? null;
     const reviewer = ranked.find((entry) => entry.id !== writer?.id) ?? writer;
     const agent = (entry) => (entry ? { provider: entry.id, model: '', effort: '' } : null);
-    return { section, writer: agent(writer), reviewer: agent(reviewer), questionTypes: 'MIX', gapFill: true, web: true, bankExamples: true, autoPublish: false };
+    const strongest = (entry) => (entry ? { provider: entry.id, model: STRONGEST_WRITER[entry.id]?.model ?? '', effort: STRONGEST_WRITER[entry.id]?.effort ?? '' } : null);
+    return { section, writer: strongest(writer), reviewer: agent(reviewer), questionTypes: 'MIX', gapFill: true, rateDifficulty: true, web: true, bankExamples: true, autoPublish: false };
   }
 
   /** Validated settings, merged over the current ones. Throws a TypeError with a readable message. */
@@ -195,6 +207,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     };
     return { section: merged.section, writer: agent(merged.writer, 'writer'), reviewer: agent(merged.reviewer ?? null, 'reviewer'),
       questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX', gapFill: merged.gapFill !== false,
+      rateDifficulty: merged.rateDifficulty !== false,
       web: merged.web !== false, bankExamples: merged.bankExamples !== false, autoPublish: merged.autoPublish === true };
   }
 
@@ -261,23 +274,29 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ prompts
 
-  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, plan, fix = null, current = null }) {
+  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, plan, blueprints = [], fix = null, current = null }) {
     const read = (file) => readFile(file, 'utf8');
     const section = session.settings.section;
     const parts = [
       ['Studio instructions (WRITER.md)', await read(path.join(GUIDE, 'ai-studio', 'WRITER.md'))],
+      ['Thinking-demand rules (THINKING_DEMAND.md)', await read(path.join(GUIDE, 'ai-studio', 'THINKING_DEMAND.md'))],
       ['AGENT.md', await read(path.join(GUIDE, 'chatgpt-projects', 'AGENT.md'))],
       [`SUBJECT_${section}.md`, await read(path.join(GUIDE, 'chatgpt-projects', `SUBJECT_${section}.md`))],
       ['AI_QUESTION_GENERATION_PROMPT.md', await read(path.join(BANK_DOCS, 'AI_QUESTION_GENERATION_PROMPT.md'))],
       ['question-set.schema.json', await read(path.join(BANK_DOCS, 'question-set.schema.json'))],
     ];
     for (const example of EXAMPLE_FILES) parts.push([`examples/valid/${example}`, await read(path.join(BANK_DOCS, 'examples', 'valid', example))]);
+    if (HARD_EXEMPLARS[section]) {
+      parts.push([`Curated exemplar (examples/valid/${HARD_EXEMPLARS[section]}): a passage built on a blueprint with the skill mix, HARD questions across two places and their tags. Learn its construction; never reuse its topic or text`,
+        await read(path.join(BANK_DOCS, 'examples', 'valid', HARD_EXEMPLARS[section]))]);
+    }
     if (examples?.text) parts.push([`Bank examples (${examples.count} real ${section} questions from the platform's Bank: match their level and style, never copy them)`, examples.text]);
     parts.push(['This batch', [
       `Today: ${nowIso(now).slice(0, 10)} (yymmdd ${batchDate(now())}). Subject: ${section}.`,
       `New questions: batch_id ${ids.create.batchId}; question ids ${ids.create.questionPrefix}000001 up; passage ids ${ids.create.passagePrefix}000001 up.`,
       `Transcription of the owner's material: batch_id ${ids.transcribe.batchId}; question ids ${ids.transcribe.questionPrefix}000001 up; passage ids ${ids.transcribe.passagePrefix}000001 up.`,
       mixInstructions(section, session.settings.questionTypes ?? 'MIX', plan),
+      blueprints.length ? blueprintInstructions(blueprints) : '',
       `Section check: set each question's "subject" to the section the material really belongs to (a text with comprehension questions is READING even in a Math chat). The platform stops a batch of another section and asks the owner to switch the chat.`,
       pending ? `The current unsaved batch is ${pending.batchId}. To change it, send it again with batch_id ${pending.batchId} and the same ids.` : '',
       session.settings.web ? 'Web search: available. Use it for TSA style and to check facts.' : 'Web search: off for this chat.',
@@ -307,10 +326,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   // ------------------------------------------------------------------ agent calls
 
   /** Run one agent, retrying once on a passing failure. */
-  async function callAgent(agent, { prompt, directory, attachments, figures, signal }) {
+  async function callAgent(agent, { prompt, directory, attachments, figures, signal, web = true }) {
     const entry = await provider(agent.provider);
     const task = () => runAgentTask({ provider: agent.provider, model: agent.model || null, effort: agent.effort || null, prompt, directory,
-      attachments, web: entry?.abilities.web !== false, figures: figures && entry?.abilities.figures === true, env, signal, run, fetchImpl });
+      attachments, web: web && entry?.abilities.web !== false, figures: figures && entry?.abilities.figures === true, env, signal, run, fetchImpl });
     const first = await task();
     if (first.ok || !first.error.retry || signal?.aborted) return first;
     return task();
@@ -429,6 +448,85 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   const stopped = () => failure('Stopped.', { kind: 'STOPPED' });
 
+  /** How often each passage blueprint was used in the studio's Reading batches (each passage once). */
+  const blueprintUsage = () => {
+    const seen = new Map();
+    for (const other of sessions.values()) {
+      for (const message of other.messages) {
+        if (message.batch?.section !== 'READING' || message.batch.status === 'REPLACED') continue;
+        for (const question of message.batch.document?.questions ?? []) {
+          const tag = (question.tags ?? []).find((item) => typeof item === 'string' && item.startsWith('blueprint-'));
+          if (tag && question.passage_ref) seen.set(`${message.batch.batchId}/${question.passage_ref}`, tag.slice('blueprint-'.length));
+        }
+      }
+    }
+    const usage = {};
+    for (const name of seen.values()) usage[name] = (usage[name] ?? 0) + 1;
+    return usage;
+  };
+
+  /**
+   * Rate the questions of a new batch whose text changed since their last rating, with the two raters of record and a
+   * third on a one-level split (decision rule of the difficulty engine). `cache` maps a question id to
+   * { hash, decision, raters }. Resolves { note } when the raters cannot run.
+   */
+  async function rateBatch(session, document, cache, signal) {
+    const section = session.settings.section;
+    const entries = await catalog();
+    const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available);
+    if (!STUDIO_RATERS.every(available)) return { note: 'The difficulty raters (Claude Code and Antigravity) are not both available here, so the levels are the writer\'s labels.' };
+    const passages = new Map((document.passages ?? []).map((passage) => [passage.passage_id, passage]));
+    const hashOf = (question) => questionHash(question, passages.get(question.passage_ref));
+    const todo = (document.questions ?? []).filter((question) => cache.get(question.question_id)?.hash !== hashOf(question));
+    if (todo.length === 0) return {};
+    progress(session, 'rating', `Two difficulty raters rate ${todo.length} question(s)…`);
+    const instructions = await readFile(path.join(GUIDE, 'ai-studio', 'RATER.md'), 'utf8');
+    const reasons = new Set();
+    const runOne = async (agent, prompt, expected) => {
+      const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-'));
+      try {
+        const answer = await callAgent(agent, { prompt, directory, attachments: [], figures: false, signal, web: false });
+        if (!answer.ok) { if (answer.error.kind === 'STOPPED') throw stopped(); reasons.add(answer.error.message); return null; }
+        return parseRatings(answer.text, expected).ratings;
+      } finally { await rm(directory, { recursive: true, force: true }); }
+    };
+    let failed = 0;
+    for (const group of groupByPassage(todo, (question) => question.passage_ref ?? null)) {
+      const ids = group.map((_, index) => `Q${index + 1}`);
+      const figure = (question) => imageRequests({ questions: [question], passages: question.passage_ref ? [passages.get(question.passage_ref)].filter(Boolean) : [] }).length > 0;
+      const items = group.map((question, index) => ({ id: ids[index], ...exchangeRaterView(question, section, blocksToText),
+        ...(figure(question) ? { figureNote: 'This question shows a figure that you cannot see; rate from the text.' } : {}) }));
+      const passageText = group[0].passage_ref ? blocksToText(passages.get(group[0].passage_ref)?.content_blocks ?? []) : null;
+      const [first, second] = await Promise.all(STUDIO_RATERS.map((agent) => runOne(agent, raterPrompt({ instructions, items, passage: passageText }), ids)));
+      if (!first || !second) failed += 1;
+      const pairs = ids.map((id) => [first?.get(id), second?.get(id)].filter(Boolean));
+      const third = new Map();
+      const split = ids.filter((id, index) => decide(pairs[index], { figure: figure(group[index]) }).status === 'NEEDS_THIRD');
+      if (split.length && available(STUDIO_THIRD_RATER)) {
+        const answer = await runOne(STUDIO_THIRD_RATER, raterPrompt({ instructions, items: items.filter((item) => split.includes(item.id)), passage: passageText }), split);
+        for (const [id, rating] of answer ?? []) third.set(id, rating);
+      }
+      const labels = [agentLabel(STUDIO_RATERS[0]), agentLabel(STUDIO_RATERS[1]), agentLabel(STUDIO_THIRD_RATER)];
+      group.forEach((question, index) => {
+        const ratings = [...pairs[index], ...(third.has(ids[index]) ? [third.get(ids[index])] : [])];
+        const decision = decide(ratings, { figure: figure(question) });
+        cache.set(question.question_id, { hash: hashOf(question),
+          decision: { status: decision.status, level: decision.level ? STORED_LEVEL[decision.level] : null, confidence: decision.confidence ?? null },
+          raters: ratings.map((rating, position) => ({ rater: labels[position], level: STORED_LEVEL[rating.level], reason: rating.reason, steps: rating.steps,
+            sources: rating.sources, transformation: rating.transformation })) });
+      });
+    }
+    return failed ? { note: `${failed} rating run(s) did not answer${reasons.size ? ` (${[...reasons].join(' ')})` : ''}; those questions keep the writer's label.` } : {};
+  }
+
+  /** Questions the raters decided below the level of their slot (their label). Pure given the cache. */
+  const belowSlot = (document, cache) => (document.questions ?? []).flatMap((question) => {
+    const decision = cache.get(question.question_id)?.decision;
+    if (decision?.status !== 'DECIDED' || !(question.difficulty in LEVEL_RANK) || LEVEL_RANK[decision.level] >= LEVEL_RANK[question.difficulty]) return [];
+    return [{ id: question.question_id, slot: question.difficulty, rated: decision.level,
+      reasons: cache.get(question.question_id).raters.map((rater) => `${rater.level}: ${rater.reason}`) }];
+  });
+
   async function writeTurn(session, userMessage, signal) {
     const settings = session.settings, section = settings.section, writer = settings.writer;
     const writerEntry = writer ? await provider(writer.provider) : null;
@@ -438,13 +536,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const pending = userMessage.fill ? null : latestPending(session);
     const ids = await assignIds(session);
     const plan = planFor(session);
+    const blueprints = section === 'READING' ? assignBlueprints(blueprintUsage(), Math.max(1, Math.round(plan.size / 10))) : [];
     const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-'));
     try {
       await mkdir(path.join(directory, 'figures'), { recursive: true });
       const attachments = await copyAttachments(session, directory);
-      const examples = settings.bankExamples ? selectBankExamples(getSnapshot?.(), { section, request: userMessage.text }) : null;
+      const examples = settings.bankExamples ? selectBankExamples(getSnapshot?.(), { section, request: userMessage.text, hardFirst: (plan.levels.HARD ?? 0) > 0 }) : null;
       progress(session, 'writing', `${agentLabel(writer)} is writing${examples?.count ? ` (with ${examples.count} Bank examples${settings.web ? ' and web research' : ''})` : ''}…`);
-      const first = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples, plan }),
+      const first = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples, plan, blueprints }),
         directory, attachments, figures: canDraw, signal });
       if (!first.ok) throw failure(first.error.message, { kind: first.error.kind, actions: ['retry', 'settings'] });
       let reply = first.text;
@@ -476,10 +575,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       await absorb(reply);
       const reviews = new Map(), reviewHashes = new Map(), dropped = [];
       let rounds = 0, reviewed = false, reviewNote = null, finalPass = false;
+      // Thinking demand: the lint, the reviewer's paragraph audit and the raters' "harder" round are each asked once.
+      let lint = [], lintAsked = false, paragraphAsked = false, harderAsked = false, paragraphAudit = [], ratingNote = null;
+      const ratings = new Map();
+      const rateOn = settings.rateDifficulty !== false;
       const writerFix = async (fix, note) => {
         rounds += 1;
         progress(session, 'fixing', `${note} → ${agentLabel(writer)} fixes them (round ${rounds} of ${maxRounds})…`);
-        const answer = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, plan, fix, current: document }),
+        const answer = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, plan, blueprints, fix, current: document }),
           directory, attachments, figures: canDraw, signal });
         if (!answer.ok) throw failure(answer.error.message, { kind: answer.error.kind, actions: ['retry', 'settings'] });
         reply = answer.text;
@@ -520,6 +623,18 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
             continue;
           }
         }
+        if (local.problems.length === 0 && local.missing.length === 0 && !transcription) {
+          lint = thinkingProblems(document, { section });
+          if (lint.length && !lintAsked && rounds < maxRounds && !finalPass) {
+            lintAsked = true;
+            await writerFix(['FIX · THINKING: the platform\'s thinking lint (THINKING_DEMAND.md) found these problems. Rewrite just enough to fix',
+              'them (change what a question asks, not only its tags or label); keep every other question byte for byte, keep the batch id and',
+              'ids, and send the whole batch again as one ```json code block.', '',
+              ...lint.map((problem) => `- ${problem.questionId ? `${problem.questionId}: ` : ''}[${problem.code}] ${problem.message}`)].join('\n'),
+            `${lint.length} thinking-demand problem(s)`);
+            continue;
+          }
+        }
         let problems = local.problems;
         if (problems.length === 0 && local.missing.length === 0) {
           progress(session, 'checking', 'Checking the batch against the Bank (dry run, nothing is written)…');
@@ -555,6 +670,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
             reviewNote = `The review could not run: ${review.error.message} The batch passed the checks but is not AI-reviewed, so it is never published automatically.`;
             break;
           }
+          if (review.paragraphs?.length) paragraphAudit = review.paragraphs;
           for (const [id, verdict] of review.reviews) {
             const question = document.questions.find((item) => item.question_id === id);
             reviews.set(id, { ...verdict, reviewer: verdict.fallback ?? agentLabel(reviewer) });
@@ -563,7 +679,20 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         }
         reviewed = true;
         const failing = [...reviews].filter(([id, verdict]) => verdict.verdict !== 'PASS' && document.questions.some((question) => question.question_id === id));
-        if (failing.length === 0) break;
+        if (failing.length === 0) {
+          const restructure = section === 'READING' && !transcription ? paragraphProblem(paragraphAudit, document) : null;
+          if (restructure && !paragraphAsked && rounds < maxRounds && !finalPass) { paragraphAsked = true; await writerFix(restructure, 'Paragraphs open with their main idea'); continue; }
+          if (rateOn && !transcription) {
+            ratingNote = (await rateBatch(session, document, ratings, signal)).note ?? null;
+            const below = belowSlot(document, ratings);
+            if (below.length && !harderAsked && rounds < maxRounds && !finalPass) {
+              harderAsked = true;
+              await writerFix(harderMessage(below), `${below.length} question(s) were rated below their slot`);
+              continue;
+            }
+          }
+          break;
+        }
         if (rounds < maxRounds && !finalPass) { await writerFix(reviewFixMessage(failing), `The reviewer asked for changes to ${failing.length} question(s)`); continue; }
         for (const [id, verdict] of failing) dropped.push({ id, reason: `${verdict.verdict}: ${verdict.issues.join(' ')}`.slice(0, 600) });
         // A passage whose questions are dropped keeps its other questions; an emptied passage goes with them.
@@ -572,6 +701,15 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         break;
       }
       if (!document) throw failure('The writer did not produce a batch.', { actions: ['retry'] });
+      // A question keeps the level the raters decided: the batch is saved with rated levels, never with the writer's wish.
+      if (rateOn && !transcription) {
+        ratingNote = (await rateBatch(session, document, ratings, signal)).note ?? ratingNote;
+        for (const question of document.questions ?? []) {
+          const decision = ratings.get(question.question_id)?.decision;
+          if (decision?.status === 'DECIDED') question.difficulty = decision.level;
+        }
+        if (!transcription) lint = thinkingProblems(document, { section });
+      }
       // The run folder is removed below: keep the figures the batch uses in the chat's staging folder.
       const staging = path.join(sessionsDirectory, session.id, 'staging', randomUUID());
       await mkdir(staging, { recursive: true });
@@ -586,7 +724,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       return { message: { role: 'assistant', text: reply.split('```')[0].trim().slice(0, 8000), author: agentLabel(writer) },
         batch: { document, figures: kept, staging, batchId: batch.batchId, kind: batch.kind, letter: revision ? pending.letter : ids.letter, yymmdd: revision ? pending.yymmdd : batchDate(now()),
           section, reviews, reviewed, reviewNote, dropped, rounds, replaces: revision ? pending.messageId : null,
-          plan: transcription ? null : { types: plan.types, levels: plan.levels, slots: plan.slots, gaps: plan.gaps, gapFill: plan.gapFill } } };
+          plan: transcription ? null : { types: plan.types, levels: plan.levels, slots: plan.slots, gaps: plan.gaps, gapFill: plan.gapFill },
+          blueprints: transcription ? [] : blueprints, lint: transcription ? [] : lint.map(({ questionId, code, message }) => ({ questionId, code, message })),
+          paragraphAudit: transcription ? null : firstSentenceCounts(paragraphAudit), ratings: new Map([...ratings].map(([id, entry]) => [id, { ...entry.decision, raters: entry.raters }])),
+          ratingNote } };
     } finally {
       reservedLetters.delete(ids.letter);
       await rm(directory, { recursive: true, force: true });
@@ -777,9 +918,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         return [passage.passage_id, { title: passage.title ?? null, preview: text.slice(0, 400), words: text.split(/\s+/).filter(Boolean).length }];
       }));
       message.batch = { messageId: message.id, batchId: batch.batchId, kind: batch.kind, letter: batch.letter, yymmdd: batch.yymmdd, section: batch.section,
-        questions: questionRows(batch.document, batch.reviews), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
+        questions: questionRows(batch.document, batch.reviews, batch.ratings), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
         reviewed: batch.reviewed, reviewNote: batch.reviewNote, status: 'READY', document: batch.document,
-        plan: batch.plan, planActual: batch.plan ? countsOf(batch.document) : null };
+        plan: batch.plan, planActual: batch.plan ? countsOf(batch.document) : null, blueprints: batch.blueprints ?? [], lint: batch.lint ?? [],
+        paragraphAudit: batch.paragraphAudit ?? null, ratingNote: batch.ratingNote ?? null };
     }
     if (outcome.draftReview) message.draftReview = outcome.draftReview;
     session.messages.push(message);

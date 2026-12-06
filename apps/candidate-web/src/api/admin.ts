@@ -156,9 +156,18 @@ export interface StudioSettings {
   questionTypes?: 'MIX' | 'CHOICE'
   /** Plan each batch from what the Bank is missing (default on). */
   gapFill?: boolean
+  /** Two difficulty raters decide each new question's level (default on). */
+  rateDifficulty?: boolean
 }
 export interface Review { verdict: 'PASS' | 'FIX' | 'REJECT'; myAnswer: string | null; issues: string[]; reviewer?: string }
-export interface BatchQuestion { id: string; type: string; difficulty: string | null; topic: string | null; passageRef: string | null; preview: string; review: Review | null }
+export interface QuestionRating {
+  status: 'DECIDED' | 'NEEDS_OWNER' | 'NEEDS_THIRD' | 'PENDING'; level: Level | null; confidence: string | null
+  raters: { rater: string; level: Level; reason: string }[]
+}
+export interface BatchQuestion {
+  id: string; type: string; difficulty: string | null; topic: string | null; passageRef: string | null; preview: string; review: Review | null
+  rating?: QuestionRating | null; skill?: string | null
+}
 export interface StudioBatch {
   messageId: string; batchId: string; kind: 'CREATE' | 'TRANSCRIBE'; section: Section; status: 'READY' | 'SAVED' | 'PUBLISHED' | 'REPLACED'
   questions: BatchQuestion[]; passages: Record<string, { title: string | null; preview: string; words: number }>; figures: string[]
@@ -166,6 +175,8 @@ export interface StudioBatch {
   document: { passages?: any[]; questions: any[] }; versionIds?: string[]; heldBack?: string[]; publishedCount?: number; publishedAt?: string
   /** The batch plan (null for a transcription) and the accepted batch's types and levels. */
   plan?: BatchPlan | null; planActual?: { types: Record<string, number>; levels: Record<string, number> } | null
+  /** Thinking demand: assigned passage blueprints, lint problems left after the fix round, first-sentence paragraphs per passage. */
+  blueprints?: string[]; lint?: { questionId: string | null; code: string; message: string }[]; paragraphAudit?: Record<string, number> | null; ratingNote?: string | null
 }
 export type Level = 'EASY' | 'MEDIUM' | 'HARD'
 export interface BatchPlan {

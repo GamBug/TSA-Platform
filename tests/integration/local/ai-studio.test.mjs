@@ -20,15 +20,21 @@ async function fakeBin(root, commands) {
   return bin;
 }
 
-/** A fake agent CLI: `script` answers each call from the prompt; codex writes its reply to the -o file. */
-function fakeRun(script, calls) {
+/**
+ * A fake agent CLI: `script` answers each call from the prompt; codex writes its reply to the -o file. Difficulty rater
+ * runs go to `raters` (recorded in `calls.raters`); without it they return no rating, so the writer's labels stay.
+ */
+function fakeRun(script, calls, raters = null) {
+  calls.raters ??= [];
   return async (executable, args, options) => {
     const name = path.basename(executable);
     if (args[0] === 'debug') return { exitCode: 0, stdout: JSON.stringify({ models: [{ slug: 'gpt-test', display_name: 'GPT Test', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'ultra' }] }] }), stderr: '' };
     const prompt = options.stdin ?? await readFile(path.join(options.cwd, 'PROMPT.md'), 'utf8');
-    const role = prompt.includes('===== REVIEWER.md') ? 'reviewer' : prompt.startsWith('FIGURES') ? 'figures' : 'writer';
-    calls.push({ name, role, args, prompt, cwd: options.cwd });
-    const answer = await script({ name, role, prompt, calls: calls.filter((call) => call.role === role).length, cwd: options.cwd });
+    const role = prompt.includes('===== REVIEWER.md') ? 'reviewer' : prompt.startsWith('FIGURES') ? 'figures' : prompt.startsWith('# Difficulty rater') ? 'rater' : 'writer';
+    if (role === 'rater') calls.raters.push({ name, args, prompt });
+    else calls.push({ name, role, args, prompt, cwd: options.cwd });
+    const answer = role === 'rater' ? (raters ? await raters({ name, prompt }) : { text: '{"ratings": []}' })
+      : await script({ name, role, prompt, calls: calls.filter((call) => call.role === role).length, cwd: options.cwd });
     if (answer.exitCode && answer.exitCode !== 0) return { stdout: '', ...answer };
     if (name === 'codex') await writeFile(args[args.indexOf('-o') + 1], answer.text);
     return { exitCode: 0, stdout: name === 'codex' ? '' : answer.text, stderr: '' };
@@ -209,6 +215,118 @@ test('the studio plans each batch from the Bank, asks once for the plan, records
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test('thinking demand: the lint and the paragraph audit are asked once, a blueprint is assigned, and the batch keeps what remains', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-thinking-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
+    const calls = [], log = [];
+    const pointing = structuredClone(EXAMPLE);
+    pointing.questions[1].content_blocks[0].content = 'Theo đoạn 1, mỗi tối đọc mười lăm phút thì sau một năm đọc được khoảng';
+    pointing.questions[1].difficulty = 'MEDIUM';
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(READ-[^"]+)"/g)].map((match) => match[1]))];
+        const passage = prompt.split('===== Questions to review =====')[1].match(/"passage_id":\s*"(READ-[^"]+)"/)[1];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })),
+          paragraphs: [1, 2, 3].map((paragraph) => ({ passage_id: passage, paragraph, main_idea: 'FIRST' })) }) };
+      }
+      return { text: fence(pointing) };
+    }, calls);
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+    const chat = await studio.create({ section: 'READING' });
+    assert.deepEqual([chat.settings.writer.model, chat.settings.writer.effort, chat.settings.rateDifficulty], ['opus', 'high', true], 'the strongest writer at high effort');
+    await studio.send(chat.id, { text: 'Một bài đọc ngắn' });
+    await studio.settle(chat.id);
+    const batch = (await studio.get(chat.id)).messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'writer', 'reviewer', 'writer']);
+    assert.match(calls[0].prompt, /===== Thinking-demand rules \(THINKING_DEMAND\.md\) =====/);
+    assert.match(calls[0].prompt, /Passage 1 blueprint: delayed-thesis: /);
+    assert.match(calls[0].prompt, /Curated exemplar \(examples\/valid\/reading-passage-inductive\.json\)/);
+    assert.match(calls[1].prompt, /FIX · THINKING[\s\S]*READ-G261206A-000002: \[STEM_CITES_PARAGRAPH\] a MEDIUM stem must not name a paragraph/);
+    assert.match(calls[3].prompt, /FIX · PARAGRAPHS[\s\S]*paragraphs 1, 2, 3 state their main idea/);
+    assert.deepEqual(batch.lint.map((problem) => problem.code), ['STEM_CITES_PARAGRAPH'], 'what the writer did not fix stays visible');
+    assert.deepEqual(Object.values(batch.paragraphAudit), [3]);
+    assert.deepEqual(batch.blueprints, ['delayed-thesis']);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" round, then keeps the rated level', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-raters-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
+    const calls = [], log = [];
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(MATH-[^"]+)"/g)].map((match) => match[1]))];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      if (prompt.includes('===== Message from the platform =====\nFIX · HARDER')) {
+        const current = JSON.parse(prompt.split('===== Your current batch (JSON) =====\n')[1].split('\n\n=====')[0]);
+        for (const question of current.questions) if (question.difficulty === 'HARD') question.content_blocks.push({ type: 'text', content: '(nâng mức)' });
+        return { text: fence(current) };
+      }
+      const batch = mathBatch(slotsOf(prompt));
+      for (const question of batch.questions) question.content_blocks.push({ type: 'text', content: `(mức ${question.difficulty})` });
+      return { text: fence(batch) };
+    }, calls, async ({ prompt }) => {
+      // Both raters agree with every label except HARD, which they rate M2.
+      const items = JSON.parse(prompt.split('## Items (JSON)\n\n')[1]);
+      const level = (item) => ({ EASY: 'M1', MEDIUM: 'M2', HARD: 'M2' })[item.prompt.match(/\(mức (EASY|MEDIUM|HARD)\)/)[1]];
+      return { text: JSON.stringify({ ratings: items.map((item) => ({ id: item.id, steps: 2, sources: 1, transformation: 'INFERENCE', familiarity: 'VARIATION', lures: 1, seconds: 90, reason: 'Two steps.', level: level(item) })) }) };
+    });
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+    const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    await studio.send(chat.id, { text: 'Mười câu' });
+    await studio.settle(chat.id);
+    const batch = (await studio.get(chat.id)).messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY', JSON.stringify((await studio.get(chat.id)).messages.at(-1)).slice(0, 400));
+    const hardSlots = batch.plan.levels.HARD;
+    assert.ok(hardSlots > 0);
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
+    assert.match(calls[2].prompt, /FIX · HARDER[\s\S]*slot HARD, rated MEDIUM\. Raters: MEDIUM: Two steps\. \| MEDIUM: Two steps\./);
+    assert.equal(calls.raters.length, 4, 'two raters, then two again for the changed questions only');
+    assert.equal(JSON.parse(calls.raters[2].prompt.split('## Items (JSON)\n\n')[1]).length, hardSlots);
+    assert.equal(batch.planActual.levels.HARD ?? 0, 0, 'the rated level replaces the label');
+    assert.equal(batch.planActual.levels.MEDIUM, batch.plan.levels.MEDIUM + hardSlots);
+    const rated = batch.questions.filter((question) => question.rating?.status === 'DECIDED');
+    assert.equal(rated.length, 10);
+    assert.ok(batch.questions.every((question) => question.difficulty === question.rating.level));
+    assert.equal(batch.document.questions.filter((question) => question.difficulty === 'HARD').length, 0, 'the saved batch carries the rated levels');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a rater out of quota leaves the writer\'s labels and says why on the batch', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-limit-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
+    const calls = [], log = [];
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') {
+        const ids = [...new Set([...prompt.matchAll(/"question_id":\s*"(MATH-[^"]+)"/g)].map((match) => match[1]))];
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      return { text: fence(mathBatch(slotsOf(prompt))) };
+    }, calls, async ({ name, prompt }) => {
+      if (name === 'agy') return { exitCode: 1, stderr: 'Error: quota exceeded for this model.' };
+      const items = JSON.parse(prompt.split('## Items (JSON)\n\n')[1]);
+      return { text: JSON.stringify({ ratings: items.map((item) => ({ id: item.id, steps: 1, sources: 1, transformation: 'RECALL', familiarity: 'ROUTINE', lures: 0, seconds: 30, reason: 'One step.', level: 'M1' })) }) };
+    });
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+    const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    await studio.send(chat.id, { text: 'Mười câu' });
+    await studio.settle(chat.id);
+    const batch = (await studio.get(chat.id)).messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY');
+    assert.match(batch.ratingNote, /rating run\(s\) did not answer \(Antigravity has reached its usage limit for now\./);
+    assert.deepEqual(batch.planActual.levels, Object.fromEntries(Object.entries(batch.plan.levels).filter(([, count]) => count > 0)), 'one rater is not a decision');
+    assert.ok(batch.questions.every((question) => question.rating?.status !== 'DECIDED'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('bank examples give Reading whole passages with every question and their keys', () => {
   const passage = [{ type: 'text', text: 'Năng lượng mặt trời ở Việt Nam phát triển nhanh.' }];
   const detail = (index, extra = {}) => ({ versionId: `v${index}`, displayId: `READ-X-${index}`, section: 'READING', state: 'APPROVED', answerKey: { type: 'SINGLE_CHOICE', optionId: 'B' },
@@ -218,6 +336,11 @@ test('bank examples give Reading whole passages with every question and their ke
   const snapshot = { summaries: details.map((item) => ({ versionId: item.versionId })), detail: (id) => details.find((item) => item.versionId === id) };
   const examples = selectBankExamples(snapshot, { section: 'READING', request: 'năng lượng mặt trời' });
   assert.equal(examples.count, 2);
+  const math = (index, level) => ({ versionId: `m${index}`, displayId: `MATH-X-${index}`, section: 'MATH', state: 'APPROVED', answerKey: { optionId: 'A' }, stimulusVersionId: null,
+    content: [{ type: 'text', text: `Bài toán ${index}` }], interaction: {}, interactionType: 'SINGLE_CHOICE', explanation: [], effectiveDifficulty: { level } });
+  const mathDetails = [math(1, 'EASY'), math(2, 'EASY'), math(3, 'HARD'), math(4, 'MEDIUM')];
+  const mathSnapshot = { summaries: mathDetails.map((item) => ({ versionId: item.versionId })), detail: (id) => mathDetails.find((item) => item.versionId === id) };
+  assert.deepEqual(selectBankExamples(mathSnapshot, { section: 'MATH', questions: 1, hardFirst: true }).ids, ['MATH-X-3'], 'HARD slots: rated-HARD examples first');
   assert.match(examples.text, /Năng lượng mặt trời[\s\S]*Câu hỏi 1[\s\S]*Đáp án: B[\s\S]*Câu hỏi 2/);
 });
 

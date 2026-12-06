@@ -91,6 +91,16 @@ still wins. Limits: a Math batch holds at most 5 HARD and at least 2 of each lev
 keeps its test shape and moves at most one question per passage toward the largest type deficit and toward HARD. The
 batch card shows the plan against the accepted batch.
 
+**Thinking demand** ([THINKING_DEMAND.md](ai-studio/THINKING_DEMAND.md)). The writer (default: the strongest model of
+its provider at high effort) reads the thinking-demand rules; a Reading passage gets a blueprint (least used first). A
+deterministic lint refuses stems that name a paragraph (more than 2 per passage, or any MEDIUM or HARD one), a Reading
+skill mix heavy on detail, HARD questions whose explanation names fewer than two paragraphs and passages outside
+800-1,000 words; the reviewer reports where each paragraph's main idea sits, and a passage with more than 2
+first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and Gemini 4 Hydrogen in Antigravity,
+a third on a one-level split) rate each new question; a question rated below its slot gets one "make it harder" round,
+then keeps the rated level, which is the level saved in the Bank. Each of these is asked once; what remains is shown on
+the batch card.
+
 **Fill the biggest gap** opens a new chat for the section with the planned request written in, to edit and send.
 **Fill N batches** runs N planned batches one after another in a new chat, re-planning before each; it stops at
 **Stop**, at the first failure (an agent's usage limit too) or when the writer answers without a batch. Auto-publish
