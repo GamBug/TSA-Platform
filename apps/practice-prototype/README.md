@@ -211,8 +211,8 @@ npm run test:student:firefox
 ```
 
 Chromium/Firefox/geckodriver must already be installed; these commands download no
-browser. See [persistent integration](../../docs/reviews/WEB_004_PERSISTENT_STUDENT_VERIFICATION.md)
-and [keyboard/cross-browser evidence](../../docs/reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md)
+browser. See [persistent integration](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_PERSISTENT_STUDENT_VERIFICATION.md)
+and [keyboard/cross-browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md)
 for executed scope and limitations. Keyboard AX/reflow checks do not establish
 qualified screen-reader testing, native page zoom or WCAG conformance.
 
@@ -300,25 +300,25 @@ exclusive with `STUDENT_FIXTURE_DOMAINS=true`; malformed reading flags are rejec
 before fixture creation. Ctrl+C discards the private fixture. It does not create
 retained stock or establish lawful inventory, qualified human content review,
 official examination timing/scoring or manual accessibility acceptance.
-[Executed HTTP/browser and rights-revocation evidence](../../docs/reviews/WEB_001_SHARED_READING_VERIFICATION.md).
+[Executed HTTP/browser and rights-revocation evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_001_SHARED_READING_VERIFICATION.md).
 
 The local AUTHOR editor creates compact two-entry MATH synthetic SC, MC or TF
 drafts through the existing Bank API. New types require explicit private keys;
 switching types clears selections. Draft creation and review handoff stay separate.
-[Executed author editor evidence](../../docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
+[Executed author editor evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
 
 BANK_MANAGER can explicitly inspect the latest20 recorded review decisions for
 an exact version. Verbatim reasons are untrusted private text; historical decisions
 do not establish qualified review, rights or present publication eligibility.
-[History evidence](../../docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+[History evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 
 BANK_MANAGER can explicitly select current metadata versions for a read-only
 canonical dataset preflight. Counts/12-6-12 shortfalls and mandatory human/rights
 blockers are not accepted inventory, current eligibility or assembly feasibility.
-[Executed scope/limits](../../docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+[Executed scope/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 
 BANK_MANAGER can explicitly browse stored fixed reference problems and replay
 aggregate diagnostics. The disposable staff demo seeds actual synthetic success,
 infeasible and exhausted runs; retained mode can show empty. No sealed forms,
 Bank eligibility capture or fixed student delivery is implemented by this feature.
-[Executed scope/limits](../../docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+[Executed scope/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).

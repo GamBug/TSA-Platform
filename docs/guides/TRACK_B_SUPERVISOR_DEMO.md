@@ -4,7 +4,7 @@ For a concise presentation sequence, use the [one-page run of show](TRACK_B_SUPE
 
 For taxonomy selection and the modern exam controls, see the [topic practice guide](TRACK_B_TOPIC_PRACTICE.md).
 
-Current engineering acceptance and remaining human inputs: [dated acceptance map](../reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
+Current engineering acceptance and remaining human inputs: [dated acceptance map](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
 
 This guide demonstrates an unofficial TSA practice website using real local
 PostgreSQL services and original synthetic engineering questions. It does not
@@ -143,7 +143,7 @@ or unverified response is not a confirmed reservation. Reload never repeats the
 creation request. Switching accounts clears consent and prior private state.
 The synthetic launcher explicitly enables this capability; shared runtime/service
 constructors keep it disabled by default. See the [executed review-practice checks
-and limits](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 
 | Synthetic profile | Questions | Independent duration |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ rights or withdrawal may reject a new reservation or delivery. Both synthetic
 profiles may receive the same form, but their answers/results/history stay private.
 Stopping this disposable launcher discards all forms and progress. Shared/retained
 runtime defaults keep new fixed catalog/creation disabled. See
-[executed checks and limits](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+[executed checks and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
 
 ## Optional shorter personal practice
 
@@ -223,7 +223,7 @@ response, the screen says unavailable before Start. After explicit Start, actual
 server start/deadline supply the correct3minute clock. Existing attempts block new
 profile choices; an externally created reservation is read explicitly and never
 started merely by choosing another card. Changing accounts invalidates old intents.
-See [executed checks/review/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+See [executed checks/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
 
 ## Stop, reset and recover
 
@@ -290,7 +290,7 @@ bounds1..2); TF requires an explicit Đúng/Sai value for both statements. Chang
 type clears answer choices; empty/whitespace text cannot be submitted. Create a
 draft, reload, reopen the staff workspace and inspect its exact private version to
 verify persistence. Creating a draft never submits it for review automatically.
-[Browser evidence](../reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
+[Browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
 
 To demonstrate the author-to-reviewer handoff, create a safe original synthetic
 DRAFT through the author form, or inspect one of the three safe fixture versions.
@@ -342,7 +342,7 @@ pasted private material; no redaction is promised. Only the latest20 decisions
 are shown, with an explicit notice if older entries are omitted. A version with
 none shows an empty state. Close/Escape restores focus; return/logout clears it.
 AUTHOR/REVIEWER/student accounts cannot access this administrative history.
-[History evidence](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+[History evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 
 For a canonical dataset check, remain BANK_MANAGER, select the supported manual
 synthetic versions using their labeled checkboxes, then choose **Kiểm tra tập
@@ -359,7 +359,7 @@ and focuses the selection summary; choose versions again for a new explicit chec
 An unavailable/lost report is an error, never a saved success. A new check is
 explicit and read-only. Some existing Factory opaque-ID graphs are unsupported by
 the unchanged canonical service and return a safe validation error; no partial
-success or alternate graph substitution. [Executed preflight scope/limits](../reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+success or alternate graph substitution. [Executed preflight scope/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 Canonical dataset preflight remains distinct from the stored fixed reference
 diagnostics below. The additive fixed replay contract is now implemented; personal
 manifests/history remain private and fixed student delivery remains unavailable.
@@ -382,7 +382,7 @@ history identifiers and raw manifests never cross this manager aggregate API.
 Retained mode truthfully shows empty until supported fixed reference rows exist;
 legacy placeholders and personal runs remain unreadable. Discovery is capped at20
 with explicit older-record notice. Every successful list/detail read is audited.
-[Fixed reference diagnostics evidence](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+[Fixed reference diagnostics evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
 
 For quarantine, sign out and choose BANK_MANAGER. Select a different DRAFT or
 IN_REVIEW version (use the state filter if necessary), inspect it and choose
@@ -416,7 +416,7 @@ and pending confirmations and offers **Reload current session**. This reads the
 current account; it does not resend a command or log out that account. Inspect
 current state and make a fresh explicit choice before another command. A previously
 unacknowledged operation remains unconfirmed, even after this local cleanup.
-[Session-binding evidence](../reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md).
+[Session-binding evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md).
 
 ### Eligible Bank stock rehearsal (B8.1)
 
@@ -455,7 +455,7 @@ shortfall. Bank aggregate inspection is a separate role. Successful rehearsal
 neither reserves content nor seals an exam; future fixed sealing/delivery is a
 separate milestone. Current rights/human review/publication and real12/6/12 starter
 inventory remain external acceptance requirements.
-[Executed checks and limitations](../reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md).
+[Executed checks and limitations](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md).
 
 ### Seal and inspect a fixed form (B9.1)
 
@@ -488,7 +488,7 @@ workspace exposes stored metadata but does not enable new sealing by default.
 
 The current student catalog still offers personal practice/review only. Fixed
 student delivery, scheduling edits, real-content approval and publication controls
-are outside B9. [Executed sealing checks and limits](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
+are outside B9. [Executed sealing checks and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
 
 ## Reproduce verification
 
@@ -537,5 +537,5 @@ requires geckodriver's `--allow-system-access` option for the owned disposable
 browser's FullZoom control. Ordinary/fixed/staff modes do not enable that option.
 No owner browser profile is reused. Evidence is local under
 `/tmp/tsa-student-native-zoom-evidence`; screenshots are normalized CSS pixels.
-[Automation evidence/limits](../reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md) remains
+[Automation evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md) remains
 separate from qualified human accessibility/nativezoom acceptance.

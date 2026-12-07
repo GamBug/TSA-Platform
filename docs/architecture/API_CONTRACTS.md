@@ -81,14 +81,14 @@ no assembly table SELECT or personal runs; strict private list/aggregate replay
 DTOs, not the broader proposed candidate-pool AssemblyDiagnostic below. Metadata
 list is not replay verification; explicit detail must match stored canonical inputs/
 result. No fixed creation/publication/student delivery or eligibility promise.
-[Executed evidence](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+[Executed evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
 
 ### Additive internal fixed reference — 2026-10-25
 
 [B7.1 selected contract/impact](../decisions/WEB_002_B7_FIXED_REFERENCE_DECISION.md)
 adds internal-only fixed-assembly-manifest/1 and fixed reference/replay. No HTTP
 route or DTO here; old personal schemas/bytes/results stay stable. Stored fixed
-HTTP diagnostics/discovery remain a separate scope. [Actual compatibility and regressions](../reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
+HTTP diagnostics/discovery remain a separate scope. [Actual compatibility and regressions](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
 
 ### Delegated B6.1 canonical preflight addendum — 2026-10-24
 
@@ -99,7 +99,7 @@ pinned versions→canonical counts/shortfalls/mandatory blockers and version wor
 observations; no raw internal manifest/review packet/reference/actor/history data.
 This is NOT accepted stock/current rights/human review/publication eligibility or
 fixed-run assembly feasibility. Existing core helper/transaction and frozen schemas
-stay stable. [Actual runtime/review](../reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+stay stable. [Actual runtime/review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 
 ### Delegated B5.1 recorded-history addendum — 2026-10-24
 
@@ -110,7 +110,7 @@ snapshot, current workflow and qualification/eligibility separate. No added
 structured question secrets/actor identities; arbitrary stored reason is explicitly
 verbatim untrusted private text and may contain pasted sensitive material. No
 redaction promise. No B1–B4/student/root/released change or new grant/migration/
-approval command. [Executed evidence](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+approval command. [Executed evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 
 ### B9.1 local fixed sealing addendum —2026-10-26
 
@@ -124,7 +124,7 @@ Errors match body/header request IDs; success has only a fresh HTTP header and
 byte-stable replay body. No public/student/released or personal manifest change,
 raw table grant, candidate impersonation or student fixed delivery. B7 references
 exclude form-linked runs; B8 no-form rehearsals remain separate.
-[Runtime evidence/limits](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
+[Runtime evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
 
 ### Delegated B4.1 negative-disposition addendum — 2026-10-24
 
@@ -135,7 +135,7 @@ and quarantine. B3 command CSRF/idempotency headers/error unions are reused.
 No root/student/released DTO changes. Receipt is historical; private read loss
 after rejection leaves current state unobserved. Quarantine can return503 after
 commit/drain failure; retry uses the same key/body. No APPROVE/rights/publication
-UI or human qualification inferred. [Runtime evidence](../reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
+UI or human qualification inferred. [Runtime evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
 
 ### Approved B3.1 author handoff addendum — 2026-10-24
 
@@ -148,7 +148,7 @@ separate from current workflow observation; failed/uncertain transport is never
 shown as success, and retry retains the same captured body/key. B1/B2 GET types and
 all student/released/public contracts remain stable. No new route/grant/migration,
 review decision, rights edit, quarantine or publication UI.
-[Actual implementation and review](../reviews/WEB_002_B3_RUNTIME_VERIFICATION.md).
+[Actual implementation and review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B3_RUNTIME_VERIFICATION.md).
 The broader staff table below remains proposed except specifically approved scope.
 
 ### Approved B2.1 recorded evidence addendum — 2026-10-23
@@ -162,7 +162,7 @@ REVIEWER only; no AUTHOR_OWN basis, student/released/root-export changes, new gr
 or writes. Current recorded text is verbatim and may contain pasted identifiers/
 question/key material; additional structured secrets and arbitrary evidence JSON
 are not projected. No automatic links/media retrieval. B1 remains unchanged.
-[Executed checks and review status](../reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
+[Executed checks and review status](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
 Broader proposed staff commands/DTOs below are not approved by this addendum.
 
 ### Approved B1.2 private inspection addendum — 2026-10-23
@@ -177,7 +177,7 @@ The response is `staff-review-context/1`, no-store, read-only and local syntheti
 Ordinary students and student-runtime composition gain no access. Raw evidence,
 review/publication/rights/quarantine/diagnostic/media operations remain outside B1.
 The broader proposed staff table below is not approved wholesale by this addendum.
-[Implemented/observed verification](../reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
+[Implemented/observed verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
 
 
 | Method/path | Role | Typed request → response |
@@ -434,7 +434,7 @@ opaque cursor shape and old v1 cursors remain compatible. Native student consent
 separate from personal review. B9's false delivery receipt field remains historical
 seal-operation scope, not a current student-access decision.
 [Selected scope](../decisions/WEB_003_B10_FIXED_STUDENT_DECISION.md),
-[verification](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+[verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
 
 
 ## B11.1 optional local shorter personal profiles —2026-10-26
@@ -450,4 +450,4 @@ receipt-first/global H1/history/current rights/clocks; disabled new creation ret
 owned lifecycle. Client exact metadata is session-bound and unknown after loss of
 proof; no duration/profile inference from domain or implicit Start on conflict.
 [Scope/authority](../decisions/WEB_003_B11_SHORTER_PROFILE_PROPOSAL.md),
-[actual verification/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+[actual verification/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).

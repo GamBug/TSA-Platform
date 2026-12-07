@@ -38,7 +38,7 @@ production activation or paid API. Existing human publication gates remain.
 | Import-attribution/review/replay code recognizes `factory/2/` explicitly. | A real v3 namespace needs reader changes and cross-version tests, not just a new parser label. |
 
 These are VERIFIED source-inspection facts, not tests of the proposed profile.
-Actual manual revisions remain [private DRAFTs](../reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md).
+Actual manual revisions remain [private DRAFTs](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md).
 
 ## Proposed strict wire profile
 

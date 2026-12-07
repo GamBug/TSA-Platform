@@ -96,7 +96,7 @@ versus human acceptance separately. No real content or formal accessibility clai
 ## Implementation disposition
 
 IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED within local scope;
-[actual commands, separate review and limitations](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+[actual commands, separate review and limitations](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 Independent P2 disclosure ambiguity repaired explicitly above: no redaction or
 absence-of-pasted-secrets guarantee for the verbatim private administrative reason.
 Historical frozen B1–B4 contracts remain unchanged. Clean reproduction follows

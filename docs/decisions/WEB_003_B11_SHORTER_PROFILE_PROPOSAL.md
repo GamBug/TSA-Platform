@@ -2,7 +2,7 @@
 
 CURRENT2026-10-26: AUTHORIZED_IN_SCOPE_UNDER_RENEWED_DELEGATION /
 IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in recorded scopes.
-[Executed evidence/review/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+[Executed evidence/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
 After B11 was named as the next frozen-count choice,
 the owner delegated “full permission. all choice is your. do things you think is
 the best for this project.” Root selects the exact bounded technical scope below;

@@ -181,5 +181,5 @@ human approval, and synthetic publication scope. Ctrl+C tears down its database.
 Its synthetic review/publication path is isolated test machinery, never permission
 to publish operator captures or the prior manual LLM drafts. No demo/runtime code
 change is needed for this diagnosis. This session did not rerun the20-question
-browser journey; prior [verification](../reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
+browser journey; prior [verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
 remains separately attributed.

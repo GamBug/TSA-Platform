@@ -9,7 +9,7 @@ Scope: owner gate disposition for G2 and G3 and continuation of the documented
 EXAM-002 submit/closure/queue task. Earlier records describing the gates as
 unaccepted are historical and superseded by this disposition.
 
-Evidence currently verified remains that in the [save checkpoint](../reviews/EXAM_001_ANSWER_SAVE_VERIFICATION.md):
+Evidence currently verified remains that in the [save checkpoint](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/EXAM_001_ANSWER_SAVE_VERIFICATION.md):
 PostgreSQL Bank, atomic standalone allocation, start/safe read and revisioned saves
 with synthetic fixtures and independent engineering review. Submission, grading,
 released results and prototype student-server integration remain implementation

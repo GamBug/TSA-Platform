@@ -42,5 +42,5 @@ boundary/PG/browser checks; no redundant general security harness. Independent
 read-only review and clean checkout before completion. Dated zero-advisory output
 is an observation, never a complete security or production guarantee.
 
-[Executed compatibility and review evidence](../reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
+[Executed compatibility and review evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
 Clean no-hardlink3cd49be reproduction PASS; no frozen source/artifact edit was required.

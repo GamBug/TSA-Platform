@@ -4,7 +4,7 @@ Current update2026-10-26: the owner's immediate “next.” response to the expl
 whole-B9 local-implementation question is recorded as
 [scoped go-ahead](OPEN_DECISIONS.md#web-002-b91--scoped-owner-go-ahead2026-10-26).
 The proposal at752516f was implemented without student fixed delivery; actual
-[verification/review](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md) is separate.
+[verification/review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md) is separate.
 The original reviewed proposal/status below is preserved as historical scope,
 not a current missing-authorization claim or human-content acceptance.
 
@@ -22,7 +22,7 @@ bounded private DTO or staff UI after disjoint ownership. Separate available Cod
 Sol/Medium read-only review is required before acceptance of this security-sensitive
 increment. These are recommendations, not executed delegation or model availability.
 Independent Sol6.1/Medium source review actually executed2026-10-26; see the
-[design review record](../reviews/WEB_002_B9_DESIGN_REVIEW.md). Existing subscriptions only.
+[design review record](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_DESIGN_REVIEW.md). Existing subscriptions only.
 
 ## Product outcome and scope
 
