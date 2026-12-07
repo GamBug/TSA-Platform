@@ -681,7 +681,7 @@ export function createPersistentApi({ fetchImpl = (...args) => globalThis.fetch(
           correctMatchingAnswers: clone(item.correctAnswer.answers),
         } : {}), explanation: clone(item.explanation) })) } };
   }
-  return Object.freeze({ persistent: true, openDemoSession, loginCandidate, logout, loadCatalog, loadTopics, createTopicAttempt,
+  return Object.freeze({ persistent: true, requireCandidateSession: () => session(), openDemoSession, loginCandidate, logout, loadCatalog, loadTopics, createTopicAttempt,
     startDemo, prepareReviewAttempt, createReviewAttempt, readReviewAttempt,
     prepareFixedAttempt, createFixedAttempt, readFixedAttempt,
     prepareShortAttempt, createShortAttempt, readShortAttempt,

@@ -181,6 +181,14 @@ try {
     }
     await waitFor(`/^Đã lưu/.test(${query('save-status')}?.textContent??'')`, `${label} saved`);
   };
+  for (const width of [1280, 360]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width === 360 });
+    await navigate(ready.urls.simulation, `Boolean(${query('guest-start')})`, 'guest simulation entry');
+    const protectedCalls = await evaluate("performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/api/v5/')).length");
+    assert.equal(protectedCalls, 0, `fresh guest at ${width}px loads no authenticated exam resources`);
+  }
+  await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  report.checks.push('Fresh guest entry at 1280 and 360 CSS pixels showed the start button before authenticated exam requests');
   await navigate(ready.urls.student, `Boolean(${query('guest-start')})`, 'student start screen');
   assert.equal(await evaluate(`Boolean(${query('login-studentA')})`), false, 'the synthetic A/B accounts are not offered');
   await click('guest-start');
@@ -229,8 +237,21 @@ try {
     simulationId = view.attemptId;
     assert.equal(view.slots.filter((slot) => slot.sectionId === sectionId).length, total);
     for (let position = 0; position < answers; position++) {
-      if (position) await click('question-next');
-      await answerOnScreen(`${sectionId} answer ${position + 1}`);
+      if (sectionId === 'reading' && position === 1) {
+        await clickElement("document.querySelector('button[aria-label=\"Câu 7\"]')", 'reading question seven');
+        await answerOnScreen('reading question seven');
+        const title = await evaluate("document.querySelector('#question-title').innerText");
+        const saved = (await activeAttempt('v5')).answers;
+        await command('Page.reload');
+        await waitFor(`${query('section-reading')}?.getAttribute('aria-selected')==='true' && document.querySelector('#question-title')?.getAttribute('aria-label')==='Câu 7'`, 'reload restores reading question seven');
+        assert.equal(await evaluate("document.querySelector('#question-title').innerText"), title);
+        assert.deepEqual((await activeAttempt('v5')).answers, saved);
+        assert.match(await evaluate("document.querySelector('button[aria-current=step]').getAttribute('aria-label')"), /đã làm/);
+        report.checks.push('Reload restored Reading question 7 with its answer and the previous answers');
+      } else {
+        if (position) await click('question-next');
+        await answerOnScreen(`${sectionId} answer ${position + 1}`);
+      }
     }
   }
   await click('section-math');
@@ -247,6 +268,15 @@ try {
   await capture('06-full-simulation-result');
   report.simulationAttemptId = simulationId;
   report.checks.push('Full simulation: 100 questions, three section clocks, return to Mathematics, result 6/100 with Mathematics 3/40, Reading 2/20, Science 1/40; notices visible');
+
+  await click('simulation-home-button');
+  await click('simulation-create');
+  await click('demo-start');
+  await waitFor(`${query('section-math')}?.getAttribute('aria-selected')==='true' && document.querySelector('#question-title')?.getAttribute('aria-label')==='Câu 1'`, 'new attempt opens at Math question one');
+  const fresh = await activeAttempt('v5');
+  assert.notEqual(fresh.attemptId, simulationId);
+  assert.equal(fresh.answers.length, 0);
+  report.checks.push('A second attempt in the same guest session opened at Math question 1 with zero answers');
 
   // 5. Admin page: the whole Bank, including the unpublished versions students never see.
   await click('logout');

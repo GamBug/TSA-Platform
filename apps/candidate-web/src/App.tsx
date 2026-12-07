@@ -57,9 +57,12 @@ export default function App() {
 
   // Resume an open attempt first; otherwise land on the catalog. Never auto-select an account.
   const restore = useCallback(async () => {
-    // The simulation screen reads its own attempts and reports a missing session itself.
-    if (mode === 'simulation') { setView({ name: 'simulation' }); return }
     try {
+      if (mode === 'simulation') {
+        await api.requireCandidateSession()
+        setView({ name: 'simulation' })
+        return
+      }
       const { attempt } = await api.openDemoSession()
       if (attempt && ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(attempt.state)) {
         setView({ name: 'attempt', attempt })
