@@ -78,17 +78,19 @@ Measured on 2026-12-07 on `cp -a` copies; the retained Bank was last written on 
 
 ## Verified baseline
 
-Commands run on 2026-12-07 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6), each alone.
+Commands run on 2026-12-07 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6), each alone, on `docs/science-campaign-261207` at `1719bb3` (identical to `main` `1df415e` on all code, contracts, migrations and UI).
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job) | PASS at `f59b541`, after the documentation cleanup, and on `docs/science-campaign-261207` |
-| `npm run verify:student` (the `student-web` CI job) | PASS: typecheck, build, tests |
-| `npm run verify:db` (28 PostgreSQL suites) | PASS at `f59b541`: 829 tests, 0 failures, 10 minutes |
-| `npm run test:admin` | PASS |
-| `npm run test:demo:uni:browser` | PASS: typed, fill-in and dragged answers; a reload returns to Reading question 7; a fresh guest at 1280 and 360 px sends no exam request and logs no console error; no process left |
-| `npm run test:student-web:browser` | PASS |
-| GitHub CI | PASS on `main` at `4d135b3` (run 47669897239, both jobs) |
+| `npm run verify` (identical to the `verify` CI job) | PASS (`18.9s`; `docs:check` 0 errors) |
+| `npm run verify:student` (the `student-web` CI job) | PASS (`5.4s`: typecheck, build, 8 tests) |
+| `npm run verify:db` (28 PostgreSQL suites) | PASS (`9m 31s`: 829 tests, 0 failures) |
+| `npm run test:admin` | PASS (`18.3s`: 24 tests, 0 failures) |
+| `npm run test:demo:public` | PASS (`29.9s`: 15 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
+| `npm run test:demo:uni:browser` | PASS (`67.3s`: typed, fill-in and dragged answers; reload returns to Reading question 7; fresh guest at 1280 and 360 px sends no exam request and logs no console error; no process left) |
+| `npm run test:student-web:browser` | PASS (`78.4s`: desktop/mobile/360px layout, numeric/cloze/dragged answers, simulation reload/clocks) |
+| Copy rehearsal (`serve.mjs`, `mode: PUBLISHED`, port `4467`) | PASS on a `cp -a` copy of `.local/track-b` (`570/240/245`, capacity `6`): 1280 and 360 px section tests (Math/Reading/Science), 5 consecutive full tests (500 unique slots/questions), numeric/cloze/dragged answers, Reading Q7 & Math Q1 reload, Vietnamese credit, 0 leaks/errors, 84/84 image assets readable; server stopped and copies deleted |
+| GitHub CI | PASS on `main` at `1df415e` and on `docs/science-campaign-261207` at `1719bb3` (both jobs) |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
 `test:corpus:private`, and every server-side check.

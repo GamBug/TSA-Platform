@@ -101,8 +101,8 @@ the new commit; a failure that cannot be fixed by 12:30 moves the release to the
 ## Todo
 
 - [ ] Owner's dry run passed and is recorded on issue 8
-- [ ] Gate green at the release commit (7 commands)
-- [ ] Rehearsal on a copy passed at 1280 px and 360 px; server stopped, copies deleted
+- [x] Gate green at the release commit (7 commands)
+- [x] Rehearsal on a copy passed at 1280 px and 360 px; server stopped, copies deleted
 - [ ] Credit line set on the server
 - [ ] Live publish done by the owner, or rolled back
 - [ ] Live verification passed on phone and laptop

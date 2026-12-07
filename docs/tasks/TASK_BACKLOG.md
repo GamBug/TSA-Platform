@@ -93,7 +93,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; only the owner's dry run is pending, planned for Monday 2026-12-07 in the evening, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; only the owner's dry run is pending, planned for Monday 2026-12-07 in the evening, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
 - Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
   disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
@@ -281,8 +281,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-102 Put the re-filed Bank on the live site
 
-- Status: BLOCKED (owner operation on the server, approved by the owner for Tuesday 2026-12-08, 13:00-16:00, decision D6; it
-  runs after the owner's dry run (OPS-104), the release gate and the rehearsal of [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · GitHub issue 7
+- Status: BLOCKED (owner operation on the server, approved by the owner for Tuesday 2026-12-08, 13:00-16:00, decision D6; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; live publish runs after the owner's dry run (OPS-104) of [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · GitHub issue 7
 - Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
   server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
