@@ -71,7 +71,7 @@ npm run contracts:consumer-check
 The focused suite includes real disposable PostgreSQL imports through the existing
 Bank service, durable receipt replay, changed-content conflicts, late whole-unit
 rollback and exclusion of unapproved stock. Receipt-shaped export data alone is
-not treated as persistence evidence. See [executed results and independent review](../reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md).
+not treated as persistence evidence. See [executed results and independent review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md).
 
 There is no live/paid provider, scheduled executor, new database schema, grant,
 human publication, media activation or production deployment in this slice.

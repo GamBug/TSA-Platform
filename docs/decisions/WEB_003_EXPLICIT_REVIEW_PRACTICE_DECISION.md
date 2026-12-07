@@ -110,6 +110,6 @@ existing DTO/reference support confirmed; no specific owner prohibition blocks t
 bounded explicit increment. This is source inspection, not runtime verification or
 whole-policy approval. Final design review found no blocker; exact Boolean consent/direct SQL negative
 tests required. Implementation and actual PG/HTTP/Chromium/Firefox verification are complete in the
-[scoped evidence record](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+[scoped evidence record](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 Independent final source/PG/security reviews passed; the last requested browser
 rerun hit the reviewer usage limit before execution. No review is fabricated.

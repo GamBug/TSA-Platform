@@ -14,7 +14,7 @@ for transaction/identity/catalog integration, native Luna/XHigh for bounded SDK/
 and tests after disjoint reservations; separate Sol6.1/Medium read-only design and
 final runtime review. Existing entitlements only, no paid API/Astra or student AI.
 Actual read-only explorer mapped the source dependencies; discovery ran no tests
-and changed no files. Root owns this decision/shared records. [Executed implementation/review/limits](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+and changed no files. Root owns this decision/shared records. [Executed implementation/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
 
 ## Scope and frozen compatibility
 
@@ -163,6 +163,6 @@ inventory remain external human requirements. This document records selected sco
 B10 runtime tests are NOT_EXECUTED at implementation start. Independent design
 review repaired before-open/after-close error mapping and removed an unneeded
 reservation-wide rights prerequisite; exact cursor boundary semantics are specified
-above. [Review evidence](../reviews/WEB_003_B10_DESIGN_REVIEW.md). If source
+above. [Review evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_DESIGN_REVIEW.md). If source
 requires a public contract or material policy change, stop that dependent part and
 record the new decision instead of silently changing frozen artifacts.

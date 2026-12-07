@@ -1,5 +1,39 @@
 # Architectural decisions and open questions
 
+## Owner decisions for the pitch recovery plan — 2026-12-07
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-07, 10:25.
+Evidence: the Codex session that held the campaign authority below stopped on its usage limit at 09:07. After the
+audit and the new [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md), the agent asked four questions with the options written out; the owner chose
+one answer per question.
+
+1. Pull request 19 (the repaired student fixes, the adjudication decision source, the new plan and the cleanup):
+   "Merge now".
+2. The campaign authority below also covers Claude Code sessions that execute the new plan, in this scope: publishing
+   the 30 reviewed questions and later reviewed batches to the retained Bank, applying the 16 AI adjudications, each
+   after a matching rehearsal on a copy and a backup, and merging verified pull requests. The live publish stays the
+   owner's own command.
+3. "Claude Code only": Codex is not used before the pitch. The follow-up fixes (WEB-104, AI-101, TEST-101) wait until
+   after Wednesday 2026-12-09.
+4. Approved now, to be done after the pitch: retiring the legacy student screens, their suites and scripts once their
+   journeys are ported, together with legacy guides and pinned history (WEB-105, OPS-106; a route or contract removal
+   still needs its own ADR); pruning `.local/track-b-backups` to the backups since 2026-12-06 plus the newest physical
+   copy before them (OPS-106); withholding the 8 corpus Math questions held out of the test pool, by a rehearsed
+   command with a backup and without changing a key (CONTENT-104).
+
+Not changed: published answer keys, the rule that a retained-Bank write follows a rehearsal on a copy, the live window
+of Tuesday 2026-12-08, 13:00-16:00, the 4:3:3 no-go for the live site, and "no paid LLM API calls".
+
+## Lecturer pitch campaign authority — 2026-12-07
+
+The human owner of TSA-Platform authorized this campaign in the Codex task message of 7 December 2026, Asia/Bangkok.
+The owner wrote, “I authorize GPT‑6.2 Astra in Codex at high reasoning effort to lead implementation, testing, GitHub work, deployment and rehearsal.”
+This exception to the 6 December Codex restriction covers the 9 December lecturer pitch.
+
+- The owner approved campaign-specific Studio auto-publication for independently reviewed, validated questions and moving rights-confirmed, answer-checked existing questions without pool twins as new versions after a copy rehearsal and retained backup. Published keys are preserved.
+- Use the existing subscriptions. Claude Opus writes, Gemini 4 Hydrogen reviews independently and supplies rating B, Claude Sonnet supplies rating A, and Claude Opus adjudicates. Record the model and reasoning with each verdict. Keep the live 4:3:3 no-go.
+- The lead may push and merge verified PRs and perform one release to the existing demo on Tuesday 8 December, 13:00–16:00 Bangkok, including the Vietnamese credit, guest-clearing restart and rollback if verification fails. The Wednesday 07:30 guest test is a separate check.
+
 ## Owner decision: Claude Fable labels the gold set — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, about 22:05.
@@ -55,7 +89,7 @@ Evidence: after reading the plan summary and its decisions D1-D7 with a recommen
 dùng opus 5.5 để tiếp quản tiếp đó, à tôi có cả chatGPT plus lẫn Agy Google Jio đó, tối ưu usage AI nhé. […] tích cực đưa
 lên github chứ không phải chỉ mỗi git local […] máy tôi laptop nên không cài trên máy đâu đó, nóng lắm. Quyền full cho
 agent, cần kết quả chuẩn như yêu cầu."
-Scope: the [plan of 2026-12-06](../../plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design record ADR-010
+Scope: the [plan of 2026-12-06](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/plan.md) and its design record ADR-010
 below. Nothing outside the plan is approved by this record.
 
 1. **D1, one test pool: approved.** Published AI-studio questions may be drawn by the real section tests and the full
@@ -80,7 +114,7 @@ below. Nothing outside the plan is approved by this record.
    status authority.
 9. **AI roster.** Claude Code with Opus 5.5 takes over as the orchestrating session; ChatGPT Plus (Codex) and
    Antigravity are the other subscriptions; usage is to be spread across them
-   ([execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md)).
+   ([execution guide](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/execution-guide.md)).
 
 **Standing authority for this plan (owner, 2026-12-06, second message).** Asked whether an agent should merge the base
 pull request and how far "Quyền full cho agent" reaches, the owner answered: "merge PR 10 đi. trừ khi bạn thấy đặt biệt
@@ -737,7 +771,7 @@ state does not revoke authorization to continue other reviewed local engineering
 
 [Reviewed proposal](RECOVERY_MANUAL_TRANSPORT_PROPOSAL_2026_11_04.md), final
 SHAe3568eaaa881fb96d147672a4807db82cb3bc68476d09ca97f64f69407cd5f0a,
-[four actual design findings/corrections](../reviews/RECOVERY_MANUAL_TRANSPORT_DESIGN_2026_11_04.md).
+[four actual design findings/corrections](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_TRANSPORT_DESIGN_2026_11_04.md).
 Preparation complete, PROPOSED only. Strict manual v3/private DRAFT/mapping/raw
 evidence and local activation/stopdrain semantics require owner disposition,
 including the explicit Bank EXTERNAL import-classification interpretation.
@@ -754,7 +788,7 @@ resent. Pending implementation must not start from general continuation alone.
 Current automatic continuation selects revision of the same ten drafts under the
 recorded INT003 internal AI-authored source/manual-chat authority. Source and
 historical evidence remain unchanged; no new source/capture/provider/publication
-scope. [Actual revision, two fresh blind AI critiques and metadata checks](../reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md)
+scope. [Actual revision, two fresh blind AI critiques and metadata checks](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md)
 do not provide human approval, calibrated cognition, scientific/rights verification
 or adoption of the manual transport proposal. DRAFT/human0/Bank0/API0, null usage,
 internal-only permission and BLOCKED_CONTRACT remain. No architecture change.
@@ -774,8 +808,8 @@ pending media/planner proposals. No paid API, commit, push or deployment.
 Owner reports “the usage already reset” and requests “continue.” Root implements
 test-only private-value HTTP coverage and dedicated Factory LOGIN/live-grading-
 lease isolation under existing autonomous local security scope. Actual independent
-reviews and [privacy](../reviews/RECOVERY_STUDENT_PRIVACY_2026_11_04.md)/
-[Factory capability](../reviews/RECOVERY_FACTORY_ISOLATION_2026_11_04.md) evidence
+reviews and [privacy](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_STUDENT_PRIVACY_2026_11_04.md)/
+[Factory capability](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_FACTORY_ISOLATION_2026_11_04.md) evidence
 are recorded. No application contracts, database grants or proposed media/planner
 architecture approved or changed. Normal subscription work resumed; historical
 usageLimited telemetry does not imply a newly observed quota exhaustion.
@@ -784,7 +818,7 @@ usageLimited telemetry does not imply a newly observed quota exhaustion.
 
 Owner resumed the autonomous recovery goal and said “continue.” Root composed
 generic provider-free export and actual DRAFT import verification under existing
-generation/Factory2/Bank contracts. [Implementation and actual independent review](../reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md)
+generation/Factory2/Bank contracts. [Implementation and actual independent review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md)
 record focused11/combinedAI73PASS. No new DB schema, grant, provider or architecture
 choice. Media/planner proposals and human content/accessibility/production gates
 remain pending; continuation is not their specific disposition. A worker reached
@@ -796,7 +830,7 @@ workaround. Goal controller later reports usageLimited, not objective complete.
 Owner said “next” after the blocked checkpoint. Root selected an additional
 existing-contract task: generic bounded generation-response validation using
 unchanged G1 schemas, with actual independent review and focused22/combinedAI63
-PASS. [Evidence](../reviews/RECOVERY_GENERATION_RESPONSE_2026_11_02.md).
+PASS. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERATION_RESPONSE_2026_11_02.md).
 No architecture/storage/grant/provider choice is made. This continuation is not
 recorded as literal approval of either pending media or Factory proposal; those
 specific dispositions and human/production inputs remain absent.
@@ -806,7 +840,7 @@ specific dispositions and human/production inputs remain absent.
 [Concrete proposal](RECOVERY_FACTORY_PLANNER_PROPOSAL_2026_11_02.md), final hash
 926dad0105c8618ec9cc09ac6f94fb100d10d941e416a9fc6f4cbf29c43e7f55, independently
 reviewed by actual planner_final_review with no final material finding;
-[finding dispositions](../reviews/RECOVERY_FACTORY_DESIGN_REVIEW_2026_11_02.md).
+[finding dispositions](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_FACTORY_DESIGN_REVIEW_2026_11_02.md).
 PROPOSED only: config/inventory/plan shapes, new durable Factory rows, checked
 commands and explicit privilege cutover need owner architecture disposition.
 Existing job kinds/grants were inspected, not invented or changed. No architecture,
@@ -865,7 +899,7 @@ Root accountable; additive default-false local20/1800 profile and existing canon
 draft/review/Bank/student boundaries. No frozen contract change, paid API, human
 content approval, push, merge or deployment authorization.
 
-Status as of 2026-10-17: all eight ADRs below remain PROPOSED as whole decisions; ADR-004 H1, H2, H3, the MVP Start TTL and non-retroactive ordinary admission-schedule edits have separate, scoped HUMAN OWNER approvals. Independent review by Antigravity is documented in [ARCHITECTURE_REVIEW_001](../reviews/ARCHITECTURE_REVIEW_001.md); Codex's disposition and changes are in [REVIEW_RESOLUTION_001](../reviews/REVIEW_RESOLUTION_001.md). Neither review is owner approval. Phase 02.75 remains documentation-only by default; the scoped G0 implementation authorization below is the explicit owner authorization for development work and does not authorize paid LLM API calls, production readiness or unresolved ADR changes.
+Status as of 2026-10-17: all eight ADRs below remain PROPOSED as whole decisions; ADR-004 H1, H2, H3, the MVP Start TTL and non-retroactive ordinary admission-schedule edits have separate, scoped HUMAN OWNER approvals. Independent review by Antigravity is documented in [ARCHITECTURE_REVIEW_001](../reviews/ARCHITECTURE_REVIEW_001.md); Codex's disposition and changes are in [REVIEW_RESOLUTION_001](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/REVIEW_RESOLUTION_001.md). Neither review is owner approval. Phase 02.75 remains documentation-only by default; the scoped G0 implementation authorization below is the explicit owner authorization for development work and does not authorize paid LLM API calls, production readiness or unresolved ADR changes.
 
 ## Track B product-completion execution — 2026-10-23
 
@@ -876,7 +910,7 @@ and remounts while preserving the existing design and responsiveness. The owner
 also explicitly renewed subagent use. Root selected a bounded frontend shell/theme
 repair and existing-browser verification under that authority; no frozen backend,
 scoring, timing, rights or role change. Implemented and independently reviewed in
-[recorded scopes](../reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md); this is not
+[recorded scopes](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md); this is not
 human accessibility/content/production acceptance. Existing prohibitions remain.
 
 - Approval identity: human repository owner; date 2026-10-23, Asia/Bangkok.
@@ -898,7 +932,7 @@ Current selection2026-10-27 after owner “next” following73114bd: root select
 observed saved-attempt pending/error recovery gaps. History and current-card GET
 now use local loading/retry/cancel with navigation/identity fences, retaining the
 unchanged owned-target/release validation. No new route, privilege, clock, score,
-reuse or server policy. [Implemented verification/review/limits](../reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
+reuse or server policy. [Implemented verification/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
 This remains a delegated engineering choice, not qualified human acceptance.
 
 Current selection2026-10-27: after owner “next.” following7211ef3, root selected
@@ -906,7 +940,7 @@ the observed student-history reachability gap (silently hidden rows after10) and
 read-failure recovery. Existing owned paginated GET already supplies every row;
 only frontend state/layout and focused existing-runner verification change. No
 new API/privilege/reuse/scoring/timing policy. Implemented and independently
-reviewed in [recorded scopes](../reviews/WEB_004_HISTORY_VERIFICATION.md). This is
+reviewed in [recorded scopes](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HISTORY_VERIFICATION.md). This is
 root's delegated engineering choice, not a new human acceptance attestation.
 
 - Delegating identity: human repository owner. Exact latest instruction:
@@ -932,7 +966,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   choices/shortage alternatives, preserving original4/2/4 guard/profiles and all
   B8/B9/B10 fixed/rehearsal support/privileges. No one-item Reading split.
 - AUTHORIZED_IN_SCOPE_UNDER_RENEWED_DELEGATION / IMPLEMENTED / AUTOMATED_PASS /
-  INDEPENDENTLY_REVIEWED in recorded scopes. [Executed evidence/review/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+  INDEPENDENTLY_REVIEWED in recorded scopes. [Executed evidence/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
   This resolves B11's local expanded-profile selection gate only. Preserve original
   public contracts/root exports/solver/goldens, first-history/H1/rights/clock/release
   invariants and default-off shared capability. New exact private profile pins and
@@ -957,8 +991,8 @@ root's delegated engineering choice, not a new human acceptance attestation.
 - AUTHORIZED_IN_SCOPE_UNDER_DELEGATION / IMPLEMENTED / AUTOMATED_PASS /
   INDEPENDENTLY_REVIEWED in exact recorded scopes. Source d903ae4 and clean no-hardlink
   reproduction passed; initial Firefox session-cleanup failure and unchanged-source
-  passing retry disclosed. [Design review](../reviews/WEB_003_B10_DESIGN_REVIEW.md),
-  [executed evidence/limits](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+  passing retry disclosed. [Design review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_DESIGN_REVIEW.md),
+  [executed evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
   No new human approval claimed. Shared flags defaultfalse; disposable synthetic opt-in only.
 
 ## WEB-003 B11.1 — shorter-profile proposal,2026-10-26
@@ -995,7 +1029,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   disjoint native Luna/XHigh private DTO/UI writers may implement their reserved
   scopes, separate available Sol6.1/Medium read-only final review. Existing subscriptions
   only. B9 IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in its exact scope;
-  [runtime/upgrade/browser evidence](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md). Prior proposal
+  [runtime/upgrade/browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md). Prior proposal
   status below is historical and superseded only within this recorded scope.
 
 ## WEB-002 B9.1 — proposed fixed sealing contract,2026-10-26
@@ -1010,7 +1044,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   Preserve B7 reference-only API boundary, B8 rehearsal and all personal contracts.
 - No owner approval identity/date/evidence is recorded for B9. Separate native
   Sol6.1/Medium source-only review executed2026-10-26; response-ID framing P2
-  repaired/rechecked with no further finding. [Exact review](../reviews/WEB_002_B9_DESIGN_REVIEW.md).
+  repaired/rechecked with no further finding. [Exact review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_DESIGN_REVIEW.md).
   Runtime/contract/migration/browser acceptance NOT_EXECUTED. Do not infer approval
   from design review, this proposal or synthetic workflow states.
 
@@ -1026,14 +1060,14 @@ root's delegated engineering choice, not a new human acceptance attestation.
   specific prohibition; record this selected increment, not whole-ADR-007 approval.
   Root transaction/SQL integration, bounded native LunaXHigh UI/tests after ownership
   reservation, separate read-only design/code/security review. Actual PG/HTTP/Chrome/
-  Firefox PASS; [executed evidence and review limits](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+  Firefox PASS; [executed evidence and review limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 
 ## SEC-001 — bounded validator repair selected 2026-10-25
 
 - Root-selected under recorded owner engineering-choice delegation,
   AUTHORIZED_IN_SCOPE / IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED.
   [Exact impact/acceptance](SEC_001_ZOD_VALIDATION_LIMIT_REMEDIATION.md),
-  [compatibility/review evidence](../reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
+  [compatibility/review evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
   Clean no-hardlink3cd49be locked install/build/contracts156/focused12/domains78/
   Chrome46/Firefox16/emitted/boundaries/audit0 PASS; final clone Git empty.
 - Actual fresh B8 npm audit reports high Zod4.1.12 resource-consumption advisory;
@@ -1047,7 +1081,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
 - Root-selected under owner engineering-choice delegation; AUTHORIZED_IN_SCOPE /
   IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in recorded scope.
   [Exact scope/privilege/compatibility/acceptance](WEB_002_B8_BANK_STOCK_REHEARSAL_DECISION.md),
-  [executed evidence/limits](../reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md).
+  [executed evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md).
   Clean no-hardlink b886737 install/build/focused12/Chrome46/Firefox16/built/drift/import/docs PASS; final clone Git empty. Old-pin Zod advisory subsequently fixed in SEC-001.
 - EXAM_MANAGER initiates fixed diagnostic stock capture, BANK_MANAGER views aggregate
   history. New immutable private records, no forms/student history/assembly run writes.
@@ -1064,7 +1098,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   solver reference fixtures. No forms/student fixed delivery/publication authority.
 - Root SQL/backend/integration/records; disjoint native Luna/XHigh private DTO/UI
   writers; separate Sol6.1/Medium read-only review.
-  [Actual evidence/limits](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+  [Actual evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
 
 ## WEB-002 B7.1 — additive fixed reference selected 2026-10-24
 
@@ -1075,7 +1109,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
 - Shared private mode-neutral helper factoring only; no DB migration/grant/HTTP/UI/
   live service/publication/human authorization. Root integration/docs, bounded
   native Luna/XHigh writer, separate Sol6.1/Medium read-only review.
-  [Executed evidence and limits](../reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
+  [Executed evidence and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
 
 ## WEB-002 B6.1 — canonical preflight selected 2026-10-24
 
@@ -1087,7 +1121,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
 - Actual read-only discovery found fixed manifest reuse-mode mismatch and no
   genuine fixed solver-run fixture; preserve frozen contracts and personal data.
   Root integration/backend/tests/docs; native Luna/XHigh contracts/UI writers,
-  separate Sol6.1/Medium read-only review. [Executed evidence/limits](../reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+  separate Sol6.1/Medium read-only review. [Executed evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 
 ## WEB-002 B5.1 — recorded review history selected 2026-10-24
 
@@ -1101,7 +1135,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
 - No B1–B4/root/student/released change, new grant/migration, mutation/APPROVE,
   real-content/human/publication authority. Root backend/HTTP/browser/docs;
   bounded configured Luna/XHigh contract/UI writers, separate Sol6.1/Medium
-  read-only independent review. [Executed evidence/limits](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+  read-only independent review. [Executed evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 
 ## WEB-002 author interaction editor — selected 2026-10-24
 
@@ -1123,7 +1157,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   Required evidence: actual UI creates each shape, validation0POST for incomplete
   keys, exact persisted/private-preview values after reload, handoff remains
   explicit, mobile/keyboard checks and existing regression suites.
-- IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED: [actual evidence](../reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md). No frozen contract change.
+- IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED: [actual evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md). No frozen contract change.
 
 ## WEB-002 B4.1 — engineering scope selected under owner delegation, 2026-10-24
 
@@ -1133,7 +1167,7 @@ root's delegated engineering choice, not a new human acceptance attestation.
   SHA-256 `65b81b18c6d700e0858d0c214d8cc1944e48876e0beb289d7b0a6edf14eb9e21`.
   Historical approval-pending footer is superseded by this scoped disposition;
   preserve specification bytes. Separate design review found/resolved P2;
-  [runtime evidence and limits](../reviews/WEB_002_B4_RUNTIME_VERIFICATION.md) record actual execution.
+  [runtime evidence and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B4_RUNTIME_VERIFICATION.md) record actual execution.
 - Implement local synthetic REJECT-only/manager quarantine DTO/UI/recovery and
   original import-operator attribution repair for fresh/replayed reviewer and
   singleton independence. Preserve manager hold authority and publication guards.
@@ -1152,7 +1186,7 @@ Superseded by the selected/implemented disposition above; retained as history.
 - Status **PROPOSED / HUMAN_APPROVAL_REQUIRED**; approval identity/date: none.
 - [Exact revised B4.1](WEB_002_B4_NEGATIVE_DISPOSITIONS_PROPOSAL.md), SHA-256
   `65b81b18c6d700e0858d0c214d8cc1944e48876e0beb289d7b0a6edf14eb9e21`.
-  [Independent design review](../reviews/WEB_002_B4_CONTRACT_DESIGN_REVIEW.md):
+  [Independent design review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B4_CONTRACT_DESIGN_REVIEW.md):
   one server-attribution claim P2 resolved by explicitly including a bounded
   original-import-operator enforcement repair; final no design blockers.
 - New approval would cover local synthetic REJECT-only and manager quarantine
@@ -1189,7 +1223,7 @@ Superseded by the selected/implemented disposition above; retained as history.
 - Status: **PROPOSED / HUMAN_APPROVAL_REQUIRED**; approval identity/date: none.
 - [Exact B3.1](WEB_002_B3_DRAFT_HANDOFF_PROPOSAL.md), SHA-256
   `2c8d8531fdcbf18a1e7c25d8f0be48a260ae80b93bdf0a90ece1c30d3e003980`.
-  [Separate actual design review](../reviews/WEB_002_B3_CONTRACT_DESIGN_REVIEW.md)
+  [Separate actual design review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B3_CONTRACT_DESIGN_REVIEW.md)
   no concrete findings; runtime NOT_EXECUTED/no implementation.
 - Recommends explicit AUTHOR_OWN/DRAFT UI handoff using existing submit-review
   command, strict additive private command DTO/artifact, confirmation and truthful
@@ -1221,7 +1255,7 @@ Superseded by the selected/implemented disposition above; retained as history.
 - Status: **PROPOSED / HUMAN_APPROVAL_REQUIRED**; approval identity/date: none.
 - Exact [B2.1 scope](WEB_002_B2_RIGHTS_EVIDENCE_PROPOSAL.md), SHA-256
   `62f714f3f1c5621d9c866163352c285cb16db4e6d6d7553a44606bede8b4d923`.
-  Separate [design review](../reviews/WEB_002_B2_CONTRACT_DESIGN_REVIEW.md): one
+  Separate [design review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B2_CONTRACT_DESIGN_REVIEW.md): one
   privacy/disclosure P2 repaired, final no concrete blockers. This is no approval.
 - Recommends a separate local-only GET for current recorded rights-evidence text,
   only BANK_MANAGER or independent IN_REVIEW REVIEWER. Approval would explicitly
@@ -1258,7 +1292,7 @@ Superseded by the selected/implemented disposition above; retained as history.
 ## WEB-002 private staff inspection — pending 2026-10-23
 
 Historical pending-B1 account below is superseded by the explicit B1.2 owner
-approval above. [B1 implementation/runtime evidence](../reviews/WEB_002_B1_RUNTIME_VERIFICATION.md)
+approval above. [B1 implementation/runtime evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_RUNTIME_VERIFICATION.md)
 is separate from approval. Broader private evidence/review/rights/diagnostics
 remain future scoped decisions; no whole-ADR/publication acceptance is inferred.
 
@@ -1270,7 +1304,7 @@ The owner's subsequent `NEXT` authorized continued preparation; it did not speci
 option B, reviewer scope or private-field approval. Approval identity/date/scope
 for this proposed contract remains absent.
 Separate engineering design review is complete, with two concrete issues repaired;
-[record and proposal hash](../reviews/WEB_002_B1_CONTRACT_DESIGN_REVIEW.md).
+[record and proposal hash](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_CONTRACT_DESIGN_REVIEW.md).
 B1.2 explicitly includes the narrow proposed migration019 authorship predicate.
 An approval question was sent for this whole revision; no owner answer is recorded.
 
@@ -1404,7 +1438,7 @@ these boundaries; existing blocked WEB integration cards remain blocked.
   by the final G1 audit." Authorizes recording/committing this disposition locally.
 - Accepted implementation: `0e67485ab7bd5e4873dbe74cdb903b995193e40b`; audit/evidence
   baseline `81ef8aa96ae53a63186c44eae8ccb6cb1c9b173b`,
-  [final audit](../reviews/G1_ACCEPTANCE_AUDIT.md). Existing mandatory criteria PASS:
+  [final audit](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/G1_ACCEPTANCE_AUDIT.md). Existing mandatory criteria PASS:
   fresh pinned install/build, 106 contract/11 emitted tests, schema/drift/private
   boundaries, deterministic vectors and dated dependency/license/advisory evidence.
   Current accepted contract tree and lockfile remain unchanged from audited code.

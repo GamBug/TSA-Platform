@@ -2,7 +2,7 @@
 
 Updated2026-10-26: B9.1 local staff sealing and safe metadata now implemented with
 [recorded scoped go-ahead](OPEN_DECISIONS.md#web-002-b91--scoped-owner-go-ahead2026-10-26)
-and [actual verification](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
+and [actual verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
 B7 form-linked exclusions preserve its reference-only boundary. B8 still creates
 no form. Fixed STUDENT assignment/delivery remains a separate next scope. Prior
 proposal-only paragraphs below are history, not current missing staff sealing.
@@ -10,13 +10,13 @@ proposal-only paragraphs below are history, not current missing staff sealing.
 2026-10-24, source review at3251362 and B6 implementation c158d57.
 Updated2026-10-25: the additive fixed manifest/reference/replay prerequisite is
 implemented and independently reviewed in [B7.1](WEB_002_B7_FIXED_REFERENCE_DECISION.md),
-[actual evidence](../reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md). Personal
+[actual evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md). Personal
 schema stays frozen. Stored fixed reference projection/discovery/UI are now
 implemented in [B7.2](WEB_002_B7_STORED_DIAGNOSTICS_DECISION.md),
-[actual evidence](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md); this
+[actual evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md); this
 does not implement sealed forms/fixed student delivery. Actual eligible Bank capture
 is now implemented separately in [B8.1](WEB_002_B8_BANK_STOCK_REHEARSAL_DECISION.md),
-[executed evidence](../reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md); it
+[executed evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md); it
 creates immutable historical diagnostic captures only, not sealed forms.
 Next sealing milestone has a concrete [B9.1 proposal](WEB_002_B9_FIXED_SEALING_PROPOSAL.md),
 prepared2026-10-26. It is PROPOSED / HUMAN_APPROVAL_REQUIRED for new privileged

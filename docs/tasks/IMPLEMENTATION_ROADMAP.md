@@ -8,7 +8,7 @@ identity completion. Independent Firefox offscreen P2 repaired; actual focused
 controls/feedback visible with nearest local scroll. Root and separate native
 Sol6.1/Medium final Chrome10/37/213responses/Firefox10/37 PASS, state18/B038/build/
 boundaries/docs PASS; no unresolved review finding. Native Luna/XHigh bounded test
-writer. [Evidence/limits](../reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
+writer. [Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
 No server contract/SDK/clock/scoring/reuse change. Human accessibility and lawful
 stock remain external; previous clean checkout is historical, not new-source proof.
 
@@ -18,7 +18,7 @@ truthful cached-data retry and request/session fencing. Root initial two-engine
 10/30, domains78/B011/26/B034/build/boundaries/docs PASS; separate native Sol6.1/
 Medium final-source Chrome10/31/202responses and Firefox10/31 no findings, all16
 genuine entries accessible/first history unchanged/account state cleared/header
-maxdelta0. [Evidence/limits](../reviews/WEB_004_HISTORY_VERIFICATION.md). No API,
+maxdelta0. [Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HISTORY_VERIFICATION.md). No API,
 SQL, scoring, clock or reuse-policy change; manual AT and lawful stock remain human.
 Clean no-hardlink e7b9e5d locked install/build/B034/Chrome10/31/201responses/Firefox
 10/31/B011/26/boundaries/docs PASS, clone Git empty. Automatic cleanup, no retry or
@@ -30,7 +30,7 @@ route columns; reserved scrollbar space, common local fonts and explicit respons
 rows fix observed jumps and actual PG tablet overflow. Builder B011/26; root two
 engine short8/26 each, staff50/34, keyboard6/6, B032/build/boundaries/docs PASS.
 Separate native Sol6.1/Medium independent realPG tenwidths/B011/26/Firefox8/26
-review no remaining findings. [Exact evidence/limits](../reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md).
+review no remaining findings. [Exact evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md).
 No API/SQL/scoring/timing changes. Qualified accessibility and lawful reviewed
 inventory remain external; earlier scoped historical proposal references below do
 not supersede the implemented B11 disposition recorded above those histories.
@@ -41,7 +41,7 @@ Original4/2/4 Mvp guard/public artifacts/solver/fixed predicates unchanged. Root
 assembly83/student44/Bank161/contracts161/critical9/launcher13 and Chrome7/18/110+
 Firefox7/18 PASS; separate read-only gpt-6-luna source/PG10/HTTP1/finalbrowsers no
 remaining blocker (reasoning not exposed, no Sol/Medium claim). Shared false by
-default, disposable explicit demo only. [Evidence/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+default, disposable explicit demo only. [Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
 No shorter Reading/review/fixed or automatic fallback. Lawful reviewed stock and
 qualified manual accessibility remain external, not supplied by technical delegation. Clean no-hardlink9cccfcb install/build/focused10/Chrome7/18/110/Firefox7/18/launcher13/
 drift/import/docs PASS, final clone Git empty. [Concise supervisor sequence](../guides/TRACK_B_SUPERVISOR_RUN_OF_SHOW.md)
@@ -52,7 +52,7 @@ through mixed saves/reload, submission/Escape, grading/released explanation/Spac
 and catalog return. Root6checks/8captures, default4/4 and fixed6/19 PASS; actual
 factor2/DPR2/CSS640 with fixed physical1280 window, no CSS/pinch substitution.
 Clean no-hardlink7b2457a locked install/build/native6/8/default4/4/consumer/docs
-PASS, final clone Git empty. No application defect found/changed. [Evidence](../reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
+PASS, final clone Git empty. No application defect found/changed. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
 Actual native Luna/XHigh normal-entitlement read-only fallback reviewed both native
 and B10.2 supplements; independent Chrome6/19/86, Firefox fixed6/19/native6/8 PASS,
 no actionable finding. Preferred Sol capacity remains limited, no Sol/Medium claim.
@@ -67,7 +67,7 @@ root Firefox/targeted/broad regressions pass. Shared flags remain false. No new
 human approval, production or accepted real-content/accessibility claim.
 Clean no-hardlinkd903ae4 locked install/build/focused16/launcher10/Chrome5/Firefox5
 unchanged-source retry/defaultdomains78/drift/import/docs PASS, final clone Git empty;
-first Firefox cleanup timeout retained. [Evidence](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+first Firefox cleanup timeout retained. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
 [B11 proposal](../decisions/WEB_003_B11_SHORTER_PROFILE_PROPOSAL.md) is unimplemented
 and requires frozen count-policy disposition; current4/2/4 guard unchanged. Remaining parent
 WEB-003 engineering scope is separately selected shorter profiles; human-qualified
@@ -81,7 +81,7 @@ contracts161/assembly63/Chrome50/Firefox18/defaultdomains78 PASS; independent so
 core7+races4/upgrade1/DTO5/Chrome50 no unresolved finding. Clean no-hardlink5b37a30
 install/build/focused12/Chrome50/Firefox18/defaultdomains78/drift/import/docs PASS,
 final clone Git empty.
-[Evidence/limits](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md). Historical
+[Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md). Historical
 proposal paragraphs below are superseded only in this exact scope.
 
 Current existing staff-session repair,2026-10-26: actual old-confirmation defect
@@ -89,9 +89,9 @@ reproduced and fixed through nonce/epoch/refresh fencing and GET-only recovery.
 Root Chrome48/Firefox17/B032/local15/import/docs PASS, independent final source/
 Chrome48/B032 PASS, no unresolved findings. Clean no-hardlink5c397b0 install/
 build/Chrome48/Firefox17/docs/import PASS, final clone Git empty.
-[Evidence](../reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md). No new API/role.
+[Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md). No new API/role.
 B9 source-only design review now completed, response-ID P2 repaired/rechecked;
-[review](../reviews/WEB_002_B9_DESIGN_REVIEW.md). It remains proposed, not owner approval.
+[review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_DESIGN_REVIEW.md). It remains proposed, not owner approval.
 
 Next privileged milestone B9.1,2026-10-26: concrete
 [fixed sealing/list/detail proposal](../decisions/WEB_002_B9_FIXED_SEALING_PROPOSAL.md)
@@ -99,7 +99,7 @@ prepared as required by the standing mission; PROPOSED / HUMAN_APPROVAL_REQUIRED
 not implementation approval. Preserve B7 reference-only filtering and B8 no-form
 rehearsals. New candidate fixed delivery remains separate. Current bounded staff
 publication-status clarity passed existing Chrome46/Firefox16/B032 checks;
-[evidence](../reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md). No independent
+[evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md). No independent
 review of that earlier display checkpoint is claimed; B9 now has the separate
 source-only review above. The earlier reviewer usage interruption is historical.
 
@@ -110,22 +110,22 @@ fixed delivery or shorter profile was added. Actual PG/HTTP/Chrome/Firefox and
 independent source/PG/browser/security reviews pass in their recorded scopes;
 additional final independent browser rerun was usage-limited. Clean no-hardlink
 15edb19 install/build/targeted20/reviewChrome65/Firefox9/defaultdomains78/drift/
-boundaries/built/docs PASS, final clone Git empty. [Evidence/limits](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+boundaries/built/docs PASS, final clone Git empty. [Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 
 Current SEC-001,2026-10-25: exact patched Zod4.6.7 replaces observed vulnerable
 4.1.12; all other pins/frozen sources/artifacts unchanged. Root156contracts/Bank149/
 assembly50/critical9/student34/domains78/Chrome46/Firefox16/audit0 PASS; separate
 reviewer targeted compatibility/integrity checks no findings. Clean no-hardlink
 3cd49be install/build/contracts156/focused12/domains78/Chrome46/Firefox16/emitted/
-boundaries/docs/audit0 PASS, final clone Git empty. [Evidence](../reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
+boundaries/docs/audit0 PASS, final clone Git empty. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/SEC_001_ZOD_REMEDIATION_VERIFICATION.md).
 TEST-002 G now verified/reviewed and clean4dd3fca install/build/results7 PASS.
 H.1 current-domain barrier extension target3/allocation18 and independent target3/
 abortprobe2 and final root fullassembly53 PASS; clean no-hardlink4e26296 install/build/assembly53/results7/docs PASS, clone Git empty. No runtime/mode/contract expansion.
-[Current scoped acceptance/remaining inputs](../reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
+[Current scoped acceptance/remaining inputs](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
 
 Current B8.1, 2026-10-25: actual eligible Bank rehearsal implemented with separate
 immutable021 storage, current EXAM command, audited BANK replay and role-scoped UI.
-[Evidence/limits](../reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md). Root
+[Evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B8_BANK_STOCK_REHEARSAL_VERIFICATION.md). Root
 PG/upgrade/regressions/Chrome PASS; actual delegate Firefox16 PASS, independent
 PG6/upgrade3/Chrome46/source final no findings. Clean no-hardlink b886737 install/build/focused12/Chrome46/Firefox16/built/drift/import/docs PASS; final clone Git empty. Old-pin Zod advisory subsequently fixed in SEC-001. This captures historical eligibility, creates no form or
 attempt and does not attest rights/human review or current stock. Next explicit
@@ -133,7 +133,7 @@ fixed sealing scope follows completed rehearsal acceptance.
 
 Current B7.2, 2026-10-25: manager stored fixed reference discovery/replay diagnostics
 with audited narrow020 function and genuine synthetic solver fixtures implemented.
-[Actual PG/browser/regression/independent evidence](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+[Actual PG/browser/regression/independent evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
 Personal runs/table SELECT remain denied; list metadata is distinct from replay
 verification; no Bank eligibility capture/sealed forms/fixed delivery/publication.
 Clean no-hardlink e9cd346 locked install/build/focused47/Chrome44/Firefox13/built/
@@ -143,13 +143,13 @@ empty. Final copy-only root Chrome44/Firefox13 and independent source checks PAS
 Current B7.1, 2026-10-25: additive internal fixed reference/replay implemented
 without widening personal manifest modes. Old byte/result/node-count compatibility,
 fixed oracle/goldens, actual PostgreSQL assembly/student and three-domain browser
-verification PASS, separate read-only review no findings. [Exact evidence](../reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
+verification PASS, separate read-only review no findings. [Exact evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
 Next narrow stored-run audited diagnostics and useful staff UI, no personal data
 disclosure or fixed-delivery/publication claim.
 
 Current B6.1, 2026-10-24: manager-only explicit canonical dataset preflight over
 unchanged internal service. Selection/pin/count/shortfall/blocker/recovery/focus
-verification, actual PG/Chrome/Firefox and independent review PASS. [Exact evidence/limits](../reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+verification, actual PG/Chrome/Firefox and independent review PASS. [Exact evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 No accepted inventory/rights/human/assembly-feasibility inference; frozen fixed
 manifest/replay semantics and source-only opaque-import compatibility are separate.
 Clean no-hardlink c158d57 install/build/focused41/Chrome40/Firefox12/built/drift/
@@ -158,7 +158,7 @@ No new grants/migrations or publication action.
 
 Current B5.1 recorded manager history, 2026-10-24: exact explicit latest20 read
 with current workflow separate, untrusted verbatim reasons inert, no qualification/
-rights/eligibility inference. [Actual PostgreSQL/browser/independent evidence](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+rights/eligibility inference. [Actual PostgreSQL/browser/independent evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 No migration/grants/frozen contract change. Clean no-hardlink bd41e26 install/
 build/focused37/Chrome37/Firefox11/built/drift/import/docs PASS without patches/
 manual SQL/API setup; final clone Git status empty. Fixed-run
@@ -166,20 +166,20 @@ diagnostics/eligibility/qualified human inputs remain separate.
 
 Current author editor, 2026-10-24: existing-route compact SC/MC/TF form with
 explicit key validation, exact persistent private-preview reload and mobile/
-keyboard evidence, separately reviewed with no findings. [Actual checks/limits](../reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
+keyboard evidence, separately reviewed with no findings. [Actual checks/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
 No backend/schema/role/rights/publication changes.
 
 Current B4.1, 2026-10-24: selected under owner engineering-choice delegation,
 negative dispositions/receipt recovery and original-import-operator repair
 implemented with actual PostgreSQL/Chrome/Firefox evidence and independent review.
-[Exact outcomes and limits](../reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
+[Exact outcomes and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
 Fresh no-hardlink f8aaf12 locked install/build/focused33/Chrome32/Firefox9/built/
 drift/docs PASS without patches/manual SQL/API setup; final clone Git status empty. Next existing-contract author form
 completeness; no APPROVE/rights-edit/publication or fabricated human evidence.
 
 Current B3.1 author handoff, 2026-10-24: explicit whole-proposal owner approval;
 implementation and actual PG/Chromium/Firefox/recovery verification complete,
-independent review final no findings after P3 repair. [Evidence](../reviews/WEB_002_B3_RUNTIME_VERIFICATION.md)
+independent review final no findings after P3 repair. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B3_RUNTIME_VERIFICATION.md)
 and [demo](../guides/TRACK_B_SUPERVISOR_DEMO.md#optional-staff-demonstration).
 No backend policy/grant/migration/student contract changes. Clean no-hardlink
 bd45327 install/build/focused27/Chrome28/Firefox/built/drift/docs PASS, no patches/
@@ -197,7 +197,7 @@ not authorize further privileged frontend actions.
 Current B2.1 staff increment, 2026-10-24: explicit owner approval recorded; private
 current recorded evidence GET/strict DTO/UI and actual role/closure/read-only/cap/
 browser verification complete, independently reviewed with no final findings.
-[Runtime evidence](../reviews/WEB_002_B2_RUNTIME_VERIFICATION.md) and
+[Runtime evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B2_RUNTIME_VERIFICATION.md) and
 [demo guide](../guides/TRACK_B_SUPERVISOR_DEMO.md#optional-staff-demonstration).
 No B1/student contract, grant or migration change. Fresh no-hardlink clone9d98687
 install/build/focused22/Chrome23/Firefox/built/drift/docs PASS with no patches/manual
@@ -207,7 +207,7 @@ and qualified human inventory/accessibility remain distinct.
 Current B1.2 staff increment, 2026-10-23: owner-approved private version inspection,
 read-only role/rights guards and narrow019 authorship predicate are implemented and
 independently reviewed, with actual PostgreSQL/Chromium/Firefox evidence.
-[Runtime verification](../reviews/WEB_002_B1_RUNTIME_VERIFICATION.md) and
+[Runtime verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_RUNTIME_VERIFICATION.md) and
 [staff demonstration](../guides/TRACK_B_SUPERVISOR_DEMO.md#optional-staff-demonstration).
 Clean no-hardlink clone147dd71 install/build/focused15/Chrome/Firefox/built/drift/
 docs PASS with no patches/manual DB setup and clean clone Git status.
@@ -220,7 +220,7 @@ Current execution focus, 2026-10-23: complete the local Track B presentation,
 then the authorized staff subset. Three independently timed persistent domain
 journeys and visible math/table/mobile repairs have automated evidence and
 independent engineering review. [Demo guide](../guides/TRACK_B_SUPERVISOR_DEMO.md)
-and [current verification](../reviews/TRACK_B_PRODUCT_DEMO_VERIFICATION_2026_10_23.md).
+and [current verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TRACK_B_PRODUCT_DEMO_VERIFICATION_2026_10_23.md).
 Final clean-checkout reproduction PASS at `be4705d`; the bounded local student presentation milestone is complete. Existing-route staff metadata
 filters/pages and approved B1.2 private inspection are independently reviewed and
 verified. Additional private evidence requires the separate B2.1 decision above.
@@ -234,7 +234,7 @@ Earlier unaccepted gate statements below describe historical checkpoints.
 
 Owner disposition, 2026-10-19: **G1 ACCEPTED; FOUND-002 COMPLETED** against
 implementation `0e67485` and audit baseline `81ef8aa`. Mandatory evidence in the
-[final audit](../reviews/G1_ACCEPTANCE_AUDIT.md) is satisfied. Scoped owner record:
+[final audit](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/G1_ACCEPTANCE_AUDIT.md) is satisfied. Scoped owner record:
 [OPEN_DECISIONS](../decisions/OPEN_DECISIONS.md#g1--owner-acceptance-and-bounded-track-b-execution-2026-10-19).
 Unrelated downstream decisions remain pending; G2/G3 disposition above supersedes historical pending references. Earlier pending-G1
 statements below describe historical checkpoints, superseded by this disposition.
@@ -337,7 +337,7 @@ superseded only within the current recorded approval scope.
 
 ## Proposed post-G1 prerequisite batch — 2026-10-19
 
-The [final audit](../reviews/G1_ACCEPTANCE_AUDIT.md) recommends owner acceptance
+The [final audit](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/G1_ACCEPTANCE_AUDIT.md) recommends owner acceptance
 of G1 at `0e67485`; G1 is NOT ESTABLISHED until explicit owner disposition. This
 is a proposed assignment sequence, not downstream implementation authorization.
 Existing gate/card criteria below remain unchanged.
@@ -440,14 +440,14 @@ Status: Stage 4A COMPLETED under the owner's 2026-10-19 "STAGE 4A — BOUNDED
 AUTOPILOT ACTIVATION"; Stage 4B remains NOT STARTED. These are bounded subtasks
 of FOUND-002/FOUND-007, not new tasks or changed dependencies. Engineering
 checkpoint `dadd60e`; [handoff](../agents/LAST_HANDOFF.md) records independent
-checks. The [single decision packet](../reviews/G1_STAGE4A_DECISIONS.md) owns
+checks. The [single decision packet](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/G1_STAGE4A_DECISIONS.md) owns
 current READY/BLOCKED/DEPENDENT classification; recommendations remain unapproved.
 
 ### Verified gaps and first batch
 
 Stage 3 supplies local JS/declaration build and emitted-runtime smoke evidence.
 Existing schemas, source package exports and components-only OpenAPI are unchanged.
-The [historical G1 gap assessment](../agents/ORCHESTRATOR_HANDOFF.md#g1-acceptance-001-audit-actual-remaining-criteriagaps)
+The [historical G1 gap assessment](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/agents/ORCHESTRATOR_HANDOFF.md#g1-acceptance-001-audit-actual-remaining-criteriagaps)
 at that historical checkpoint required: FOUND-007 owner acceptance; exact content/hash/fingerprint rules;
 complete assembly/replay and publication-lock encoding; Factory stimulus/assets
 and source/rights transport; released-result wire alignment; accepted route/client

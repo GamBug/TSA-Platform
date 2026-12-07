@@ -12,14 +12,14 @@ review: separate Sol6.1 / Medium. Existing subscriptions only, no paid model API
 The owner separately approved [exact B2.1](WEB_002_B2_RIGHTS_EVIDENCE_PROPOSAL.md);
 [authority/hash](OPEN_DECISIONS.md#web-002-b21--owner-approved-recorded-evidence-read-2026-10-23).
 Its bounded local current recorded-text read is implemented and independently
-reviewed; [runtime evidence](../reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
+reviewed; [runtime evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
 The broader original options below remain historical. No review/rights edits,
 publication, diagnostics or qualified-human authority follows from B2 approval.
 
 ## Current B1.2 owner disposition — 2026-10-23
 
 The human owner explicitly approved B1.2 as a whole. [Exact authority/hash](OPEN_DECISIONS.md#web-002-b12--owner-approved-private-inspection-2026-10-23).
-The first bounded inspection increment is implemented; [runtime evidence](../reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
+The first bounded inspection increment is implemented; [runtime evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
 The original options below are historical design context. Broader private evidence,
 review decisions, rights/diagnostics and publication privileges remain unapproved
 by B1.2. Do not interpret approval of this increment as approval of option C.

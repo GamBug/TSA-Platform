@@ -3,7 +3,7 @@
 Current owner packet2026-11-04: the same ten internally authorized urban-heat
 drafts now have an append-only revision at
 `.local/question-factory/heat-island-revision-2026-11-04/review-owner/review.html`.
-[Actual revision/critique evidence](../reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md).
+[Actual revision/critique evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md).
 Original source/history remain unchanged. Two actual fresh blinded AI critics
 were used; the final critic agreed with10keys/intended cognition and returned no
 flags/cautions. This is provisional AI feedback, not human approval/calibration.
@@ -14,7 +14,7 @@ activation snapshot. Historical packets and their earlier contract-block reports
 remain unchanged.
 
 Current ten-question manual-chat continuation: [actual content outcomes and private
-review paths](../reviews/INT_003_FIRST_MANUAL_LLM_BATCH.md). This is genuine current
+review paths](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/INT_003_FIRST_MANUAL_LLM_BATCH.md). This is genuine current
 Codex-session authoring, with no provider API call, unknown usage and pending human
 approval. See the manual workflow below; earlier fixtures remain labelled fixtures.
 
@@ -235,5 +235,5 @@ npm run test:factory:reading:browser
 
 Use only the printed disposable URL and the existing synthetic candidate selector.
 The full20-question journey is a technical test, not qualified human acceptance.
-See the [dated verification record](../reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
+See the [dated verification record](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
 for executed commands, actual outcomes, independent review and remaining gaps.

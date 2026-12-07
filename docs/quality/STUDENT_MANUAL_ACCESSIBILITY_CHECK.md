@@ -2,12 +2,12 @@
 
 Status: NOT EXECUTED. This is a bounded review packet, not acceptance evidence.
 WEB-004 remains IN_PROGRESS. Automated keyboard, AX/reflow and Firefox evidence
-is in [the verification record](../reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md).
+is in [the verification record](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md).
 Timing accommodations and a complete WCAG audit remain separate owner review work.
 
 2026-10-26 automated supplement: actual Firefox native200% browser-controller
 journey passed6checks/8captures with observed factor2/DPR2/CSS640 and fixed physical
-window1280. [Exact evidence and limits](../reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
+window1280. [Exact evidence and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
 This does not fill any human outcome cell below; qualified review is still NOT
 EXECUTED, including the human-recorded displayed zoom value.
 
@@ -37,7 +37,7 @@ NODE_ENV=test LOCAL_SYNTHETIC_ONLY=true STUDENT_FIXTURE_DEMO=true npm run demo:s
 This original two-question fixture lasts three minutes. Restart a fresh fixture
 for additional review time; never extend a sealed clock. Current automated timing
 notice/description evidence is recorded in
-[pre-start verification](../reviews/WEB_004_PRESTART_TIMING_VERIFICATION.md).
+[pre-start verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_PRESTART_TIMING_VERIFICATION.md).
 These added checks remain NOT TESTED by a qualified human.
 
 Record reviewer identity, date, OS, browser/version, assistive technology/version,

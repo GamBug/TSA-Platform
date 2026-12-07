@@ -3,53 +3,53 @@
 Status: verification requirements with executed task evidence recorded below and in task-specific review records. Passing bounded checks do not imply full release or accessibility acceptance. [Backlog](../tasks/TASK_BACKLOG.md) defines completion criteria; [latest handoff](../agents/LAST_HANDOFF.md) records actual checks. Use synthetic or explicitly authorized data, never protected exam dumps or production PII.
 
 Current2026-10-25 local product/scenario reconciliation:
-[Track B acceptance navigation](../reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
+[Track B acceptance navigation](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
 This maps actual student/staff/validator evidence and bounded C–H coverage without
 claiming full A–J, qualified accessibility, real content or production acceptance.
 
 Current executed student integration evidence (2026-10-22):
-[WEB-004 verification](../reviews/WEB_004_PERSISTENT_STUDENT_VERIFICATION.md)
+[WEB-004 verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_PERSISTENT_STUDENT_VERIFICATION.md)
 records actual Chromium/PostgreSQL and separate engineering review. It supplements
 the proposed requirements; full browser/accessibility/pilot acceptance is pending.
 
 Executed keyboard/reflow and Firefox checks (2026-10-22) are recorded in
-[WEB-004 cross-browser evidence](../reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md).
+[WEB-004 cross-browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_ACCESSIBILITY_CROSS_BROWSER_VERIFICATION.md).
 Half-width reflow and AX smoke checks do not establish native zoom, qualified
 screen-reader testing or WCAG conformance. See that record for actual limitations.
 
 Executed private staff B1 evidence (2026-10-23):
-[role/rights/read-only/upgrade/browser checks](../reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
+[role/rights/read-only/upgrade/browser checks](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B1_RUNTIME_VERIFICATION.md).
 These are local synthetic engineering checks, separate from human content,
 accessibility and production acceptance.
 
 Executed private staff B2 evidence (2026-10-24):
-[current recorded text/auth/read-only/limits and actual browser checks](../reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
+[current recorded text/auth/read-only/limits and actual browser checks](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B2_RUNTIME_VERIFICATION.md).
 Review status is separate from automated outcomes; B1's independent review does not
 establish B2 runtime review. No real rights/content qualification follows.
 
 Executed B3 author handoff (2026-10-24):
-[real command writes, idempotency/replay/current-state and browser confirmation/recovery](../reviews/WEB_002_B3_RUNTIME_VERIFICATION.md).
+[real command writes, idempotency/replay/current-state and browser confirmation/recovery](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B3_RUNTIME_VERIFICATION.md).
 Independent runtime review and actual Chrome/Firefox are recorded separately.
 This is no qualified content/rights/manual accessibility acceptance.
 
 Executed B4 negative dispositions (2026-10-24):
-[actual role/attribution, immutable write, uncertain receipt and browser checks](../reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
+[actual role/attribution, immutable write, uncertain receipt and browser checks](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B4_RUNTIME_VERIFICATION.md).
 Qualified manual accessibility/content/rights acceptance remains distinct.
 
 Executed existing-contract author editor (2026-10-24):
-[real typed draft creation, zero-POST validation, reload/private preview and cross-browser evidence](../reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
+[real typed draft creation, zero-POST validation, reload/private preview and cross-browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_AUTHOR_EDITOR_VERIFICATION.md).
 
 Executed B5 recorded history (2026-10-24):
-[manager-only current-role read, zero writes, bounded immutable rows and browser privacy](../reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
+[manager-only current-role read, zero writes, bounded immutable rows and browser privacy](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B5_RUNTIME_VERIFICATION.md).
 
 Executed B6 canonical dataset preflight (2026-10-24):
-[exact manager selection/counts/blockers, read-only projection, recovery/focus and browser evidence](../reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
+[exact manager selection/counts/blockers, read-only projection, recovery/focus and browser evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B6_RUNTIME_VERIFICATION.md).
 
 Executed B7.1 fixed reference (2026-10-25):
-[fixed goldens/oracle, committed personal replay compatibility, actual assembly/student regressions](../reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
+[fixed goldens/oracle, committed personal replay compatibility, actual assembly/student regressions](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_FIXED_REFERENCE_VERIFICATION.md).
 
 Executed B7.2 stored reference diagnostics (2026-10-25):
-[fixed-only audited SQL, actual personal exclusion/replay/privacy and cross-browser staff flow](../reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
+[fixed-only audited SQL, actual personal exclusion/replay/privacy and cross-browser staff flow](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B7_STORED_DIAGNOSTICS_VERIFICATION.md).
 Browser ESM syntax checks must force module mode; default file-mode syntax success
 did not detect the observed bootstrap failure.
 
@@ -131,7 +131,7 @@ Restore a database and matching assets into an isolated environment; verify form
 
 ## Phase 01 documentation verification
 
-Phase 02.5 additions: [resolution](../reviews/REVIEW_RESOLUTION_001.md) maps each finding to regression requirements. Q-17 is the owner-approved H1 global active-attempt suite above: same-key replay, distinct-key conflict, cross-mode conflict, durable stale finalization, closure retake and NEW_ONLY history exclusion. Q-18 verifies owner-approved H2 admission boundaries, lazy/swept CREATED cancellation and no running-clock truncation; Q-19 verifies owner-approved MVP H3 one-domain form validation, typed quotas/taxonomy and aggregate sealing rollback while preserving future generic multi-section storage; Q-20 verifies lifecycle-pinned idempotency cleanup; Q-21 verifies shared save rate limits, retry behavior and authorization order; Q-22 verifies role-specific diagnostics and CI contract-drift failure. These augment Q-01–Q-16 and are NOT RUN. WEB-001 adds section-warning/timezone cases; SCORE-001 adds exact tie rounding. No full forensic answer history is expected; global usage is analytics, not a capacity gate.
+Phase 02.5 additions: [resolution](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/REVIEW_RESOLUTION_001.md) maps each finding to regression requirements. Q-17 is the owner-approved H1 global active-attempt suite above: same-key replay, distinct-key conflict, cross-mode conflict, durable stale finalization, closure retake and NEW_ONLY history exclusion. Q-18 verifies owner-approved H2 admission boundaries, lazy/swept CREATED cancellation and no running-clock truncation; Q-19 verifies owner-approved MVP H3 one-domain form validation, typed quotas/taxonomy and aggregate sealing rollback while preserving future generic multi-section storage; Q-20 verifies lifecycle-pinned idempotency cleanup; Q-21 verifies shared save rate limits, retry behavior and authorization order; Q-22 verifies role-specific diagnostics and CI contract-drift failure. These augment Q-01–Q-16 and are NOT RUN. WEB-001 adds section-warning/timezone cases; SCORE-001 adds exact tie rounding. No full forensic answer history is expected; global usage is analytics, not a capacity gate.
 
 Check all 21 required foundation/refinement documents are present and nonempty, tracked and scoped authored untracked Markdown file targets resolve, code fences balance, IDs are unique, task references/ADR prerequisites resolve, no decision is falsely approved, and research hash is unchanged. Heading fragments are NOT_CHECKED. Manually trace question→approval→manifest→snapshot→attempt→score→release for matching field/state semantics. Inspect unrelated untracked file scope separately; these checks do not demonstrate runtime correctness.
 

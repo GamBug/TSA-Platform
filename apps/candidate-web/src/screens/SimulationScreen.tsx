@@ -23,6 +23,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
   const [section, setSection] = useState<SectionId>('math')
   const panel = useQuestionPanel()
   const [index, setIndex] = useState(0)
+  const loadedAttempt = useRef<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null)
   const [syncedAt, setSyncedAt] = useState(() => performance.now())
@@ -40,10 +41,22 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
     setView(next)
     setSyncedAt(performance.now())
     setResult(next.state === 'GRADED' ? await simulationApi.result(attemptId) : null)
-    if (next.state === 'IN_PROGRESS') {
-      const open = next.activeSectionId ?? next.sections.find((item) => item.firstOpenedAt)?.sectionId ?? 'math'
-      setSection((current) => next.sections.some((item) => item.sectionId === current && item.firstOpenedAt) ? current : open)
+    if (next.state === 'IN_PROGRESS' && loadedAttempt.current !== attemptId) {
+      loadedAttempt.current = attemptId
+      let restoredSection = next.activeSectionId ?? next.sections.find((item) => item.firstOpenedAt)?.sectionId ?? 'math'
+      let restoredIndex = 0
+      try {
+        const slotId = sessionStorage.getItem(`tsa-student-web:position:${attemptId}`)
+        const slot = next.slots.find((item) => item.slotId === slotId)
+        if (slot && next.sections.some((item) => item.sectionId === slot.sectionId && item.firstOpenedAt)) {
+          restoredSection = slot.sectionId
+          restoredIndex = next.slots.filter((item) => item.sectionId === restoredSection).findIndex((item) => item.slotId === slotId)
+        }
+      } catch { /* Browser storage may be unavailable. */ }
+      setSection(restoredSection)
+      setIndex(restoredIndex)
     }
+    return next
   }, [])
 
   const home = useCallback(async () => {
@@ -118,7 +131,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
                 {history.filter((item) => item.state === 'GRADED').map((item) => (
                   <li key={item.attemptId} className="flex justify-between items-center py-2 text-sm">
                     <span className="tabular-figures">{item.score ? `${item.score.correctCount}/100 câu đúng` : 'Đã chấm'}</span>
-                    <button type="button" className={buttonClass.secondary} onClick={() => run(() => load(item.attemptId))}>Xem kết quả</button>
+                    <button type="button" className={buttonClass.secondary} onClick={() => run(async () => { await load(item.attemptId) })}>Xem kết quả</button>
                   </li>
                 ))}
               </ul>
@@ -187,11 +200,19 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
   const answeredTotal = view.slots.filter((item) => isAnswered(item, answers.get(item.slotId))).length
   const layout = testLayout(panel.open, Boolean(slot?.stimulus?.content?.length))
 
+  function goTo(target: SectionId, itemIndex: number, attempt = view) {
+    const targetSlot = attempt?.slots.filter((item) => item.sectionId === target)[itemIndex]
+    if (!attempt || !targetSlot) return
+    setSection(target)
+    setIndex(itemIndex)
+    try { sessionStorage.setItem(`tsa-student-web:position:${attempt.attemptId}`, targetSlot.slotId) } catch { /* Keep the position in memory. */ }
+  }
+
   const switchTo = (target: SectionId) => run(async () => {
     const targetClock = view.sections.find((item) => item.sectionId === target)!
     if (!targetClock.isLocked && !targetClock.isOpen) await simulationApi.switchSection(view.attemptId, target)
-    setSection(target); setIndex(0)
-    await load(view.attemptId)
+    const next = await load(view.attemptId)
+    goTo(target, 0, next)
   })
 
   const save = async (input: unknown) => {
@@ -288,7 +309,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
               const done = isAnswered(item, answers.get(item.slotId))
               return (
                 <li key={item.slotId}>
-                  <button type="button" onClick={() => setIndex(itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
+                  <button type="button" onClick={() => goTo(section, itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
                     aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ''}`}
                     className={`w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
                     {String(itemIndex + 1).padStart(2, '0')}
@@ -301,9 +322,9 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
       </div>
 
       <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5">
-        <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => setIndex(position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
+        <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => goTo(section, position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
         <span className="tabular-figures text-sm font-semibold">{position + 1} / {slots.length}</span>
-        <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => setIndex(position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
+        <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => goTo(section, position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
       </footer>
 
       <dialog ref={submitDialog} aria-labelledby="sim-submit-title" className="m-auto w-[min(440px,calc(100%-32px))] p-6 bg-paper-sheet border border-ink rounded-[4px] backdrop:bg-ink/45">

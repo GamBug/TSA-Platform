@@ -96,6 +96,7 @@ export interface ReviewSlot {
 export interface ApiError extends Error { code?: string; status?: number; details?: Record<string, unknown> }
 
 export interface StudentApi {
+  requireCandidateSession(): Promise<SessionState>
   openDemoSession(): Promise<{ attempt: Attempt | null }>
   loginCandidate(actorKey: 'studentA' | 'studentB'): Promise<SessionState>
   logout(): Promise<void>

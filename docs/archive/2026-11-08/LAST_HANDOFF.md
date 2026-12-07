@@ -122,7 +122,7 @@
 - RECOVERY026 native `npm audit --json` returned exit0/empty stderr, every severity0
   across25reported dependencies at04:49UTC. Package/lock match frozen checkpoint
   and remain unchanged; raw output/receipt retained under the successful private
-  RECOVERY024 artifact root. [Dated receipt](../reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md).
+  RECOVERY024 artifact root. [Dated receipt](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md).
   No dependency update/fix or general security/release acceptance inferred.
 - RECOVERY027 [AgentKit operating report](https://github.com/GamBug/TSA-Platform/blob/3e24c92/plans/reports/tooling-261105-1508-agentkit-hooks.md):
   AK3.0.0, Engineer0.2.0 global native Codex/Claude installation metadata;
@@ -149,8 +149,8 @@
 
 - November 5, 2026, Asia/Bangkok. Root operator/sole checker implementer;
   operation_review_final actual read-only source/isolation/repair/evidence
-  reviewer. [Full commands/results/limits](../reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md),
-  [root-cause repair](../reviews/RECOVERY_TRACKED_FIXTURES_2026_11_05.md).
+  reviewer. [Full commands/results/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md),
+  [root-cause repair](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_TRACKED_FIXTURES_2026_11_05.md).
   Original `feat/track-b-data-auth` / base `a70861a`, dirty changes preserved.
 - Private successful artifact root `.local/recovery/source-2026-11-05-OlByfp/`:
   source-only archive516files/8,164,321bytes, manifest/checkpoint, exact runner/
@@ -216,8 +216,8 @@
 
 - November 5, 2026. Root sole operator/checker implementer; actual
   operation_review_final read-only source/isolation and repair reviewer.
-  [Checkpoint evidence](../reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md),
-  [repair evidence](../reviews/RECOVERY_TRACKED_FIXTURES_2026_11_05.md).
+  [Checkpoint evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_CURRENT_SOURCE_REPRODUCTION_2026_11_05.md),
+  [repair evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_TRACKED_FIXTURES_2026_11_05.md).
 - Original index/source preserved apart from specifically owned checker/regression
   and coordinated docs. Source-only archive514files/8,151,492bytes is retained in
   `.local/recovery/source-2026-11-05-tJb2Cf/`; manifest/archive hashes in evidence.
@@ -246,7 +246,7 @@
 - Date: November 5, 2026, Asia/Bangkok. Root sole operator/accountable verifier;
   no delegate or independent rerun/review. Same uncommitted
   `feat/track-b-data-auth` / base `a70861a`; inherited changes preserved.
-  [Commands, source fingerprints and limits](../reviews/RECOVERY_STAFF_BROWSER_2026_11_05.md).
+  [Commands, source fingerprints and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_STAFF_BROWSER_2026_11_05.md).
 - RP-02 explicitly required fresh staff as well as student browser results;
   recovery source-only staff triage had not supplied that evidence. Ran existing
   harnesses sequentially, installed native browsers, isolated synthetic fixtures.
@@ -278,7 +278,7 @@
 
 - Date: November 5, 2026, Asia/Bangkok. Root accountable/helper/evidence writer;
   operation_tests_resume sole new-test writer; operation_review_final actual
-  independent read-only reviewer. [Executed evidence](../reviews/RECOVERY_PROVIDER_REPLACEMENT_2026_11_05.md).
+  independent read-only reviewer. [Executed evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_PROVIDER_REPLACEMENT_2026_11_05.md).
 - Same uncommitted `feat/track-b-data-auth` / base `a70861a`; inherited changes
   preserved. Only private test-helper generator seam/new integration test and
   coordinated evidence/map/backlog/state/plan/handoff changed for this task.
@@ -336,7 +336,7 @@
 - Date: November 5, 2026, Asia/Bangkok. Root sole writer/accountable implementer;
   operation_review_final actual independent read-only reviewer. Same uncommitted
   `feat/track-b-data-auth` / base `a70861a`; inherited changes preserved.
-- Scope: existing [Q/A–J evidence map](../reviews/RECOVERY_ACCEPTANCE_MATRIX_2026_11_02.md),
+- Scope: existing [Q/A–J evidence map](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_ACCEPTANCE_MATRIX_2026_11_02.md),
   dated plan and coordinated backlog/state/handoff. No application/test/config,
   research, architecture, approval-path or acceptance-threshold changes.
 - Removed stale missing-execution/isolation assertions using dated service,
@@ -361,7 +361,7 @@
 
 - Date: November 5, 2026, Asia/Bangkok. Root Codex accountable implementer,
   operation_tests_resume narrow test writer, operation_review_final actual
-  independent read-only reviewer. [Executed evidence](../reviews/RECOVERY_OPERATION_IDENTITY_2026_11_05.md).
+  independent read-only reviewer. [Executed evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_OPERATION_IDENTITY_2026_11_05.md).
 - Branch `feat/track-b-data-auth`, base `a70861a`; uncommitted, inherited changes
   preserved. Scope: SDK, actual transport/domain regressions, one offline test
   file, existing CI selection and coordinated evidence/navigation records.
@@ -421,7 +421,7 @@
 - Date2026-11-04 Asia/Bangkok; root designer/sole writer, actual response_review
   independent read-only reviewer. Basea70861a/feat/track-b-data-auth, inherited
   uncommitted edits preserved. [Proposal](../decisions/RECOVERY_MANUAL_TRANSPORT_PROPOSAL_2026_11_04.md),
-  [finding dispositions/evidence](../reviews/RECOVERY_MANUAL_TRANSPORT_DESIGN_2026_11_04.md).
+  [finding dispositions/evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_TRANSPORT_DESIGN_2026_11_04.md).
 - Pinned manual-only v3/nullusage/internalpermission/actualsourceauthoring evidence,
   registeredmapping/rawprojection/DAG, versionedreader/replay and atomic10DRAFT.
   Source EXTERNAL as Bank import classification explicitly requires owner choice;
@@ -463,7 +463,7 @@
 - Date2026-11-04 Asia/Bangkok; root author/operator, fresh blinded draft_critic and
   draft_recheck AIagents; response_review actual independent metadata reviewer.
   Same10internally authorized drafts revised, source/old history retained.
-  [Evidence](../reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md), operator
+  [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_MANUAL_DRAFT_REVISION_2026_11_04.md), operator
   guide points `.local/question-factory/heat-island-revision-2026-11-04/review-owner/review.html`.
 - Firstcritic10keysagree/07cognitionflag/05+07cautions. Targeted05/07revision;
   secondfreshcritic10keys/intendedcognitionagree/0reportedflags/cautions. Actual
@@ -498,7 +498,7 @@
 
 - Date2026-11-04 Asia/Bangkok; root implementer, actual response_review read-only
   reviewer. Basea70861a/feat/track-b-data-auth, inherited uncommitted edits preserved.
-  [Evidence](../reviews/RECOVERY_OFFLINE_CI_2026_11_04.md). Existing workflow adds
+  [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_OFFLINE_CI_2026_11_04.md). Existing workflow adds
   offline AI/client and checker-mutation tests after build; existing checks/events/
   permissions/runner/actions unchanged. No application/schema/dependency changes.
 - Root/reviewer exact offline77PASS/checker6PASS; independent installedYAMLparse/
@@ -524,8 +524,8 @@
 
 - Date2026-11-04 Asia/Bangkok. Root sole implementer, actual response_review
   independent reviewer. Basea70861a/feat/track-b-data-auth; inherited edits preserved.
-  [Ordering evidence](../reviews/RECOVERY_CLIENT_CACHE_ORDERING_2026_11_04.md),
-  [identity evidence](../reviews/RECOVERY_AUTH_DENIAL_FENCE_2026_11_04.md).
+  [Ordering evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_CLIENT_CACHE_ORDERING_2026_11_04.md),
+  [identity evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_AUTH_DENIAL_FENCE_2026_11_04.md).
 - Confirmed denial advances SDK identity generation and clears private/pending
   state even without cookie rotation. Earlier GET/save cannot restore cache; old
   failures cannot erase newer identity. Authenticated lifecycle/revision ordering
@@ -558,7 +558,7 @@
 
 - Date2026-11-04 Asia/Bangkok; root implementer, actual response_review independent
   read-only reviewer. Basea70861a/feat/track-b-data-auth, inherited edits preserved.
-  [Evidence](../reviews/RECOVERY_CLIENT_CACHE_ORDERING_2026_11_04.md). No server/DB/
+  [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_CLIENT_CACHE_ORDERING_2026_11_04.md). No server/DB/
   schema/grant/clock/scoring/reuse/architecture change or commit/push/merge/deploy.
 - SDK now preserves lifecycle/revision progress, uses read tickets for equal
   observations, merges acknowledged answers safely and preserves later closure/
@@ -590,7 +590,7 @@
 
 - Date2026-11-04 Asia/Bangkok; root sole implementer, actual response_review
   independent read-only reviewer. feat/track-b-data-auth/basea70861a plus preserved
-  inherited uncommitted changes. [Evidence](../reviews/RECOVERY_DOCUMENT_DISCOVERY_2026_11_04.md).
+  inherited uncommitted changes. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_DOCUMENT_DISCOVERY_2026_11_04.md).
 - Embedded docs checker now adds nonignored untracked Markdown only from8named
   authored directories. Prior149tracked-only passes did not cover27newdocs/155
   outgoing links; those are now checked. No current broken target was found.
@@ -624,7 +624,7 @@
 
 - Date2026-11-04 Asia/Bangkok; root sole implementer, actual response_review
   independent read-only reviewer. feat/track-b-data-auth/basea70861a, inherited
-  uncommitted changes preserved. [Evidence](../reviews/RECOVERY_FACTORY_ISOLATION_2026_11_04.md).
+  uncommitted changes preserved. [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_FACTORY_ISOLATION_2026_11_04.md).
 - One grading worker regression uses ordinary Factory LOGIN with exactly one
   membership against a valid live lease/computed score.30SQLSTATE42501 denials
   across inherited/SETROLE contexts, exact68table state unchanged. Factory jobs/
@@ -659,7 +659,7 @@
 - Date2026-11-04 Asia/Bangkok; root sole implementer, actual response_review
   independent read-only reviewer. feat/track-b-data-auth/basea70861a; inherited
   uncommitted changes preserved, no commit/push/merge/deployment.
-- [Evidence](../reviews/RECOVERY_STUDENT_PRIVACY_2026_11_04.md): new leakage oracle/
+- [Evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_STUDENT_PRIVACY_2026_11_04.md): new leakage oracle/
   composed-runtime test, optional test-only fixture explanation prefixes and
   test:critical:privacy script. No runtime/schema/grant/architecture changes.
 - Root/reviewer2PASS,156 real HTTP responses/53 private values/3domains/types/
@@ -693,7 +693,7 @@
 
 - Date2026-11-04 Asia/Bangkok. Root sole final implementer; branch
   feat/track-b-data-auth/basea70861a, uncommitted, inherited changes preserved.
-  [Evidence/review](../reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md),
+  [Evidence/review](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERIC_EXPORT_2026_11_04.md),
   [guide](../guides/GENERIC_FIXTURE_FACTORY.md). Historical in-progress note below
   is superseded by this completion record.
 - New generic exporter/private CLI, reusable synthetic fixture, unit/CLI/PG tests
@@ -749,7 +749,7 @@
   Previous blocked audit below is a historical checkpoint, not a claim that this
   newly identified response boundary was already implemented. Basea70861a/branch
   feat/track-b-data-auth; all inherited dirty changes preserved.
-- RECOVERY-010 [evidence](../reviews/RECOVERY_GENERATION_RESPONSE_2026_11_02.md)/
+- RECOVERY-010 [evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERATION_RESPONSE_2026_11_02.md)/
   [guide](../guides/GENERATION_RESPONSE_VALIDATION.md) complete. Root owns new
   response-validation.mjs, focused tests, test:generation integration and records;
   actual response_review independently reviewed final source/tests/guide, no findings.
@@ -782,7 +782,7 @@ status does not approve new schemas, grants or publications.
   navigation/baseline_scout handles were absent on authoritative agent listing;
   root took sole proposal-edit ownership and used actual planner_final_review.
 - RECOVERY-009 documentation preparation complete: [proposal](../decisions/RECOVERY_FACTORY_PLANNER_PROPOSAL_2026_11_02.md),
-  [findings/evidence](../reviews/RECOVERY_FACTORY_DESIGN_REVIEW_2026_11_02.md),
+  [findings/evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_FACTORY_DESIGN_REVIEW_2026_11_02.md),
   final SHA926dad0105c8618ec9cc09ac6f94fb100d10d941e416a9fc6f4cbf29c43e7f55.
   Independent final review no material findings;13links/anchors/hash/directtext
   checks PASS. No runtime/DB/browser tests for this docs-only batch.
@@ -845,7 +845,7 @@ the state. No additional tests or permission questions were repeated.
 - Current checkpoint: 2026-11-02 Asia/Bangkok; root Codex accountable under recorded
   autonomous local scope. Branch feat/track-b-data-auth/basea70861a, uncommitted;
   preserve inherited owner/runtime/research changes. No commit/push/merge/deploy.
-- RECOVERY-008 [implementation/evidence](../reviews/RECOVERY_GENERATION_FIXTURE_2026_11_02.md)
+- RECOVERY-008 [implementation/evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_GENERATION_FIXTURE_2026_11_02.md)
   complete: navigation owns new src/modules/generation/fake-adapter.mjs and focused
   test; root owns test:generation script, guide, evidence and shared records.
   Existing G1 contracts only; scripted in-memory provider-free fixture adapter.
@@ -883,7 +883,7 @@ and verified), not a no-progress or blocked turn.
 - Date: 2026-11-02 Asia/Bangkok; root Codex accountable. Owner explicitly authorized
   autonomous work and prudent subagent use; authority recorded in decisions.
 - RECOVERY-001 completed in bounded inherited-working-tree scope, basea70861a,
-  uncommitted. [Fresh results, exact commands, repair rationale and limitations](../reviews/RECOVERY_BASELINE_2026_11_02.md).
+  uncommitted. [Fresh results, exact commands, repair rationale and limitations](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_BASELINE_2026_11_02.md).
 - Root repaired three Bank upgrade receipt expectations for existing migration026
   and added strict test-only STUDENT_BROWSER_NO_SANDBOX opt-in/early exit diagnostics.
   Navigation worker reconciled README and authored acceptance matrix. Guide updated.
@@ -895,9 +895,9 @@ and verified), not a no-progress or blocked turn.
   captures. Full Firefox/manualAT/load/clean-clone/TrackA/production NOT RUN.
 - Independent baseline_scout source/docs review: no actionable findings; syntax,
   whitespace/docs PASS, no independent PG/browser execution.
-- [Engineering snapshot](../reviews/RECOVERY_RUNTIME_SNAPSHOT_2026_11_02.json)
+- [Engineering snapshot](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_RUNTIME_SNAPSHOT_2026_11_02.json)
   hashes33 changed/untracked engineering paths; excludes docs/private/ignored data.
-- RECOVERY-002 complete: [bounded Q-08 public-asset regression](../reviews/RECOVERY_PUBLIC_ASSET_PRIVACY_2026_11_02.md), no exposure found.
+- RECOVERY-002 complete: [bounded Q-08 public-asset regression](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_PUBLIC_ASSET_PRIVACY_2026_11_02.md), no exposure found.
   Navigation worker changed only server.test.mjs; scout final independent4/4 and
   rootB038/38/docs/whitespace PASS. Root caught removed original assertions,
   restored before final review; reviewer acknowledged initial miss. No full Q-08
@@ -907,12 +907,12 @@ and verified), not a no-progress or blocked turn.
   add a preservation regression only if absent. No paid API/fabricated human acceptance.
 - Root updated backlog/state/handoff in order. Baseline writer reservations released;
   privacy-test reservation also released after final verification/handoff.
-- RECOVERY-003 complete: [populated025→026 evidence](../reviews/RECOVERY_READING_UPGRADE_2026_11_02.md),
+- RECOVERY-003 complete: [populated025→026 evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_READING_UPGRADE_2026_11_02.md),
   worker/root/independent focused1PASS, root fullassembly85PASS, independent review
   no concrete defect. New helper-function ACL coverage limitation recorded. Root
   cleanup finding fixed before final review. Navigation worker new test only,
   reservation released. No migration/runtime change.
-- RECOVERY-004 complete: [isolated portable reproduction](../reviews/RECOVERY_PORTABLE_REPRODUCTION_2026_11_02.md),
+- RECOVERY-004 complete: [isolated portable reproduction](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_PORTABLE_REPRODUCTION_2026_11_02.md),
   worker314-file copy/offline install/build/consumers/focusedPG/browser PASS;
   saved rerun build/upgrade1/domains78responses Chrome156PASS. Root independently
   hash/isolation-checked copy; no complete independent rerun. Initial unsaved outputs
@@ -923,7 +923,7 @@ and verified), not a no-progress or blocked turn.
   No observed leak, no new API approval inferred. Root owns coordination records.
   `npm audit --json` exit0/zero known vulnerabilities recorded.
 
-Current2026-11-02 continuation: RECOVERY-006 [remaining service suites](../reviews/RECOVERY_SERVICE_ACCEPTANCE_2026_11_02.md)
+Current2026-11-02 continuation: RECOVERY-006 [remaining service suites](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_SERVICE_ACCEPTANCE_2026_11_02.md)
 PASS database/auth/local57, attempts/directory37, grading/results/recovery46; no
 failure or application repair, root execution only. Historical TEST-001 missing
 implementation blocker reconciled without claiming full pilot acceptance.
@@ -941,7 +941,7 @@ disposition; answer not yet recorded. Proposal reservations released. Independen
 work may continue; do not infer approval from elapsed time. Content/AT/production
 gates stay open; no claim that the overall recovery objective is complete.
 
-RECOVERY-007 [fresh browser automation](../reviews/RECOVERY_BROWSER_ACCEPTANCE_2026_11_02.md)
+RECOVERY-007 [fresh browser automation](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/RECOVERY_BROWSER_ACCEPTANCE_2026_11_02.md)
 complete: Firefox156default4/4captures/native200%6/8PASS; Chromium156keyboard6/6,
 22responses/83focus/18AX/0focusfailPASS. Installed defaults, no download/code changes.
 Root report/env/capture inspection, no independent full browser rerun or human
@@ -973,7 +973,7 @@ for strict adapter work, separate read-only review; no paid API.
 - Starting/current Git reference: `feat/track-b-data-auth` / `a70861a`, uncommitted
   inherited tree with 13 modified tracked paths and 17 untracked entries at start.
   All prior changes preserved; no code/research/dependency/contract change.
-- Files: new [audit and plan](../tasks/RECOVERY_PLAN_2026_11_02.md); additive backlog,
+- Files: new [audit and plan](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/tasks/RECOVERY_PLAN_2026_11_02.md); additive backlog,
   project-state and this handoff. Previous handoffs retained below.
 - Decisions: recorded scoped G1/G2/G3 dispositions distinguished from whole-ADR,
   qualified content/accessibility and production approval. No new decision approved.
@@ -1093,7 +1093,7 @@ representativeness claimed. [Instructions](../guides/READING_CAPTURE_RESEARCH.md
 Node24.18.0 research15/15 and combined existing manual/offline/research41/41 PASS;
 synthetic CLI3captures/4questions/2unique passages/1shared group/3marked answers,
 6flags. Direct B0 handler `/`200/query200/persistent-path404. Docs/whitespace PASS;
-[exact evidence and limits](../reviews/INT_003_CAPTURE_RESEARCH_VERIFICATION.md).
+[exact evidence and limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/INT_003_CAPTURE_RESEARCH_VERIFICATION.md).
 No PostgreSQL/full browser regression rerun: runtime unchanged. Prior Reading20
 browser evidence remains separately attributed. Independent review NOT_PERFORMED.
 
@@ -1157,7 +1157,7 @@ assets or approval action, file0600 inside directory0700. The same root contains
 generation JSON/declarations, two critic responses/declarations, quality notes and
 immutable staging copies. Do not run the one-off authoring/revision scripts again;
 use the documented operator CLI with new output directories. [Guide](../guides/READING_FACTORY_EXPERIMENT.md)
-and [content outcomes/hashes/evidence](../reviews/INT_003_FIRST_MANUAL_LLM_BATCH.md).
+and [content outcomes/hashes/evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/INT_003_FIRST_MANUAL_LLM_BATCH.md).
 
 Engineering: new `tools/question-factory/manual.mjs`, one explicit sourceCount1
 opt-in in existing input validator (default2 retained), two package scripts and
@@ -1211,7 +1211,7 @@ renderers/saves/grader/released review; a small presentation guard recognizes th
 admitted20/1800 profile name. After reload without catalog identity it describes
 loaded public domain/count/duration facts without inventing a blueprint identity.
 
-Actual evidence: [verification record](../reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
+Actual evidence: [verification record](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/READING_FACTORY_EXPERIMENT_VERIFICATION.md)
 and [reproduction guide](../guides/READING_FACTORY_EXPERIMENT.md). Public focused
 script19/19, canonical import+integration16/16, core assembly/student/directory137/137,
 contracts/consumers/B038/38/build/type/drift/import/docs/whitespace PASS. Chrome156
@@ -1247,7 +1247,7 @@ separate. Backlog/project-state/decision/evidence records coordinated by root.
 - Date/role:2026-10-27 Asia/Bangkok, root/current Codex accountable integrator.
 - Branch/base:feat/track-b-data-auth,73114bd. Local milestone `fix(student): keep
   saved-attempt reads visible and recoverable`; exact reviewed hashes/commands in
-  [evidence](../reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
+  [evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_SAVED_READ_RECOVERY_VERIFICATION.md).
 - IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in recorded scopes.
   Root selected observed missing pending feedback/history-error top jump under
   standing engineering-choice delegation. Owner AGENTS.md/research preserved/
@@ -1287,7 +1287,7 @@ supervisor guide now explains saved-read controls.
 - Date/role:2026-10-27 Asia/Bangkok, root/current Codex accountable integrator.
 - Branch/base:feat/track-b-data-auth,sourcee7b9e5d from7211ef3. Local milestone `fix(student): make
   saved history reachable and recover failed refreshes`; exact reviewed source
-  hashes/commands in [evidence](../reviews/WEB_004_HISTORY_VERIFICATION.md).
+  hashes/commands in [evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HISTORY_VERIFICATION.md).
 - IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in recorded scopes.
   Root selected observed hidden-after10 gap under standing owner choice authority.
   Owner AGENTS.md/untracked research preserved/excluded. No server contract, SDK,
@@ -1329,7 +1329,7 @@ deploy, paidAPI/Astra/live inference or unauthorized real content.
 - Date/role:2026-10-27 Asia/Bangkok; root/current Codex accountable integrator.
 - Branch/base:feat/track-b-data-auth,8657598. Local milestone `fix(ui): stabilize
   persistent navigation and use red accents`; exact source hashes/commands in
-  [verification](../reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md).
+  [verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_HEADER_STABILITY_VERIFICATION.md).
 - IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in exact scopes. Owner
   explicitly requested this visual/stability work and subagent use; no backend
   policy/rights/role/timing change. Owner AGENTS.md/research preserved/excluded.
@@ -1371,7 +1371,7 @@ remote merge/deploy, paidAPI/Astra/live inference or unauthorized real content.
   whole-proposal/human/content/accessibility/production approval.
 - IMPLEMENTED / AUTOMATED_PASS / INDEPENDENTLY_REVIEWED in exact scopes.
   [Authority](../decisions/OPEN_DECISIONS.md#renewed-track-b-choice-authority-and-b11-selection-2026-10-26),
-  [full commands/review/repairs/limits](../reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
+  [full commands/review/repairs/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B11_SHORTER_PROFILE_VERIFICATION.md).
 
 025 private immutable short profile pins, narrow safe catalog/alternative functions,
 original personal-commit count branch only for validated pinned NEWONLY+trustedflag.
@@ -1429,7 +1429,7 @@ PASS. Root inspected saved-exam/native submit/expanded explanation captures.
 Clean no-hardlink7b2457a at `/tmp/tsa-native-zoom-clean-zwsgaz97`: locked install/
 build/native6/8/default4/4/consumer/docs PASS, final clone Git empty. Normal cleanup,
 no retry/checkout patch/manual DB/API setup. Exact commands/logs in linked evidence.
-[Exact commands/oracle failures/evidence/limits](../reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
+[Exact commands/oracle failures/evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_004_NATIVE_ZOOM_VERIFICATION.md).
 
 Explicit native-only geckodriver --allow-system-access enables the owned temporary
 profile's FullZoom control; content context restored in finally, no owner browser
@@ -1476,7 +1476,7 @@ keeps exact owned fixed state; lost committed ACK replays body/key at revision3
 without extra write. All3 fixed domains still save/reload/grade100/release/review.
 Initial screenshot timeout on background primary tab repaired in harness, final
 both engines pass. Root inspected actual375px conflict screenshot.
-[Exact evidence/limits](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md#b102-fixed-saveconflict-supplement-2026-10-26).
+[Exact evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md#b102-fixed-saveconflict-supplement-2026-10-26).
 
 B10.2 PENDING_REVIEW: actual independent Sol6.1/Medium reviewer hit usage limit
 while partially reviewing B11 proposal. No independent supplement review, repeated
@@ -1502,7 +1502,7 @@ Root accountable integrator/shared-record owner. Separately selected under the
 standing engineering delegation, not B9 staff-only scope expansion or invented
 human approval. Owner AGENTS.md and untracked research preserved/excluded.
 [Decision](../decisions/WEB_003_B10_FIXED_STUDENT_DECISION.md),
-[exact evidence/commands/review/limits](../reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
+[exact evidence/commands/review/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_B10_FIXED_STUDENT_VERIFICATION.md).
 
 Migration024 narrow candidate fixed catalog/assignment, existing frozen DTOs,
 strict shared defaultsfalse, opt-in disposable fixed3domain launcher. No new
@@ -1554,7 +1554,7 @@ Native Luna/XHigh DTO/UI writers and upgrade/race writer released all reservatio
 Root owns final integration, SQL/backend/HTTP/fixtures/browser/docs. Actual separate
 Sol6.1/Medium read-only reviewer completed final source/PG/Chrome/supplement review,
 no unresolved findings; no independent Firefox or clean clone execution claimed.
-[Exact implemented scope/commands/findings/attribution](../reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
+[Exact implemented scope/commands/findings/attribution](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_FIXED_SEALING_VERIFICATION.md).
 
 Implemented023 immutable private fixed sidecar/current-EXAM snapshots+commit+safe
 metadata and exact B7 form exclusion. Three additive private routes, current stock/
@@ -1603,7 +1603,7 @@ mutations send pinned CSRF, changes clear private/list/template/draft-intent/con
 state locally, and **Reload current session** reads only. Replacement login survives.
 Older read successes/errors cannot wipe newer recovery. No unacknowledged operation
 is falsely declared rolled back. Existing B3/B4/B8 retries keep body/key/nonce.
-[Exact evidence and source hashes](../reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md).
+[Exact evidence and source hashes](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_STAFF_SESSION_BINDING_VERIFICATION.md).
 
 ## Verified and reviewed
 
@@ -1624,7 +1624,7 @@ B9 source-only design review also completed: exhaustive success receipt conflict
 with body/header request-ID equality and exact replay. Wording repaired: fresh
 success header, no success body ID, exact replay body; errors match body/header.
 Final independent wording recheck passed, no further finding.
-[Exact attribution](../reviews/WEB_002_B9_DESIGN_REVIEW.md). B9 runtime/contract/
+[Exact attribution](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_B9_DESIGN_REVIEW.md). B9 runtime/contract/
 migration/browser tests NOT_EXECUTED; no implementation or owner approval inferred.
 
 ## Continuation
@@ -1665,7 +1665,7 @@ session-bound unchecked repeat consent, immutable first-history/H1/server clocks
 reserved explicit Start, acknowledged persistence/reload/submit/grade/released
 review/mode labels, same-key lost-ack retry and GET-only read recovery. Actual
 account-switch defect reproduced and fixed, both HTTP timing cases create0attempts.
-[Exact source/independent attribution/clean commands](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+[Exact source/independent attribution/clean commands](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 Root fullassembly63/Bank149/student36/critical9/contracts156/B032 PASS. Clean no-
 hardlink15edb19 install/build/targeted20/reviewChrome65/Firefox9/defaultdomains78/
 contracts/boundaries/built/docs PASS, final clone Git empty. Native Luna writers
@@ -1680,7 +1680,7 @@ boundaries/docs PASS; narrow Firefox capture inspected. Clean no-hardlinkcb09027
 locked install/build/staffChrome46/Firefox16/docs PASS, final clone Git empty.
 Independent review not
 performed for this low-impact edit, reviewer usage exhausted.
-[Exact evidence](../reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md).
+[Exact evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md).
 
 ## Next contract and authorization boundary
 
@@ -1721,7 +1721,7 @@ Existing B1 NOT_EVALUATED now has a named readable status before inspection meta
 separate from workflow/preview permission, including blocked/held states. Only
 staff.js and existing Chrome/Firefox assertions in application/test code; guide and
 coordinated records updated. No backend/schema/role/action/migration changes.
-[Exact source/commands/evidence/limits](../reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md).
+[Exact source/commands/evidence/limits](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_002_PUBLICATION_STATUS_CLARITY_VERIFICATION.md).
 Root actual staff Chrome/Firefox/B032/syntax/boundaries/docs/whitespace PASS; actual
 500px Firefox capture inspected. No independent review for this low-impact edit:
 available reviewer usage limit, no review fabricated. Human AT/native zoom and
@@ -1765,7 +1765,7 @@ cross-account consent race; actual A/B HTTP timing cases now create zero attempt
 ## Verification evidence
 
 Exact commands/environment/defects/limits:
-[WEB-003 verification](../reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
+[WEB-003 verification](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/WEB_003_REVIEW_PRACTICE_VERIFICATION.md).
 Root actual PG allocation9+upgrade1/fullassembly63/Bank149/student36/critical9/B032,
 contracts156/consumers12/type/drift/boundaries/built PASS. HTTP domains3 includes
 all three actual review flows and both session-switch timings. Root final Chrome65
@@ -1801,7 +1801,7 @@ Root accountable/integrator/shared-record writer; native Luna/XHigh test writer
 released all files. Separate actual Sol6.1/Medium read-only H.1 final code review
 no findings; current documentation review complete, no findings. No other write reservations.
 Owner AGENTS.md/untracked research preserved/excluded; no paidAPI/Astra/push/merge/
-deploy/unauthorized content. Current [local acceptance map](../reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
+deploy/unauthorized content. Current [local acceptance map](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TRACK_B_LOCAL_ACCEPTANCE_2026_10_25.md).
 
 ## Completed milestones
 
@@ -1829,7 +1829,7 @@ syntax/whitespace PASS, no unresolved findings. Two test P2s repaired: abortable
 bounded barriers/SQL wait and total run oracle. Intermediate SELECTset_config
 setup prevented isolation with25001; utilitySET repaired and real PG confirmed.
 Final reviewed source617fa384449d57e93f68427ccb4028953ce4193241334a5abdd54ce72e4ff5a3.
-[H.1 exact evidence](../reviews/TEST_002_CROSS_DOMAIN_CREATION_VERIFICATION.md).
+[H.1 exact evidence](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/TEST_002_CROSS_DOMAIN_CREATION_VERIFICATION.md).
 
 Clean no-hardlink4e26296 install/build/assembly53/results7/docs PASS, final clone
 Git empty, automatic fixture teardown. No manual SQL/API setup or clone file patches.
