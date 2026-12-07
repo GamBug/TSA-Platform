@@ -15,7 +15,8 @@ Backlog cards: CONTENT-103 (first three batches) and AI-102 (closing the ratings
 
 Three reviewed batches (30 questions) and 16 blind difficulty adjudications exist only on copies. This phase writes
 them to the retained Bank (`.local/track-b`), exactly as rehearsed, and measures the result. It is the first phase
-that changes the retained Bank, so it starts with the owner's answer to decision 1 of the [plan](./plan.md).
+that changes the retained Bank. The owner allowed it for Claude Code sessions on 2026-12-07 (decision 1 of the
+[plan](./plan.md#owner-decisions-this-plan-needs)): each write follows a matching rehearsal on a copy and a backup.
 
 **Executor:** Claude Code, Opus 5.5, high effort, one session. Reason: the step is short, irreversible without a
 restore, and needs careful reading of two ad-hoc scripts. Not Codex: its limit resets at 14:00 and the owner's
@@ -23,7 +24,7 @@ decision of 2026-12-06 gave the campaign to Claude Code. No reviewer agent; the 
 
 ## Requirements
 
-- [ ] The owner answered decision 1 with yes, and the answer is recorded in `docs/decisions/OPEN_DECISIONS.md`.
+- [x] The owner answered decision 1 with yes on 2026-12-07; the answer is recorded in `docs/decisions/OPEN_DECISIONS.md`.
 - [ ] The pull request of phase 1 is merged; the main checkout is on a fresh branch from `main` with a clean status.
 - [ ] No launcher, studio or project PostgreSQL is running; `.local/track-b/postmaster.pid` does not exist.
 - [ ] No paid API: the campaign scripts delete every API-key variable from the environment before they call a model.
@@ -82,7 +83,7 @@ ids in the three `*-session.json` ledgers). The rating writes also have their ow
 
 ## Todo
 
-- [ ] Owner's answer to decision 1 recorded
+- [x] Owner's answer to decision 1 recorded
 - [ ] Preflight clean, scripts read, rehearsal still valid
 - [ ] Physical backup made
 - [ ] Three batches promoted, 30 ratings stored
@@ -102,6 +103,5 @@ ids in the three `*-session.json` ledgers). The rating writes also have their ow
 
 | Risk | Answer |
 |---|---|
-| The owner's answer is late | Phase 3 can already write new batches on the campaign copies; nothing reaches the retained Bank |
 | A batch id or exchange id already exists in the retained Bank | `promote.mjs` stops with "Exchange ID already used"; inspect, do not force |
 | The adjudication panel differs from the rehearsal | The script refuses; rerun `apply-assessment.mjs copy` on a fresh copy only if the panel files changed, and say why |

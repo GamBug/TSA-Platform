@@ -21,18 +21,17 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   OPS-104 and OPS-102 (owner's dry run, release gate, live release on Tuesday 2026-12-08, 13:00-16:00,
   [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)), OPS-105 (pitch pack and rehearsals,
   [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md)).
-- **Beside it, never blocking the release:** WEB-104, AI-101, TEST-101
-  ([phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)).
-- **After the pitch:** OPS-103, OPS-106, WEB-105, CONTENT-104, EXAM-102
-  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)).
-- Every write to the retained Bank and the live release wait for the owner's answers to the
-  [decisions of the plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs).
+- **After the pitch:** WEB-104, AI-101, TEST-101 ([phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)),
+  then OPS-103, OPS-106, WEB-105, CONTENT-104, EXAM-102 ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)).
+- The owner answered the plan's decisions on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): Claude Code sessions may write reviewed
+  campaign results to the retained Bank after a matching rehearsal on a copy and a backup, and merge verified pull
+  requests; the live publish stays the owner's command; Codex is not used before the pitch.
 
 ## Ready
 
 ## AI-102 Difficulty decision engine
 
-- Status: IN_PROGRESS (Claude Code, Opus 5.5; engine merged with pull request 11; the last adjudications are rehearsed on a copy and wait for the owner's answer before the retained Bank is written, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Status: IN_PROGRESS (Claude Code, Opus 5.5; engine merged with pull request 11; the last adjudications are rehearsed on a copy; the owner allowed the write to the retained Bank on 2026-12-07, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
 - Progress 2026-12-07: a rating decided by a third model is stored with its own decision source, `adjudicator`, with
   the deciding model and its rationale (commit `04eba86`). On a copy of the retained Bank the blind adjudication by
   Claude Opus added 16 ratings: 985 of 985 served questions rated (EASY 213, MEDIUM 536, HARD 236); against the 45 gold
@@ -165,7 +164,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-104 Readable maths in the admin question list
 
-- Status: READY (a half-written change is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
+- Status: READY (after the pitch, owner decision of 2026-12-07; a half-written change is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
 - Problem: list previews show raw TeX such as `$\vec u=(2;-2;1)$`; the open question renders correctly.
 - Scope: `apps/candidate-web/src/screens/AdminScreen.tsx`, reusing the existing content renderer.
 - Acceptance: previews render formulas or show readable text without `$` and backslash commands; the list stays fast with
@@ -174,7 +173,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-101 Check topic codes and the transcription rights rule in question intake
 
-- Status: READY (a half-written change with one failing test is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md); not merged before the content freeze) · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (suspected)
+- Status: READY (after the pitch, owner decision of 2026-12-07; a half-written change with one failing test is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (suspected)
 - Problem: `tools/question-bank/validate.mjs` accepts any topic code (the valid example `image-needed.json` uses
   `GEOMETRY`, which the Math subject list does not have); the practice pool records rights from the batch-id prefix
   alone (`src/local/practice-pool.mjs`).
@@ -186,7 +185,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## TEST-101 Run the PostgreSQL suites in CI
 
-- Status: READY (a workflow change is saved as a patch and was never run on GitHub, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2
+- Status: READY (after the pitch, owner decision of 2026-12-07; a workflow change is saved as a patch and was never run on GitHub, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2
 - Problem: CI runs only offline suites; 27 database suites run only on the owner's machine, which is how CI stayed red
   for two weeks unnoticed while local work continued.
 - Scope: `.github/workflows/contracts.yml` and, if needed, how tests find PostgreSQL binaries. First find out whether
@@ -213,8 +212,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   stock in the pool, Reading has 6 HARD questions and Math 27 EASY ones.
 - Scope: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) (promote the three reviewed batches) and
   [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md) (more gap-planned batches, Science first, until the
-  content freeze on Tuesday 2026-12-08 at 10:00). A write to the retained Bank needs the owner's answer to decision 1
-  of the plan, a rehearsal on a copy with the identical batch, and a backup.
+  content freeze on Tuesday 2026-12-08 at 10:00). The owner allowed these writes to the retained Bank for Claude Code
+  sessions on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)); each follows a rehearsal on a copy with the identical batch and a backup.
 - Acceptance: the number of full tests without repeats is measured on a copy of the frozen Bank and reported (target
   6); every promoted question has review PASS by the independent reviewer, two ratings and recorded models; the
   reports are in `plans/reports/` with numbers only.
@@ -233,25 +232,33 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   scores and AI-estimated levels are present; the owner finishes the second rehearsal in 10 minutes or less.
 - Verify: `npm run verify`.
 
-## Blocked on the owner
-
 ## CONTENT-104 Decide the corpus Math questions that no test draws
 
-- Status: BLOCKED (owner decision 3 of the [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs); after the pitch) · Priority: P2 · Source: campaign audit of 2026-12-07
+- Status: READY (after the pitch; the owner approved withholding the 8 held questions on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P2 · Source: campaign audit of 2026-12-07
 - Context: of the 26 corpus Math choice questions without a twin in the test pool, 18 were moved into the pool on
   2026-12-07 at 07:54 (backup `before-start-sLZc86`). 8 were held back: a formatting twin, a duplicate inside the
   set, and questions whose wording or key does not give exactly one answer. These 8 and the 170 corpus copies of pool
   questions are served, but no test draws them.
-- Next step: propose per group to withhold, to repair as a new version, or to move; a change to a key needs the owner.
+- Next step: withhold the 8 by a rehearsed command with a backup, without changing a key
+  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), step 6); ask the owner whether the 170 copies are withheld too.
 
 ## OPS-106 Retire legacy documents, scripts and local data
 
-- Status: BLOCKED (owner decisions 4 and 5 of the [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs); after the pitch and after OPS-103) · Priority: P3 · Source: owner request of 2026-12-07
+- Status: READY (after the pitch and after OPS-103; approved by the owner on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P3 · Source: owner request of 2026-12-07
 - Context: the first pass on 2026-12-07 removed 159 tracked history files (review records, prompt cards, superseded
   plans, the 2026-11-29 archive), 15 local and 9 remote merged branches, two finished worktrees and 2.7 GB of old
   local copies. They stay readable at the Git tag `archive/pre-cleanup-261207`. What remains is required or pinned by
   the documentation check, describes tools that still exist, or is a Bank backup.
 - Next step: [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), steps 2 and 5.
+
+## WEB-105 Retire the legacy student screens
+
+- Status: READY (after the pitch; owner go-ahead of 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07); the journeys are ported first, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
+- Context: `apps/practice-prototype/public/app` (about 10,000 lines) remains only as the harness for the
+  `test:student:*` browser journeys; the React app replaced it on 2026-11-17.
+- Next step: list which journeys still need it and which have React equivalents, then propose the removal.
+
+## Blocked on the owner
 
 ## OPS-102 Put the re-filed Bank on the live site
 
@@ -261,13 +268,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
 - Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
-
-## WEB-105 Retire the legacy student screens
-
-- Status: BLOCKED (owner go-ahead, decision 4 of the plan; [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
-- Context: `apps/practice-prototype/public/app` (about 10,000 lines) remains only as the harness for the
-  `test:student:*` browser journeys; the React app replaced it on 2026-11-17.
-- Next step: list which journeys still need it and which have React equivalents, then propose the removal.
 
 ## Card template
 

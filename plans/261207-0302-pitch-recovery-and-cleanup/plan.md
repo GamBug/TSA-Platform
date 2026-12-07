@@ -63,7 +63,7 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 | 1 | [Recover the stalled campaign and clean the workspace](./phase-01-start.md) | Mon 12-07, 09:45-11:30 | Done |
 | 2 | [Land the campaign results in the retained Bank](./phase-02-land-the-campaign-results.md) | Mon 12-07, afternoon | Pending |
 | 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 14:00 to Tue 10:00 | Pending |
-| 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | Parallel, never blocks the release | Pending |
+| 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | After the pitch (owner, 2026-12-07) | Pending |
 | 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Mon evening dry run; Tue 10:00-16:00 | Pending |
 | 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 16:00-21:00; Wed 07:30 | Pending |
 | 7 | [After the pitch: retire legacy](./phase-07-after-the-pitch-retire-legacy.md) | From Thu 12-10 | Pending |
@@ -72,7 +72,7 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 
 | When | Go or no-go |
 |---|---|
-| Mon 14:00 | Pull request of phase 1 merged; the 30 questions and the 16 adjudications are in the retained Bank, or the owner's answer to decision 1 is still missing and phase 3 runs on copies only |
+| Mon 14:00 | Pull request of phase 1 merged; the 30 questions and the 16 adjudications are in the retained Bank |
 | Mon 18:00 | At least 2 more Science batches reviewed; usage of the Claude and Antigravity subscriptions checked |
 | Mon evening | Owner: `ssh-add`, then `npm run publish:live -- --dry-run` passes |
 | Tue 10:00 | Content freeze: only batches already in the retained Bank go into the release; capacity measured |
@@ -84,23 +84,25 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 ## Cut lines
 
 - **Must:** phase 2, the Science batches of phase 3, phase 5, the run of show and the evidence sheet of phase 6.
-- **Should:** the Reading and Math batches of phase 3, the admin preview fix of phase 4, the fallback recording.
-- **After the pitch:** the rest of phase 4, phase 7, per-test shaping (EXAM-102).
+- **Should:** the Reading and Math batches of phase 3, the fallback recording.
+- **After the pitch:** phase 4, phase 7, per-test shaping (EXAM-102).
 
 The pitch states the capacity that was measured, whatever it is. Reaching fewer than six full tests is reported, not
 hidden.
 
 ## Owner decisions this plan needs
 
-None may be assumed. The recommendation is what the plan follows until the owner answers; a serious act waits.
+All five were answered by the owner on 2026-12-07 at 10:25 ([record](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)).
 
-| # | Decision | Recommendation |
+| # | Decision | Owner's answer |
 |---|---|---|
-| 1 | The campaign authority of 2026-12-07 names GPT-6.2 Astra in Codex. Does it also cover Claude Code sessions that execute this plan (publishing the reviewed batches to the retained Bank, applying the AI adjudications, merging, the one live release)? | Yes for the Bank writes and merges; the live release stays the owner's own command, because it asks for a typed phrase in a terminal |
-| 2 | Does the Codex session resume after its limit resets at 14:00? | No. One lead (Claude Code) on the main checkout; Codex at most for phase 4 in its own worktree |
-| 3 | The 8 corpus Math questions held back from the pool (a formatting twin, a duplicate, and questions whose wording or key does not give one answer): they are still served but no test draws them | Withhold the defective ones after the pitch (CONTENT-104); no change before it |
-| 4 | Go-ahead for phase 7: deleting the legacy student screens, their suites, the legacy guides and the remaining history documents | Approve in principle now; each deletion that touches a contract or a route still gets its ADR |
-| 5 | Pruning `.local/track-b-backups` (2.1 GB, about 110 backups since 2026-11-15) | Keep everything until after the pitch; then keep the backups since 2026-12-06 and the last physical copy before them |
+| 1 | Does the campaign authority of 2026-12-07, which names GPT-6.2 Astra in Codex, also cover Claude Code sessions that execute this plan? | Yes, for publishing reviewed batches to the retained Bank, applying the AI adjudications (each after a matching rehearsal on a copy and a backup) and merging verified pull requests. The live publish stays the owner's own command |
+| 2 | Does the Codex session resume after its limit resets at 14:00? | No. Claude Code only; Codex is not used before the pitch, and the follow-up fixes of phase 4 wait until after Wednesday |
+| 3 | The 8 corpus Math questions held back from the pool | Withhold them after the pitch, by a rehearsed command with a backup, without changing a key (CONTENT-104) |
+| 4 | Go-ahead for phase 7: deleting the legacy student screens, their suites, the legacy guides and the remaining history documents | Approved for after the pitch; a route or contract removal still needs its own ADR |
+| 5 | Pruning `.local/track-b-backups` (2.1 GB, about 110 backups since 2026-11-15) | Approved for after the pitch: keep the backups since 2026-12-06 and the newest physical copy before them |
+
+A decision that comes up later is asked, not assumed.
 
 ## Roles and AI budget
 
@@ -110,7 +112,7 @@ None may be assumed. The recommendation is what the plan follows until the owner
 | Writer in the studio | Claude Opus, high effort | Batch B of 2026-12-06 showed Gemini writes weaker passages |
 | Reviewer and rater B | Gemini 4 Hydrogen in Antigravity | Independent of the writer |
 | Rater A, adjudicator | Claude Sonnet; Claude Opus | The model behind every verdict is recorded |
-| Phase 4, optional | Codex after 14:00, own worktree, own branch | Never in the main checkout while a Claude session works there |
+| Phase 4, after the pitch | Claude Code, Sonnet 5.5, medium effort; reviewed by an Opus session | Codex is not used before the pitch (owner, 2026-12-07) |
 
 Rules carried over from the plan of 2026-12-06: one branch and one pull request per block; `npm run verify` before every
 commit; a pull request is merged with a merge commit when both CI jobs are green and the database and browser suites it
@@ -144,10 +146,10 @@ the files the plan names.
 
 | # | Lens | Finding | Evidence | Disposition |
 |---|---|---|---|---|
-| 1 | Assumption | The authority of 2026-12-07 was given to Codex by name; this plan cannot assume it | `docs/decisions/OPEN_DECISIONS.md:3` | Accepted: decision 1; phase 2 waits for the answer |
+| 1 | Assumption | The authority of 2026-12-07 was given to Codex by name; this plan cannot assume it | `docs/decisions/OPEN_DECISIONS.md` | Accepted and resolved: the owner extended it to Claude Code on 2026-12-07 (decision 1) |
 | 2 | Failure | `promote.mjs` publishes a batch and then appends its ratings; a stop in between leaves a published batch without ratings | `.local/pitch-261207/promote.mjs` (publish, then `appendDifficultyRating`) | Accepted: a rerun skips published batches and adds only missing ratings; phase 2 verifies the rating count after each batch |
 | 3 | Failure | Six full tests need 240 Science questions; the Bank has 195 and one reviewed batch of 10 | Capacity run: `upperBound` 4, Science 195 | Accepted: phase 3 writes Science first and reports the measured capacity |
-| 4 | Scope | The follow-up patch changes the question validator, which the studio's import uses | Patch touches `tools/question-bank/validate.mjs` | Accepted: phase 4 merges only the admin preview fix before the release |
+| 4 | Scope | The follow-up patch changes the question validator, which the studio's import uses | Patch touches `tools/question-bank/validate.mjs` | Accepted: all of phase 4 runs after the pitch |
 | 5 | Security | A real publish needs a terminal and a typed phrase, so an agent cannot run it unattended | `scripts/publish-live.mjs:11` | Accepted: phase 5 keeps the publish as the owner's command |
 | 6 | Failure | A Bank uploaded under older code can need migrations the code lacks | Plan of 2026-12-06, phase 6 | Rejected as a new risk: `publish:live` releases the code before the Bank |
 | 7 | Scope | Deleting history breaks links in closed GitHub issues | Issues 2 to 6 link the removed plan | Accepted: tag `archive/pre-cleanup-261207`; open issues 7, 8 and 9 get the new links |
@@ -163,9 +165,18 @@ these.
 
 ### Session 1 — 2026-12-07
 
-**Trigger:** plan creation after the audit. **Questions asked:** 4, covering the five owner decisions above (4 and 5
-in one question), put to the owner at the end of the planning session. Answers are recorded below and in
-[decisions](../../docs/decisions/OPEN_DECISIONS.md) when given; until then every recommendation is only a recommendation.
+**Trigger:** plan creation after the audit. **Questions asked:** 4, covering the merge of pull request 19 and the five
+owner decisions above.
+
+1. **Merge pull request 19 now?** Options: merge now (recommended), the owner merges, not yet. **Answer:** merge now.
+2. **Does the campaign authority cover Claude Code?** Options: Bank writes and merges (recommended), the same full
+   authority including the live steps, ask before each write. **Answer:** Bank writes and merges; the live publish
+   stays the owner's command. **Impact:** phase 2 is unblocked.
+3. **Who runs the work until the pitch?** Options: Claude leads with Codex on side work (recommended), Claude Code
+   only, Codex resumes. **Answer:** Claude Code only. **Impact:** phase 4 moved after the pitch; its executor changed.
+4. **Which after-pitch items are approved now?** Options (several allowed): retire legacy code and documents, prune
+   old Bank backups, withhold the 8 held Math questions. **Answer:** all three. **Impact:** WEB-105, OPS-106 and
+   CONTENT-104 are no longer blocked on the owner; they wait only for the pitch.
 
 #### Verification Results
 

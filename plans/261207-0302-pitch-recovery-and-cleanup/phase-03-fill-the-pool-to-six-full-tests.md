@@ -37,7 +37,7 @@ largest deficits; the operator does not hand-pick types.
 
 ## Requirements
 
-- [ ] Phase 2 is done, or the owner's answer is still open and this phase runs on the campaign copies only.
+- [ ] Phase 2 is done.
 - [ ] One batch runs at a time: the lead session and the studio's writer and first rater share one Claude
       subscription, and three batches side by side on 2026-12-07 ended with the orchestrating session out of budget.
 - [ ] Every batch is published to the retained Bank only after: review PASS for all its questions by the Gemini

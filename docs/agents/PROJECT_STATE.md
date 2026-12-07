@@ -97,15 +97,20 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 
 ## Open owner decisions
 
-None may be assumed. The five decisions that the current plan needs, with a recommendation each, are in the
-[plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs): whether the campaign authority of 2026-12-07 covers Claude Code
-sessions, whether Codex resumes, the 8 held Math questions, the go-ahead for retiring legacy code and documents, and
-pruning the Bank backups. One older decision is still open: a cloud GPU machine for the self-hosted rater benchmark
-(optional; the owner's laptop does not run models).
+None may be assumed.
 
-In force: decisions D1-D7 and ADR-010 of 2026-12-06
+1. A cloud GPU machine for the self-hosted rater benchmark (optional; the owner's laptop does not run models).
+2. Whether the 170 corpus Math copies of pool questions, which no test draws, are withheld together with the 8 held
+   questions (CONTENT-104).
+
+Decided on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): Claude Code sessions may publish reviewed campaign batches to the retained
+Bank and apply the AI adjudications, each after a matching rehearsal on a copy and a backup, and may merge verified
+pull requests; the live publish stays the owner's own command; Codex is not used before the pitch and the follow-up
+fixes wait until after it; after the pitch the legacy screens, guides and pinned history are retired, the old Bank
+backups pruned and the 8 held Math questions withheld.
+
+In force as before: decisions D1-D7 and ADR-010 of 2026-12-06
 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)) and the campaign
-authority of 2026-12-07, which names GPT-6.2 Astra in Codex
-([record](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)). The live operation is
-approved for Tuesday 2026-12-08, 13:00-16:00 and stays the owner's act. Work is tracked on GitHub: milestone "Lecturer
-pitch 2026-12-09", tracking issue 9, open issues 2, 7 and 8.
+authority of 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)). The
+live operation is approved for Tuesday 2026-12-08, 13:00-16:00. Work is tracked on GitHub: milestone "Lecturer pitch
+2026-12-09", tracking issue 9, open issues 2, 7 and 8.

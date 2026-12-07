@@ -23,9 +23,11 @@
     `docs/agents/PROJECT_STATE.md`, `docs/agents/AGENT_ONBOARDING.md`, this file, the plan folder
     `plans/261207-0302-pitch-recovery-and-cleanup`.
   - Removed: 159 tracked history files; 27 other documents had links repointed to the tag.
-- Decisions: none taken by the agent. The owner's campaign authority of 2026-12-07 is recorded as given, addressed to
-  GPT-6.2 Astra in Codex. Five decisions are open, each with a recommendation
-  ([plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs)).
+- Decisions: none taken by the agent. The owner's campaign authority of 2026-12-07 is recorded as given. At 10:25 the
+  owner answered the plan's questions ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): merge pull request 19; Claude Code may write reviewed
+  campaign results to the retained Bank (rehearsal and backup first) and merge verified pull requests; the live
+  publish stays the owner's command; Claude Code only, no Codex before the pitch; legacy retirement, backup pruning and
+  withholding the 8 held Math questions are approved for after the pitch.
 - Implementation or documentation outcome: the full test keeps the student's question after a reload and asks for
   the guest session before any exam request; an AI adjudication is stored with its own decision source; the capacity
   of a Bank copy can be measured by one script; the workspace holds one branch, one worktree and no stale copies; a
@@ -55,16 +57,18 @@ nobody reviewed this session's work besides the gates and CI.
 
 - Known issues / blockers: the reviewed batches and the adjudications are only on copies; the pool supports 4 full
   tests, not 6 (Science); the owner's dry run has never been run; the follow-up patch has one failing test; the live
-  site is one release behind. Blocker for phase 2: the owner's answer to decision 1.
+  site is one release behind. No blocker for phase 2.
 - Remaining work: phases 2 to 6 before Wednesday 2026-12-09, phase 7 after it, as written in the plan.
 - Recommended next action: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) in a new session. Recommended
   agent: Claude Code, Opus 5.5, high effort (the owner's choice of 2026-12-06 for the campaign; the step needs careful
-  reading of two ad-hoc scripts before a Bank write). Fallback: Claude Fable 5.2 in Claude Code. Not Codex before
-  14:00, when its limit resets. Prompt: "Execute phase 2 of plans/261207-0302-pitch-recovery-and-cleanup; the owner
-  answered decision 1 with <answer>." No reviewer agent is proposed; the phase's checks are mechanical.
+  reading of two ad-hoc scripts before a Bank write). Fallback: Claude Fable 5.2 in Claude Code. Not Codex: the owner
+  decided on 2026-12-07 that it is not used before the pitch. Prompt: "Execute phase 2 of
+  plans/261207-0302-pitch-recovery-and-cleanup, then start phase 3 with the first Science batch." No reviewer agent is
+  proposed; the phase's checks are mechanical.
 - Ownership transfer: nothing is reserved. `.local/pitch-261207` holds the campaign inputs; do not delete it before
   phase 4 is done.
-- State updates: backlog, project state and this handoff were updated by this session; issue 9 has the checkpoint.
+- State updates: backlog, project state, decisions and this handoff were updated by this session; issue 9 has the
+  checkpoint and the owner's answers.
 - Recovery notes: the retained Bank is closed and untouched since 07:54; `.local/track-b-backups/pre-pitch-261207`
   is the physical copy before the campaign and `before-start-sLZc86` the backup before the move. If a session dies
   in phase 2, rerun the same command: both scripts skip what is already written. Run one gate at a time; parallel

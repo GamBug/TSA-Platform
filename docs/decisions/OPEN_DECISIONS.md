@@ -1,5 +1,29 @@
 # Architectural decisions and open questions
 
+## Owner decisions for the pitch recovery plan — 2026-12-07
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-07, 10:25.
+Evidence: the Codex session that held the campaign authority below stopped on its usage limit at 09:07. After the
+audit and the new [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md), the agent asked four questions with the options written out; the owner chose
+one answer per question.
+
+1. Pull request 19 (the repaired student fixes, the adjudication decision source, the new plan and the cleanup):
+   "Merge now".
+2. The campaign authority below also covers Claude Code sessions that execute the new plan, in this scope: publishing
+   the 30 reviewed questions and later reviewed batches to the retained Bank, applying the 16 AI adjudications, each
+   after a matching rehearsal on a copy and a backup, and merging verified pull requests. The live publish stays the
+   owner's own command.
+3. "Claude Code only": Codex is not used before the pitch. The follow-up fixes (WEB-104, AI-101, TEST-101) wait until
+   after Wednesday 2026-12-09.
+4. Approved now, to be done after the pitch: retiring the legacy student screens, their suites and scripts once their
+   journeys are ported, together with legacy guides and pinned history (WEB-105, OPS-106; a route or contract removal
+   still needs its own ADR); pruning `.local/track-b-backups` to the backups since 2026-12-06 plus the newest physical
+   copy before them (OPS-106); withholding the 8 corpus Math questions held out of the test pool, by a rehearsed
+   command with a backup and without changing a key (CONTENT-104).
+
+Not changed: published answer keys, the rule that a retained-Bank write follows a rehearsal on a copy, the live window
+of Tuesday 2026-12-08, 13:00-16:00, the 4:3:3 no-go for the live site, and "no paid LLM API calls".
+
 ## Lecturer pitch campaign authority — 2026-12-07
 
 The human owner of TSA-Platform authorized this campaign in the Codex task message of 7 December 2026, Asia/Bangkok.
