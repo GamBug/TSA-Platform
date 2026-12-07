@@ -36,7 +36,7 @@ export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'ha
 }
 
 export interface DifficultyRating {
-  level: 'EASY' | 'MEDIUM' | 'HARD'; confidence: 'HIGH' | 'MEDIUM' | 'OWNER'; decidedBy: 'ensemble' | 'owner'; rubricVersion: string; at: string
+  level: 'EASY' | 'MEDIUM' | 'HARD'; confidence: 'HIGH' | 'MEDIUM' | 'OWNER'; decidedBy: 'ensemble' | 'adjudicator' | 'owner'; rubricVersion: string; at: string
   raters: { role: string; rater: string; level: string; reason?: string }[]
 }
 
@@ -46,6 +46,7 @@ export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rati
   const rating = detail.rating
   if (!rating) return `${target} · not rated`
   if (rating.decidedBy === 'owner') return `${target} · owner-set ${rating.level}`
+  if (rating.decidedBy === 'adjudicator') return `${target} · AI-adjudicated ${rating.level}`
   return `${target} · AI-rated ${rating.level}, ${rating.confidence.toLowerCase()} confidence`
 }
 

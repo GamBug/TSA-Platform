@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   confusion, decide, effectiveDifficulty, levelFromFeatures, parseRatings, planRuns, raterPrompt, selectGold, weightedKappa,
 } from '../../src/local/admin/difficulty-rating.mjs';
+import { ratingEvidence } from '../../src/local/difficulty-store.mjs';
 
 const FEATURES = {
   M1: { steps: 1, sources: 1, transformation: 'NONE', familiarity: 'ROUTINE' },
@@ -124,4 +125,17 @@ test('the rater prompt carries the instructions, the passage once and the earlie
   assert.doesNotMatch(prompt, /earlierRatings/);
   const third = raterPrompt({ instructions: 'RATE', items: [{ id: 'Q1', prompt: 'x' }], peers: new Map([['Q1', [{ level: 'M1', reason: 'easy' }]]]) });
   assert.match(third, /earlierRatings/);
+});
+
+test('an AI adjudication keeps its provenance: the deciding model, its matching level and its rationale', () => {
+  const raters = [{ role: 'A', rater: 'claude-sonnet', level: 'M3' }, { role: 'C', rater: 'claude-opus', level: 'M2', reason: 'Two steps, one source.' }];
+  const evidence = ratingEvidence({ level: 'MEDIUM', confidence: 'MEDIUM', decidedBy: 'adjudicator', raters });
+  assert.equal(evidence.decidedBy, 'adjudicator');
+  assert.deepEqual(effectiveDifficulty(evidence, 'HARD'), { level: 'MEDIUM', source: 'AI', confidence: 'MEDIUM' });
+  const refused = /deciding model, its matching level, rationale and MEDIUM confidence/;
+  assert.throws(() => ratingEvidence({ level: 'MEDIUM', confidence: 'HIGH', decidedBy: 'adjudicator', raters }), refused);
+  assert.throws(() => ratingEvidence({ level: 'HARD', confidence: 'MEDIUM', decidedBy: 'adjudicator', raters }), refused);
+  assert.throws(() => ratingEvidence({ level: 'MEDIUM', confidence: 'MEDIUM', decidedBy: 'adjudicator', raters: [{ ...raters[1], reason: ' ' }] }), refused);
+  assert.throws(() => ratingEvidence({ level: 'MEDIUM', confidence: 'MEDIUM', decidedBy: 'adjudicator', raters: [raters[0]] }), refused);
+  assert.throws(() => ratingEvidence({ level: 'MEDIUM', confidence: 'OWNER', decidedBy: 'reviewer', raters }), /Unknown difficulty decision source/);
 });

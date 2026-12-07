@@ -13,7 +13,11 @@ const STORED = Object.freeze(Object.keys(LEVEL_OF_STORED));
 /** The evidence document of one rating row, checked. Pure. */
 export function ratingEvidence({ level, confidence, raters = [], decidedBy, rubricVersion = RUBRIC_VERSION, note = null }) {
   if (!STORED.includes(level)) throw new TypeError('level must be EASY, MEDIUM or HARD');
-  if (!['ensemble', 'owner'].includes(decidedBy)) throw new TypeError('decidedBy must be ensemble or owner');
+  if (!['ensemble', 'adjudicator', 'owner'].includes(decidedBy)) throw new TypeError('Unknown difficulty decision source');
+  if (decidedBy === 'adjudicator' && (confidence !== 'MEDIUM' || !Array.isArray(raters)
+      || !raters.some((rater) => rater.role === 'C' && rater.rater?.trim() && rater.reason?.trim() && rater.level === LEVEL_OF_STORED[level]))) {
+    throw new TypeError('AI adjudication requires the deciding model, its matching level, rationale and MEDIUM confidence');
+  }
   if (decidedBy === 'ensemble' && !CONFIDENCES.includes(confidence)) throw new TypeError('An ensemble rating needs confidence HIGH or MEDIUM');
   if (decidedBy === 'owner' && confidence !== 'OWNER') throw new TypeError('An owner decision has confidence OWNER');
   if (decidedBy === 'ensemble' && (!Array.isArray(raters) || raters.length < 2)) throw new TypeError('An ensemble rating names at least two raters');
