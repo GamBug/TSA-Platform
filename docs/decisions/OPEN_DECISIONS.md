@@ -1,5 +1,15 @@
 # Architectural decisions and open questions
 
+## Lecturer pitch campaign authority — 2026-12-07
+
+The human owner of TSA-Platform authorized this campaign in the Codex task message of 7 December 2026, Asia/Bangkok.
+The owner wrote, “I authorize GPT‑6.2 Astra in Codex at high reasoning effort to lead implementation, testing, GitHub work, deployment and rehearsal.”
+This exception to the 6 December Codex restriction covers the 9 December lecturer pitch.
+
+- The owner approved campaign-specific Studio auto-publication for independently reviewed, validated questions and moving rights-confirmed, answer-checked existing questions without pool twins as new versions after a copy rehearsal and retained backup. Published keys are preserved.
+- Use the existing subscriptions. Claude Opus writes, Gemini 4 Hydrogen reviews independently and supplies rating B, Claude Sonnet supplies rating A, and Claude Opus adjudicates. Record the model and reasoning with each verdict. Keep the live 4:3:3 no-go.
+- The lead may push and merge verified PRs and perform one release to the existing demo on Tuesday 8 December, 13:00–16:00 Bangkok, including the Vietnamese credit, guest-clearing restart and rollback if verification fails. The Wednesday 07:30 guest test is a separate check.
+
 ## Owner decision: Claude Fable labels the gold set — 2026-12-06
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-06, about 22:05.
