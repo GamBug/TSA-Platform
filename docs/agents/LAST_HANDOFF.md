@@ -1,49 +1,72 @@
-# Handoff — CONTENT-102 one test pool and EXAM-102 shaping decision (issue 5), plus the OPS-104 review (issue 6)
+# Handoff — pitch recovery: audit, cleanup and new plan
 
-- Date/time and agent identity/role: 2026-12-06, 22:19-23:00 Asia/Bangkok, Claude Code (Opus 5.5), single agent, implementer of
-  issue 5 and reviewer and merger of pull request 15 (issue 6, implemented by Codex).
-- Task ID / status / accountable implementer: CONTENT-102 DONE; EXAM-102 READY (CP-D no-go, not built); OPS-104 IN_PROGRESS
-  (merged; only the owner's dry run is open).
-- Scope and exclusions: phase 5 of the [plan](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md).
-  No contract, migration or student route change. Nothing on the live server.
-- Starting repository state: `main` at `36a531e`, clean; draft pull request 15 conflicting with `main`.
-- Current Git reference: branch `feat/test-composition`, pull request 18.
-- Files changed: `scripts/question-change.mjs` (taxonomy move, rating carry), `src/local/bank-correction.mjs`
-  (passage-keeping, taxonomy-retargeting revision draft), `src/local/practice-pool.mjs` (`findImportTarget`),
-  `scripts/questions-inbox.mjs`, `src/local/admin/admin-bank.mjs`, `admin-routes.mjs`, `ai-studio.mjs` and the admin screen
-  (`importTaxonomyId`), tests in `tests/integration/local/question-change.test.mjs`, `question-inbox.test.mjs`,
-  `ai-studio.test.mjs`, the admin guide, backlog, project state and phase file. In pull request 15: `src/local/live-publish.mjs`
-  now reports the failing command's output (commit `cbaf591`, with a test).
-- Decisions: D1 and the standing authority of 2026-12-06 covered the Bank writes; CP-D no-go written on issue 5.
-- Outcome: the retained Bank now has one test pool, "TSA simulation taxonomy v1" (Math 364, Reading 130, Science 195 served
-  in it), and a full test from it contains all six types. Retained Bank writes, each with the command's own backup in
-  `.local/track-b-backups`: move of 80 typed corpus Math questions (`MOVE 80 TO d1cecc40`), move of the 144 practice-pool
-  questions (`MOVE 144 TO d1cecc40`), and `CARRY 219 RATINGS`. Served stock stayed 560 / 230 / 195.
+- Date/time and agent identity/role: 2026-12-07, 09:45-11:00 Asia/Bangkok. Claude Code (model Claude Fable 5.2), lead
+  and implementer in the main checkout. No sub-agent was used.
+- Task ID / status / accountable implementer: the owner's request of 2026-12-07 (where the work stands, what is
+  unfinished or broken, a new plan, removal of what is no longer needed). WEB-101 DONE, WEB-102 DONE, AI-102 and
+  CONTENT-103 IN_PROGRESS, CONTENT-104 and OPS-106 BLOCKED on the owner. Implementer: this session.
+- Scope and exclusions: audit, repair of the stopped Codex session's uncommitted work, cleanup, the new plan and the
+  records. Excluded and not done: any write to the retained Bank, any server operation, any model call for content.
+- Starting repository state: branch `feat/lecturer-pitch-campaign` at `4d135b3` (equal to `main`) with ten modified
+  files and one untracked script left by a Codex session that stopped at 09:07 on its usage limit; 15 other local
+  branches, two extra worktrees.
+- Current Git reference: commits `fcd1585`, `04eba86`, `ccb5c45`, `f59b541` and the commits after them on
+  `feat/lecturer-pitch-campaign`, in one pull request to `main`. Tag `archive/pre-cleanup-261207` (pushed) marks the
+  tree before the documentation cleanup.
+- Files changed:
+  - Student fix: `apps/candidate-web/src/App.tsx`, `src/api/types.ts`, `src/screens/SimulationScreen.tsx`,
+    `apps/practice-prototype/public/app/persistent-api.js`, `scripts/verify-uni-demo-browser.mjs`.
+  - Difficulty: `src/local/difficulty-store.mjs`, `apps/candidate-web/src/api/admin.ts`,
+    `tests/ai/difficulty-rating.test.mjs`.
+  - New script: `scripts/verify-simulation-capacity.mjs`.
+  - Records: `docs/decisions/OPEN_DECISIONS.md` (campaign authority), `docs/tasks/TASK_BACKLOG.md`,
+    `docs/agents/PROJECT_STATE.md`, `docs/agents/AGENT_ONBOARDING.md`, this file, the plan folder
+    `plans/261207-0302-pitch-recovery-and-cleanup`.
+  - Removed: 159 tracked history files; 27 other documents had links repointed to the tag.
+- Decisions: none taken by the agent. The owner's campaign authority of 2026-12-07 is recorded as given, addressed to
+  GPT-6.2 Astra in Codex. Five decisions are open, each with a recommendation
+  ([plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs)).
+- Implementation or documentation outcome: the full test keeps the student's question after a reload and asks for
+  the guest session before any exam request; an AI adjudication is stored with its own decision source; the capacity
+  of a Bank copy can be measured by one script; the workspace holds one branch, one worktree and no stale copies; a
+  seven-phase [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) carries the work to the pitch of 2026-12-09 and the cleanup after it.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `bank:question --taxonomy-version …` dry runs, then confirmed, on a `cp -a` copy | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-06 | 80 and 144 moved, nothing skipped, stock 560/230/195 before and after | |
-| Launcher on the copy, one `/api/v5` full test | same | 40/20/40 slots; Math 12 numeric, 2 matching, 1 fill-in, 18 single, 1 multiple, 6 true/false; 4 full tests without repeats; a Math section test also held all six types | one sample test |
-| Studio import target on the copy: 3-question batch imported, published | same | imported into the test pool, served, Math section stock 364 to 367 | rehearsal questions exist only on the copy |
-| Same moves and `--carry-ratings` on the retained Bank | same | dry runs matched the copy; rated served questions 758 to 977 of 985 | |
-| `npm run verify:db` | same | 28 suites passed, 829 tests, 0 failed | |
-| `npm run verify`, `npm run verify:student` | same | see pull request 18 | |
-| Pull request 15 checks after merging `main`: `live-publish.test.mjs` 10, `test:admin` 24, `test:demo:public` 15, `verify`, `verify:student` | same | all passed; CI green; merged as `1fc8849` | no VPS call |
+| `npm run verify` | Node.js 24.18.0, 2026-12-07, at `f59b541` and on the final tree | exit 0 both times; documentation check 0 errors | none |
+| `npm run verify:student` | same | exit 0 (it had failed with TS2322 before the repair) | none |
+| `npm run verify:db` | PostgreSQL 18.6, 2026-12-07, at `f59b541` | 28 suites, 829 tests, 0 failures, 614 s | run before the documentation-only commits |
+| `npm run test:admin` | same | exit 0 | none |
+| `npm run test:demo:uni:browser` | Chromium, 2026-12-07, twice | PASS; reload returns to Reading question 7; fresh guest at 1280 and 360 px: no exam request, no console error; no orphan process | seeded demo Bank, not the retained Bank |
+| `npm run test:student-web:browser` | Chromium, 2026-12-07 | exit 0 | none |
+| `node --test tests/ai/difficulty-rating.test.mjs` | 2026-12-07 | 9 pass, 0 fail | none |
+| `node scripts/verify-simulation-capacity.mjs` on a `cp -a` copy of the retained Bank | 2026-12-07 | 4 full tests, 400 distinct questions, bound: Science 195 | one guest, one run |
+| Direct counts on a copy of the retained Bank | 2026-12-07, about 09:58 | served 985, pool 707, rated 977 | read-only audit script, not committed |
+| `curl https://tsa.smartnovi.tech/healthz` | 2026-12-07, 10:02 | 200 `{"ok":true}` | release name not re-read from the server |
 
-Tests not executed: browser suites (no student screen changed).
-Independent review: NOT PERFORMED for pull request 18 (proposed reviewer was Codex on part B, which was cut).
+Tests not executed: Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
+`test:corpus:private`, every server-side check.
+Independent review: NOT PERFORMED. The Codex session's code was reviewed by this session, which then repaired it;
+nobody reviewed this session's work besides the gates and CI.
 
 ## Continuation
 
-- Known issues / blockers: 26 corpus Math choice questions without a twin in the test pool are served but drawn by no test
-  (owner decision, listed in [project state](PROJECT_STATE.md)). Per-test shaping needs a migration (ADR) and more EASY Math
-  and HARD Reading and Science.
-- Remaining work: OPS-104 owner dry run (`npm run publish:live -- --dry-run` after `ssh-add`); prompt 5 (issue 7).
-- Recommended next action: the content campaign writes EASY Math and HARD Reading and Science first, then prompt 5.
-- Ownership transfer: the Codex worktree `../TSA-Platform-publish` is still open with a Codex session in it; remove it after
-  that session ends (`git worktree remove ../TSA-Platform-publish`).
-- State updates: backlog, project state and phase file updated by this session.
-- Recovery notes: to undo the Bank moves restore the backups `before-start-123PvQ` and `before-start-3XjgTC` (moves) and
-  `before-start-pvCsim` (before the rating carry) with the documented restore; the moved questions' old versions stay as history.
+- Known issues / blockers: the reviewed batches and the adjudications are only on copies; the pool supports 4 full
+  tests, not 6 (Science); the owner's dry run has never been run; the follow-up patch has one failing test; the live
+  site is one release behind. Blocker for phase 2: the owner's answer to decision 1.
+- Remaining work: phases 2 to 6 before Wednesday 2026-12-09, phase 7 after it, as written in the plan.
+- Recommended next action: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) in a new session. Recommended
+  agent: Claude Code, Opus 5.5, high effort (the owner's choice of 2026-12-06 for the campaign; the step needs careful
+  reading of two ad-hoc scripts before a Bank write). Fallback: Claude Fable 5.2 in Claude Code. Not Codex before
+  14:00, when its limit resets. Prompt: "Execute phase 2 of plans/261207-0302-pitch-recovery-and-cleanup; the owner
+  answered decision 1 with <answer>." No reviewer agent is proposed; the phase's checks are mechanical.
+- Ownership transfer: nothing is reserved. `.local/pitch-261207` holds the campaign inputs; do not delete it before
+  phase 4 is done.
+- State updates: backlog, project state and this handoff were updated by this session; issue 9 has the checkpoint.
+- Recovery notes: the retained Bank is closed and untouched since 07:54; `.local/track-b-backups/pre-pitch-261207`
+  is the physical copy before the campaign and `before-start-sLZc86` the backup before the move. If a session dies
+  in phase 2, rerun the same command: both scripts skip what is already written. Run one gate at a time; parallel
+  builds caused two false failures this morning. Everything removed today is at the tag
+  `archive/pre-cleanup-261207`.

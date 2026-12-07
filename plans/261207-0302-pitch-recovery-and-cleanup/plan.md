@@ -1,0 +1,176 @@
+---
+title: "Lecturer pitch recovery: land the campaign, release, pitch, then retire legacy"
+description: "Finish the lecturer pitch of 2026-12-09 after the Codex campaign stopped on its usage limit, from a cleaned workspace."
+status: in-progress
+priority: P1
+effort: "about 14h agent work and 3h owner time before the pitch; phase 7 afterwards"
+issue: 9
+branch: feat/lecturer-pitch-campaign
+tags: [feature, infra, docs, critical]
+blockedBy: []
+blocks: []
+created: 2026-12-07
+---
+
+# Lecturer pitch recovery: land the campaign, release, pitch, then retire legacy
+
+## Overview
+
+The plan of 2026-12-06 finished its build phases (difficulty engine, gap-planned generation, thinking-demand quality,
+one test pool, one-action publish). Its last phase, the content campaign, the live release and the pitch pack, was
+handed to a Codex session on 2026-12-07 at 07:48. That session reached 98% of its five-hour limit at 09:07 and stopped
+in the middle of the work, with nothing committed and nothing recorded. This plan replaces the plan of 2026-12-06. It
+starts from the state verified on 2026-12-07 at 10:00, lands what the stopped session produced, and carries the work to
+the pitch on Wednesday 2026-12-09 (morning). All times are Asia/Bangkok.
+
+The removed plan, the review records and the other history deleted on 2026-12-07 stay readable at the Git tag
+`archive/pre-cleanup-261207`. Owner decisions D1-D7 and ADR-010 remain in
+[decisions](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06).
+
+## Where the work stands (verified 2026-12-07, 10:00)
+
+| Work item | State | Evidence |
+|---|---|---|
+| Difficulty engine (AI-102) | Built and merged; 977 of 985 served questions rated on the retained Bank. 16 blind adjudications exist only on a copy (985 of 985 there) | Bank copy audit of 2026-12-07; `.local/pitch-261207/assessment/copy-report.json` |
+| Gap-planned generation (AI-103), thinking-demand quality (AI-104) | Done and merged on 2026-12-06 | Pull requests 13 and 14 |
+| One test pool (CONTENT-102) | Done. 18 more corpus Math questions moved into the pool on 2026-12-07 at 07:54; 8 were held back | Pool Math 382, Reading 130, Science 195; backup `before-start-sLZc86` |
+| Per-test 4:3:3 shaping (EXAM-102) | Not built; recorded no-go for the live site. It needs a migration and its own ADR | Issue 5 |
+| One-action publish (OPS-104) | Built and merged; the owner's dry run has never been run | Pull request 15 |
+| Student fixes (WEB-101, WEB-102) | Written by the Codex session, left uncommitted with a type error; repaired, tested and committed on 2026-12-07; both cards are DONE | Commit `fcd1585`; both browser journeys pass |
+| Content campaign | 3 batches (30 questions: Math, Reading, Science) written by Claude Opus, reviewed by Gemini 4 Hydrogen and rated; published only on copies | `.local/pitch-261207/promotion-rehearsal.log` |
+| Stock for different full tests | 4 full tests without a repeated question; Science (195 questions) is the limit; the target is 6 | `scripts/verify-simulation-capacity.mjs` on a copy: 4 forms, 400 distinct questions |
+| Follow-up fixes (WEB-104, AI-101, TEST-101) | Half-written in a throwaway clone under `/tmp`; one test failed; saved as a patch | `.local/pitch-261207/followups-wip-fix-intake-previews-postgres-ci.patch` |
+| Live site | Healthy, still on release `demo-261125-rc1` (choice-only tests, English credit line) | `/healthz` 200 on 2026-12-07 at 10:02 |
+| Pitch pack | Not started | no run of show, no evidence sheet |
+
+## What needed repair
+
+| Finding | Status |
+|---|---|
+| `SimulationScreen.tsx` did not compile (`load` returned a value where `Promise<void>` was required), so `npm run verify:student` failed | Fixed in `fcd1585` |
+| The new decision source for AI adjudications had no test | Test added in `04eba86` |
+| The Codex session's failed `npm run verify` (09:06) and failed browser journey (09:05) | Not defects: two builds and a second PostgreSQL ran at the same time. Both pass when run alone |
+| Follow-up patch: `tests/ai/question-bank-tools.test.mjs` fails | Open, phase 4 |
+| The campaign's Math batch was planned EASY-first and rated EASY 1, MEDIUM 7, HARD 2 | Open, phase 3 |
+| Project state, backlog, handoff and issue 9 described the state of 2026-12-06 | Rewritten in phase 1 |
+| 15 local and 9 remote merged branches, 2 finished worktrees, 2.7 GB of old local copies, 159 tracked history files | Removed in phase 1 |
+| The guest-start check did not assert zero console errors, which the card requires | Assertion added in phase 1 |
+
+## Phases
+
+| # | Phase | When | Status |
+|---|-------|------|--------|
+| 1 | [Recover the stalled campaign and clean the workspace](./phase-01-start.md) | Mon 12-07, 09:45-11:30 | Done |
+| 2 | [Land the campaign results in the retained Bank](./phase-02-land-the-campaign-results.md) | Mon 12-07, afternoon | Pending |
+| 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 14:00 to Tue 10:00 | Pending |
+| 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | Parallel, never blocks the release | Pending |
+| 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Mon evening dry run; Tue 10:00-16:00 | Pending |
+| 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 16:00-21:00; Wed 07:30 | Pending |
+| 7 | [After the pitch: retire legacy](./phase-07-after-the-pitch-retire-legacy.md) | From Thu 12-10 | Pending |
+
+## Checkpoints
+
+| When | Go or no-go |
+|---|---|
+| Mon 14:00 | Pull request of phase 1 merged; the 30 questions and the 16 adjudications are in the retained Bank, or the owner's answer to decision 1 is still missing and phase 3 runs on copies only |
+| Mon 18:00 | At least 2 more Science batches reviewed; usage of the Claude and Antigravity subscriptions checked |
+| Mon evening | Owner: `ssh-add`, then `npm run publish:live -- --dry-run` passes |
+| Tue 10:00 | Content freeze: only batches already in the retained Bank go into the release; capacity measured |
+| Tue 12:30 | Release gate green at the release commit; rehearsal on a copy in public mode passed |
+| Tue 16:00 | Release and Bank on the live site and verified, or rolled back |
+| Tue 18:00 | Freeze: no code or Bank change afterwards; rehearsals 19:00-21:00 |
+| Wed 07:30 | `/healthz` and one guest test |
+
+## Cut lines
+
+- **Must:** phase 2, the Science batches of phase 3, phase 5, the run of show and the evidence sheet of phase 6.
+- **Should:** the Reading and Math batches of phase 3, the admin preview fix of phase 4, the fallback recording.
+- **After the pitch:** the rest of phase 4, phase 7, per-test shaping (EXAM-102).
+
+The pitch states the capacity that was measured, whatever it is. Reaching fewer than six full tests is reported, not
+hidden.
+
+## Owner decisions this plan needs
+
+None may be assumed. The recommendation is what the plan follows until the owner answers; a serious act waits.
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | The campaign authority of 2026-12-07 names GPT-6.2 Astra in Codex. Does it also cover Claude Code sessions that execute this plan (publishing the reviewed batches to the retained Bank, applying the AI adjudications, merging, the one live release)? | Yes for the Bank writes and merges; the live release stays the owner's own command, because it asks for a typed phrase in a terminal |
+| 2 | Does the Codex session resume after its limit resets at 14:00? | No. One lead (Claude Code) on the main checkout; Codex at most for phase 4 in its own worktree |
+| 3 | The 8 corpus Math questions held back from the pool (a formatting twin, a duplicate, and questions whose wording or key does not give one answer): they are still served but no test draws them | Withhold the defective ones after the pitch (CONTENT-104); no change before it |
+| 4 | Go-ahead for phase 7: deleting the legacy student screens, their suites, the legacy guides and the remaining history documents | Approve in principle now; each deletion that touches a contract or a route still gets its ADR |
+| 5 | Pruning `.local/track-b-backups` (2.1 GB, about 110 backups since 2026-11-15) | Keep everything until after the pitch; then keep the backups since 2026-12-06 and the last physical copy before them |
+
+## Roles and AI budget
+
+| Role | Tool and model | Note |
+|---|---|---|
+| Lead, implementer of phases 2, 3, 5 and 6 | Claude Code, Opus 5.5 at high effort (owner decision of 2026-12-06), one session per checkpoint | Shares the Claude subscription with the studio's writer and rater A |
+| Writer in the studio | Claude Opus, high effort | Batch B of 2026-12-06 showed Gemini writes weaker passages |
+| Reviewer and rater B | Gemini 4 Hydrogen in Antigravity | Independent of the writer |
+| Rater A, adjudicator | Claude Sonnet; Claude Opus | The model behind every verdict is recorded |
+| Phase 4, optional | Codex after 14:00, own worktree, own branch | Never in the main checkout while a Claude session works there |
+
+Rules carried over from the plan of 2026-12-06: one branch and one pull request per block; `npm run verify` before every
+commit; a pull request is merged with a merge commit when both CI jobs are green and the database and browser suites it
+names passed locally; every write to the retained Bank follows a rehearsal on a `cp -a` copy with the same result, and
+the command's backup; a checkpoint comment goes on issue 9 at every stop; no paid API; nothing in `.local`, no question
+text and no gold label is committed.
+
+## Success criteria
+
+- [ ] The retained Bank holds the reviewed campaign batches and every served question has a stored rating.
+- [ ] Capacity is measured on a copy of the release Bank and stated in the evidence sheet (target: 6 full tests).
+- [ ] `npm run verify`, `verify:student`, `verify:db`, `test:demo:uni:browser` and `test:student-web:browser` pass at the release commit.
+- [ ] The live site serves the new release; a guest full test shows typed, fill-in and drag-and-drop questions; the credit line is Vietnamese.
+- [ ] The run of show and the evidence sheet exist; two timed rehearsals are done.
+- [ ] Backlog, project state, handoff and issue 9 describe the final state; no process, worktree or branch is left over.
+
+## Top risks
+
+| Risk | Mitigation |
+|---|---|
+| A subscription limit stops the campaign again | Science first (it sets the capacity); the session ledger makes every batch resumable; the content freeze fixes what ships |
+| The promotion scripts are ad-hoc and write to the retained Bank | Read them before use; fresh rehearsal on a copy; one batch at a time; they skip what is already published or rated; backups before each write |
+| The first real publish happens inside the Tuesday window | The dry run on Monday proves everything except the switch; rollback commands are printed and documented |
+| A late merge breaks the release gate | Phase 4 merges only what is green before Tue 10:00; the gate runs at the exact release commit |
+| The owner is the only human | Decisions are collected in one table; the owner's acts are three short ones: answer, dry run, publish |
+
+## Red Team Review
+
+Done inline by the planning session on 2026-12-07 (sub-agents are off without the `[SUBAI]` tag), against the code and
+the files the plan names.
+
+| # | Lens | Finding | Evidence | Disposition |
+|---|---|---|---|---|
+| 1 | Assumption | The authority of 2026-12-07 was given to Codex by name; this plan cannot assume it | `docs/decisions/OPEN_DECISIONS.md:3` | Accepted: decision 1; phase 2 waits for the answer |
+| 2 | Failure | `promote.mjs` publishes a batch and then appends its ratings; a stop in between leaves a published batch without ratings | `.local/pitch-261207/promote.mjs` (publish, then `appendDifficultyRating`) | Accepted: a rerun skips published batches and adds only missing ratings; phase 2 verifies the rating count after each batch |
+| 3 | Failure | Six full tests need 240 Science questions; the Bank has 195 and one reviewed batch of 10 | Capacity run: `upperBound` 4, Science 195 | Accepted: phase 3 writes Science first and reports the measured capacity |
+| 4 | Scope | The follow-up patch changes the question validator, which the studio's import uses | Patch touches `tools/question-bank/validate.mjs` | Accepted: phase 4 merges only the admin preview fix before the release |
+| 5 | Security | A real publish needs a terminal and a typed phrase, so an agent cannot run it unattended | `scripts/publish-live.mjs:11` | Accepted: phase 5 keeps the publish as the owner's command |
+| 6 | Failure | A Bank uploaded under older code can need migrations the code lacks | Plan of 2026-12-06, phase 6 | Rejected as a new risk: `publish:live` releases the code before the Bank |
+| 7 | Scope | Deleting history breaks links in closed GitHub issues | Issues 2 to 6 link the removed plan | Accepted: tag `archive/pre-cleanup-261207`; open issues 7, 8 and 9 get the new links |
+
+### Whole-Plan Consistency Sweep
+
+Numbers used in every phase: served 985 (Math 560, Reading 230, Science 195); pool Math 382, Reading 130, Science 195;
+rated 977; campaign batches 3 x 10; adjudications 16, of which 8 are for served versions; capacity 4. After phase 2 the
+expected values are served 1015 (570, 240, 205), pool 392, 140, 205, rated 1015 and capacity 5. No phase contradicts
+these.
+
+## Validation Log
+
+### Session 1 — 2026-12-07
+
+**Trigger:** plan creation after the audit. **Questions asked:** 4, covering the five owner decisions above (4 and 5
+in one question), put to the owner at the end of the planning session. Answers are recorded below and in
+[decisions](../../docs/decisions/OPEN_DECISIONS.md) when given; until then every recommendation is only a recommendation.
+
+#### Verification Results
+
+- Tier: Full (7 phases). Claims checked against the tree and a Bank copy: 31. Verified: 31. Failed: 0. Unverified: 0.
+- Checked by command: the six gates of phase 1, the Bank counts and coverage cells, the capacity run, the clean
+  application of the follow-up patch, the live health check, the merged state of every deleted branch.
+
+<!-- slug: pitch-recovery-and-cleanup -->

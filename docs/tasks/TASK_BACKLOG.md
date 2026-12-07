@@ -1,7 +1,9 @@
 # Task backlog
 
 The single status authority for work. Rebaselined 2026-11-29; earlier records are in the
-[2026-11-29 archive](../archive/2026-11-29/TASK_BACKLOG.md) and the [2026-11-08 archive](../archive/2026-11-08/TASK_BACKLOG.md).
+[2026-11-08 archive](../archive/2026-11-08/TASK_BACKLOG.md) and, for the weeks up to 2026-11-29, at the Git tag
+`archive/pre-cleanup-261207`
+([file](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/archive/2026-11-29/TASK_BACKLOG.md)).
 
 **How to use.** Take the highest READY card (or the one the owner names), follow the
 [onboarding workflow](../agents/AGENT_ONBOARDING.md#workflow-for-one-card), and keep its status line current. Statuses:
@@ -11,21 +13,30 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Now:** the three-day plan for the lecturer pitch of 2026-12-09,
-  [exam-grade generation](../../plans/261206-0405-tsa-exam-grade-generation/plan.md), approved by the owner on 2026-12-06
-  ([record and ADR-010](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order:
-  AI-102, AI-103, AI-104, OPS-104 in parallel, CONTENT-102 with EXAM-102, then OPS-102. Who runs what, the GitHub flow
-  and the prompts are in the [execution guide](../../plans/261206-0405-tsa-exam-grade-generation/execution-guide.md);
-  each card names its GitHub issue.
-- **Next:** student-facing QA leftovers (WEB-101, WEB-102, WEB-104), question tooling checks (AI-101).
-- **Later:** the live Bank upload (OPS-102, when the owner is ready), PostgreSQL suites in CI (TEST-101), move the documentation checker out of Markdown (OPS-103), retire the
-  legacy student screens once their suites are ported (WEB-105).
+- **Now:** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) for the lecturer pitch of Wednesday 2026-12-09. It replaces the
+  plan of 2026-12-06, whose build work is merged; decisions D1-D7 and ADR-010 stay in force
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order: AI-102 and
+  CONTENT-103 (land the campaign results, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)), CONTENT-103 (more
+  batches until the content freeze on Tuesday 10:00, [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md)),
+  OPS-104 and OPS-102 (owner's dry run, release gate, live release on Tuesday 2026-12-08, 13:00-16:00,
+  [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)), OPS-105 (pitch pack and rehearsals,
+  [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md)).
+- **Beside it, never blocking the release:** WEB-104, AI-101, TEST-101
+  ([phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)).
+- **After the pitch:** OPS-103, OPS-106, WEB-105, CONTENT-104, EXAM-102
+  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)).
+- Every write to the retained Bank and the live release wait for the owner's answers to the
+  [decisions of the plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs).
 
 ## Ready
 
 ## AI-102 Difficulty decision engine
 
-- Status: IN_PROGRESS (Claude Code, Opus 5.5, from `90cbcfc`; pull request 11) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Status: IN_PROGRESS (Claude Code, Opus 5.5; engine merged with pull request 11; the last adjudications are rehearsed on a copy and wait for the owner's answer before the retained Bank is written, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Progress 2026-12-07: a rating decided by a third model is stored with its own decision source, `adjudicator`, with
+  the deciding model and its rationale (commit `04eba86`). On a copy of the retained Bank the blind adjudication by
+  Claude Opus added 16 ratings: 985 of 985 served questions rated (EASY 213, MEDIUM 536, HARD 236); against the 45 gold
+  labels 34 exact, 0 EASY-HARD, quadratic-weighted kappa 0.70. The retained Bank itself still has 977 of 985 rated.
 - Progress 2026-12-06: engine, store, command, endpoint provider and admin display merged with tests; rehearsed on a
   copy; backfill applied to the retained Bank (978 of 989 served questions rated, 4 NEEDS_OWNER and 7 undecided listed;
   [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Gold labels written by Claude Fable 5.2 on the owner's
@@ -34,7 +45,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   questions (G05, G08) for the formal verdict, and the owner's `set` decisions for the 4 NEEDS_OWNER questions.
 - Problem: difficulty is an unchecked author label. `difficulty.predicted` is empty for all 989 served questions, 376
   have no label, and the whole full-test pool is labelled MEDIUM.
-- Scope: [phase 2](../../plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
+- Scope: [phase 2](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
   two-rater decision rule, ratings as `tsa.validation_runs` rows with outcome PASS, `npm run bank:rate-difficulty`, the
   OpenAI-compatible endpoint provider, ratings on the admin page. No contract or migration change. A write to the
   retained Bank follows a rehearsal on a copy and the command's backup (owner's standing authority of 2026-12-06).
@@ -52,7 +63,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   Deviations: routes use the existing `/local/admin/` prefix; Math keeps at least 2 questions per level in 10.
 - Problem: `src/local/admin/question-mix.mjs` uses fixed type shares whatever the Bank lacks; only the type mix is
   enforced, the level mix is prompt text.
-- Scope: [phase 3](../../plans/261206-0405-tsa-exam-grade-generation/phase-03-gap-compensating-generation.md): coverage
+- Scope: [phase 3](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-03-gap-compensating-generation.md): coverage
   targets, a pure coverage and batch-planning module, the plan check in the studio, `GET /api/admin/coverage`,
   `POST /api/admin/studio/fill` (loopback only, absent in public mode), the coverage panel.
 - Acceptance: a batch plan follows the largest deficits and is enforced; the panel's totals equal a direct count on a
@@ -70,7 +81,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   2026-12-06 the second rater and the default reviewer are Gemini 4 Hydrogen in Antigravity, not Codex.
 - Problem: AI Reading batches are easy to scan: most paragraphs open with their main idea, 8 of 10 stems in one batch
   name the paragraph, 6 of 10 are plain detail questions, and none of 17 questions is HARD.
-- Scope: [phase 4](../../plans/261206-0405-tsa-exam-grade-generation/phase-04-thinking-demand-quality.md): design rules
+- Scope: [phase 4](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-04-thinking-demand-quality.md): design rules
   for passages and questions inside upper-secondary knowledge, a deterministic lint, the reviewer's paragraph audit, the
   rater step with one "make it harder" round, level-aware examples, strongest-model writer default.
 - Acceptance: in each real Reading batch on a copy at most 2 stems name a paragraph, at least 3 of 10 questions are
@@ -80,12 +91,12 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: IN_PROGRESS (Codex; pull request 15 reviewed by Claude Code and merged as `1fc8849` on 2026-12-06; only the owner's dry run is pending) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; only the owner's dry run is pending, planned for Monday 2026-12-07 in the evening, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
 - Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
   disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
   recorded result.
-- Scope: [phase 6](../../plans/261206-0405-tsa-exam-grade-generation/phase-06-one-action-publish-to-live.md):
+- Scope: [phase 6](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-06-one-action-publish-to-live.md):
   `npm run publish:live` (dry run, rollback), a snapshot of the open Bank, loopback-only admin routes and button. Agents
   run only the dry run; the real run is the owner's.
 - Acceptance: the command stops before the switch on any failed check and prints the rollback; the owner's dry run
@@ -99,7 +110,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Context: the full test draws its 100 questions from one taxonomy (owner rule, 2026-11-18), the combined simulation
   taxonomy, which holds only choice questions. On a copy of the retained Bank the real Math section test drew 6 numeric,
   4 cloze and 1 matching question, but the full test drew none ([ADR-009 note](../decisions/OPEN_DECISIONS.md#adr-009--mixed-question-types-in-the-section-tests-and-the-full-test-approved-2026-11-29)).
-- Scope: [phase 5, part A](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
+- Scope: [phase 5, part A](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
   move served typed and drag-and-drop questions into that taxonomy as new versions of the same questions (no copies),
   and import new studio batches there. The move on the retained Bank follows a rehearsal on a copy and the command's
   backup (owner's standing authority of 2026-12-06).
@@ -116,9 +127,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## EXAM-102 Difficulty-shaped tests
 
-- Status: READY (after AI-102; Should, cut before any Must) · Priority: P2 · Source: owner decision D4 of 2026-12-06 (ADR-010 part D) · GitHub issue 5
+- Status: BLOCKED (needs an approved ADR for a migration; after the pitch, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P2 · Source: owner decision D4 of 2026-12-06 (ADR-010 part D) · GitHub issue 5
 - Problem: every test is a random draw (`quotas: []`), so the level mix of a test is whatever the pool holds.
-- Scope: [phase 5, part B](../../plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
+- Scope: [phase 5, part B](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
   narrow the allocator's candidates to the 4:3:3 shape in `src/modules/assembly`; no blueprint, migration or SQL change;
   a launcher setting keeps it off.
 - Acceptance: with the setting on, a test follows the shape when stock allows; a test start never fails because of
@@ -132,7 +143,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-101 Keep the student's question after a reload in the full test
 
-- Status: READY · Priority: P1 · Source: QA finding F-02-11 (2026-11-23, reproduced on desktop and phone)
+- Status: DONE 2026-12-07 (commit `fcd1585`; the position is kept per attempt in `sessionStorage`; `npm run verify:student`, `npm run test:demo:uni:browser` with a reload check on Reading question 7, `npm run test:student-web:browser` and `npm run verify` passed) · Priority: P1 · Source: QA finding F-02-11 (2026-11-23, reproduced on desktop and phone)
 - Problem: reloading the full simulation shows question 1 again; answers are kept but the student loses their place.
   `apps/candidate-web/src/screens/SimulationScreen.tsx` keeps the index in component state only.
 - Scope: `apps/candidate-web` only, no server or contract change (for example the URL or `sessionStorage`, keyed by
@@ -144,7 +155,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-102 No 401 console errors when the full-test page opens before a guest starts
 
-- Status: READY · Priority: P2 · Source: QA finding F-02-09 (2026-11-23)
+- Status: DONE 2026-12-07 (commit `fcd1585` and the console check after it; the page asks for the guest session first; in `npm run test:demo:uni:browser` a fresh guest at 1280 and 360 px loads no exam request and logs no console error) · Priority: P2 · Source: QA finding F-02-09 (2026-11-23)
 - Problem: pressing "Thi thử đầy đủ" before the guest start sends `GET /api/v3/catalog` and `GET /api/v3/attempts`
   without a session and logs two 401s. The student is not blocked.
 - Scope: `apps/candidate-web` request order only; keep the server's 401 behaviour.
@@ -154,7 +165,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-104 Readable maths in the admin question list
 
-- Status: READY · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
+- Status: READY (a half-written change is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
 - Problem: list previews show raw TeX such as `$\vec u=(2;-2;1)$`; the open question renders correctly.
 - Scope: `apps/candidate-web/src/screens/AdminScreen.tsx`, reusing the existing content renderer.
 - Acceptance: previews render formulas or show readable text without `$` and backslash commands; the list stays fast with
@@ -163,7 +174,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-101 Check topic codes and the transcription rights rule in question intake
 
-- Status: READY · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (suspected)
+- Status: READY (a half-written change with one failing test is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md); not merged before the content freeze) · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (suspected)
 - Problem: `tools/question-bank/validate.mjs` accepts any topic code (the valid example `image-needed.json` uses
   `GEOMETRY`, which the Math subject list does not have); the practice pool records rights from the batch-id prefix
   alone (`src/local/practice-pool.mjs`).
@@ -175,7 +186,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## TEST-101 Run the PostgreSQL suites in CI
 
-- Status: READY · Priority: P2
+- Status: READY (a workflow change is saved as a patch and was never run on GitHub, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2
 - Problem: CI runs only offline suites; 27 database suites run only on the owner's machine, which is how CI stayed red
   for two weeks unnoticed while local work continued.
 - Scope: `.github/workflows/contracts.yml` and, if needed, how tests find PostgreSQL binaries. First find out whether
@@ -186,7 +197,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-103 Move the documentation checker out of Markdown
 
-- Status: READY · Priority: P3
+- Status: READY (after the pitch; first step of [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
 - Problem: `docs:check` executes a 110-line script embedded in `docs/quality/TEST_STRATEGY.md`; it is hard to edit or
   review, and its approved-artifact lists are inside a document.
 - Scope: move it to `scripts/check-docs.mjs` without changing its rules; update `tests/quality/docs-check.test.mjs` and the
@@ -194,12 +205,58 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: identical JSON output on the current tree; `npm run test:docs` passes.
 - Verify: `npm run verify`.
 
+## CONTENT-103 Fill the test pool to six full tests
+
+- Status: IN_PROGRESS (Claude Code from `f59b541`; three batches are reviewed and rehearsed on copies, none is in the retained Bank yet) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
+- Problem: one pool feeds every test. On 2026-12-07 it supports 4 full tests without a repeated question; Science
+  holds 195 of the 240 questions that six tests need. Reading and Science have no typed, fill-in or drag-and-drop
+  stock in the pool, Reading has 6 HARD questions and Math 27 EASY ones.
+- Scope: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) (promote the three reviewed batches) and
+  [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md) (more gap-planned batches, Science first, until the
+  content freeze on Tuesday 2026-12-08 at 10:00). A write to the retained Bank needs the owner's answer to decision 1
+  of the plan, a rehearsal on a copy with the identical batch, and a backup.
+- Acceptance: the number of full tests without repeats is measured on a copy of the frozen Bank and reported (target
+  6); every promoted question has review PASS by the independent reviewer, two ratings and recorded models; the
+  reports are in `plans/reports/` with numbers only.
+- Verify: `node scripts/verify-simulation-capacity.mjs .local/track-b PRIVATE_OUTPUT_DIRECTORY`,
+  `npm run test:demo:uni:browser`, `npm run verify`.
+
+## OPS-105 Pitch pack, rehearsals and the Wednesday check
+
+- Status: READY (after OPS-102) · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
+- Problem: the pitch is on Wednesday 2026-12-09 in the morning; there is no run of show, no page of measured numbers
+  and no fallback when the live site or the network fails.
+- Scope: [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md): `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, an
+  evidence page in `plans/reports/`, a recording kept outside the repository, two timed rehearsals, the check on
+  Wednesday at 07:30, the records after the pitch. No question text, gold label or host detail in the repository.
+- Acceptance: every number on the evidence page names the command it came from; the statements about affiliation,
+  scores and AI-estimated levels are present; the owner finishes the second rehearsal in 10 minutes or less.
+- Verify: `npm run verify`.
+
 ## Blocked on the owner
+
+## CONTENT-104 Decide the corpus Math questions that no test draws
+
+- Status: BLOCKED (owner decision 3 of the [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs); after the pitch) · Priority: P2 · Source: campaign audit of 2026-12-07
+- Context: of the 26 corpus Math choice questions without a twin in the test pool, 18 were moved into the pool on
+  2026-12-07 at 07:54 (backup `before-start-sLZc86`). 8 were held back: a formatting twin, a duplicate inside the
+  set, and questions whose wording or key does not give exactly one answer. These 8 and the 170 corpus copies of pool
+  questions are served, but no test draws them.
+- Next step: propose per group to withhold, to repair as a new version, or to move; a change to a key needs the owner.
+
+## OPS-106 Retire legacy documents, scripts and local data
+
+- Status: BLOCKED (owner decisions 4 and 5 of the [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md#owner-decisions-this-plan-needs); after the pitch and after OPS-103) · Priority: P3 · Source: owner request of 2026-12-07
+- Context: the first pass on 2026-12-07 removed 159 tracked history files (review records, prompt cards, superseded
+  plans, the 2026-11-29 archive), 15 local and 9 remote merged branches, two finished worktrees and 2.7 GB of old
+  local copies. They stay readable at the Git tag `archive/pre-cleanup-261207`. What remains is required or pinned by
+  the documentation check, describes tools that still exist, or is a Bank backup.
+- Next step: [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), steps 2 and 5.
 
 ## OPS-102 Put the re-filed Bank on the live site
 
 - Status: BLOCKED (owner operation on the server, approved by the owner for Tuesday 2026-12-08, 13:00-16:00, decision D6; it
-  runs after OPS-104 and the release gate of [phase 7](../../plans/261206-0405-tsa-exam-grade-generation/phase-07-content-campaign-release-and-pitch.md)) · Priority: P1 · GitHub issue 7
+  runs after the owner's dry run (OPS-104), the release gate and the rehearsal of [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · GitHub issue 7
 - Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
   server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
@@ -207,7 +264,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-105 Retire the legacy student screens
 
-- Status: BLOCKED (owner go-ahead; ask before deleting) · Priority: P3
+- Status: BLOCKED (owner go-ahead, decision 4 of the plan; [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
 - Context: `apps/practice-prototype/public/app` (about 10,000 lines) remains only as the harness for the
   `test:student:*` browser journeys; the React app replaced it on 2026-11-17.
 - Next step: list which journeys still need it and which have React equivalents, then propose the removal.
