@@ -31,33 +31,43 @@ local HTTPS. The owner's dry run against the server has never been run.
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Measured on 2026-12-07 on a `cp -a` copy; the retained Bank was last written on 2026-12-07 at 07:54 and is closed.
+Measured on 2026-12-07 on `cp -a` copies; the retained Bank was last written on 2026-12-07 at 15:55 and is closed.
 
 | | Math | Reading | Science | Total |
 |---|---|---|---|---|
-| Served questions | 560 | 230 | 195 | 985 |
-| In the one test pool ("TSA simulation taxonomy v1") | 382 | 130 | 195 | 707 |
+| Served questions | 570 | 240 | 245 | 1055 |
+| In the one test pool ("TSA simulation taxonomy v1") | 392 | 140 | 245 | 777 |
 | Served outside the pool, drawn by no test | 178 | 100 | 0 | 278 |
-| Pool, rated EASY / MEDIUM / HARD | 27 / 213 / 139 | 58 / 66 / 6 | 63 / 106 / 26 | 148 / 385 / 171 |
-| Pool, typed, fill-in or drag-and-drop questions | 135 | 0 | 0 | 135 |
-| Full tests of stock (40 / 20 / 40 per test) | 9 | 6 | 4 | 4 |
+| Pool, rated EASY / MEDIUM / HARD | 28 / 221 / 143 | 59 / 70 / 11 | 72 / 118 / 55 | 159 / 409 / 209 |
+| Pool, typed, fill-in or drag-and-drop questions | 143 | 4 | 30 | 177 |
+| Full tests of stock (40 / 20 / 40 per test) | 9 | 7 | 6 | 6 |
 
-- Full tests without a repeated question VERIFIED 2026-12-07: `scripts/verify-simulation-capacity.mjs` committed 4
-  full tests for one guest on a copy (400 distinct questions, 45 whole passages). Science limits it: six tests need
-  240 Science questions (CONTENT-103).
+- Full tests without a repeated question VERIFIED 2026-12-07: `scripts/verify-simulation-capacity.mjs` committed 6
+  full tests for one guest on a `cp -a` copy (`deliverable` Math 392, Reading 140, Science 245; `upperBound` 6;
+  600 distinct questions, 600 unique versions, 68 whole bundles, 68 unique passages; CONTENT-103 target met).
 - The 178 Math questions outside the pool are 170 corpus copies of pool questions and 8 questions held back on
   2026-12-07 (CONTENT-104). 18 others were moved into the pool that day (backup `before-start-sLZc86`). The 100
   Reading questions outside the pool are filed in the other Reading taxonomy.
-- AI difficulty ratings (AI-102): 977 of 985 served questions carry a `DIFFICULTY_RATING` validation record, all
-  decided by the two-rater ensemble (EASY 213, MEDIUM 530, HARD 234). On a copy, a blind adjudication by a third
-  model added 16 ratings: 985 of 985 rated, and against the 45 gold labels 34 exact, 0 EASY-HARD, quadratic-weighted
-  kappa 0.70. These are AI estimates, not measured difficulty
+- AI difficulty ratings (AI-102, DONE 2026-12-07): on 2026-12-07 at 10:49, after promoting the first 30 campaign
+  questions, 16 blind adjudications by Claude Opus (`claude-opus-5-5`, decision source `adjudicator`, backup
+  `before-start-fEUkz3`) were applied to the retained Bank: 1015 of 1015 served questions rated (EASY 217, MEDIUM 549,
+  HARD 249), and against the 45 gold labels 34 exact, 0 EASY-HARD, quadratic-weighted kappa 0.70 (0.7045). After four
+  subsequent Science batches (40 questions), 1055 of 1055 served questions carry a stored rating (EASY 224, MEDIUM 559,
+  HARD 272; `ensemble` 1047, `adjudicator` 8). These are AI estimates, not measured difficulty
   ([backfill](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md),
   [gold labels](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)).
-- Content campaign of 2026-12-07, on copies only: three gap-planned batches of 10 (Math, Reading, Science) written by
-  Claude Opus, all 30 questions passed the independent review by Gemini 4 Hydrogen, lint 0, twins 0. Rated levels
-  EASY / MEDIUM / HARD: Math 1 / 7 / 2 (planned EASY-first), Reading 1 / 4 / 5, Science 2 / 2 / 6. They are not in the
-  retained Bank ([phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)).
+- Content campaign of 2026-12-07 (retained Bank): 7 gap-planned batches of 10 (70 questions total), all lint 0,
+  twins 0, independent review PASS and two decided ratings (Claude Sonnet and Gemini 4 Hydrogen medium), rehearsed on
+  copies and promoted with backups:
+  - At 10:49 (backup `pre-promotion-261207`): `GPT-MATH-261207-A` (EASY 1 / MEDIUM 7 / HARD 2),
+    `GPT-READING-261207-A` (1 / 4 / 5) and `GPT-SCIENCE-261207-A` (2 / 2 / 6) — 30 questions written by Claude Opus and
+    reviewed by Gemini 4 Hydrogen.
+  - Since 10:49, under the owner's 10:46 Science choice ("Gemini 4 Neon writes, Claude Opus reviews"):
+    `GPT-SCIENCE-261207-B` (11:16, backup `pre-science-B-261207`, EASY 3 / MEDIUM 1 / HARD 6; logged in
+    `.local/pitch-261207/retained-promotion-261207.log`), `GPT-SCIENCE-261207-C` (15:01, `pre-science-C-261207`,
+    1 / 3 / 6), `GPT-SCIENCE-261207-D` (15:27, `pre-science-D-261207`, 0 / 5 / 5) and `GPT-SCIENCE-261207-E` (15:55,
+    `pre-science-E-261207`, 3 / 1 / 6) — 40 Science questions (verified on the `cp -a` Bank copy and in the retained
+    studio session).
 - AI studio VERIFIED on 2026-12-06 on copies (AI-103, AI-104): each batch is planned from the Bank's coverage gaps; a
   thinking-demand lint, a paragraph audit and two difficulty raters (Claude Sonnet and Gemini 4 Hydrogen in
   Antigravity; Codex is not used, owner decision of 2026-12-06) run in the write loop
@@ -72,7 +82,7 @@ Commands run on 2026-12-07 on the owner's machine (Node.js 24.18.0, PostgreSQL 1
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job) | PASS at `f59b541` and again after the documentation cleanup |
+| `npm run verify` (identical to the `verify` CI job) | PASS at `f59b541`, after the documentation cleanup, and on `docs/science-campaign-261207` |
 | `npm run verify:student` (the `student-web` CI job) | PASS: typecheck, build, tests |
 | `npm run verify:db` (28 PostgreSQL suites) | PASS at `f59b541`: 829 tests, 0 failures, 10 minutes |
 | `npm run test:admin` | PASS |
@@ -85,8 +95,9 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 
 ## Known gaps
 
-- The pool supports 4 different full tests, not 6; Reading and Science have no typed, fill-in or drag-and-drop
-  questions in the pool; Math has few EASY ones (CONTENT-103).
+- The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
+  (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
+  (CONTENT-103; optional Should batches before Tuesday 10:00 freeze).
 - Tests are random draws, not shaped 4:3:3 by level; shaping needs a migration and its own ADR (EXAM-102).
 - The live site is one release behind the repository (OPS-102).
 - CI has no PostgreSQL or browser job; those suites run only locally (TEST-101).
@@ -97,11 +108,13 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 
 ## Open owner decisions
 
-None may be assumed.
+None on 2026-12-07, 10:46. A decision that comes up is asked, never assumed.
 
-1. A cloud GPU machine for the self-hosted rater benchmark (optional; the owner's laptop does not run models).
-2. Whether the 170 corpus Math copies of pool questions, which no test draws, are withheld together with the 8 held
-   questions (CONTENT-104).
+Closed that day by the owner: the 170 corpus Math copies of pool questions stay served and are not withheld; an
+outside difficulty rater needs no cloud GPU, because the Jev decision model on OpenRouter is bought for it
+([record](../decisions/OPEN_DECISIONS.md#owner-decision-jev-on-openrouter-with-a-1-limit--2026-12-06), limit $1); and
+for the later Science batches "Gemini 4 Neon writes, Claude Opus reviews"
+([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)).
 
 Decided on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): Claude Code sessions may publish reviewed campaign batches to the retained
 Bank and apply the AI adjudications, each after a matching rehearsal on a copy and a backup, and may merge verified

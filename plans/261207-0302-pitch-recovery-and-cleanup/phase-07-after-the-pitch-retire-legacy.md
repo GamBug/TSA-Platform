@@ -54,8 +54,8 @@ session for each pull request. Codex only if the owner allows it again after the
    2026-12-06 plus the newest physical copy before them; delete `.local/pitch-261207` except the reports' sources
    the owner wants kept; delete the remaining small folders when the guide that names them is gone.
 6. **CONTENT-104:** withhold the 8 corpus Math questions held out of the pool (approved 2026-12-07): rehearse the
-   command on a copy, back up, apply, count. No key is changed. The 170 corpus copies of pool questions are also
-   served but drawn by no test; propose to the owner whether they are withheld too.
+   command on a copy, back up, apply, count. No key is changed. The 170 corpus copies of pool questions, also served
+   but drawn by no test, stay as they are (owner, 2026-12-07).
 7. **EXAM-102:** write the ADR for the migration that lets the allocator narrow candidates by level, with impact and
    migration analysis; build only after approval. The stock for it exists only where the campaign closed the level
    gaps.
@@ -71,7 +71,7 @@ session for each pull request. Codex only if the owner allows it again after the
 - [ ] Journey inventory written; missing journeys ported
 - [ ] Old screens, scripts and guides deleted
 - [ ] Backups pruned
-- [ ] The 8 held Math questions withheld; proposal for the 170 copies answered by the owner
+- [ ] The 8 held Math questions withheld
 - [ ] EXAM-102 ADR written
 
 ## Success Criteria

@@ -1,76 +1,91 @@
-# Handoff — pitch recovery: audit, cleanup and new plan
+# Handoff — post-Science capacity verification and 2026-12-07 campaign records
 
-- Date/time and agent identity/role: 2026-12-07, 09:45-11:00 Asia/Bangkok. Claude Code (model Claude Fable 5.2), lead
-  and implementer in the main checkout. No sub-agent was used.
-- Task ID / status / accountable implementer: the owner's request of 2026-12-07 (where the work stands, what is
-  unfinished or broken, a new plan, removal of what is no longer needed). WEB-101 DONE, WEB-102 DONE, AI-102 and
-  CONTENT-103 IN_PROGRESS, CONTENT-104 and OPS-106 BLOCKED on the owner. Implementer: this session.
-- Scope and exclusions: audit, repair of the stopped Codex session's uncommitted work, cleanup, the new plan and the
-  records. Excluded and not done: any write to the retained Bank, any server operation, any model call for content.
-- Starting repository state: branch `feat/lecturer-pitch-campaign` at `4d135b3` (equal to `main`) with ten modified
-  files and one untracked script left by a Codex session that stopped at 09:07 on its usage limit; 15 other local
-  branches, two extra worktrees.
-- Current Git reference: commits `fcd1585`, `04eba86`, `ccb5c45`, `f59b541` and the commits after them on
-  `feat/lecturer-pitch-campaign`, in one pull request to `main`. Tag `archive/pre-cleanup-261207` (pushed) marks the
-  tree before the documentation cleanup.
+- Date/time and agent identity/role: 2026-12-07, 15:58-16:10 Asia/Bangkok. Antigravity (model Gemini 4 Hydrogen,
+  XHigh reasoning), coordinator and documenter on `docs/science-campaign-261207` in the main checkout. No subagent used.
+- Task ID / status / accountable implementer: owner's request of 2026-12-07 (measure capacity after the Science
+  batches; record the 10:46 owner choice, 10:49 promotion and adjudications, subsequent Science batches and capacity;
+  verify, commit, push, open PR without merging, comment on issue 9). `AI-102` DONE 2026-12-07; `CONTENT-103`
+  IN_PROGRESS (Must target of 6 full tests met). Accountable session: this session.
+- Scope and exclusions: read-only capacity check (`verify-simulation-capacity.mjs`) and snapshot counts on a `cp -a` copy
+  of `.local/track-b`; update `OPEN_DECISIONS.md`, `PROJECT_STATE.md`, `TASK_BACKLOG.md` and `LAST_HANDOFF.md` while
+  keeping the 4 existing uncommitted doc edits (including `phase-07-after-the-pitch-retire-legacy.md`); run
+  `npm run verify`, commit, push, open PR, comment on issue 9. Excluded: writes to `.local/track-b`, server commands,
+  generating or editing questions, merging the PR.
+- Starting repository state: branch `docs/science-campaign-261207` at `1df415e` (equal to `main`), with 4 uncommitted
+  doc edits from the 10:43 owner answers (`docs/agents/PROJECT_STATE.md`, `docs/decisions/OPEN_DECISIONS.md`,
+  `docs/tasks/TASK_BACKLOG.md`, `plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md`).
+- Current Git reference: branch `docs/science-campaign-261207` based on `main` (`1df415e`), committed and pushed with an
+  open pull request against `main` (not merged).
 - Files changed:
-  - Student fix: `apps/candidate-web/src/App.tsx`, `src/api/types.ts`, `src/screens/SimulationScreen.tsx`,
-    `apps/practice-prototype/public/app/persistent-api.js`, `scripts/verify-uni-demo-browser.mjs`.
-  - Difficulty: `src/local/difficulty-store.mjs`, `apps/candidate-web/src/api/admin.ts`,
-    `tests/ai/difficulty-rating.test.mjs`.
-  - New script: `scripts/verify-simulation-capacity.mjs`.
-  - Records: `docs/decisions/OPEN_DECISIONS.md` (campaign authority), `docs/tasks/TASK_BACKLOG.md`,
-    `docs/agents/PROJECT_STATE.md`, `docs/agents/AGENT_ONBOARDING.md`, this file, the plan folder
-    `plans/261207-0302-pitch-recovery-and-cleanup`.
-  - Removed: 159 tracked history files; 27 other documents had links repointed to the tag.
-- Decisions: none taken by the agent. The owner's campaign authority of 2026-12-07 is recorded as given. At 10:25 the
-  owner answered the plan's questions ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): merge pull request 19; Claude Code may write reviewed
-  campaign results to the retained Bank (rehearsal and backup first) and merge verified pull requests; the live
-  publish stays the owner's command; Claude Code only, no Codex before the pitch; legacy retirement, backup pruning and
-  withholding the 8 held Math questions are approved for after the pitch.
-- Implementation or documentation outcome: the full test keeps the student's question after a reload and asks for
-  the guest session before any exam request; an AI adjudication is stored with its own decision source; the capacity
-  of a Bank copy can be measured by one script; the workspace holds one branch, one worktree and no stale copies; a
-  seven-phase [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) carries the work to the pitch of 2026-12-09 and the cleanup after it.
+  - Decisions: `docs/decisions/OPEN_DECISIONS.md` (kept 10:43 items 5-7; added 10:46 Science pairing as item 8)
+  - State, backlog and handoff: `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md`,
+    `docs/agents/LAST_HANDOFF.md`
+  - Preserved uncommitted plan update: `plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md`
+- Decisions: recorded the owner's 2026-12-07 10:46 choice ("Gemini 4 Neon writes, Claude Opus reviews" for Science)
+  under the 2026-12-07 record in `docs/decisions/OPEN_DECISIONS.md`, preserving the 10:43 items 5-7. No agent
+  architecture decision was taken.
+- Implementation or documentation outcome:
+  - Retained Bank closed at 15:55 (`postmaster.pid` absent): 1055 served questions (Math 570, Reading 240, Science 245),
+    777 in the one test pool ("TSA simulation taxonomy v1": Math 392, Reading 140, Science 245), 278 outside the pool
+    (Math 178, Reading 100, Science 0).
+  - `AI-102` closed: at 10:49, after promoting the first 30 reviewed campaign questions (`GPT-MATH-261207-A`,
+    `GPT-READING-261207-A`, `GPT-SCIENCE-261207-A`; Claude Opus writer, Gemini 4 Hydrogen reviewer; backup
+    `pre-promotion-261207`), 16 blind adjudications by Claude Opus (`claude-opus-5-5`, decision source `adjudicator`,
+    backup `before-start-fEUkz3`) were applied (`1015 of 1015` served rated: EASY 217, MEDIUM 549, HARD 249; 34 of 45
+    gold labels exact, 0 EASY-HARD, quadratic-weighted kappa `0.7045` / `0.70`).
+  - Science campaign batches promoted since 10:49 under the 10:46 pairing (Gemini 4 Neon writer, Claude Opus reviewer;
+    raters Claude Sonnet and Gemini 4 Hydrogen medium; all lint 0, twins 0, review PASS): `GPT-SCIENCE-261207-B`
+    (11:16, backup `pre-science-B-261207`, EASY 3 / MEDIUM 1 / HARD 6; logged in
+    `.local/pitch-261207/retained-promotion-261207.log`), plus `GPT-SCIENCE-261207-C` (15:01, `pre-science-C-261207`,
+    1 / 3 / 6), `GPT-SCIENCE-261207-D` (15:27, `pre-science-D-261207`, 0 / 5 / 5) and `GPT-SCIENCE-261207-E` (15:55,
+    `pre-science-E-261207`, 3 / 1 / 6) verified in the retained studio session `278ce882-8f95-40fd-bf10-2d8c731f7894`
+    and on the `cp -a` Bank copy.
+  - All 1055 served questions carry a stored `PASS` `DIFFICULTY_RATING` (`ensemble` 1047, `adjudicator` 8; EASY 224,
+    MEDIUM 559, HARD 272). Pool rated levels: Math 28 / 221 / 143, Reading 59 / 70 / 11, Science 72 / 118 / 55. Pool
+    typed, fill-in or drag-and-drop stock: Math 143 (103 numeric, 17 fill-in, 23 matching), Reading 4 (1 fill-in,
+    3 matching), Science 30 (15 numeric, 7 fill-in, 8 matching) — 177 total.
+  - Full-simulation capacity reached **6** full tests without repeats (`upperBound: 6`, `committedForms: 6`,
+    `uniqueQuestions: 600`, `uniqueVersions: 600`, `wholeBundles: 68`, `uniquePassages: 68`).
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `npm run verify` | Node.js 24.18.0, 2026-12-07, at `f59b541` and on the final tree | exit 0 both times; documentation check 0 errors | none |
-| `npm run verify:student` | same | exit 0 (it had failed with TS2322 before the repair) | none |
-| `npm run verify:db` | PostgreSQL 18.6, 2026-12-07, at `f59b541` | 28 suites, 829 tests, 0 failures, 614 s | run before the documentation-only commits |
-| `npm run test:admin` | same | exit 0 | none |
-| `npm run test:demo:uni:browser` | Chromium, 2026-12-07, twice | PASS; reload returns to Reading question 7; fresh guest at 1280 and 360 px: no exam request, no console error; no orphan process | seeded demo Bank, not the retained Bank |
-| `npm run test:student-web:browser` | Chromium, 2026-12-07 | exit 0 | none |
-| `node --test tests/ai/difficulty-rating.test.mjs` | 2026-12-07 | 9 pass, 0 fail | none |
-| `node scripts/verify-simulation-capacity.mjs` on a `cp -a` copy of the retained Bank | 2026-12-07 | 4 full tests, 400 distinct questions, bound: Science 195 | one guest, one run |
-| Direct counts on a copy of the retained Bank | 2026-12-07, about 09:58 | served 985, pool 707, rated 977 | read-only audit script, not committed |
-| `curl https://tsa.smartnovi.tech/healthz` | 2026-12-07, 10:02 | 200 `{"ok":true}` | release name not re-read from the server |
+| `node scripts/verify-simulation-capacity.mjs .local/track-b .local/pitch-261207/capacity-after-science` | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07 | exit 0; `deliverable` Math 392, Reading 140, Science 245; `upperBound: 6`; `committedForms: 6`, `uniqueQuestions: 600`, `uniqueVersions: 600`, `wholeBundles: 68`, `uniquePassages: 68` | one guest, one run on a `cp -a` copy (`run-xciyHZ`) |
+| Read-only `readBankSnapshot`, `readLatestRatings` and `seedUniDemoOfferings` inspection | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07, on `.local/pitch-261207/capacity-after-science/run-xciyHZ/bank` | served 1055 (570 / 240 / 245), pool 777 (392 / 140 / 245), outside pool 278 (178 / 100 / 0); 1055 of 1055 rated (`ensemble` 1047, `adjudicator` 8); all 7 `261207` batches (10 each) verified published & rated | inspected on the `cp -a` copy created by the capacity run |
+| `npm run verify` | Node.js 24.18.0, 2026-12-07, final tree before commit | exit 0; `docs:check` 0 errors | offline + contract + doc suites only |
+| `pgrep -af 'postgres.*TSA-Platform\|start-uni-demo\|track-b\.mjs'` and `ls .local/track-b/postmaster.pid` | 2026-12-07 | no TSA demo or local PostgreSQL running; `postmaster.pid` absent | local check only |
 
-Tests not executed: Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
-`test:corpus:private`, every server-side check.
-Independent review: NOT PERFORMED. The Codex session's code was reviewed by this session, which then repaired it;
-nobody reviewed this session's work besides the gates and CI.
+Tests not executed: `npm run verify:db`, `npm run verify:student`, `npm run test:admin`, `npm run test:demo:uni:browser`,
+`npm run test:student-web:browser`, Firefox suites, `test:real-pool:browser`, `test:corpus:private`, and every
+server-side check — reason: this session made documentation updates only and changed no runtime, schema or UI code
+(latest full suite pass: 2026-12-07 at `f59b541`).
+Independent review: NOT PERFORMED (documentation-only update; pull request opened unmerged for owner/CI review).
 
 ## Continuation
 
-- Known issues / blockers: the reviewed batches and the adjudications are only on copies; the pool supports 4 full
-  tests, not 6 (Science); the owner's dry run has never been run; the follow-up patch has one failing test; the live
-  site is one release behind. No blocker for phase 2.
-- Remaining work: phases 2 to 6 before Wednesday 2026-12-09, phase 7 after it, as written in the plan.
-- Recommended next action: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) in a new session. Recommended
-  agent: Claude Code, Opus 5.5, high effort (the owner's choice of 2026-12-06 for the campaign; the step needs careful
-  reading of two ad-hoc scripts before a Bank write). Fallback: Claude Fable 5.2 in Claude Code. Not Codex: the owner
-  decided on 2026-12-07 that it is not used before the pitch. Prompt: "Execute phase 2 of
-  plans/261207-0302-pitch-recovery-and-cleanup, then start phase 3 with the first Science batch." No reviewer agent is
-  proposed; the phase's checks are mechanical.
-- Ownership transfer: nothing is reserved. `.local/pitch-261207` holds the campaign inputs; do not delete it before
-  phase 4 is done.
-- State updates: backlog, project state, decisions and this handoff were updated by this session; issue 9 has the
-  checkpoint and the owner's answers.
-- Recovery notes: the retained Bank is closed and untouched since 07:54; `.local/track-b-backups/pre-pitch-261207`
-  is the physical copy before the campaign and `before-start-sLZc86` the backup before the move. If a session dies
-  in phase 2, rerun the same command: both scripts skip what is already written. Run one gate at a time; parallel
-  builds caused two false failures this morning. Everything removed today is at the tag
-  `archive/pre-cleanup-261207`.
+- Known issues / blockers: the live site still serves release `demo-261125-rc1` (`OPS-102` scheduled for Tuesday
+  2026-12-08, 13:00-16:00); the owner's dry run (`npm run publish:live -- --dry-run`) has not yet run; Math EASY
+  stock in the pool is 28 of 392 and Reading has 11 HARD and 0 numeric questions (optional `Should` batches before the
+  Tuesday 10:00 freeze); the phase 2/3 campaign reports in `plans/reports/` have not yet been written.
+- Remaining work: merge the `docs/science-campaign-261207` pull request once CI passes; optionally run Reading/Math
+  `Should` batches before Tuesday 2026-12-08 10:00 content freeze and write the freeze report in `plans/reports/`
+  (`CONTENT-103`, phase 3); run `npm run test:demo:uni:browser` on a copy of the frozen Bank; owner dry run and live
+  release gate/publish (phase 5); pitch pack and timed rehearsals (phase 6); legacy retirement after the pitch
+  (phase 7).
+- Recommended next action: review and merge the `docs/science-campaign-261207` pull request, then continue phase 3
+  (optional Reading/Math batches if desired before Tuesday 10:00, freeze report, and browser smoke check) and phase 5
+  release preparation. Recommended agent: Claude Code, Opus 5.5 (`high` effort; fallback Claude Fable 5.2 in Claude
+  Code, or Antigravity Gemini 4 Hydrogen for studio reviews / optional writing; Codex is excluded before the pitch per
+  owner decision of 2026-12-07). Reason: phase 3/5 require running local PostgreSQL/browser release gates and studio
+  promotion/backup scripts carefully. No separate reviewer agent is proposed for the doc PR; if phase 3/5 touches code,
+  propose an independent Claude Opus/Fable read-only session to review the diff. Prompt: "Check if optional Reading/Math
+  batches are wanted before the Tuesday 10:00 freeze, write the freeze report in plans/reports/ with exact counts and
+  verify npm run test:demo:uni:browser on a cp -a copy, then prepare phase 5 release gate."
+- Ownership transfer: nothing reserved; `.local/pitch-261207` holds the campaign sessions, backups and
+  `capacity-after-science` witness (`run-xciyHZ/witness.json`).
+- State updates: `docs/decisions/OPEN_DECISIONS.md`, `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md` and
+  this handoff updated; checkpoint numbers posted on GitHub issue 9.
+- Recovery notes: `.local/track-b` is closed (`postmaster.pid` absent) and untouched since `15:55` (physical backups
+  `pre-promotion-261207` and `pre-science-B-261207` through `pre-science-E-261207`). Do not delete `.local/pitch-261207`
+  before phase 4 is finished.

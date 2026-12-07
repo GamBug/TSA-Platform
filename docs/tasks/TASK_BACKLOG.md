@@ -15,9 +15,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 - **Now:** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) for the lecturer pitch of Wednesday 2026-12-09. It replaces the
   plan of 2026-12-06, whose build work is merged; decisions D1-D7 and ADR-010 stay in force
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order: AI-102 and
-  CONTENT-103 (land the campaign results, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)), CONTENT-103 (more
-  batches until the content freeze on Tuesday 10:00, [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md)),
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order: AI-102 (DONE) and
+  CONTENT-103 (phase 2 and Science batches of phase 3 promoted, 6 full tests verified; optional Reading/Math batches
+  until the content freeze on Tuesday 10:00, [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md)),
   OPS-104 and OPS-102 (owner's dry run, release gate, live release on Tuesday 2026-12-08, 13:00-16:00,
   [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)), OPS-105 (pitch pack and rehearsals,
   [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md)).
@@ -31,17 +31,20 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-102 Difficulty decision engine
 
-- Status: IN_PROGRESS (Claude Code, Opus 5.5; engine merged with pull request 11; the last adjudications are rehearsed on a copy; the owner allowed the write to the retained Bank on 2026-12-07, [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md)) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
-- Progress 2026-12-07: a rating decided by a third model is stored with its own decision source, `adjudicator`, with
-  the deciding model and its rationale (commit `04eba86`). On a copy of the retained Bank the blind adjudication by
-  Claude Opus added 16 ratings: 985 of 985 served questions rated (EASY 213, MEDIUM 536, HARD 236); against the 45 gold
-  labels 34 exact, 0 EASY-HARD, quadratic-weighted kappa 0.70. The retained Bank itself still has 977 of 985 rated.
+- Status: DONE 2026-12-07 (engine merged with pull request 11; adjudicator source commit `04eba86` in pull request 19; 16 adjudications applied to the retained Bank at 10:49; 1055 of 1055 served questions rated) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
+- Done 2026-12-07: a rating decided by a third model is stored with its own decision source, `adjudicator`, with the
+  deciding model and its rationale (commit `04eba86`). At 10:49, after promoting the first 30 campaign questions,
+  `apply-assessment.mjs retained` applied 16 blind adjudications by Claude Opus (`claude-opus-5-5`, backup
+  `before-start-fEUkz3`): 1015 of 1015 served questions rated (EASY 217, MEDIUM 549, HARD 249); against all 45 gold
+  labels 34 of 45 exact, 0 EASY-HARD, quadratic-weighted kappa 0.70 (`0.7045`). After promoting four more Science
+  batches (40 questions), 1055 of 1055 served questions carry a stored `PASS` `DIFFICULTY_RATING` record on a `cp -a`
+  copy (EASY 224, MEDIUM 559, HARD 272; `ensemble` 1047, `adjudicator` 8).
 - Progress 2026-12-06: engine, store, command, endpoint provider and admin display merged with tests; rehearsed on a
-  copy; backfill applied to the retained Bank (978 of 989 served questions rated, 4 NEEDS_OWNER and 7 undecided listed;
-  [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Gold labels written by Claude Fable 5.2 on the owner's
-  decision of 2026-12-06; ensemble kappa 0.73 on 43 decided gold questions, 0 EASY-HARD
-  ([report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)). Remaining: deciding the 2 undecided gold
-  questions (G05, G08) for the formal verdict, and the owner's `set` decisions for the 4 NEEDS_OWNER questions.
+  copy; initial backfill applied to the retained Bank (978 of 989 served questions rated, 4 NEEDS_OWNER and 7 undecided
+  listed; [report](../../plans/reports/difficulty-backfill-261206-1712-retained-bank.md)). Gold labels written by
+  Claude Fable 5.2 on the owner's decision of 2026-12-06; initial ensemble kappa 0.73 on 43 decided gold questions,
+  0 EASY-HARD ([report](../../plans/reports/difficulty-agreement-261206-2203-fable-gold.md)); the 16 adjudications on
+  2026-12-07 closed the remaining unrated served questions and all 45 gold comparisons.
 - Problem: difficulty is an unchecked author label. `difficulty.predicted` is empty for all 989 served questions, 376
   have no label, and the whole full-test pool is labelled MEDIUM.
 - Scope: [phase 2](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-02-difficulty-decision-engine.md): rubric,
@@ -206,10 +209,26 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## CONTENT-103 Fill the test pool to six full tests
 
-- Status: IN_PROGRESS (Claude Code from `f59b541`; three batches are reviewed and rehearsed on copies, none is in the retained Bank yet) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
-- Problem: one pool feeds every test. On 2026-12-07 it supports 4 full tests without a repeated question; Science
-  holds 195 of the 240 questions that six tests need. Reading and Science have no typed, fill-in or drag-and-drop
-  stock in the pool, Reading has 6 HARD questions and Math 27 EASY ones.
+- Status: IN_PROGRESS (Must target of 6 full tests met on 2026-12-07; 70 questions across 7 batches promoted to the retained Bank; optional Reading/Math batches, freeze report and browser smoke check pending before Tuesday 2026-12-08 10:00 freeze) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
+- Progress 2026-12-07:
+  - 10:49: promoted the first three gap-planned batches (`GPT-MATH-261207-A` EASY 1 / MEDIUM 7 / HARD 2,
+    `GPT-READING-261207-A` 1 / 4 / 5, `GPT-SCIENCE-261207-A` 2 / 2 / 6; 30 questions, Claude Opus writer, Gemini 4
+    Hydrogen reviewer, backup `pre-promotion-261207`, `.local/pitch-261207/retained-promotion-261207.log`).
+  - Since 10:49, on the owner's 10:46 Science choice ("Gemini 4 Neon writes, Claude Opus reviews";
+    [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): promoted four
+    Science batches of 10 (`GPT-SCIENCE-261207-B` at 11:16, backup `pre-science-B-261207`, EASY 3 / MEDIUM 1 / HARD 6,
+    logged in `.local/pitch-261207/retained-promotion-261207.log`; `GPT-SCIENCE-261207-C` at 15:01,
+    `pre-science-C-261207`, 1 / 3 / 6; `GPT-SCIENCE-261207-D` at 15:27, `pre-science-D-261207`, 0 / 5 / 5;
+    `GPT-SCIENCE-261207-E` at 15:55, `pre-science-E-261207`, 3 / 1 / 6) — 40 Science questions, all lint 0, twins 0,
+    review PASS, rated.
+  - Measured on a `cp -a` copy (`node scripts/verify-simulation-capacity.mjs .local/track-b .local/pitch-261207/capacity-after-science`):
+    deliverable Math 392, Reading 140, Science 245 (pool 777, served 1055), `upperBound` 6; committed **6** full tests
+    for one guest (600 unique questions, 600 unique versions, 68 whole bundles, 68 unique passages). Pool
+    typed/fill-in/matching stock is Math 143, Reading 4, Science 30; pool rated levels are Math 28 / 221 / 143,
+    Reading 59 / 70 / 11, Science 72 / 118 / 55.
+- Problem: one pool feeds every test. On 2026-12-07 at 07:54 it supported 4 full tests without a repeated question;
+  Science held 195 of the 240 questions that six tests need, Reading and Science had no typed, fill-in or drag-and-drop
+  stock in the pool, Reading had 6 HARD questions and Math 27 EASY ones.
 - Scope: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) (promote the three reviewed batches) and
   [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md) (more gap-planned batches, Science first, until the
   content freeze on Tuesday 2026-12-08 at 10:00). The owner allowed these writes to the retained Bank for Claude Code
@@ -240,7 +259,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   set, and questions whose wording or key does not give exactly one answer. These 8 and the 170 corpus copies of pool
   questions are served, but no test draws them.
 - Next step: withhold the 8 by a rehearsed command with a backup, without changing a key
-  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), step 6); ask the owner whether the 170 copies are withheld too.
+  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), step 6). The 170 copies stay served: the owner decided on 2026-12-07 not to withhold them.
 
 ## OPS-106 Retire legacy documents, scripts and local data
 

@@ -21,8 +21,25 @@ one answer per question.
    copy before them (OPS-106); withholding the 8 corpus Math questions held out of the test pool, by a rehearsed
    command with a backup and without changing a key (CONTENT-104).
 
+Added by the owner at 10:43 the same day, in answer to the questions left open by the session report:
+
+5. The 170 corpus Math copies of pool questions, which no test draws, are not withheld ("No"). They stay served as
+   they are; only the 8 held questions of item 4 are withheld.
+6. No cloud GPU machine is needed for an outside difficulty rater: the owner already bought the Jev API on OpenRouter
+   (the record of 2026-12-06 below, limit $1). The self-hosted rater question is closed.
+7. More Science questions are to be generated now; the owner updated Antigravity, which has a larger quota and newer
+   models.
+
+Added by the owner at 10:46 the same day for the Science batches after `GPT-SCIENCE-261207-A`:
+
+8. **"Gemini 4 Neon writes, Claude Opus reviews"** for Science (`agy` / `gemini-4-neon-high`, high effort as writer;
+   Claude Code `opus`, high effort as independent reviewer; Claude Sonnet and Gemini 4 Hydrogen
+   `gemini-4-hydrogen-medium` remain the two difficulty raters). First use: `GPT-SCIENCE-261207-B` through
+   `GPT-SCIENCE-261207-E`.
+
 Not changed: published answer keys, the rule that a retained-Bank write follows a rehearsal on a copy, the live window
-of Tuesday 2026-12-08, 13:00-16:00, the 4:3:3 no-go for the live site, and "no paid LLM API calls".
+of Tuesday 2026-12-08, 13:00-16:00, the 4:3:3 no-go for the live site, and "no paid LLM API calls" (Jev within its $1
+limit is the only exception).
 
 ## Lecturer pitch campaign authority — 2026-12-07
 
