@@ -38,6 +38,7 @@ const baselineProcesses = ownedProcesses();
 const baselineDirectories = await demoDirectories();
 let launcher, browser, socket, profile, launcherLog = '', browserLog = '', sequence = 0;
 const pending = new Map();
+const consoleErrors = [];
 
 function command(method, params = {}) {
   const id = ++sequence;
@@ -141,6 +142,9 @@ try {
   socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl);
   socket.addEventListener('message', ({ data }) => {
     const value = JSON.parse(data);
+    if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') consoleErrors.push(value.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
+    if (value.method === 'Runtime.exceptionThrown') consoleErrors.push(value.params.exceptionDetails.text);
+    if (value.method === 'Log.entryAdded' && value.params.entry.level === 'error') consoleErrors.push(`${value.params.entry.text} ${value.params.entry.url ?? ''}`);
     const task = value.id ? pending.get(value.id) : null;
     if (!task) return;
     pending.delete(value.id);
@@ -149,6 +153,7 @@ try {
   await once(socket, 'open');
   await command('Page.enable');
   await command('Runtime.enable');
+  await command('Log.enable');
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // 2. Student catalog in the React student app with the three notices.
@@ -183,12 +188,15 @@ try {
   };
   for (const width of [1280, 360]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width === 360 });
+    consoleErrors.length = 0;
     await navigate(ready.urls.simulation, `Boolean(${query('guest-start')})`, 'guest simulation entry');
+    await evaluate('new Promise((resolve) => setTimeout(resolve, 500))');
     const protectedCalls = await evaluate("performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/api/v5/')).length");
     assert.equal(protectedCalls, 0, `fresh guest at ${width}px loads no authenticated exam resources`);
+    assert.deepEqual(consoleErrors, [], `fresh guest at ${width}px logs no console error`);
   }
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  report.checks.push('Fresh guest entry at 1280 and 360 CSS pixels showed the start button before authenticated exam requests');
+  report.checks.push('Fresh guest entry at 1280 and 360 CSS pixels showed the start button with no exam request and no console error');
   await navigate(ready.urls.student, `Boolean(${query('guest-start')})`, 'student start screen');
   assert.equal(await evaluate(`Boolean(${query('login-studentA')})`), false, 'the synthetic A/B accounts are not offered');
   await click('guest-start');
