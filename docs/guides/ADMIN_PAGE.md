@@ -212,6 +212,11 @@ OPENAI_API_KEY=sk-... OPENAI_MODEL=<model> npm start
 OPENROUTER_API_KEY=<the owner's key> npm start    # Jev rates the studio's new questions
 ```
 
+`npm start` (and `npm run demo:uni`) also reads these variables from a `.env` file in the project folder, if there is
+one (owner request of 2026-12-08). Git ignores `.env`, so the key stays on this computer; a variable set in the shell
+wins over the file. Write one `NAME=value` per line, for example `OPENROUTER_API_KEY=` followed by the key, and restart
+the demo after a change. The automated checks start the demo without this file.
+
 ## Security
 
 - The password is stored as a scrypt hash in `src/local/admin/admin-auth.mjs`; sessions are in memory, last 8 hours and
