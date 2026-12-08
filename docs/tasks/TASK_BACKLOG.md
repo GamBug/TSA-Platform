@@ -314,6 +314,24 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Done
 
+## WEB-109 Distinct plum/amethyst palette for Science card and admin indicators
+
+- Status: DONE 2026-12-09 (Antigravity, Gemini 4 Hydrogen; commit `e5df1d2`; `npm run verify:student`, `npm run verify`,
+  `npm run test:student-web:browser`, and `npm run test:demo:uni:browser` all PASS) · Priority: P3 · Source: owner
+  screenshot feedback on 2026-12-08 (chose Plum/Amethyst)
+- Done 2026-12-09: updated `.magic-card--science` in `apps/candidate-web/src/index.css` from teal (`#1E6B73` / `#E2F0F1`)
+  to Plum/Amethyst (`#6B3A6E` ink, `#522A55` strong hover, `#F1E8F2` wash, matching grid/glow/foil tokens), updated
+  `SECTION_CHIP`, `SECTION_ACCENT`, and exported `SECTION_DOT` in `apps/candidate-web/src/admin/SectionChip.tsx` (removing
+  the duplicate `SECTION_DOT` map from `AdminScreen.tsx`), and added a unit regression test in
+  `apps/candidate-web/test/admin-helpers.test.mjs`.
+- Problem: Science (`#1E6B73` on `#E2F0F1`) sat too close in hue and wash lightness to Reading (`#2F6B4F` on `#E6F0EB`),
+  making adjacent home and practice cards look overly similar.
+- Scope: `apps/candidate-web` Science card tokens, admin section helpers, and unit tests. No contract, migration, route,
+  or Bank change.
+- Acceptance: Science uses Plum/Amethyst across student cards and admin chips/accents/dots, stays clearly distinct from
+  Reading, and passes student unit + browser suites.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`.
+
 ## WEB-108 Viewport-locked admin workbench and UI cleanup
 
 - Status: DONE 2026-12-08 (Antigravity, Gemini 4 Hydrogen; commits `4d74560` and `89e4920`; `npm run verify:student`,
