@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 // and DRAFT texts, Jev's settings line and the question panel's difficulty line.
 describe('admin helpers', () => {
   let server, pageItems, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
-  let formatInteractionType, stepQuestionId, formatBankAnswerLines
+  let formatInteractionType, stepQuestionId, formatBankAnswerLines, SectionChip, SECTION_ACCENT, SECTION_DOT
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
       server: { middlewareMode: true }, logLevel: 'silent' })
@@ -21,6 +21,7 @@ describe('admin helpers', () => {
     ;({ readMode, modeHref } = await server.ssrLoadModule('/src/api/mode.ts'))
     ;({ LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord } = await server.ssrLoadModule('/src/admin/DifficultyBadge.tsx'))
     ;({ StateBadge } = await server.ssrLoadModule('/src/admin/StateBadge.tsx'))
+    ;({ SectionChip, SECTION_ACCENT, SECTION_DOT } = await server.ssrLoadModule('/src/admin/SectionChip.tsx'))
     ;({ JevLine } = await server.ssrLoadModule('/src/admin/JevLine.tsx'))
     ;({ difficultyLine } = await server.ssrLoadModule('/src/api/admin.ts'))
   })
@@ -144,5 +145,26 @@ describe('admin helpers', () => {
       ),
       ['Hàm số 1 → Đồ thị B', 'Thẻ: Đồ thị A · Đồ thị B'],
     )
+  })
+
+  it('gives Science a plum/amethyst palette distinct from Reading in both card CSS and admin helpers', async () => {
+    const css = await readFile(new URL('../src/index.css', import.meta.url), 'utf8')
+    const readingBlock = css.match(/\.magic-card--reading\s*\{([^}]*)\}/)?.[1] ?? ''
+    const scienceBlock = css.match(/\.magic-card--science\s*\{([^}]*)\}/)?.[1] ?? ''
+    assert.match(readingBlock, /--magic-ink:\s*#2F6B4F;/i)
+    assert.match(scienceBlock, /--magic-ink:\s*#6B3A6E;/i)
+    assert.match(scienceBlock, /--magic-ink-strong:\s*#522A55;/i)
+    assert.match(scienceBlock, /--magic-wash:\s*#F1E8F2;/i)
+    assert.match(scienceBlock, /--magic-foil-a:\s*#6B3A6E;/i)
+
+    const scienceChipClasses = classesOf(render(SectionChip, { section: 'SCIENCE' }))
+    const readingChipClasses = classesOf(render(SectionChip, { section: 'READING' }))
+    assert.ok(scienceChipClasses.includes('text-[#6B3A6E]'), scienceChipClasses.join(' '))
+    assert.ok(scienceChipClasses.includes('bg-[#F1E8F2]'), scienceChipClasses.join(' '))
+    assert.notEqual(SECTION_ACCENT.SCIENCE, SECTION_ACCENT.READING)
+    assert.equal(SECTION_ACCENT.SCIENCE, 'border-l-[#6B3A6E]')
+    assert.notEqual(SECTION_DOT.SCIENCE, SECTION_DOT.READING)
+    assert.equal(SECTION_DOT.SCIENCE, 'bg-[#6B3A6E]')
+    assert.ok(!readingChipClasses.includes('text-[#6B3A6E]'))
   })
 })

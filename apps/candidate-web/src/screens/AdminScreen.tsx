@@ -15,6 +15,7 @@ import {
   IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconX,
 } from '@/admin/AdminIcons'
 import { DifficultyBadge, LEVELS, LevelWord, levelOf, percent, raterName } from '@/admin/DifficultyBadge'
+import { SECTION_DOT } from '@/admin/SectionChip'
 import { Pagination } from '@/admin/Pagination'
 import { filterQuestions } from '@/admin/question-filters'
 import { formatBankAnswerLines, formatInteractionType, stepQuestionId } from '@/admin/question-labels'
@@ -29,12 +30,6 @@ const fieldClass = 'h-9 px-2 text-xs sm:text-[13px] bg-paper-sheet text-ink bord
 const selectClass = `${fieldClass} admin-select w-full min-w-0 truncate`
 const STATES = ADMIN_STATES
 const number = new Intl.NumberFormat('en-US')
-
-const SECTION_DOT: Record<Section, string> = {
-  MATH: 'bg-[#2E4A7D]',
-  READING: 'bg-ink-green',
-  SCIENCE: 'bg-[#1E6B73]',
-}
 
 /** A copy of content blocks whose images show their library code as a caption, so a figure can be found by its code. */
 function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<string, string>): ContentBlock[] | null | undefined {

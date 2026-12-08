@@ -247,10 +247,10 @@
     --magic-foil-a: #2F6B4F;
   }
   .magic-card--science {
-    --magic-ink: #1E6B73; --magic-ink-strong: #15545B; --magic-wash: #E2F0F1;
-    --magic-tint: rgba(30, 107, 115, 0.14); --magic-glow: rgba(30, 107, 115, 0.26);
-    --magic-grid: rgba(30, 107, 115, 0.06); --magic-grid-major: rgba(30, 107, 115, 0.1); --magic-line: rgba(30, 107, 115, 0.26);
-    --magic-foil-a: #1E6B73;
+    --magic-ink: #6B3A6E; --magic-ink-strong: #522A55; --magic-wash: #F1E8F2;
+    --magic-tint: rgba(107, 58, 110, 0.14); --magic-glow: rgba(107, 58, 110, 0.26);
+    --magic-grid: rgba(107, 58, 110, 0.06); --magic-grid-major: rgba(107, 58, 110, 0.1); --magic-line: rgba(107, 58, 110, 0.26);
+    --magic-foil-a: #6B3A6E;
   }
   /* The legendary card: ink face, gold foil, a red glow and light text. */
   .magic-card--full {
