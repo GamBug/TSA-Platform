@@ -1,6 +1,7 @@
 # Codebase map
 
-Where code lives and which suite proves it. Verified against the tree on 2026-11-29. Architecture rationale is in
+Where code lives and which suite proves it. Verified against the tree on 2026-11-29; student home, admin page and
+Jev rows updated on 2026-12-08. Architecture rationale is in
 [system architecture](SYSTEM_ARCHITECTURE.md); contracts are in [API contracts](API_CONTRACTS.md) and
 [database design](DATABASE_DESIGN.md).
 
@@ -14,13 +15,13 @@ on the public student-only mode used on the server (guests only, admin read-only
 
 | Area | Code | Notes |
 |---|---|---|
-| Student UI (current) | `apps/candidate-web/` (React, Vite) served at `/student/` | Section tests, full simulation, results, About, admin page and AI studio screens. Own `package.json`. |
+| Student UI (current) | `apps/candidate-web/` (React, Vite) served at `/student/` | Home with four cards, section tests, full simulation, results, About, admin page (`src/admin/` holds its badges, pagination, list filters and Jev's settings line; unit-tested without a build in `test/admin-helpers.test.mjs`) and AI studio screens. Own `package.json`. |
 | Legacy UI and HTTP host | `apps/practice-prototype/` | Hosts the HTTP server for every mode. Its old student and staff screens are kept only as the harness for legacy browser suites. |
 | Shared contracts | `packages/contracts/src/` (zod schemas, routes, OpenAPI in `openapi/`) | Frozen public contracts; change only through an ADR. Generated OpenAPI is checked by `contracts:check`. |
 | HTTP handlers | `src/http/` | Bank, attempts, attempt assets, local auth, guest rate limit, client IP. |
 | Domain modules | `src/modules/{bank,assembly,attempts,scoring,media,identity,jobs,sources,topic-practice,generation}` | Bank lifecycle and publication gates, allocation and snapshots, attempts, binary scoring, image inspection. |
 | Local demo and owner tools | `src/local/` | Launcher, seeding, practice pool, inbox import, exchange import, corrections, backups, public speedups, ZIP reader. |
-| Admin page and AI studio | `src/local/admin/` + `AdminScreen.tsx`, `AiStudio.tsx` | Loopback-only writes; agent CLIs (`codex`, `claude`, `agy`) run on the owner's computer. |
+| Admin page and AI studio | `src/local/admin/` + `AdminScreen.tsx`, `AiStudio.tsx` | Loopback-only writes; agent CLIs (`codex`, `claude`, `agy`) run on the owner's computer; `jev-rater.mjs` calls Jev on OpenRouter when `OPENROUTER_API_KEY` is set. |
 | Owner CLI commands | `scripts/*.mjs` (`bank:*`, `questions:*`, `images`) | Each wraps a `src/local` module. Write commands back up the Bank first. |
 | Question format and AI tooling | `tools/question-bank/`, `tools/question-factory/`, `tools/corpus-ingest/`, `tools/answer-verification/` | Offline only; never part of exam delivery. |
 | Database schema | `db/migrations/001…034` | Append-only. Never edit an applied migration. |
@@ -63,9 +64,9 @@ the owner's machine) and create their own disposable clusters.
 | Launcher, demo seed, public mode | PG: `test:demo:uni`, `test:demo:public`, then `test:demo:uni:browser` |
 | Admin page, inbox, AI studio | PG: `test:admin`, `test:question-inbox`, `test:exchange-import` |
 | Gap planning and thinking demand (`src/local/admin/coverage-targets.mjs`, `bank-coverage.mjs`, `thinking-lint.mjs`) | `node --test tests/ai/bank-coverage.test.mjs tests/ai/thinking-lint.test.mjs` (in `verify`), then PG: `test:admin` |
-| Difficulty ratings (`src/local/admin/difficulty-rating.mjs`, `src/local/difficulty-store.mjs`, `bank:rate-difficulty`) | `node --test tests/ai/difficulty-rating.test.mjs` (in `verify`), then PG: `test:admin` |
+| Difficulty ratings (`src/local/admin/difficulty-rating.mjs`, `jev-rater.mjs`, `src/local/difficulty-store.mjs`, `bank:rate-difficulty`) | `node --test tests/ai/difficulty-rating.test.mjs tests/ai/jev-rater.test.mjs` (in `verify`), then PG: `test:admin` |
 | Images | PG: `test:media`, `test:image-library` |
-| Security and privacy boundaries | PG: `test:auth`, `test:critical:privacy`, `test:critical:student` |
+| Security and privacy boundaries | `node --test tests/ai/child-environment.test.mjs` (keys kept from child processes; in `verify`), then PG: `test:auth`, `test:critical:privacy`, `test:critical:student` |
 | Corpus import into the Bank | PG: `test:corpus:import` |
 | Documentation | `npm run docs:check` (part of `verify`) |
 

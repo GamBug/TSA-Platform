@@ -1,5 +1,42 @@
 # Architectural decisions and open questions
 
+## Owner decisions: student and admin UI upgrade, and Jev in the AI studio — 2026-12-08
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, between 16:32 and
+16:51.
+Evidence: the owner asked for "a full UI fix&upgrade" with seven screenshots and ten points (listed in the
+[plan](../../plans/261208-1632-ui-upgrade/plan.md)), among them "No need Import&Publish fuction in admin mode anymore
+as AI Gen ques good enough", "Make sure Jev auto assess difficulty when new ques get generated" and "It good that AI
+could auto correct section"; then wrote "oh, allow [SUBAI]." and "no need to worry about pitching anymore, just focus
+on this task." Asked two questions, the owner chose:
+
+1. Jev's role: "Rates all, breaks ties (Recommended)". Jev rates every new question of the AI studio; Claude Sonnet and
+   Gemini 4 Hydrogen still decide; on a one-level split Jev's vote decides instead of a Claude Opus run; when the two
+   raters cannot run, Jev's level is used alone.
+2. Shipping: "Push, PR, merge when green (Recommended)": push the branch, open a pull request and merge it into `main`
+   once both CI jobs pass. The live site changes only when the owner runs `npm run publish:live`.
+
+Scope:
+
+- Student app: a home with four cards for every visitor; "Thi từng phần" shows the three section tests only; no site
+  header during a test; the question board hides from the board itself; a "Quản trị" button in the header on the local
+  demo and on the public site, where `/local/demo-notice` now also names the admin page (an added field; the public
+  admin page stays view-only).
+- Admin page: the Import & publish tab and the old AI-questions fallback are removed from the page; their server
+  routes and the terminal commands stay (removing routes would need an ADR). Difficulty colours and a difficulty
+  filter, numbered pages with a page jump, the live publish in its own tab, the AI studio layout repaired.
+- Amendment of [ADR-010](#adr-010--difficulty-ratings-gap-planned-generation-one-test-pool-and-owner-run-publish-approved-2026-12-06)
+  part A, for the studio's new questions only: Jev rates beside the two raters of record under the rule above, its
+  spending capped by a ledger (default $0.90 of the key's $1 limit). EASY against HARD still goes to the owner. The
+  decided level is saved as the question's level, as before; the Bank's stored ratings and `bank:rate-difficulty` are
+  unchanged.
+- The AI studio corrects a chat's section: a message that plainly asks for another section's questions switches the
+  chat before the writer starts, and a batch of another section switches it once and is written again.
+- Sub-agents may be used for this task.
+
+Not changed: contracts, migrations, student routes, the Bank, the live publish as the owner's own command, and Jev
+as the only paid API, within the key's limit.
+
 ## Owner decision: a second publish for the display fix — 2026-12-08
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, 13:59.

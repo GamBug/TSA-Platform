@@ -47,7 +47,8 @@ After the freeze only fixes for a defect that stops a student are shipped; each 
 ## 3. Launch morning (Tuesday)
 
 1. `curl -fsS https://tsa.smartnovi.tech/healthz`, then open `https://tsa.smartnovi.tech/` on a phone; it must land on the
-   student page and the button "Bắt đầu luyện tập" must start a guest.
+   student page, and a click on one of its cards must start a guest (releases up to `demo-261208-rc2` had one button,
+   "Bắt đầu luyện tập").
 2. `ssh vps 'systemctl is-active tsa-demo; journalctl -u tsa-demo -n 15 --no-pager'`: the log ends with the offering summary
    ("Full simulation: offered").
 3. Share the link and the QR code. Say it is an unofficial practice site with no HUST affiliation and no official scoring.
@@ -73,8 +74,8 @@ Open the SVG in a browser to show or print it, and scan it with a phone before u
 | Minute | Show | Say |
 |--------|------|-----|
 | 0-1 | The link or QR code, then the opening page | An unofficial, non-profit practice site; questions are drawn from a corpus the owner is permitted to use; no HUST affiliation, no official scoring. |
-| 1-2 | "Bắt đầu luyện tập" | No account is needed. Each visitor gets a private guest session. |
-| 2-3 | The full-test card "Thi thử đầy đủ" | 100 questions: Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min). Each section has its own clock. |
+| 1-2 | The four cards: Toán học, Đọc hiểu, Khoa học, Thi thử đầy đủ | No account is needed. The first click gives each visitor a private guest session. |
+| 2-3 | The card "Thi thử đầy đủ" | 100 questions: Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min). Each section has its own clock. |
 | 3-6 | Start the test, answer a few questions, open one with a formula and one with an image | Formulas and images are real TSA-style items. Free navigation inside a section; you can return to a section whose time remains. |
 | 6-8 | Submit and read the result | The score is the number of correct answers, shown per section and in total. |
 | 8-9 | The three section tests (Math, Reading, Science) | Each section alone at its real length and time: Math 40 in 60 minutes, Reading 20 in 30, Science 40 in 60. |

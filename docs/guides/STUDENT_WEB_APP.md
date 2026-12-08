@@ -21,37 +21,55 @@ Open `http://127.0.0.1:4180/student/`. The demo server serves the build at `/stu
 allowlist (index plus `assets/` files with known types); without a build it answers with a plain
 "not built" message. Rebuilding does not need a server restart.
 
-| Link | Mode | API |
+| Link | Page | API |
 |------|------|-----|
-| `/student/` | Mixed section tests at the real length: Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min) | v4 |
-| `/student/?mode=simulation` | Mixed full simulation, 100 questions, three section clocks | v5 |
+| `/student/` | Home: four cards, Toán học, Đọc hiểu, Khoa học and Thi thử đầy đủ | v4 (session) |
+| `/student/?mode=practice` | "Thi từng phần": the three mixed section tests at the real length, Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min) | v4 |
+| `/student/?mode=simulation` | "Thi thử đầy đủ": the mixed full simulation, 100 questions, three section clocks | v5 |
 
 Owner decision 2026-11-21: students see only the three section tests and the full test. Numeric and cloze/matching
-practice are no longer linked; their old `?mode=numeric` and `?mode=interactions` links open the section tests. The
-server still creates those offerings, so the v2 and v4 APIs keep working for the existing tests. During a test,
-"Ẩn bảng câu hỏi" hides the question grid on screens 1024 px and wider and gives the question its width; with the grid
-hidden a Reading passage and its question sit side by side from 1024 px instead of 1280 px. The choice is remembered
-in the browser.
+practice are no longer linked; their old `?mode=numeric` and `?mode=interactions` links, like any other `mode` value,
+open "Thi từng phần". The server still creates those offerings, so the v2 and v4 APIs keep working for the existing
+tests.
+
+Owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08)):
+
+- Every visitor, new or returning, lands on the four cards. A card click starts the browser's guest when it has none,
+  then starts that section test (it opens with its clock running) or opens the full-test page. While a test opens,
+  "Đang mở bài thi…" is shown and the cards stay disabled until the test page appears; signing out disables them
+  without that line. When the server offers no full test, the full-test card says "Chưa mở" and a new visitor's click
+  stays on the home with "Bài thi thử đầy đủ chưa mở. Bạn vẫn có thể thi riêng từng phần." A browser with an
+  unfinished test is taken back to it first.
+- "Thi từng phần" shows only the three section cards. The full test has its own page: without a guest it shows the
+  full-test card, whose button starts the guest.
+- During a section test or a full test the site header and footer are hidden; they return on the full-test home, the
+  reservation, grading and the result.
+- The question board has its own "Ẩn" button. Hidden, wide screens (1024 px and up) give the question the full width
+  and keep a slim "Bảng câu hỏi" tab on the right edge; phones keep one row "Bảng câu hỏi · Đã làm n/N" with "Hiện".
+  The top bar's "Ẩn bảng câu hỏi" still works on wide screens, and the choice is remembered in the browser. With the
+  board hidden a Reading passage and its question sit side by side from 1024 px instead of 1280 px.
+- The header has a "Quản trị" button to the admin page wherever the server names one: on the local demo and, view
+  only, on the public site.
 
 ## Public mode
 
 Behind `DEMO_PUBLIC=true` the server answers only `/student/` and the candidate APIs, and the
 synthetic students A and B are not offered: each browser starts as its own guest through
 `POST /local-auth/guest` (see the [run of show](TRACK_B_SUPERVISOR_RUN_OF_SHOW.md#public-mode)).
-The app reads `publicDemo` from `/local/demo-notice` (`src/api/public.ts`). In public mode the landing
-card explains the site in three lines and offers one button, "Bắt đầu luyện tập", which calls the guest
-endpoint (a returning browser skips it and lands on the catalog). The 503 "pool used up" and 429
-"per-address limit" answers appear as messages on that card. There is no logout. The catalog leads with the
-"Thi thử đầy đủ — 100 câu, 150 phút" card when the server offers the full test, or a "opens when Science is
-complete" notice when it does not. The footer links to the About page (`/student/?page=about`: unofficial, no
-HUST affiliation, no official score, temporary guest data). Local mode is unchanged. The app routes by query
-only, so unknown `/student/...` paths stay 404 and unknown `mode`/`page` values open the section catalog.
-`npm run test:student-web:public` drives this through a throwaway TLS proxy at 1280, 768 and 360 px
-(screenshots in `.local/public-launch-qa/cp3/`).
+The app reads `publicDemo` (public) or `localGuests` (local demo) from `/local/demo-notice`
+(`src/api/public.ts`): the guest endpoint and the admin page's address. In public mode the home explains the site in
+three lines under the cards, and the first card click calls the guest endpoint (a returning browser keeps its guest).
+The 503 "pool used up" and 429 "per-address limit" answers appear as messages above the cards. There is no logout.
+The full-test page says "Hiện chưa có bài thi thử đầy đủ nào được mở." when the server offers no full test. The
+footer links to the About page (`/student/?page=about`: unofficial, no HUST affiliation, no official score, temporary
+guest data). The app routes by query only, so unknown `/student/...` paths stay 404 and unknown `mode` values open
+"Thi từng phần". `npm run test:student-web:public` drives this through a throwaway TLS proxy at 1280, 768 and
+360 px (screenshots in `.local/public-launch-qa/cp3/`, or in `STUDENT_WEB_PUBLIC_ARTIFACT_DIR` when set).
 
 ## Behavior
 
-- Demo accounts are chosen explicitly (synthetic A or B); an unfinished attempt is resumed first.
+- On a server without guests (old fixture servers) the synthetic accounts A and B are chosen explicitly; an
+  unfinished attempt is resumed first.
 - Single-choice and true/false answers save on selection. Numeric, cloze and matching answers save with
   "Lưu câu trả lời"; leaving a question with unsaved changes asks for a second click, and the submit
   dialog warns about them.
@@ -63,20 +81,23 @@ only, so unknown `/student/...` paths stay 404 and unknown `mode`/`page` values 
 - Results show server-graded correct counts (per section in the simulation) and never an official
   score. Keys and explanations appear only in the released review.
 - The unofficial, non-profit and content-source notices come from the same server notice as the old app
-  and appear on the login, catalog and result pages.
+  and appear on the home, "Thi từng phần", the sign-in, About and result pages.
 
 ## Verify
 
 ```sh
-npm run test:student-web           # build output: no third-party origins, /student/ base path
+npm run test:student-web           # build output: no third-party origins, /student/ base path; admin page helpers
 npm run test:student-web:browser   # disposable rehearsal demo; desktop and mobile journeys
 ```
 
 The browser check starts its own rehearsal demo on port 4182 (`STUDENT_WEB_VERIFY_PORT`), uses
-`/snap/bin/chromium` unless `STUDENT_BROWSER` is set, and stops the demo afterwards. It checks that the
-catalog offers exactly the three section tests, answers the whole 40-question Math test with review, hides and
-restores the question grid, and runs the full simulation (6/100 with 3/40, 2/20, 1/40) at desktop width, then the
-Math test and the simulation again at phone width.
+`/snap/bin/chromium` unless `STUDENT_BROWSER` is set, and stops the demo afterwards. It checks the home's four cards
+and the three of "Thi từng phần", that a card click creates the guest, answers the whole 40-question Math test with
+review, hides and restores the question board with its own buttons and the top bar's, checks that the site header is
+gone during a full test and back after it, and runs the full simulation (6/100 with 3/40, 2/20, 1/40) at desktop
+width, then the Math test and the simulation again at phone width. Back on the home, the signed-in guest sees the four
+cards and the full-test and Reading cards open with the same guest; the signed-in full-test home has 44 px tap targets
+and no horizontal scroll; the full-test result is still shown 4 seconds after it appears.
 
 ## Design reference
 
