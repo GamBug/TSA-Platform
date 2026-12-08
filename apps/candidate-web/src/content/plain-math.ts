@@ -26,6 +26,9 @@ const SYMBOLS: Record<string, string> = {
   cup: '∪', cap: '∩', setminus: '∖', emptyset: '∅', varnothing: '∅', forall: '∀', exists: '∃',
   neg: '¬', land: '∧', lor: '∨', angle: '∠', measuredangle: '∡', perp: '⊥', parallel: '∥',
   triangle: '△', square: '□', cdots: '…', ldots: '…', dots: '…', sum: '∑', prod: '∏', int: '∫',
+  vert: '|', lvert: '|', rvert: '|', mid: ' | ', Vert: '‖', lVert: '‖', rVert: '‖',
+  langle: '⟨', rangle: '⟩', lbrace: '{', rbrace: '}', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉',
+  quad: ' ', qquad: ' ',
   left: '', right: '', bigl: '', bigr: '', Bigl: '', Bigr: '', displaystyle: '', limits: '',
 }
 
@@ -35,12 +38,25 @@ const FUNCTIONS = new Set([
 ])
 
 const TEXT_WRAPPERS = new Set([
-  'text', 'textrm', 'textbf', 'mathrm', 'mathbf', 'mathit', 'mathcal', 'mathbb', 'operatorname', 'italic',
+  'text', 'textrm', 'textbf', 'mathrm', 'mathbf', 'mathit', 'mathcal', 'mathbb', 'operatorname', 'italic', 'ce',
 ])
+
+const OPENING_BRACKETS = new Set(['lvert', 'lVert', 'langle', 'lbrace', 'lfloor', 'lceil'])
+
+// Brackets drawn around a matrix or system; other environments (aligned, array) get none.
+const ENVIRONMENT_BRACKETS: Record<string, [string, string]> = {
+  cases: ['{', '}'], pmatrix: ['(', ')'], bmatrix: ['[', ']'], Bmatrix: ['{', '}'], vmatrix: ['|', '|'], Vmatrix: ['‖', '‖'],
+}
+
+// What multiplies a fraction written directly before it, so the fraction needs its own parentheses.
+const IMPLICIT_FACTOR = /^(?:[A-Za-z0-9({^]|\\(?:alpha|beta|gamma|delta|Delta|theta|lambda|mu|pi|rho|sigma|phi|varphi|omega|Omega|sqrt|[dt]?frac|vec|mathrm|sin|cos|tan|cot|ln|log)(?![A-Za-z]))/
+const SPACING_AHEAD = /^(?:\s|\\[,;:!]|\\q?quad(?![A-Za-z]))+/
+// A denominator that reads as one thing without parentheses: a number, a letter with its scripts, or a simple root.
+const SINGLE_TERM = /^(?:\d+(?:[.,]\d+)?|[³⁴]?√(?:\d+|\p{L})|\p{L}[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ₀₁₂₃₄₅₆₇₈₉']*)°?$/u
 
 const SINGLE_CHAR_ESCAPES: Record<string, string> = {
   '\\': ' ', ',': ' ', ';': ' ', ':': ' ', ' ': ' ', '!': '',
-  '{': '{', '}': '}', '%': '%', '&': '&', '#': '#', _: '_', $: '',
+  '{': '{', '}': '}', '|': '‖', '%': '%', '&': '&', '#': '#', _: '_', $: '',
 }
 
 function readArg(source: string, start: number): { value: string; next: number } {
@@ -100,6 +116,8 @@ function needsParens(expr: string): boolean {
 }
 
 const wrapExpr = (expr: string) => (needsParens(expr) ? `(${expr})` : expr)
+const wrapDenominator = (expr: string) => (SINGLE_TERM.test(expr) || /^\([^()]*\)$/.test(expr) ? expr : `(${expr})`)
+const combine = (text: string, mark: string) => Array.from(text, (ch) => (ch === ' ' ? ch : ch + mark)).join('')
 const needsSpaceBeforeWord = (out: string) => /[\p{L}\p{N})√]$/u.test(out)
 
 /** Convert a TeX math expression (without surrounding `$`) to readable Unicode plain text. Pure. */
@@ -110,6 +128,7 @@ export function texToPlainText(tex: string): string {
     if (tex.startsWith('{,}', index)) { out += ','; index += 3; continue }
     const ch = tex[index]
     if (ch === '$') { index += 1; continue }
+    if (ch === '~' || ch === '&') { out += ' '; index += 1; continue }
     if (ch === '{') {
       const arg = readArg(tex, index)
       out += texToPlainText(arg.value)
@@ -148,7 +167,9 @@ export function texToPlainText(tex: string): string {
         const den = readArg(tex, num.next)
         const n = texToPlainText(num.value).trim()
         const d = texToPlainText(den.value).trim()
-        out += d ? `${wrapExpr(n)}/${wrapExpr(d)}` : n
+        const fraction = d ? `${wrapExpr(n)}/${wrapDenominator(d)}` : n
+        const touchesFactor = /[\p{L}\p{N})]$/u.test(out) || IMPLICIT_FACTOR.test(tex.slice(den.next).replace(SPACING_AHEAD, ''))
+        out += d && touchesFactor ? `(${fraction})` : fraction
         index = den.next
         continue
       }
@@ -187,10 +208,54 @@ export function texToPlainText(tex: string): string {
         index = arg.next
         continue
       }
-      if (cmd === 'overline' || cmd === 'bar') {
+      if (cmd === 'overline' || cmd === 'bar' || cmd === 'underline') {
         const arg = readArg(tex, after)
-        out += texToPlainText(arg.value).trim()
+        out += combine(texToPlainText(arg.value).trim(), cmd === 'underline' ? '\u0332' : '\u0305')
         index = arg.next
+        continue
+      }
+      if (cmd === 'binom' || cmd === 'dbinom' || cmd === 'tbinom') {
+        const top = readArg(tex, after)
+        const bottom = readArg(tex, top.next)
+        if (needsSpaceBeforeWord(out)) out += ' '
+        out += `tổ hợp chập ${texToPlainText(bottom.value)} của ${texToPlainText(top.value)}`
+        index = bottom.next
+        continue
+      }
+      if (cmd === 'overset' || cmd === 'underset' || cmd === 'stackrel') {
+        const mark = readArg(tex, after)
+        const base = readArg(tex, mark.next)
+        const body = texToPlainText(base.value).trim()
+        if (mark.value.trim() === '\\frown') {
+          if (needsSpaceBeforeWord(out)) out += ' '
+          out += `cung ${body}`
+        } else {
+          const note = texToPlainText(mark.value).trim()
+          out += `${body}${cmd === 'underset' ? '_' : '^'}${note.length > 1 ? `(${note})` : note}`
+        }
+        index = base.next
+        continue
+      }
+      if (cmd === 'begin') {
+        const name = readArg(tex, after)
+        const closing = `\\end{${name.value}}`
+        const found = tex.indexOf(closing, name.next)
+        const end = found === -1 ? tex.length : found
+        // The array environment starts with its column layout, which is not content.
+        const start = name.value === 'array' ? readArg(tex, name.next).next : name.next
+        const rows = tex.slice(start, end).split('\\\\').map((row) => texToPlainText(row)).filter(Boolean)
+        const [open, close] = ENVIRONMENT_BRACKETS[name.value] ?? ['', '']
+        out += `${open}${rows.join('; ')}${close}`
+        index = found === -1 ? tex.length : end + closing.length
+        continue
+      }
+      if (cmd === 'end') { index = readArg(tex, after).next; continue }
+      if (cmd === 'not') {
+        const next = readArg(tex, after)
+        const negated: Record<string, string> = { '=': '≠', '\\in': '∉' }
+        if (negated[next.value]) { out += negated[next.value]; index = next.next; continue }
+        out += 'không '
+        index = after
         continue
       }
       if (TEXT_WRAPPERS.has(cmd)) {
@@ -211,6 +276,8 @@ export function texToPlainText(tex: string): string {
       if (cmd in SYMBOLS) {
         out += SYMBOLS[cmd]
         index = after
+        // The space ending an opening bracket's command name is not part of the formula.
+        if (OPENING_BRACKETS.has(cmd)) while (tex[index] === ' ') index += 1
         continue
       }
       out += cmd

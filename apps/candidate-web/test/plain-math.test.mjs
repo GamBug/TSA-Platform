@@ -62,6 +62,39 @@ describe('plain math text and interaction formula rendering', () => {
     assert.equal(texToPlainText('A \\setminus B'), 'A ∖ B')
   })
 
+  it('keeps different formulas different and never spells out command names', () => {
+    const cases = [
+      ['$\\frac{1}{2}a$', '(1/2)a'],
+      ['$\\frac{1}{2a}$', '1/(2a)'],
+      ['$\\frac{ab}{cd}$', 'ab/(cd)'],
+      ['$2\\frac{1}{3}$', '2(1/3)'],
+      ['$\\frac12\\pi$', '(1/2)π'],
+      ['$\\frac12\\,x^2$', '(1/2) x²'],
+      ['$\\left(\\frac12\\right)^2$', '(1/2)²'],
+      ['$\\frac{a}{x^2}+1$', 'a/x²+1'],
+      ['$\\bar z$', 'z̅'],
+      ['$\\overline{AB}$', 'A̅B̅'],
+      ['$\\underline{a}$', 'a̲'],
+      ['$\\lvert x\\rvert$', '|x|'],
+      ['$\\mid x\\mid$', '| x |'],
+      ['$\\|u\\|$', '‖u‖'],
+      ['$\\langle a\\rangle$', '⟨a⟩'],
+      ['$x\\quad y\\qquad z$', 'x y z'],
+      ['$\\binom{n}{k}$', 'tổ hợp chập k của n'],
+      ['$\\begin{cases}x=1\\\\y=2\\end{cases}$', '{x=1; y=2}'],
+      ['$\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$', '(1 2; 3 4)'],
+      ['$\\begin{array}{cc}1&2\\end{array}$', '1 2'],
+      ['$\\overset{\\frown}{AB}$', 'cung AB'],
+      ['$\\overset{a}{b}$', 'b^a'],
+      ['$\\ce{H2O}$', 'H2O'],
+      ['$x\\not=0$', 'x≠0'],
+      ['$x\\not\\in A$', 'x∉ A'],
+    ]
+    for (const [input, expected] of cases) assert.equal(plainMathText(input), expected, input)
+    // An unclosed environment still ends, without a raw command.
+    assert.doesNotMatch(plainMathText('$\\begin{cases}x=1$'), /\\|begin|cases/)
+  })
+
   it('renders matching rows, cards, drop targets and readable select options and accessible names', () => {
     const slot = {
       slotId: 'slot-1',
