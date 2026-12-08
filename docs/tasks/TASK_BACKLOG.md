@@ -13,6 +13,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
+- **Done 2026-12-08:** the owner's UI upgrade: magic-card home, exam focus, a clearer admin page (WEB-106) and Jev in
+  the AI studio with section correction (AI-105). The live site changes only when the owner runs `npm run publish:live`.
 - **Now:** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) for the lecturer pitch of Wednesday 2026-12-09. It replaces the
   plan of 2026-12-06, whose build work is merged; decisions D1-D7 and ADR-010 stay in force
   ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). AI-102, CONTENT-103, OPS-104 and OPS-102 are DONE (live release on
@@ -162,6 +164,21 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   console errors on that path in Chromium at 1280 and 360 px.
 - Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`.
 
+## WEB-107 Render formulas in matching rows and cards
+
+- Status: READY · Priority: P2 · Source: visual check of 2026-12-08 (throwaway demo on a `cp -a` copy of the Bank,
+  full test at 1280 px), student-facing, predates WEB-106
+- Problem: a served Math matching question shows raw TeX in its rows and cards (`$y=\sin x+\sqrt3\cos x$`,
+  `Đồ thị $C_1$`): `apps/candidate-web/src/attempt/Interactions.tsx` writes `row.label` and the card labels as plain
+  text. The AI studio already refuses TeX in such labels for new batches (`plainLabels` in
+  `src/local/admin/ai-studio.mjs`), so the affected questions are older Bank content.
+- Scope: either render the labels with the existing formula renderer (keeping the drop-down options readable) or repair
+  the affected questions through new versions with the owner's go-ahead. No answer key changes.
+- Acceptance: no `$` or backslash command shows in a matching row, card or option on the student pages; dragging, tapping
+  and the drop-down still answer the question.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, and a count of served questions with TeX in
+  their labels before and after.
+
 ## WEB-104 Readable maths in the admin question list
 
 - Status: READY (after the pitch, owner decision of 2026-12-07; a half-written change is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
@@ -289,6 +306,36 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## WEB-106 Student home cards, exam focus and a clearer admin page
+
+- Status: DONE 2026-12-08 (Claude Code, Opus 5.5; branch `feat/ui-upgrade-261208` from `767ef4c`, merging by pull
+  request when both CI jobs are green; local gates in [project state](../agents/PROJECT_STATE.md#verified-baseline), all PASS) ·
+  Priority: P1 · Source: owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08),
+  [plan](../../plans/261208-1632-ui-upgrade/plan.md))
+- Problem: the site header stays on screen during a test, the full test sits above the section tests on "Thi từng
+  phần", the question board cannot be hidden, the admin entrance is hard to find, the admin page has no difficulty
+  colours, numbered pages or usable AI studio layout, and still shows the retired Import & publish tab.
+- Scope: `apps/candidate-web` (student and admin screens) and the browser suites. No change to contracts, migrations or
+  student routes; the admin routes stay; admin payloads gain additive fields only.
+- Acceptance: the plan's acceptance criteria for the student app and the admin page.
+- Verify: `npm run verify`, `verify:student`, `test:admin`, `test:demo:uni`, `test:demo:public`,
+  `test:demo:uni:browser`, `test:student-web:browser`, `test:student-web:public`, `verify:db`.
+
+## AI-105 Jev rates new studio questions; the studio corrects a wrong section
+
+- Status: DONE 2026-12-08 (with WEB-106, same branch and pull request; `node --test` of the three files in Verify
+  PASS, `npm run test:admin` PASS with 40 tests; a real Jev request is REQUIRES_VERIFICATION) · Priority: P1 · Source:
+  owner request and answer of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08))
+- Problem: new studio questions are rated only by the two AI raters, and a Math request in a Reading chat is written
+  and saved as Reading.
+- Scope: `src/local/admin` (`ai-studio.mjs`, new `jev-rater.mjs`), the child-process environments; Jev only through
+  `OPENROUTER_API_KEY` from the owner's shell, capped by its ledger; tests use a fake `fetch`.
+- Acceptance: Jev rates every new studio question, breaks one-level splits and decides alone when the raters cannot
+  run; EASY against HARD stays with the owner; a framed request for another section switches the chat before writing,
+  and a batch from another section switches it once.
+- Verify: `node --test tests/ai/jev-rater.test.mjs tests/ai/studio-section.test.mjs tests/integration/local/ai-studio.test.mjs`
+  (in `verify` and `test:admin`), then `npm run test:admin`.
 
 ## OPS-102 Put the re-filed Bank on the live site
 
