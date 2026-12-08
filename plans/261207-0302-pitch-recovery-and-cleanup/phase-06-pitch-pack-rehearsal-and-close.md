@@ -13,7 +13,7 @@ Backlog card: OPS-105. GitHub issues 7 and 9.
 
 ## Overview
 
-The owner presents to lecturers on Wednesday 2026-12-09 in the morning. This phase produces what the owner holds in
+The owner presents to lecturers on Wednesday 2026-12-09 at 09:00 (owner, 2026-12-08). This phase produces what the owner holds in
 the room: a ten-minute run of show, one page of measured numbers, a recorded fallback, and two timed rehearsals. It
 ends with the Wednesday check and the records after the pitch.
 
@@ -33,7 +33,7 @@ rehearsals. No sub-agent, no paid tool.
 
 ## Implementation Steps
 
-1. **Evidence page** `plans/reports/pitch-evidence-261208-<hhmm>.md` (Tuesday 14:30-15:30). One table per line of
+1. **Evidence page** `plans/reports/pitch-evidence-261208-<hhmm>.md` (re-timed to Tuesday 15:15-16:00). One table per line of
    argument:
    - Stock: served questions per section and per type; share with a rating; levels per section.
    - Tests: full tests without a repeated question (capacity at the freeze); the six question types in one drawn
@@ -44,18 +44,20 @@ rehearsals. No sub-agent, no paid tool.
      thinking-demand figures from `plans/reports/thinking-quality-261206-1955-real-batches.md`.
    - Engineering: suites and tests passing at the release commit, live check result, time to start a test.
    - Limits: the three "not built" points and the measured gaps of the campaign report.
-2. **Run of show** `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md` (Tuesday 15:30-16:30), linked from the README's guide
+2. **Run of show** `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md` (re-timed to Tuesday 16:00-17:00), linked from the README's guide
    list. Ten minutes, minute by minute: the claim (1 min), a guest full test on the phone with the three new answer
    types (3 min), the admin page on the laptop: coverage tab, one gap-planned batch with its review and ratings
    (3 min), the evidence page (2 min), what is asked of the lecturers (1 min). For each step: what is on screen, the
-   sentence to say, what to do if it fails. Sections: before the room (07:30 check, warm start, tabs to open),
-   questions to expect with honest answers, the laptop-only branch when the live site is down.
-3. **Fallback recording** (owner, Tuesday 16:30-17:00): a screen recording of the same path on the live site, phone
+   sentence to say, what to do if it fails. Sections: before the room (08:00 check, warm start, tabs to open),
+   questions to expect with honest answers, the laptop-only branch when the live site is down. The sentences to say
+   and the answers to expected questions are in Vietnamese (owner, 2026-12-08: the owner and the lecturers are
+   Vietnamese); headings, stage directions and timings stay in English.
+3. **Fallback recording** (owner, re-timed to Tuesday 17:00-17:40): a screen recording of the same path on the live site, phone
    and laptop, kept outside the repository.
 4. **Freeze** at 18:00: last commit, last push, pull request merged. After it only documents of this phase change.
 5. **Two timed rehearsals** (owner, Tuesday 19:00-21:00) with a timer. After each: what ran over, which sentence was
    unclear; the lead adjusts the run of show. Target: 10 minutes or less on the second.
-6. **Wednesday 07:30:** `curl -s https://tsa.smartnovi.tech/healthz`; one guest full test started and submitted on
+6. **Wednesday 08:00-08:30:** `curl -s https://tsa.smartnovi.tech/healthz`; one guest full test started and submitted on
    the phone; laptop charged, recording at hand, admin page open on the local launcher.
 7. **After the pitch** (same day): write the lecturers' questions, objections and requests into the handoff; update
    the backlog (new cards for what was asked), the project state and the memory notes; close issues 7, 8 and 9 and
@@ -69,7 +71,7 @@ rehearsals. No sub-agent, no paid tool.
 - [ ] Freeze at 18:00 respected
 - [ ] Rehearsal 1 timed
 - [ ] Rehearsal 2 timed, 10 minutes or less
-- [ ] Wednesday 07:30 check passed
+- [ ] Wednesday 08:00 check passed
 - [ ] Pitch outcome recorded; issues and milestone closed
 
 ## Success Criteria

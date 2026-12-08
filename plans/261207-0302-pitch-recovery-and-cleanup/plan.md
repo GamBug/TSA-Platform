@@ -61,12 +61,60 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 | # | Phase | When | Status |
 |---|-------|------|--------|
 | 1 | [Recover the stalled campaign and clean the workspace](./phase-01-start.md) | Mon 12-07, 09:45-11:30 | Done |
-| 2 | [Land the campaign results in the retained Bank](./phase-02-land-the-campaign-results.md) | Mon 12-07, afternoon | Pending |
-| 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 14:00 to Tue 10:00 | Pending |
+| 2 | [Land the campaign results in the retained Bank](./phase-02-land-the-campaign-results.md) | Mon 12-07, 10:49 | Done in the Bank; its report and the closing of issue 2 move to task 4 of the Tuesday schedule |
+| 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 11:16 to Tue 10:00 | Must done: 6 full tests on Mon 15:59; the optional Reading and Math batches were not run; freeze report in task 4 |
 | 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | After the pitch (owner, 2026-12-07) | Pending |
-| 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Mon evening dry run; Tue 10:00-16:00 | Pending |
-| 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 16:00-21:00; Wed 07:30 | Pending |
+| 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Gate and rehearsal Mon 17:07-17:47; Tue 12:30-15:15 | In progress: gate and copy rehearsal passed; dry run, publish and live check remain |
+| 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 14:45-21:00; Wed 08:00-09:20 | Pending |
 | 7 | [After the pitch: retire legacy](./phase-07-after-the-pitch-retire-legacy.md) | From Thu 12-10 | Pending |
+
+## Tuesday schedule, re-timed on 2026-12-08 at 11:55
+
+Re-timed from the state verified at 11:59. The retained Bank is frozen as it was on Monday at 15:55 (six full tests).
+The release gate and the copy rehearsal of phase 5 passed on Monday at `1719bb3`, which has the same code as `main`
+`d67b63d`. The live site still serves `demo-261125-rc1`, and the owner's dry run has not run (no
+`.local/publish-log.jsonl`). The owner follows the day on a local board, `.local/pitch-261207/pitch-day-board.html`
+(not in Git; its statuses stay in the browser), which gives every task its steps, its "done when" line and a prompt
+for a new session. This table supersedes the times written in phases 5 and 6.
+
+Owner answers of 2026-12-08, 12:11 ([decisions](../../docs/decisions/OPEN_DECISIONS.md)): the pitch is on Wednesday at
+09:00; the sentences of the run of show are spoken in Vietnamese; GitHub issue 8 is brought up to date; this schedule
+is pushed with a pull request that merges after the live release.
+
+| # | When | Who | Task | AI to use | Waits for |
+|---|---|---|---|---|---|
+| 1 | 12:30-13:00 | Owner | Dry run: `npm run publish:live -- --dry-run` | None; on failure Claude Code, Opus 5.5, high | |
+| 2 | 13:30-14:15 | Owner | Live publish: credit line in `/etc/tsa/demo.env`, then `npm run publish:live -- --rollback` | None | 1 |
+| 3 | 14:15-14:45 | Owner | Live check on a phone and a laptop | None | 2 |
+| 4 | 14:15-15:15 | Claude Code | Live checks and freeze record: capacity at the freeze, report, backlog, issue 2 closed | Sonnet 5.5, medium | 2 |
+| 5 | 14:45-15:30 | Antigravity | Lecturer questions with honest answers, read-only | Gemini 4 Hydrogen, High | |
+| 6 | 15:15-16:00 | Owner | Pick and read the batch shown on the admin page | None | 4 |
+| 7 | 15:15-16:00 | Claude Code | Evidence page | Opus 5.5, high | 4 |
+| 8 | 16:00-17:00 | Claude Code | Run of show, in the session of task 7 | Opus 5.5, high | 5, 6, 7 |
+| 9 | 17:00-17:40 | Owner | Fallback recording | None | 3, 8 |
+| 10 | 17:00-17:30 | Antigravity | Independent review of the pitch pack, read-only | Gemini 4 Hydrogen, High | 8 |
+| 11 | 17:30-18:00 | Claude Code | Apply the review and merge | Opus 5.5, medium | 10 |
+| 12 | 19:00-19:30 | Owner | Rehearsal 1, timed | None | 11 |
+| 13 | 19:30-20:00 | Claude Code | Tune the run of show | Opus 5.5, medium | 12 |
+| 14 | 20:00-20:30 | Owner | Rehearsal 2, ten minutes at most | None | 13 |
+| 15 | 20:30-21:00 | Owner | Charge and pack the devices, test the hotspot | None | 14 |
+| 16 | Wed 08:00-08:30 | Owner | Morning check: `/healthz`, one guest full test, admin page open | None | 15 |
+| 17 | Wed 09:00 | Owner | Pitch, spoken in Vietnamese from the run of show | None | 16 |
+| 18 | Wed 10:30-11:30 | Claude Code | Record the outcome (phase 6, step 7) | Sonnet 5.5, medium | 17 |
+
+Rules for the day:
+
+- While the dry run and the publish run, the main checkout stays clean on `main` (the command refuses any untracked
+  file) and no build, test or Bank copy runs beside them.
+- An agent copies the retained Bank only while the admin page is closed; the owner opens it after task 4 says the
+  copies are deleted.
+- Documentation pull requests merge only after the live release is verified or rolled back.
+- `npm run publish:live -- --rollback` is the publish itself, with an automatic rollback when its health or smoke check
+  fails after the Bank upload (`src/local/live-publish.mjs`). It is not a restore command: run afterwards, it starts a
+  new publish.
+- A failed dry run goes to Claude Code (Opus 5.5, high) and must be fixed by 15:00, or the pitch runs on the laptop
+  (phase 5, section F). If the Claude usage runs out, Antigravity (Gemini 4 Hydrogen, XHigh) takes the same prompts and
+  the owner merges.
 
 ## Checkpoints
 

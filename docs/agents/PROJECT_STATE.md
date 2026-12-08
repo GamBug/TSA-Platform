@@ -21,7 +21,7 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` (choice-only tests; the mixed tests, the reload fix and the new questions are local until the next release) | VERIFIED 2026-12-07, 10:02: `/healthz` answers 200 `{"ok":true}`, `/student/` answers 200 | the release name was recorded on 2026-11-25 and is not re-read from the server |
+| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` (choice-only tests; the mixed tests, the reload fix and the new questions are local until the next release) | VERIFIED 2026-12-08, 11:59: `/healthz` answers 200 `{"ok":true}`, `/student/` answers 200 | the release name was recorded on 2026-11-25 and is not re-read from the server |
 | Live Bank lacks the 2026-11-29 section re-filing and duplicate removal; live credit line still English | RECORDED 2026-11-29, not re-checked | the release is planned for Tuesday 2026-12-08, 13:00-16:00 ([phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
@@ -99,7 +99,8 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
-  (CONTENT-103; optional Should batches before Tuesday 10:00 freeze).
+  (CONTENT-103). The content freeze passed on 2026-12-08 at 10:00 with no further batch; the retained Bank was last
+  written on 2026-12-07 at 15:55.
 - Tests are random draws, not shaped 4:3:3 by level; shaping needs a migration and its own ADR (EXAM-102).
 - The live site is one release behind the repository (OPS-102).
 - CI has no PostgreSQL or browser job; those suites run only locally (TEST-101).

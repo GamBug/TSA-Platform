@@ -25,7 +25,7 @@ holds the deploy key. No model call is needed in this phase.
 
 - [ ] Content freeze reached (Tuesday 10:00); `main` holds everything that ships; nothing merges until the window ends.
 - [ ] The retained Bank is closed; the capacity at the freeze is measured (phase 3, step 7).
-- [ ] The owner's dry run passed (Monday evening, or Tuesday before 12:30 at the latest).
+- [ ] The owner's dry run passed (re-timed on 2026-12-08 to Tuesday 12:30-13:00, task 1 of the plan's Tuesday schedule).
 - [ ] Students see Vietnamese only, including the credit line.
 
 ## Implementation Steps
@@ -68,18 +68,28 @@ the new commit; a failure that cannot be fixed by 12:30 moves the release to the
 4. Stop the server (Ctrl-C, it removes its temporary password file); confirm with `ss -ltnp | grep 4467` that the
    port is free; delete the two copies.
 
-### D. Live release (owner, Tuesday 13:00-13:30)
+### D. Live release (owner, re-timed to Tuesday 13:30-14:15)
 
 1. On the server, set the credit line once: in `/etc/tsa/demo.env`,
    `DEMO_UNI_SOURCE_CREDIT="Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."`
    The publish restarts the service, so no separate restart is needed.
-2. `npm run publish:live`, read the warning, type `PUBLISH TO LIVE`. The command releases the code, uploads the Bank,
-   restarts the public demo (every guest attempt is cleared) and runs its smoke check.
-3. If the smoke check fails, the command prints the rollback that applies. `npm run publish:live -- --rollback`
-   restores the previous release and Bank. The manual commands are in the
-   [runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#rollback): the Bank is restored before the code.
+2. `npm run publish:live -- --rollback`, read the warning, type `PUBLISH TO LIVE`. The command releases the code,
+   uploads the Bank, restarts the public demo (every guest attempt is cleared) and runs its smoke check. The
+   `--rollback` flag makes this same publish run the printed rollback by itself when the health wait or the smoke check
+   fails after the upload has installed the Bank (`src/local/live-publish.mjs`). It is not a restore command: run after
+   a failed publish, it starts a new publish.
+3. If the publish fails, it prints what applies:
+   - "Rollback commands (run in this order)", a Bank line and a code line: with the flag it runs them and reports
+     "Rollback commands completed". If it reports "Rollback stopped on an error", check the live service, then run
+     the lines that did not complete, in order.
+   - "Check the live Bank state before restoring the previous code": the code release or the Bank upload broke off and
+     nothing ran by itself. Find which Bank the server serves before running the printed code line.
+   - No printed command: the publish stopped before it changed the server.
 
-### E. Live verification (lead and owner, Tuesday 13:30-14:30)
+   The manual commands are in the [runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#rollback): the Bank is restored
+   before the code.
+
+### E. Live verification (lead and owner, re-timed to Tuesday 14:15-15:15)
 
 1. `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` passes (public surface, redirect to
    `/student/`, staff paths 404).

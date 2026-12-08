@@ -1,69 +1,80 @@
-# Handoff — phase 5 release gate and public-Bank copy rehearsal
+# Handoff — pitch-day schedule re-timed and owner board
 
-- Date/time and agent identity/role: 2026-12-07, 17:07-17:47 Asia/Bangkok. Antigravity (model Gemini 4 Hydrogen,
-  XHigh reasoning), executor for phase 5 sections B and C on `docs/science-campaign-261207`. No subagent used.
-- Task ID / status / accountable implementer: owner request ("Do task 6,7", corresponding to
-  [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md) sections B and
-  C; `OPS-104` IN_PROGRESS pending owner dry run, `OPS-102` BLOCKED on owner live publish). Accountable session: this
-  session.
-- Scope and exclusions: sequential execution of the 7 release gate commands (section B) and copy rehearsal via
-  `.local/pitch-261207/lecturer-rehearsal/serve.mjs` at 1280 px and 360 px (section C), followed by cleanup and doc
-  updates (`PROJECT_STATE.md`, `TASK_BACKLOG.md`, `phase-05-release-gate-and-live-release.md`, `LAST_HANDOFF.md`).
-  Excluded: writes to `.local/track-b`, modifying runtime/UI/rehearsal scripts, pushing, merging PR #20, or running
-  server/SSH commands (`publish:live` remains the owner's own command).
-- Starting repository state: branch `docs/science-campaign-261207` at `1719bb3` (clean working tree; PR #20 open
-  against `main` `1df415e`, differing only in 5 documentation files; GitHub CI green on both `1df415e` and `1719bb3`).
-- Current Git reference: branch `docs/science-campaign-261207`, local documentation update commit created after final
-  `npm run verify` (not pushed or merged).
+- Date/time and agent identity/role: 2026-12-08, 11:28-12:30 Asia/Bangkok. Claude Code, model Opus 5.5, effort max;
+  planner for the Tuesday of the lecturer-pitch plan. Main session only: no subagent and no workflow, because the
+  owner's prompt did not start with `[SUBAI]`.
+- Task ID / status / accountable implementer: owner request of 2026-12-08: where the plan stands, which tasks remain,
+  a very clear process for the pitch on Wednesday morning, and a visual task board with clear, realistic deadlines and
+  an AI suggestion (Claude Code or Antigravity) for every task. Backlog: `OPS-104` IN_PROGRESS (owner's dry run),
+  `OPS-102` BLOCKED on the owner's publish, `CONTENT-103` IN_PROGRESS (freeze report). This session is accountable
+  for the schedule and the board only.
+- Scope and exclusions: read-only state check; the Tuesday schedule in
+  [plan.md](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md); the failure wording of
+  [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md) section D;
+  project-state and backlog facts. Excluded: the retained Bank, every server and SSH command, the dry run and the
+  publish (both the owner's), merges, runtime code and GitHub issues other than issue 8.
+- Starting repository state: `main` at `d67b63d` (pull request 20 merged), clean; no `.local/publish-log.jsonl`; no
+  publish process.
+- Current Git reference: branch `docs/pitch-day-schedule-261208` from `d67b63d`, two documentation commits, pushed,
+  pull request open against `main` and not merged. It merges after the live release is verified or rolled back:
+  task 4 of the schedule merges it first if it is green.
 - Files changed:
-  - Baseline and status records: `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md`,
-    `docs/agents/LAST_HANDOFF.md`
-  - Phase checklist: `plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md`
-- Decisions: none taken; followed existing 2026-12-07 owner approvals in
-  [OPEN_DECISIONS.md](../decisions/OPEN_DECISIONS.md).
+  - Schedule: `plans/261207-0302-pitch-recovery-and-cleanup/plan.md` and its
+    `phase-05-release-gate-and-live-release.md`
+  - State: `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md`, `docs/agents/LAST_HANDOFF.md`
+  - Outside Git (ignored): `.local/pitch-261207/pitch-day-board.html`, the owner's board
+- Decisions: none new. The schedule follows the owner's approvals of 2026-12-07 in
+  [decisions](../decisions/OPEN_DECISIONS.md): the Tuesday 13:00-16:00 window and the live publish as the owner's own
+  command. The owner's answers of 2026-12-08, 12:11 are recorded there: the pitch is on Wednesday at 09:00, the
+  run of show's spoken sentences are in Vietnamese, issue 8 is updated, and this branch is pushed with a pull request.
 - Implementation or documentation outcome:
-  - All 7 release gate commands of phase 5 section B passed sequentially at `1719bb3` (code identical to `main`
-    `1df415e`).
-  - Rehearsal on a `cp -a` copy of `.local/track-b` and `.local/track-b-images` via
-    `.local/pitch-261207/lecturer-rehearsal/serve.mjs` (`mode: "PUBLISHED"`, port `4467`) printed
-    `{"mode":"PUBLISHED","stock":{"MATH":570,"READING":240,"SCIENCE":245},"capacity":6}` and passed guest browser
-    journeys at `1280×900` and `360×800`.
-  - All 84 rows in `tsa.asset_versions` on the Bank copy verified readable from the `.local/track-b-images` copy via
-    `createLocalImageStore`.
-  - Rehearsal server stopped cleanly via `SIGINT` (`temporary-password` removed), port `4467` verified free, copies
-    deleted (`serve.mjs` retained), `.local/track-b/postmaster.pid` absent.
+  - Where the plan stands at 11:59: phases 1 to 3 are done (six full tests since 2026-12-07 15:59; the optional
+    Reading and Math batches were not run). The phase 5 gate and copy rehearsal passed at `1719bb3`, whose code equals
+    `main` `d67b63d`. The dry run, the publish and the live check are pending; phase 6 has not started; phases 4 and 7
+    come after the pitch.
+  - Tuesday schedule: 18 tasks with time, owner, AI to use and dependencies, plus rules for the day: a clean checkout
+    during the dry run and the publish, Bank copies only while the admin page is closed, documentation merges only
+    after the live release, and a dry-run fix by 15:00 or a laptop-only pitch.
+  - Phase 5 correction: `npm run publish:live -- --rollback` is the publish itself, with an automatic rollback when
+    the health or smoke check fails after the Bank upload. It is not a restore command. The three failure outputs are
+    written out from `src/local/live-publish.mjs`, lines 139-214.
+  - Board: an hour-by-hour chart in three lanes (owner, Claude Code, Antigravity) with wait arrows, the live window,
+    the 18:00 freeze line and the pitch line. Each task card gives its steps, its "done when" line, the AI with model,
+    effort, reason, fallback and reviewer, and a prompt to paste into a new session. Four contingency cards cover a
+    failed dry run, a failed or rolled-back publish, a laptop-only pitch and spent Claude usage. Statuses stay in the
+    browser (localStorage key `tsa-pitch-board-v2`; statuses saved under `v1` carry over).
+  - GitHub issue 8 lists the owner's acts of Tuesday and Wednesday; its checklist of 2026-12-06 is kept in a
+    collapsed block.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `npm run verify` | Node.js 24.18.0, 2026-12-07, at `1719bb3` | exit 0, `18.9s` (`docs:check` 0 errors, 106 markdown, 591 links, 90 tasks) | offline + contract + doc suites only |
-| `npm run verify:student` | Node.js 24.18.0, 2026-12-07, at `1719bb3` | exit 0, `5.4s` (typecheck, build, 8/8 tests) | student unit/build checks only |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07, at `1719bb3` | exit 0, `9m 31s` (`570.8s`; 28/28 suites PASS, 829 passed, 0 failed) | disposable PG clusters only |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07, at `1719bb3` | exit 0, `18.3s` (24/24 passed) | disposable PG cluster |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07, at `1719bb3` | exit 0, `29.9s` (15/15 passed) | simulated loopback proxy (`publicOrigin`) |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Node.js 24.18.0, PostgreSQL 18.6, Chromium, 2026-12-07, at `1719bb3` | exit 0, `67.3s` (`status: "PASS"`, `orphans: []`, `leftovers: []`, `listening: false`) | synthetic `REHEARSAL` stock |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:browser` | Node.js 24.18.0, PostgreSQL 18.6, Playwright Chromium, 2026-12-07, at `1719bb3` | exit 0, `78.4s` (`status: "PASS"`) | synthetic `REHEARSAL` stock |
-| Browser rehearsal on `node .local/pitch-261207/lecturer-rehearsal/serve.mjs` (`1280×900` & `360×800`) | Node.js 24.18.0, PostgreSQL 18.6, Playwright Chromium, 2026-12-07, on `cp -a` copies of `.local/track-b` and `.local/track-b-images` | exit 0: `/local/demo-notice` `contentMode: "PUBLISHED"`, Vietnamese credit line; 3 section tests (`MATH` 40, `READING` 20 with passage, `SCIENCE` 40) at both 1280 px and 360 px; 5 consecutive full-test starts delivered 500 unique slots & 500 unique question fingerprints; run 1 exercised `NUMERIC_RESPONSE`, `CLOZE`, `MATCHING` (drag-and-drop), `CHOICE`, `TRUE_FALSE_GROUP`, Reading Q7 reload (question & `Đã lưu` restored), Science Q1, Math return, result `2/100`; 360 px full test reloaded Math Q1 and submitted `0/100`; 0 pre-submission leaks, 0 console/HTTP errors, 0 horizontal overflow | `serve.mjs` omits `publicOrigin` (runs `mode: "PUBLISHED"` on loopback `http://127.0.0.1:4467`, where `/healthz` is 404 and the local `Quản trị (Admin)` link shows; public-origin HTTPS & staff-404 rules are covered by `test:demo:public`). Earlier intermediate script runs hit one 404 and one drag miss before tightening the script; the full final run passed with 0 errors |
-| Direct Bank image check on the copy (`tsa.asset_versions` + `createLocalImageStore`) | Node.js 24.18.0, PostgreSQL 18.6, 2026-12-07 | `{"totalAssets":84,"readable":84,"missing":[]}` | run on the `cp -a` Bank copy before cleanup |
-| Post-rehearsal cleanup check (`ls`, `ss -ltnp`, `pgrep`, `.local/track-b/postmaster.pid`) | 2026-12-07 | `serve.mjs` exited 0 on `SIGINT`; `temporary-password` & copied dirs deleted; port `4467` free; `.local/track-b/postmaster.pid` absent; 0 orphan processes | local host check |
-| `npm run verify` (after doc updates) | Node.js 24.18.0, 2026-12-07 | exit 0, `19.2s` (`docs:check` 0 errors, 106 markdown, 593 links, 90 tasks) | offline + contract + doc suites only |
+| `curl` of `/healthz` and `/student/` on https://tsa.smartnovi.tech | 2026-12-08 11:59 | 200 `{"ok":true}`; 200 | public surface only; the release name is not read from the server |
+| `ls .local/publish-log.jsonl`; `pgrep -af "publish-live\|live-publish"` | 2026-12-08 11:59 | file absent; no process | |
+| `git diff --stat 1719bb3 d67b63d` | 2026-12-08 12:00 | four documentation files, no code | |
+| Board served on loopback, `playwright-core` 1.65.1 with Chromium, 1280×800 light and 390×844 dark | 2026-12-08 11:52-11:53 | no console error; 0 px horizontal overflow at both widths after the layout fixes; screenshots read by this session | layout and script errors only |
+| Board opened as `file://` in a fresh browser profile; task 1 set to Done; page reloaded | 2026-12-08 12:01 | note "Statuses are saved in this browser only."; task 1 still Done; "1 of 18"; no console error | the owner's browser profile was not touched |
+| Board re-check as `file://` in a fresh profile, after saving `v1` data with pitch time 08:30 and task 1 in progress | 2026-12-08 12:16 | pitch 09:00; task 1 still in progress; morning check Wed 08:00-08:30; pitch Wed 09:00-09:20; no console error | |
+| `npm run verify` in the worktree, first commit | Node.js 24.18.0, 2026-12-08 12:05 | exit 0, 18 s (`docs:check` 0 errors, 106 markdown, 594 links, 90 tasks) | offline, contract and documentation suites only |
+| `npm run verify` in the worktree, second commit | Node.js 24.18.0, 2026-12-08 | exit 0 (`docs:check` 0 errors, 106 markdown, 596 links, 90 tasks) | offline, contract and documentation suites only |
 
-Tests not executed: Firefox suites, `test:student:*` legacy suites, `test:real-pool:browser`, `test:corpus:private`, and server-side live checks (`verify-public-live.mjs` against `https://tsa.smartnovi.tech`) — out of scope for phase 5 sections B/C and server access belongs to the owner.
-Independent review: NOT PERFORMED (verification and documentation updates only; no runtime, schema or UI code modified).
+Tests not executed: the release gate of phase 5 section B (no code changed). No repository test covers the board,
+which lives outside Git.
+Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers:
-  - `OPS-104` / Task 5 (owner's `ssh-add` and `npm run publish:live -- --dry-run`) has not yet run (`.local/publish-log.jsonl` absent).
-  - `PR #20` (`docs/science-campaign-261207` -> `main`) is open and has new local doc commits not yet pushed/merged (awaiting owner approval to push/merge).
-  - Phase 3 freeze report (`plans/reports/content-campaign-261208-<hhmm>-at-freeze.md`) and optional Reading/Math `Should` batches before Tuesday 10:00 (if desired) remain pending, as does `OPS-105` (evidence page and run of show, phase 6).
-- Remaining work:
-  1. Push local doc updates / merge PR #20 when the owner asks.
-  2. Owner runs `ssh-add && npm run publish:live -- --dry-run` (Task 5) and, on Tuesday 13:00-16:00, updates `DEMO_UNI_SOURCE_CREDIT` and runs `npm run publish:live` (Task 8).
-  3. If any code or Bank changes occur before/at the Tuesday 10:00 freeze, re-run phase 5 sections B & C at the new release commit/frozen Bank; otherwise proceed with phase 5 section E (live verification, Task 9) and phase 6 (evidence page and run of show, Tasks 10-11).
-- Recommended next action: ask the owner whether they want to push/merge PR #20 and run `npm run publish:live -- --dry-run` now, and whether optional Reading/Math batches or the freeze report (`CONTENT-103`) + phase 6 pitch pack (`OPS-105`) come next. Recommended agent for phase 5E / phase 6 (Tasks 9-11): Claude Code, Sonnet 5.5 (`high` effort for phase 6 evidence/run-of-show, `medium` for phase 5E live checks; fallback: Claude Fable 5.2 in Claude Code, or Antigravity Gemini 4 Hydrogen for doc drafting; Codex excluded before the pitch per 2026-12-07 owner decision). Reason: phase 5E/6 synthesize measured Bank/release evidence and run `verify-public-live.mjs` against the live host without modifying code. Propose an independent read-only Claude Opus or Gemini 4 Hydrogen check on the final evidence page (`plans/reports/`) against actual command outputs before the pitch.
-  Prompt (when ready for phase 6 step 1 / Task 10): "In `/home/wolfleo/Documents/Projects/TSA-Platform`, read `docs/agents/PROJECT_STATE.md`, `docs/agents/LAST_HANDOFF.md`, and `plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md`. Write the phase 6 step 1 evidence sheet in `plans/reports/` citing only directly verified numbers and commands (no question text, gold labels, or host details), run `npm run verify`, and update `LAST_HANDOFF.md`."
-- Ownership transfer: nothing reserved; all temporary rehearsal copies and processes removed.
-- State updates: `docs/agents/PROJECT_STATE.md`, `docs/tasks/TASK_BACKLOG.md`, `plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md`, and `docs/agents/LAST_HANDOFF.md` updated locally on `docs/science-campaign-261207`.
-- Recovery notes: `.local/track-b` is closed (`postmaster.pid` absent) and untouched. `.local/pitch-261207/lecturer-rehearsal/serve.mjs` remains ready for any Tuesday fallback or re-rehearsal by copying `.local/track-b` and `.local/track-b-images` into `bank` and `images`.
+- Known issues / blockers: the owner's dry run (task 1) has not run. The publish needs it, and the window closes at
+  16:00.
+- Remaining work: tasks 1 to 18 of the Tuesday schedule in the plan.
+- Recommended next action: the owner runs task 1, `npm run publish:live -- --dry-run`, at 12:30 on a clean `main`,
+  then task 2 between 13:30 and 14:15.
+- Ownership transfer: no file reserved. The session of task 4 merges this pull request first if it is green.
+- State updates: project state (live check at 11:59, content freeze), backlog (`OPS-104`, `CONTENT-103`), plan,
+  phases 5 and 6, decisions (owner answers of 2026-12-08) and issue 8, by this session.
+- Recovery notes: the board is outside Git, so clearing the browser's site data resets its statuses. A private
+  claude.ai copy of the board exists, but the owner does not use claude.ai and it is not kept up to date. The laptop
+  fallback server `.local/pitch-261207/lecturer-rehearsal/serve.mjs` is still in place; it runs on `cp -a` copies of
+  `.local/track-b` and `.local/track-b-images`. If this branch conflicts with the freeze-record branch, rebase on
+  `main` and keep both texts.
