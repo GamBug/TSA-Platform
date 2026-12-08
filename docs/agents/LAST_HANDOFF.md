@@ -3,8 +3,8 @@
 - Date/time and agent identity/role: 2026-12-08, about 21:55–22:20 Asia/Bangkok. Claude Code, model Sonnet 5.5, main
   session: reviewer of pull request 30, then implementer of the one fix it asked for.
 - Task ID / status / accountable implementer: `WEB-104` and `WEB-107` DONE on branch `fix/readable-formulas-261208`
-  (pull request 30, not merged). First implementation by Antigravity (Gemini 4 Hydrogen); review fix by this session.
-- Scope and exclusions: the plain-text fallback for formulas in select options and accessible names. Excluded: merge,
+  (pull request 30, merged into `main` on the owner's go-ahead of 2026-12-08, "ok merge it"). First implementation by Antigravity (Gemini 4 Hydrogen); review fix by this session.
+- Scope and exclusions: the plain-text fallback for formulas in select options and accessible names. Excluded:
   the live site, `.local/track-b`, contracts, migrations, routes, paid calls.
 - Starting repository state: the branch at `0308433`, equal to `origin`. The untracked
   `plans/reports/lecturer-qa-drill-261208-1358.md` was left untouched.
@@ -32,9 +32,9 @@ Independent review: this session reviewed the Antigravity work; nobody has revie
 
 - Known issues / blockers: admin search runs on `preview`, which now wraps math blocks in `$...$`, so a search spanning
   text and a formula no longer matches, and a formula cut at 220 characters is not searchable (minor, admin only).
-- Remaining work: merge pull request 30 when the owner asks; the live site changes only with `npm run publish:live`.
-- Recommended next action: the owner decides on the merge. Recommended agent: Claude Code, Sonnet 5.5, medium effort,
-  because only a green-check merge and a record update remain.
+- Remaining work: none for pull request 30; the live site changes only with the owner's `npm run publish:live`.
+- Recommended next action: the owner checks the formulas on the local demo (`npm start`), then publishes when
+  satisfied. No agent task is needed for that.
 - Ownership transfer: all files released.
 - State updates: backlog (WEB-107) and this handoff.
 - Recovery notes: the branch history is the record.
