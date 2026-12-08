@@ -535,6 +535,9 @@ try {
   await waitFor(`${query('admin-page-range')}?.innerText===${JSON.stringify(range(1, Math.min(total, 25)))}`, '25 per page');
   await chooseOption('admin-page-size', String(pageSize));
   await waitFor(onPage(1), `${pageSize} per page again`);
+  const questionsShell = await evaluate(`(()=>{const list=${query('admin-question-list')};return{scrollHeight:document.documentElement.scrollHeight,innerHeight:innerHeight,listScrolls:list.scrollHeight>list.clientHeight}})()`);
+  assert.ok(questionsShell.scrollHeight <= questionsShell.innerHeight + 2 && questionsShell.listScrolls,
+    `All questions uses an independently scrolling list without outer-page grind scroll: ${JSON.stringify(questionsShell)}`);
   report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work`);
 
   // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
@@ -601,14 +604,15 @@ try {
       if(a.top<b.bottom-1&&b.top<a.bottom-1&&a.left<b.right-1&&b.left<a.right-1)overlaps.push([i,j]);}
     const settings=boxes[1].querySelector('[data-testid="studio-settings"]');
     return{overflow,overlaps,settings:Boolean(settings),selects:settings?settings.querySelectorAll('select').length:0,
-      chip:${query('studio-chat-section')}?.dataset.section??null,subject:${query('studio-section')}?.value??null,page:document.documentElement.scrollWidth-innerWidth}})()`;
+      chip:${query('studio-chat-section')}?.dataset.section??null,subject:${query('studio-section')}?.value??null,page:document.documentElement.scrollWidth-innerWidth,
+      pageY:Math.max(0,document.documentElement.scrollHeight-innerHeight)}})()`;
   for (const width of [1280, 1920]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await waitFor(`innerWidth===${width}`, `studio at ${width}px`);
     await evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const layout = await evaluate(studioColumns);
-    assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page) }, { overlaps: [], overflow: [], page: 0 },
-      `the AI studio's columns fit side by side at ${width}px`);
+    assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page), pageY: layout.pageY }, { overlaps: [], overflow: [], page: 0, pageY: 0 },
+      `the AI studio's columns fit side by side inside the viewport at ${width}px`);
     // Subject, question types and the writer's and the reviewer's agent are always there; a model and an effort may follow.
     assert.ok(layout.settings && layout.selects >= 4, `the chat settings with their selects show at ${width}px: ${JSON.stringify(layout)}`);
     assert.deepEqual([layout.chip, layout.subject], [STUDIO_SECTION, STUDIO_SECTION], `the chat header and the settings show the chat's section at ${width}px`);
