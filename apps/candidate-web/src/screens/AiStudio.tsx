@@ -8,17 +8,18 @@ import {
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
+import { IconChevronDown, IconChevronRight, IconPaperclip, IconPlus, IconSend, IconTrash, IconX } from '@/admin/AdminIcons'
 import { CHIP, JevBadge, LEVELS, LevelBadge, LevelWord, levelOf, NEUTRAL_CHIP, percent, raterRole } from '@/admin/DifficultyBadge'
 import { JevLine } from '@/admin/JevLine'
+import { formatBankAnswerLines, formatInteractionType } from '@/admin/question-labels'
 import { SectionChip } from '@/admin/SectionChip'
 
-// The AI studio: a chat with a writer agent for TSA questions. The server checks, repairs and AI-reviews each batch;
-// the owner publishes it with one click (or the chat's auto-publish switch does).
+// The AI studio: 3-column workbench on xl (1280px+) with independently scrolling chat history, message thread +
+// composer, and compact settings rail so no outer page grind-scroll is needed.
 
-const inputClass = 'min-h-[40px] px-2 text-sm bg-paper-sheet text-ink border border-rule-strong rounded-[3px] focus:border-ink'
-// A select is as wide as its longest option unless it may shrink: in the narrow settings column it fills its column
-// and clips the chosen option's text instead of pushing the column wider.
-const selectClass = `${inputClass} w-full min-w-0 truncate`
+const fieldClass = 'h-8 px-2 text-xs bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink'
+const selectClass = `${fieldClass} admin-select w-full min-w-0 truncate`
+const compactBtn = 'inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 const ACCEPT = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.md,.csv,.json'
@@ -33,20 +34,50 @@ export interface StudioDraft { section: Section; text?: string; batches?: number
 
 const messageOf = (error: unknown) => (error as Error)?.message || 'The request did not complete.'
 
-/** The writer's report with its light Markdown shown as text: **bold**, `code` and [label](https://link). No HTML is read. */
-function ReportText({ text }: { text: string }) {
+function InlineFormatted({ text }: { text: string }) {
   const pattern = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
   const parts: React.ReactNode[] = []
   let last = 0, key = 0
   for (const match of text.matchAll(pattern)) {
     if (match.index! > last) parts.push(text.slice(last, match.index))
-    if (match[1] !== undefined) parts.push(<strong key={key++}>{match[1]}</strong>)
-    else if (match[2] !== undefined) parts.push(<code key={key++} className="font-mono text-[12px] bg-paper-recessed px-1 rounded-[2px]">{match[2]}</code>)
-    else parts.push(<a key={key++} href={match[4]} target="_blank" rel="noreferrer noopener" className="underline">{match[3]}</a>)
+    if (match[1] !== undefined) parts.push(<strong key={key++} className="font-semibold text-ink">{match[1]}</strong>)
+    else if (match[2] !== undefined) parts.push(<code key={key++} className="font-mono text-[12px] bg-paper-recessed px-1 rounded-[3px]">{match[2]}</code>)
+    else parts.push(<a key={key++} href={match[4]} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2 text-ink">{match[3]}</a>)
     last = match.index! + match[0].length
   }
   parts.push(text.slice(last))
   return <>{parts}</>
+}
+
+/** The writer's report with clean bullet formatting and light Markdown (**bold**, `code`, [label](https://link)). */
+function ReportText({ text }: { text: string }) {
+  const lines = text.split('\n')
+  const nodes: React.ReactNode[] = []
+  let bullets: string[] = []
+  let key = 0
+
+  const flushBullets = () => {
+    if (bullets.length === 0) return
+    nodes.push(
+      <ul key={key++} className="list-disc pl-5 space-y-1 my-1">
+        {bullets.map((line, i) => <li key={i}><InlineFormatted text={line} /></li>)}
+      </ul>,
+    )
+    bullets = []
+  }
+
+  for (const line of lines) {
+    const bullet = /^\s*[-*]\s+(.+)$/.exec(line)
+    if (bullet) {
+      bullets.push(bullet[1])
+      continue
+    }
+    flushBullets()
+    if (!line.trim()) nodes.push(<div key={key++} className="h-2" />)
+    else nodes.push(<p key={key++} className="[overflow-wrap:anywhere]"><InlineFormatted text={line} /></p>)
+  }
+  flushBullets()
+  return <div className="space-y-1 text-sm leading-relaxed">{nodes}</div>
 }
 
 function fileBase64(file: File): Promise<string> {
@@ -73,8 +104,8 @@ function toBlocks(blocks: any[] | undefined, figure: (key: string) => string | n
 }
 
 function Verdict({ review }: { review: Review | null | undefined }) {
-  if (!review) return <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] border border-rule text-ink-secondary">not reviewed</span>
-  const tone = review.verdict === 'PASS' ? 'border-ink-green text-ink-green bg-ink-green-wash' : 'border-pen-red text-pen-red bg-pen-red-wash'
+  if (!review) return <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] border border-rule text-ink-secondary">unreviewed</span>
+  const tone = review.verdict === 'PASS' ? 'border-ink-green/40 text-ink-green bg-ink-green-wash' : 'border-pen-red/40 text-pen-red bg-pen-red-wash'
   return <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${tone}`} data-testid="studio-verdict">{review.verdict === 'PASS' ? 'AI-checked ✓' : review.verdict}</span>
 }
 
@@ -87,10 +118,11 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
   const current = available.find((provider) => provider.id === value?.provider) ?? null
   const model = current?.models.find((item) => item.id === value?.model) ?? null
   const efforts = model?.efforts?.length ? model.efforts : current?.models[0]?.efforts ?? []
+  const showModel = Boolean(current && current.models.length > 0)
+  const showEffort = Boolean(current && efforts.length > 0)
   return (
-    // A fieldset is at least as wide as its content by default (min-inline-size: min-content); min-w-0 lets it fit the column.
-    <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0 border border-rule rounded-[3px] p-2" data-testid={testId}>
-      <legend className="text-xs font-semibold px-1">{label}</legend>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0" data-testid={testId}>
+      <span className="text-xs font-semibold text-ink">{label}</span>
       <select className={selectClass} aria-label={`${label} agent`} value={current?.id ?? ''} onChange={(event) => {
         const id = event.target.value
         onChange(id ? { provider: id, model: '', effort: '' } : null)
@@ -99,83 +131,90 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
         {!current && !allowNone && <option value="">Choose…</option>}
         {available.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
       </select>
-      {current && current.models.length > 0 && (
-        <select className={selectClass} aria-label={`${label} model`} value={value?.model ?? ''} onChange={(event) => onChange({ ...value!, model: event.target.value, effort: '' })}>
-          <option value="">Default model</option>
-          {current.models.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      )}
-      {current && efforts.length > 0 && (
-        <select className={selectClass} aria-label={`${label} effort`} value={value?.effort ?? ''} onChange={(event) => onChange({ ...value!, effort: event.target.value })}>
-          <option value="">Default effort</option>
-          {efforts.map((effort) => <option key={effort} value={effort}>{effort}</option>)}
-        </select>
+      {(showModel || showEffort) && (
+        <div className={`grid gap-1.5 min-w-0 ${showModel && showEffort ? 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'}`}>
+          {showModel && (
+            <select className={selectClass} aria-label={`${label} model`} value={value?.model ?? ''} onChange={(event) => onChange({ ...value!, model: event.target.value, effort: '' })}>
+              <option value="">Default model</option>
+              {current!.models.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          )}
+          {showEffort && (
+            <select className={selectClass} aria-label={`${label} effort`} value={value?.effort ?? ''} onChange={(event) => onChange({ ...value!, effort: event.target.value })}>
+              <option value="">Default effort</option>
+              {efforts.map((effort) => <option key={effort} value={effort}>{effort}</option>)}
+            </select>
+          )}
+        </div>
       )}
       {current?.note && <p className="text-[11px] text-ink-secondary [overflow-wrap:anywhere]">{current.note}</p>}
-    </fieldset>
+    </div>
   )
 }
 
 function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={title} className="grid grid-cols-[minmax(0,1fr)] gap-2 min-w-0">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-secondary">{title}</h3>
+    <div role="group" aria-label={title} className="grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0 pt-2.5 first:pt-0 border-t first:border-t-0 border-rule">
+      <h3 className="text-[11px] font-semibold text-ink-secondary">{title}</h3>
       {children}
     </div>
   )
 }
 
-const QUESTION_TYPES = { MIX: 'TSA mix: choice, Đúng/Sai, typed, drag-and-drop', CHOICE: 'Test-ready: choice and Đúng/Sai only' } as const
-const RATE_HINT = 'Claude Sonnet and Gemini 4 Hydrogen rate each new question. Jev (OpenRouter) rates it too, decides a one-level split and decides alone when the raters cannot run. A question below its slot gets one \'make it harder\' round.'
+const QUESTION_TYPES = { MIX: 'TSA mix (all 6 types)', CHOICE: 'Choice & Đúng/Sai only' } as const
+const QUESTION_TYPES_TOOLTIP = { MIX: 'TSA mix: choice, Đúng/Sai, typed, drag-and-drop', CHOICE: 'Test-ready: choice and Đúng/Sai only' } as const
+const RATE_TOOLTIP = 'Claude Sonnet and Gemini 4 Hydrogen rate each new question. Jev (OpenRouter) rates it too, decides a one-level split and decides alone when the raters cannot run. A question below its slot gets one \'make it harder\' round.'
+const WRITER_TOOLTIP = 'Use the strongest model at high effort (default: Claude Opus, high). Measured on 2026-12-06: batches written by Haiku and a medium Gemini model had 0 HARD questions of 17.'
 
 function SettingsPanel({ settings, providers, jev, disabled, onChange }: {
   settings: StudioSettings; providers: AgentProvider[]; jev?: JevStatus; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
 }) {
-  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint: string) => (
-    <label className="flex gap-2 items-start text-sm cursor-pointer min-w-0">
-      <input type="checkbox" className="mt-1 shrink-0" checked={settings[key] !== false} disabled={disabled} onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
-      <span className="min-w-0"><span className="font-semibold">{text}</span><span className="block text-[11px] text-ink-secondary">{hint}</span></span>
+  const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint?: string, tooltip?: string) => (
+    <label className="flex gap-2 items-start text-xs cursor-pointer min-w-0" title={tooltip ?? hint ?? text}>
+      <input type="checkbox" className="mt-0.5 shrink-0 accent-pen-red" checked={settings[key] !== false} disabled={disabled}
+        onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
+      <span className="min-w-0 leading-snug">
+        <span className="font-semibold text-ink">{text}</span>
+        {hint && <span className="block text-[11px] text-ink-secondary">{hint}</span>}
+      </span>
     </label>
   )
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 min-w-0 ${disabled ? 'opacity-70' : ''}`} data-testid="studio-settings">
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-2.5 min-w-0 ${disabled ? 'opacity-70' : ''}`} data-testid="studio-settings">
       <SettingsGroup title="Chat">
-        <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs font-semibold min-w-0">Subject
-          <select className={selectClass} value={settings.section} disabled={disabled} onChange={(event) => onChange({ section: event.target.value as Section })} data-testid="studio-section">
-            {SECTIONS.map((section) => <option key={section} value={section}>{SECTION_NAMES[section]}</option>)}
-          </select>
-        </label>
-        <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs font-semibold min-w-0">Question types
-          <select className={selectClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types"
-            title={QUESTION_TYPES[settings.questionTypes ?? 'MIX']}>
-            {(['MIX', 'CHOICE'] as const).map((value) => <option key={value} value={value}>{QUESTION_TYPES[value]}</option>)}
-          </select>
-          <span className="font-normal text-[11px] text-ink-secondary">
-            {(settings.questionTypes ?? 'MIX') === 'MIX'
-              ? 'Every type, in shares per subject (planned from the Bank\'s gaps when that is on).'
-              : 'Every question can appear in the student tests. Transcriptions still keep the source’s type.'}
-          </span>
-        </label>
+        <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-1.5 min-w-0">
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">Subject
+            <select className={selectClass} value={settings.section} disabled={disabled} onChange={(event) => onChange({ section: event.target.value as Section })} data-testid="studio-section">
+              {SECTIONS.map((section) => <option key={section} value={section}>{SECTION_NAMES[section]}</option>)}
+            </select>
+          </label>
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">Types
+            <select className={selectClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types"
+              title={QUESTION_TYPES_TOOLTIP[settings.questionTypes ?? 'MIX']}>
+              {(['MIX', 'CHOICE'] as const).map((value) => <option key={value} value={value}>{QUESTION_TYPES[value]}</option>)}
+            </select>
+          </label>
+        </div>
       </SettingsGroup>
       <SettingsGroup title="Agents">
         <AgentPicker label="Writer" value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
-        <p className="text-[11px] text-ink-secondary" data-testid="studio-writer-hint">Use the strongest model at high effort (default: Claude Opus, high). Measured on 2026-12-06: batches written by Haiku and a medium Gemini model had 0 HARD questions of 17.</p>
+        <p className="text-[11px] text-ink-secondary" data-testid="studio-writer-hint" title={WRITER_TOOLTIP}>
+          Tip: strongest model at high effort.
+        </p>
         <AgentPicker label="Reviewer" value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
         {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
-          <p className="text-[11px] text-ink-secondary">Tip: a different agent as reviewer catches more mistakes.</p>
+          <p className="text-[11px] text-ochre-text">Tip: a different reviewer catches more errors.</p>
         )}
       </SettingsGroup>
-      <SettingsGroup title="Quality">
-        {toggle('rateDifficulty', 'Rate the difficulty', RATE_HINT)}
-        {jev && <div className="pl-6"><JevLine jev={jev} /></div>}
-        {toggle('gapFill', 'Fill the Bank\'s gaps', 'Plan each batch from what the Bank is missing (types and levels); the platform checks the batch against the plan. Off: the standard mix.')}
-      </SettingsGroup>
-      <SettingsGroup title="Sources">
-        {toggle('web', 'Web research', 'The writer searches the web for TSA style and checks facts.')}
-        {toggle('bankExamples', 'Learn from the Bank', 'The writer sees matching real questions from the Bank as style examples.')}
-      </SettingsGroup>
-      <SettingsGroup title="Publishing">
-        {toggle('autoPublish', 'Auto-publish', 'Publish a batch as soon as every question passes the checks and the AI review. Off: you press Publish.')}
+      <SettingsGroup title="Quality & workflow">
+        {toggle('rateDifficulty', 'Rate difficulty', 'Sonnet, Hydrogen + Jev', RATE_TOOLTIP)}
+        {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-0.5">
+          {toggle('gapFill', 'Fill gaps', undefined, 'Plan each batch from what the Bank is missing (types and levels).')}
+          {toggle('web', 'Web research', undefined, 'Search the web for TSA style and facts.')}
+          {toggle('bankExamples', 'Bank examples', undefined, 'Show matching approved Bank questions as style examples.')}
+          {toggle('autoPublish', 'Auto-publish', undefined, 'Publish automatically as soon as all questions pass validation and AI review.')}
+        </div>
       </SettingsGroup>
     </div>
   )
@@ -199,31 +238,18 @@ function typeSummary(questions: BatchQuestion[]) {
   }
 }
 
-/** Exchange answers of typed and drag-and-drop questions, as lines the owner can check. */
-function answerLines(question: any): string[] {
-  const config = question.response_config ?? {}, answer = question.answer ?? {}
-  if (question.question_type === 'NUMERIC') return [`${config.label ?? 'Đáp án'}: ${answer.value}`]
-  if (question.question_type === 'CLOZE') return (config.fields ?? []).map((field: any) => `${field.label}: ${(answer.accepted_values?.[field.field_id] ?? []).join(' / ')}`)
-  if (question.question_type === 'MATCHING') {
-    const targets = new Map<string, string>((config.targets ?? []).map((target: any) => [target.target_id, target.label]))
-    const lines = (config.rows ?? []).map((row: any) => `${row.label} → ${targets.get(answer.assignments?.[row.row_id]) ?? '?'}`)
-    return [...lines, `Thẻ: ${[...targets.values()].join(' · ')}`]
-  }
-  return []
-}
-
 function QuestionView({ question, figure }: { question: any; figure: (owner: string, request: string) => string | null }) {
   const blocks = (value: any[] | undefined) => <ContentBlocks blocks={toBlocks(value, (request) => figure(question.question_id, request))} attemptId="" apiVersion="v1" imageSource={(url) => url} />
   const answer = question.answer ?? {}
   const correct = new Set<string>(answer.option_id ? [answer.option_id] : answer.option_ids ?? [])
-  // The question, its answers and its explanation are Vietnamese inside the English admin page.
+  const typedAnswers = formatBankAnswerLines({ type: question.question_type, ...(question.response_config ?? {}) }, { type: question.question_type, ...answer })
   return (
     <div lang="vi" className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm min-w-0">
       <div className="leading-relaxed">{blocks(question.content_blocks)}</div>
       {Array.isArray(question.options) && (
         <ol className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {question.options.map((option: any) => (
-            <li key={option.option_id} className={`flex gap-2 border rounded-[3px] px-2 py-1 ${correct.has(option.option_id) ? 'border-ink-green bg-ink-green-wash' : 'border-rule'}`}>
+            <li key={option.option_id} className={`flex gap-2 border rounded-[4px] px-2.5 py-1.5 ${correct.has(option.option_id) ? 'border-ink-green bg-ink-green-wash' : 'border-rule bg-paper/40'}`}>
               <span className="font-semibold">{option.option_id}{correct.has(option.option_id) ? ' ✓' : ''}</span>
               <div className="min-w-0 flex-1">{blocks(option.content_blocks)}</div>
             </li>
@@ -235,7 +261,7 @@ function QuestionView({ question, figure }: { question: any; figure: (owner: str
           {question.response_config.statements.map((statement: any) => {
             const value = answer.values?.[statement.statement_id]
             return (
-              <li key={statement.statement_id} className="flex gap-2 border border-rule rounded-[3px] px-2 py-1">
+              <li key={statement.statement_id} className="flex gap-2 border border-rule bg-paper/40 rounded-[4px] px-2.5 py-1.5">
                 <span className="font-semibold">{statement.statement_id}</span>
                 <div className="min-w-0 flex-1">{blocks(statement.content_blocks)}</div>
                 <span className={`font-semibold ${value ? 'text-ink-green' : 'text-pen-red'}`}>{value ? 'Đúng' : 'Sai'}</span>
@@ -244,13 +270,13 @@ function QuestionView({ question, figure }: { question: any; figure: (owner: str
           })}
         </ol>
       )}
-      {answerLines(question).length > 0 && (
+      {typedAnswers.length > 0 && (
         <ul className="grid gap-1" data-testid="studio-typed-answer">
-          {answerLines(question).map((line, index) => <li key={index} className="border border-ink-green bg-ink-green-wash rounded-[3px] px-2 py-1 [overflow-wrap:anywhere]">{line}</li>)}
+          {typedAnswers.map((line, index) => <li key={index} className="border border-ink-green/45 bg-ink-green-wash rounded-[4px] px-2.5 py-1.5 [overflow-wrap:anywhere]">{line}</li>)}
         </ul>
       )}
       {Array.isArray(question.explanation) && question.explanation.length > 0 && (
-        <div className="text-[13px] bg-paper-recessed border border-rule rounded-[3px] p-2"><span className="font-semibold">Lời giải. </span>{blocks(question.explanation)}</div>
+        <div className="text-[13px] bg-paper-recessed/70 border border-rule rounded-[4px] p-2.5"><span className="font-semibold">Lời giải. </span>{blocks(question.explanation)}</div>
       )}
     </div>
   )
@@ -277,7 +303,7 @@ function LevelsLine({ questions }: { questions: BatchQuestion[] }) {
       <span className="font-semibold text-ink">Levels:</span>{' '}
       {LEVELS.map((level, index) => <React.Fragment key={level}>{index ? ' · ' : ''}<LevelWord level={level} /> <span className="tabular-figures">{counts[level]}</span></React.Fragment>)}
       {none > 0 && ` · no level ${none}`}
-      {rated > 0 && <span data-testid="studio-rated"> — rated {rated} of {questions.length}{byJev ? `, ${byJev} by Jev alone` : ''}</span>}
+      {rated > 0 && <span data-testid="studio-rated"> · rated {rated} of {questions.length}{byJev ? `, ${byJev} by Jev alone` : ''}</span>}
     </p>
   )
 }
@@ -306,7 +332,7 @@ function RaterList({ rating }: { rating: QuestionRating }) {
       <p className="text-ink-secondary">
         {decided
           ? <>Difficulty <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'decided by Jev alone' : 'decided by the raters'}{rating.confidence ? ` (${rating.confidence.toLowerCase()} confidence)` : ''}</>
-          : 'Difficulty undecided — the writer\'s label stays'}
+          : 'Difficulty undecided: writer label kept'}
       </p>
       <ul className="grid gap-1.5">
         {rating.raters.map((rater, index) => (
@@ -359,7 +385,7 @@ function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; ac
   return (
     <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-plan">
       <span className="font-semibold text-ink">{plan.gapFill ? 'Gap plan' : 'Standard plan'}</span> (accepted / planned): {join(row(plan.types, actual.types, TYPE_NAMES))}
-      {' — '}{join(row(plan.levels, actual.levels, {}))}
+      {' · '}{join(row(plan.levels, actual.levels, {}))}
     </p>
   )
 }
@@ -385,15 +411,15 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
   const statusChip = { READY: 'text-ink bg-paper-sheet border-ink', SAVED: 'text-ochre-text bg-ochre-wash border-ochre', PUBLISHED: 'text-ink-green bg-ink-green-wash border-ink-green', REPLACED: NEUTRAL_CHIP }[batch.status] ?? NEUTRAL_CHIP
   return (
     <div className="mt-2 min-w-0 border border-rule-strong rounded-[6px] bg-paper-sheet" data-testid="studio-batch" data-status={batch.status}>
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-rule">
-        <span className="font-mono text-xs">{batch.batchId}</span>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-rule bg-paper/45">
+        <span className="font-mono text-xs font-semibold text-ink">{batch.batchId}</span>
         <span className="text-xs text-ink-secondary">{batch.kind === 'TRANSCRIBE' ? 'transcription' : 'new questions'} · {batch.questions.length} question(s){Object.keys(batch.passages).length ? ` in ${Object.keys(batch.passages).length} passage(s)` : ''}</span>
-        <span className="text-xs text-ink-secondary">· {batch.reviewed ? `${passed}/${batch.questions.length} AI-checked` : 'not AI-reviewed'}{batch.rounds ? ` · ${batch.rounds} automatic fix round(s)` : ''}</span>
+        <span className="text-xs text-ink-secondary">· {batch.reviewed ? `${passed}/${batch.questions.length} AI-checked` : 'not AI-reviewed'}{batch.rounds ? ` · ${batch.rounds} fix round(s)` : ''}</span>
         <span className={`ml-auto ${CHIP} ${statusChip}`} data-testid="studio-batch-status">{status}</span>
       </div>
       <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-type-mix">
         {types.mix}
-        {types.outsideTests > 0 && ` — ${types.outsideTests} question(s) will not appear in the student tests yet (typed or drag-and-drop answers, or a passage that has one).`}
+        {types.outsideTests > 0 && ` (${types.outsideTests} question(s) are typed or drag-and-drop outside the choice-only pool)`}
       </p>
       {batch.questions.length > 0 && <LevelsLine questions={batch.questions} />}
       {batch.plan && batch.planActual && <PlanLine plan={batch.plan} actual={batch.planActual} />}
@@ -403,41 +429,41 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
       {batch.autoNote && <div className="px-3 pt-2"><Notice tone="info">{batch.autoNote}</Notice></div>}
       {batch.dropped.length > 0 && (
         <details className="px-3 pt-2 text-xs">
-          <summary className="cursor-pointer text-pen-red">{batch.dropped.length} question(s) were dropped because they could not be fixed</summary>
+          <summary className="cursor-pointer text-pen-red">{batch.dropped.length} question(s) dropped</summary>
           <ul className="mt-1 grid gap-1">{batch.dropped.map((item) => <li key={item.id}><span className="font-mono">{item.id}</span>: {item.reason}</li>)}</ul>
         </details>
       )}
-      <div className="px-3 py-2 grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="px-3 py-2.5 grid grid-cols-[minmax(0,1fr)] gap-3">
         {groups.map((group, index) => (
           <div key={`${group.passage}-${index}`} className={`min-w-0 ${group.passage ? 'border-l-[3px] border-l-ochre pl-3' : ''}`}>
             {group.passage && (
-              <details className="mb-1">
+              <details className="mb-1.5">
                 <summary className="cursor-pointer text-sm font-semibold">
                   {batch.passages[group.passage]?.title ? <span lang="vi">{batch.passages[group.passage].title}</span> : 'Passage'}{' '}
                   <span className="font-normal text-xs text-ink-secondary">· {batch.passages[group.passage]?.words ?? 0} words · {group.questions.length} question(s)</span>
                 </summary>
-                <div lang="vi" className="mt-2 text-[14px] leading-relaxed max-h-[420px] overflow-y-auto">
+                <div lang="vi" className="mt-2 text-[14px] leading-relaxed max-h-[380px] overflow-y-auto admin-scroll">
                   <ContentBlocks blocks={toBlocks(passages.get(group.passage)?.content_blocks, (request) => figureFile(group.passage!, request))} attemptId="" apiVersion="v1" imageSource={(url) => url} />
                 </div>
               </details>
             )}
-            <ol className="grid grid-cols-[minmax(0,1fr)] gap-1">
+            <ol className="grid grid-cols-[minmax(0,1fr)] border border-rule rounded-[4px] divide-y divide-rule overflow-hidden">
               {group.questions.map((question) => (
-                <li key={question.id} className="min-w-0 border border-rule rounded-[3px]">
-                  <button type="button" className="w-full text-left flex flex-wrap items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-paper-recessed" aria-expanded={open === question.id}
+                <li key={question.id} className="min-w-0">
+                  <button type="button" className="w-full text-left flex flex-wrap items-center gap-2 px-2.5 py-2 cursor-pointer hover:bg-paper transition-colors" aria-expanded={open === question.id}
                     onClick={() => setOpen(open === question.id ? null : question.id)}>
-                    <span className="font-mono text-[11px]">{question.id.split('-').at(-1)}</span>
-                    <span className="text-[11px] text-ink-secondary">{question.type.replace(/_/g, ' ').toLowerCase()}{question.skill ? ` · ${question.skill}` : ''}</span>
+                    <span className="font-mono text-[11px] text-ink-secondary">{question.id.split('-').at(-1)}</span>
+                    <span className="text-[11px] text-ink-secondary">{formatInteractionType(question.type)}{question.skill ? ` · ${question.skill}` : ''}</span>
                     <QuestionLevel question={question} />
-                    <span lang="vi" className="text-sm flex-1 min-w-[12rem] truncate">{question.preview}</span>
+                    <span lang="vi" className="text-sm flex-1 min-w-[12rem] truncate text-ink">{question.preview}</span>
                     <Verdict review={question.review} />
                   </button>
                   {open === question.id && byId.get(question.id) && (
-                    <div className="px-3 pb-3 pt-1 border-t border-rule grid gap-2">
+                    <div className="px-3 pb-3 pt-2 border-t border-rule bg-paper/35 grid gap-2">
                       <QuestionView question={byId.get(question.id)} figure={figureFile} />
                       {question.rating?.raters?.length ? <RaterList rating={question.rating} /> : null}
                       {question.review && (question.review.issues.length > 0 || question.review.myAnswer) && (
-                        <p className="text-xs text-ink-secondary">Reviewer ({question.review.reviewer}){question.review.myAnswer ? `, solved: ${question.review.myAnswer}` : ''}{question.review.issues.length ? ` — ${question.review.issues.join(' ')}` : ''}</p>
+                        <p className="text-xs text-ink-secondary">Reviewer ({question.review.reviewer}){question.review.myAnswer ? `, solved: ${question.review.myAnswer}` : ''}{question.review.issues.length ? `: ${question.review.issues.join(' ')}` : ''}</p>
                       )}
                     </div>
                   )}
@@ -448,16 +474,16 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
         ))}
       </div>
       {(batch.status === 'READY' || batch.status === 'SAVED') && (
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-t border-rule">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-t border-rule bg-paper/45">
           <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => onPublish(false)} data-testid="studio-publish">
             Publish {batch.questions.length} question(s)
           </button>
           {batch.status === 'READY' && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onPublish(true)} data-testid="studio-save-drafts">Save as drafts only</button>}
-          <span className="text-[11px] text-ink-secondary">{batch.reviewed && passed === batch.questions.length ? 'Every question passed the checks and the AI review.' : 'Check the questions not marked AI-checked before publishing.'}</span>
+          <span className="text-[11px] text-ink-secondary">{batch.reviewed && passed === batch.questions.length ? 'All questions passed validation and AI review.' : 'Check unreviewed items before publishing.'}</span>
         </div>
       )}
       {batch.status === 'PUBLISHED' && (
-        <p className="px-3 py-2 border-t border-rule text-xs text-ink-secondary">In the Bank now. Students on this computer see them after the demo restarts; the live site after the Bank is uploaded (bash infra/server/upload-bank.sh).{batch.heldBack?.length ? ` ${batch.heldBack.length} question(s) stay drafts because they copy a question already in the Bank.` : ''}</p>
+        <p className="px-3 py-2 border-t border-rule text-xs text-ink-secondary">Saved to the Bank. Local tests reflect changes after restart; live demo after upload.{batch.heldBack?.length ? ` ${batch.heldBack.length} question(s) stayed drafts (duplicate in Bank).` : ''}</p>
       )}
     </div>
   )
@@ -467,18 +493,18 @@ function DraftReviewCard({ review, busy, onPublish }: { review: DraftReview; bus
   const passed = review.items.filter((item) => item.review?.verdict === 'PASS').length
   return (
     <div className="mt-2 min-w-0 border border-rule-strong rounded-[6px] bg-paper-sheet" data-testid="studio-draft-review">
-      <div className="px-3 py-2 border-b border-rule text-xs">{SECTION_NAMES[review.section]} drafts · {passed}/{review.items.length} passed{review.status === 'PUBLISHED' ? ` · published ${review.publishedCount}` : ''}</div>
-      <ol className="px-3 py-2 grid grid-cols-[minmax(0,1fr)] gap-1">
+      <div className="px-3 py-2 border-b border-rule text-xs font-semibold">{SECTION_NAMES[review.section]} drafts · {passed}/{review.items.length} passed{review.status === 'PUBLISHED' ? ` · published ${review.publishedCount}` : ''}</div>
+      <ol className="px-3 py-1.5 grid grid-cols-[minmax(0,1fr)] divide-y divide-rule">
         {review.items.map((item) => (
-          <li key={item.versionId} className="flex flex-wrap items-start gap-2 text-sm border-b border-rule last:border-b-0 py-1">
-            <span className="font-mono text-[11px] pt-0.5">{item.displayId}</span>
+          <li key={item.versionId} className="flex flex-wrap items-start gap-2 text-sm py-1.5">
+            <span className="font-mono text-[11px] pt-0.5 text-ink-secondary">{item.displayId}</span>
             <span className="flex-1 min-w-[12rem]"><span lang="vi">{item.preview}</span>{item.review?.issues?.length ? <span className="block text-xs text-ink-secondary">{item.review.issues.join(' ')}</span> : null}</span>
             <Verdict review={item.review} />
           </li>
         ))}
       </ol>
       {review.status === 'READY' && passed > 0 && (
-        <div className="px-3 py-2 border-t border-rule"><button type="button" className={buttonClass.primary} disabled={busy} onClick={onPublish}>Publish the passed passages</button></div>
+        <div className="px-3 py-2 border-t border-rule"><button type="button" className={buttonClass.primary} disabled={busy} onClick={onPublish}>Publish passed passages</button></div>
       )}
     </div>
   )
@@ -491,13 +517,13 @@ function MessageItem({ session, message, busy, onAction }: {
 }) {
   if (message.role === 'user') {
     return (
-      <li className="self-end max-w-[85%] bg-ink text-paper-sheet rounded-[6px] px-3 py-2" data-testid="studio-user-message">
-        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{message.text}</p>
+      <li className="self-end max-w-[85%] bg-ink text-paper-sheet rounded-[6px] px-3.5 py-2.5" data-testid="studio-user-message">
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">{message.text}</p>
         {message.attachments && message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {message.attachments.map((attachment) => attachment.kind === 'image'
-              ? <img key={attachment.name} src={studioFileUrl(session.id, 'attachment', message.id, attachment.name)} alt={attachment.name} className="h-16 rounded-[3px] border border-paper-sheet/40" />
-              : <span key={attachment.name} className="text-[11px] px-2 py-1 rounded-[3px] bg-paper-sheet/15">{attachment.name}</span>)}
+              ? <img key={attachment.name} src={studioFileUrl(session.id, 'attachment', message.id, attachment.name)} alt={attachment.name} className="h-16 rounded-[4px] border border-paper-sheet/40" />
+              : <span key={attachment.name} className="text-[11px] px-2 py-1 rounded-[4px] bg-paper-sheet/15">{attachment.name}</span>)}
           </div>
         )}
       </li>
@@ -505,13 +531,13 @@ function MessageItem({ session, message, busy, onAction }: {
   }
   if (message.role === 'notice') {
     return (
-      <li className="min-w-0 max-w-[90%] self-start [overflow-wrap:anywhere]" data-testid="studio-notice">
+      <li className="min-w-0 max-w-[92%] self-start [overflow-wrap:anywhere]" data-testid="studio-notice">
         <Notice tone={message.tone === 'error' ? 'error' : 'info'}>
           <span className="whitespace-pre-wrap">{message.text}</span>
           {message.actions && message.actions.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-2">
               {message.actions.includes('retry') && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('retry', message)}>Try again</button>}
-              {message.actions.includes('fix') && message.fix && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('fix', message)}>Let the writer fix it</button>}
+              {message.actions.includes('fix') && message.fix && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('fix', message)}>Let writer fix</button>}
               {message.actions.includes('publish') && message.messageId && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('publish', message)}>Publish again</button>}
               {message.actions.includes('settings') && <button type="button" className={buttonClass.secondary} onClick={() => onAction('settings', message)}>Choose another agent</button>}
             </span>
@@ -521,9 +547,9 @@ function MessageItem({ session, message, busy, onAction }: {
     )
   }
   return (
-    <li className="w-full min-w-0 max-w-[95%] self-start" data-testid="studio-assistant-message">
-      <p className="text-[11px] text-ink-secondary mb-1">{message.author ?? 'AI'}</p>
-      {message.text && <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm bg-paper-sheet border border-rule rounded-[6px] px-3 py-2"><ReportText text={message.text} /></div>}
+    <li className="w-full min-w-0 max-w-[96%] self-start" data-testid="studio-assistant-message">
+      <p className="text-[11px] font-medium text-ink-secondary mb-1">{message.author ?? 'AI'}</p>
+      {message.text && <div className="bg-paper-sheet border border-rule rounded-[6px] px-3.5 py-2.5"><ReportText text={message.text} /></div>}
       {message.batch && <BatchCard session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} />}
       {message.draftReview && <DraftReviewCard review={message.draftReview} busy={busy} onPublish={() => onAction('publish-batch', message)} />}
     </li>
@@ -536,16 +562,16 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
   const turn = session.turn!
   const seconds = Math.max(0, Math.round((Date.now() - new Date(turn.startedAt).getTime()) / 1000))
   return (
-    <li className="max-w-[95%] border border-rule rounded-[6px] bg-paper-recessed px-3 py-2" role="status" data-testid="studio-working">
+    <li className="max-w-[96%] border border-rule-strong rounded-[6px] bg-paper-sheet px-3 py-2.5" role="status" data-testid="studio-working">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="inline-block w-2 h-2 rounded-full bg-ochre animate-pulse" aria-hidden="true" />
         <span className="flex-1">{turn.note}</span>
         <span className="text-xs tabular-figures text-ink-secondary">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
-        <button type="button" className={buttonClass.secondary} onClick={onStop} data-testid="studio-stop">Stop</button>
+        <button type="button" className={compactBtn + ' bg-paper-sheet text-ink border-rule-strong hover:border-ink'} onClick={onStop} data-testid="studio-stop">Stop</button>
       </div>
       {turn.steps.length > 1 && (
-        <details className="mt-1 text-xs text-ink-secondary"><summary className="cursor-pointer">Steps</summary>
-          <ol className="mt-1 grid gap-0.5">{turn.steps.map((step, index) => <li key={index}>{new Date(step.at).toLocaleTimeString()} · {step.note}</li>)}</ol>
+        <details className="mt-1.5 text-xs text-ink-secondary"><summary className="cursor-pointer">Steps ({turn.steps.length})</summary>
+          <ol className="mt-1 grid gap-0.5 pl-2 border-l border-rule">{turn.steps.map((step, index) => <li key={index}>{new Date(step.at).toLocaleTimeString()} · {step.note}</li>)}</ol>
         </details>
       )}
     </li>
@@ -566,6 +592,7 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
   const [problem, setProblem] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [showSettings, setShowSettings] = useState(true)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [draftLimit, setDraftLimit] = useState(20)
   const listRef = useRef<HTMLOListElement>(null)
   const settingsRef = useRef<HTMLDivElement>(null)
@@ -581,7 +608,6 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
     }, onError)
   }, [onError])
 
-  // While a chat works, read it every 1.5 s; when it stops, the Bank may have changed.
   useEffect(() => {
     if (!session?.turn) {
       if (wasWorking.current) { wasWorking.current = false; void onBankChanged(); void refreshChats() }
@@ -599,8 +625,6 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
     try { const next = await work(); if (next) setSession(next); void refreshChats() } catch (failure) { setProblem(messageOf(failure)) }
   }
 
-  // A request from the coverage panel opens a new chat for its section: the planned message waits for the owner to
-  // edit and send it, or the queue of planned batches starts at once.
   useEffect(() => {
     if (!draft) return
     onDraftUsed?.()
@@ -653,81 +677,129 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
     else if (action === 'settings') { setShowSettings(true); settingsRef.current?.scrollIntoView({ block: 'nearest' }) }
   }
 
-  if (!providers) return <p role="status" className="text-sm text-ink-secondary">Looking for AI agents on this computer…</p>
+  if (!providers) return <p role="status" className="text-sm text-ink-secondary py-6">Looking for AI agents on this computer…</p>
   const anyAgent = providers.some((provider) => provider.available)
   const busy = Boolean(session?.turn) || sending
   const section = session?.settings.section ?? 'MATH'
 
-  // Every column is minmax(0, …) and every child may shrink (min-w-0): a select is as wide as its longest option
-  // unless told otherwise, and grid items do not shrink below their content, which made the settings paint under the
-  // conversation. Up to 1536 px the chats and the settings share the left column; from there the settings get their
-  // own sticky column on the right (the wrapper's display: contents lets both asides join the outer grid).
+  // Three independently scrolling columns on xl (1280px+) using xl:contents so Chats, Conversation, and Chat settings
+  // sit side-by-side inside the viewport without pushing the page into vertical scroll.
   return (
-    <section className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[260px_minmax(0,1fr)_340px] items-start" data-testid="admin-ai">
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 content-start min-w-0 lg:col-start-1 lg:row-start-1 2xl:contents">
-        <aside aria-label="Chats" className="grid grid-cols-[minmax(0,1fr)] gap-3 content-start min-w-0 2xl:col-start-1 2xl:row-start-1">
-          <button type="button" className={buttonClass.primary} onClick={() => newChat()} data-testid="studio-new-chat">+ New chat</button>
-          {onShowCoverage && <button type="button" className={buttonClass.secondary} onClick={onShowCoverage} data-testid="studio-show-coverage">What is the Bank missing?</button>}
-          {chats.length > 0 && (
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1 max-h-[300px] overflow-y-auto min-w-0" aria-label="Chats" data-testid="studio-chats">
-              {chats.map((chat) => (
-                <li key={chat.id} className="flex items-stretch gap-1 min-w-0">
-                  <button type="button" onClick={() => act(() => loadChat(chat.id))} aria-current={session?.id === chat.id ? 'true' : undefined}
-                    className={`flex-1 min-w-0 text-left text-xs px-2 py-1.5 rounded-[3px] border cursor-pointer transition-colors ${session?.id === chat.id ? 'border-ink bg-paper-sheet' : 'border-rule hover:border-ink'}`}>
-                    <span className="block truncate font-semibold">{chat.working ? '● ' : ''}{chat.title}</span>
-                    <span className="block truncate text-ink-secondary">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleString()}</span>
-                  </button>
-                  <button type="button" aria-label={`Delete ${chat.title}`} className="shrink-0 px-2 text-xs text-pen-red border border-rule rounded-[3px] hover:border-pen-red cursor-pointer"
-                    onClick={() => { if (window.confirm('Delete this chat? Questions already saved in the Bank stay.')) void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>×</button>
-                </li>
-              ))}
+    <section
+      className="flex-1 lg:min-h-0 grid gap-3 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[236px_minmax(0,1fr)_304px] 2xl:grid-cols-[256px_minmax(0,1fr)_336px] items-stretch"
+      data-testid="admin-ai">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 content-start min-w-0 lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto admin-scroll xl:contents">
+        <aside aria-label="Chats"
+          className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden xl:col-start-1 xl:row-start-1 xl:h-full xl:min-h-0">
+          <div className="shrink-0 p-2.5 border-b border-rule grid gap-1.5">
+            <button type="button" className={`${compactBtn} w-full bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} onClick={() => newChat()} data-testid="studio-new-chat">
+              <IconPlus size={13} />New chat
+            </button>
+            {onShowCoverage && (
+              <button type="button" className={`${compactBtn} w-full bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={onShowCoverage} data-testid="studio-show-coverage">
+                What is the Bank missing?
+              </button>
+            )}
+          </div>
+          {chats.length > 0 ? (
+            <ul className="flex-1 min-h-0 max-h-[280px] xl:max-h-none overflow-y-auto admin-scroll divide-y divide-rule" aria-label="Chats" data-testid="studio-chats">
+              {chats.map((chat) => {
+                const active = session?.id === chat.id
+                const deleting = confirmDelete === chat.id
+                return (
+                  <li key={chat.id} className={`group flex items-stretch min-w-0 border-l-[3px] transition-colors ${active ? 'border-l-pen-red bg-ochre-wash/65' : 'border-l-transparent hover:bg-paper'}`}>
+                    <button type="button" onClick={() => { setConfirmDelete(null); void act(() => loadChat(chat.id)) }} aria-current={active ? 'true' : undefined}
+                      className="flex-1 min-w-0 text-left text-xs px-2.5 py-2 cursor-pointer">
+                      <span className="block truncate font-semibold text-ink">{chat.working ? '● ' : ''}{chat.title}</span>
+                      <span className="block truncate text-[11px] text-ink-secondary">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleDateString()}</span>
+                    </button>
+                    {deleting ? (
+                      <div className="shrink-0 flex items-center gap-1 pr-1.5 bg-pen-red-wash">
+                        <button type="button" className="px-1.5 py-1 text-[11px] font-semibold text-pen-red hover:underline cursor-pointer"
+                          onClick={() => { setConfirmDelete(null); void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>
+                          Delete
+                        </button>
+                        <button type="button" aria-label="Cancel delete" className="p-1 text-ink-secondary hover:text-ink cursor-pointer" onClick={() => setConfirmDelete(null)}>
+                          <IconX size={12} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" aria-label={`Delete ${chat.title}`}
+                        className="shrink-0 px-2 text-ink-muted hover:text-pen-red opacity-65 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity"
+                        onClick={() => setConfirmDelete(chat.id)}>
+                        <IconTrash size={13} />
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
+          ) : (
+            <p className="p-3 text-xs text-ink-secondary">No saved chats yet.</p>
           )}
         </aside>
+
         <aside aria-label="Chat settings"
-          className="grid grid-cols-[minmax(0,1fr)] gap-3 content-start min-w-0 2xl:col-start-3 2xl:row-start-1 2xl:sticky 2xl:top-4 2xl:max-h-[calc(100dvh-2rem)] 2xl:overflow-y-auto">
+          className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden xl:col-start-3 xl:row-start-1 xl:h-full xl:min-h-0">
           {session ? (
-            <div ref={settingsRef} className="min-w-0 border border-rule-strong rounded-[6px] bg-paper-sheet">
-              <button type="button" className="w-full flex items-center justify-between gap-2 px-3 min-h-[44px] text-sm font-semibold text-left cursor-pointer"
+            <div ref={settingsRef} className="flex-1 min-h-0 flex flex-col">
+              <button type="button" className="shrink-0 w-full flex items-center justify-between gap-2 px-3 py-2 border-b border-rule text-xs font-semibold text-ink text-left cursor-pointer hover:bg-paper"
                 onClick={() => setShowSettings(!showSettings)} aria-expanded={showSettings}>
-                Chat settings<span aria-hidden="true" className="text-ink-secondary">{showSettings ? '▾' : '▸'}</span>
+                <span>Chat settings</span>
+                {showSettings ? <IconChevronDown size={14} className="text-ink-secondary" /> : <IconChevronRight size={14} className="text-ink-secondary" />}
               </button>
-              {showSettings && <div className="border-t border-rule px-3 pt-3 pb-4"><SettingsPanel settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} /></div>}
+              {showSettings && (
+                <div className="flex-1 min-h-0 overflow-y-auto admin-scroll p-3 space-y-3">
+                  <SettingsPanel settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
+                  {overview.jobs.available && (
+                    <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
+                      <p className="font-semibold text-ink">Check drafts in Bank</p>
+                      <p className="text-[11px] text-ink-secondary">Review unreviewed {SECTION_NAMES[session.settings.section]} drafts in the practice pool.</p>
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <input type="number" min={1} max={40} value={draftLimit}
+                          onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}
+                          className={`${fieldClass} w-14 tabular-figures`} aria-label="How many drafts" />
+                        <button type="button" className={`${compactBtn} h-8 flex-1 bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
+                          onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">
+                          Review drafts
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
-            <p className="border border-dashed border-rule-strong rounded-[6px] px-3 py-4 text-xs text-ink-secondary">Open or start a chat to choose its writer, reviewer and checks.</p>
-          )}
-          {session && overview.jobs.available && (
-            <div className="min-w-0 border border-rule rounded-[6px] p-3 grid grid-cols-[minmax(0,1fr)] gap-2 text-xs">
-              <p className="font-semibold">Check drafts already in the Bank</p>
-              <p className="text-ink-secondary">The reviewer checks unreviewed {SECTION_NAMES[session.settings.section]} drafts of the practice pool; you publish the passed ones.</p>
-              <div className="flex flex-wrap gap-2 items-center">
-                <input type="number" min={1} max={40} value={draftLimit} onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))} className={`${inputClass} w-16`} aria-label="How many drafts" />
-                <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">Review drafts</button>
-              </div>
-            </div>
+            <p className="px-3 py-4 text-xs text-ink-secondary">Open or start a chat to choose its writer, reviewer and checks.</p>
           )}
         </aside>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 min-w-0 content-start lg:col-start-2 lg:row-start-1">
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0" data-testid="studio-chat-header">
-          <h2 className="min-w-0 flex-1 truncate font-display text-xl font-semibold text-ink" title={session?.title}>{session?.title || 'New chat'}</h2>
+      <div className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0">
+        <header className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-rule bg-paper-sheet min-w-0" data-testid="studio-chat-header">
+          <h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-ink" title={session?.title}>{session?.title || 'New chat'}</h2>
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
         </header>
-        {!anyAgent && (
-          <Notice tone="error">No AI agent was found on this computer. Install and sign in to one of: Claude Code (<code>claude</code>), Codex (<code>codex</code>) or Antigravity (<code>agy</code>), then press <button type="button" className="underline" onClick={() => loadAgents(true).then(setProviders, onError)}>check again</button>.</Notice>
+
+        {(!anyAgent || !overview.jobs.available) && (
+          <div className="shrink-0 px-3 pt-2.5 space-y-2">
+            {!anyAgent && (
+              <Notice tone="error">No AI agent was found on this computer. Install and sign in to one of: Claude Code (<code>claude</code>), Codex (<code>codex</code>) or Antigravity (<code>agy</code>), then press <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>check again</button>.</Notice>
+            )}
+            {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
+          </div>
         )}
-        {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
-        <div className="border border-rule-strong rounded-[6px] bg-paper-recessed h-[calc(100dvh-15rem)] min-h-[420px] overflow-y-auto overflow-x-hidden p-3">
+
+        <div className="flex-1 min-h-[340px] lg:min-h-0 overflow-y-auto overflow-x-hidden admin-scroll bg-paper-recessed/50 px-3.5 py-3">
           {!session || session.messages.length === 0 ? (
-            <div className="grid gap-3 text-sm text-ink-secondary p-2" data-testid="studio-empty">
-              <p className="text-ink font-semibold">Ask for TSA questions in your own words, in Vietnamese or English.</p>
-              <p>The writer reads matching questions from the Bank{session?.settings.web === false ? '' : ' and researches the web'}, then the platform checks the batch, sends every problem back to the writer and has the reviewer solve each question. You only press Publish.</p>
-              <p>Attach exam pages, photos or a PDF to have them copied into questions with their answer key.</p>
-              <div lang="vi" className="flex flex-wrap gap-2">
+            <div className="grid gap-3 text-sm text-ink-secondary p-2 max-w-[60ch]" data-testid="studio-empty">
+              <p className="text-ink font-semibold">Ask for TSA questions in Vietnamese or English.</p>
+              <p className="text-xs leading-relaxed">
+                The writer checks Bank style examples{session?.settings.web === false ? '' : ' and web sources'}, validates structure, runs the independent reviewer, and rates difficulty. Attach PDFs or photos to transcribe exams.
+              </p>
+              <div lang="vi" className="flex flex-wrap gap-1.5 pt-1">
                 {IDEAS[section].map((idea) => (
-                  <button key={idea} type="button" className="text-left text-xs px-2 py-1.5 rounded-[3px] border border-rule-strong bg-paper-sheet hover:border-ink cursor-pointer" onClick={() => setText(idea)}>{idea}</button>
+                  <button key={idea} type="button" className="text-left text-xs px-2.5 py-1.5 rounded-[4px] border border-rule-strong bg-paper-sheet hover:border-ink cursor-pointer transition-colors" onClick={() => setText(idea)}>{idea}</button>
                 ))}
               </div>
             </div>
@@ -738,30 +810,40 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
             </ol>
           )}
         </div>
-        {problem && <Notice tone="error">{problem}</Notice>}
-        <div className="border border-rule-strong rounded-[6px] bg-paper-sheet p-2 grid gap-2"
-          onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files) }}>
-          {files.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {files.map((file, index) => (
-                <span key={`${file.name}-${index}`} className="text-xs px-2 py-1 rounded-[3px] border border-rule bg-paper-recessed">
-                  {file.name} <button type="button" aria-label={`Remove ${file.name}`} className="ml-1 text-pen-red cursor-pointer" onClick={() => setFiles(files.filter((_, other) => other !== index))}>×</button>
-                </span>
-              ))}
+
+        <div className="shrink-0 border-t border-rule bg-paper-sheet p-2.5 space-y-2">
+          {problem && <Notice tone="error">{problem}</Notice>}
+          <div className="border border-rule-strong rounded-[6px] bg-paper/35 focus-within:border-ink focus-within:bg-paper-sheet transition-colors"
+            onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files) }}>
+            {files.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 px-2.5 pt-2">
+                {files.map((file, index) => (
+                  <span key={`${file.name}-${index}`} className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-[4px] border border-rule bg-paper-recessed">
+                    {file.name}
+                    <button type="button" aria-label={`Remove ${file.name}`} className="text-pen-red cursor-pointer hover:text-ink" onClick={() => setFiles(files.filter((_, other) => other !== index))}>
+                      <IconX size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <textarea className="w-full min-h-[68px] max-h-[180px] px-3 py-2 text-sm bg-transparent text-ink focus:outline-none resize-y"
+              placeholder={`Message the writer (${SECTION_NAMES[section]}). Ctrl+Enter sends, or drop files.`}
+              value={text} onChange={(event) => setText(event.target.value)} data-testid="studio-input"
+              onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!busy) void send() } }}
+              onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); addFiles(event.clipboardData.files) } }} />
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2 pt-1 border-t border-rule/60">
+              <div className="flex items-center gap-2 min-w-0">
+                <input ref={fileInput} type="file" multiple accept={ACCEPT} className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
+                <button type="button" className={`${compactBtn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={() => fileInput.current?.click()} data-testid="studio-attach">
+                  <IconPaperclip size={13} />Attach files
+                </button>
+                <span className="hidden sm:inline text-[11px] text-ink-secondary">Images, PDF, text · max 10 files / 24 MB</span>
+              </div>
+              <button type="button" className={`${compactBtn} px-4 bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} disabled={busy || !anyAgent || (!text.trim() && files.length === 0)} onClick={() => send()} data-testid="studio-send">
+                <IconSend size={13} />{sending ? 'Sending…' : session?.turn ? 'Working…' : 'Send'}
+              </button>
             </div>
-          )}
-          <textarea className="w-full min-h-[84px] p-2 text-sm bg-paper-sheet text-ink border border-rule rounded-[3px] focus:border-ink resize-y"
-            placeholder={`Message the writer (${SECTION_NAMES[section]}) — Ctrl+Enter sends. Drop files here.`}
-            value={text} onChange={(event) => setText(event.target.value)} data-testid="studio-input"
-            onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!busy) void send() } }}
-            onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); addFiles(event.clipboardData.files) } }} />
-          <div className="flex flex-wrap items-center gap-2">
-            <input ref={fileInput} type="file" multiple accept={ACCEPT} className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
-            <button type="button" className={buttonClass.secondary} onClick={() => fileInput.current?.click()} data-testid="studio-attach">Attach files</button>
-            <span className="text-[11px] text-ink-secondary flex-1">Pictures, PDF or text · up to 10 files, 24 MB per message</span>
-            <button type="button" className={buttonClass.primary} disabled={busy || !anyAgent || (!text.trim() && files.length === 0)} onClick={() => send()} data-testid="studio-send">
-              {sending ? 'Sending…' : session?.turn ? 'Working…' : 'Send'}
-            </button>
           </div>
         </div>
       </div>

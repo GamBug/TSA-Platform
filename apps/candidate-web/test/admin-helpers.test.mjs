@@ -11,11 +11,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 // and DRAFT texts, Jev's settings line and the question panel's difficulty line.
 describe('admin helpers', () => {
   let server, pageItems, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
+  let formatInteractionType, stepQuestionId, formatBankAnswerLines
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
       server: { middlewareMode: true }, logLevel: 'silent' })
     ;({ pageItems } = await server.ssrLoadModule('/src/admin/Pagination.tsx'))
     ;({ filterQuestions } = await server.ssrLoadModule('/src/admin/question-filters.ts'))
+    ;({ formatInteractionType, stepQuestionId, formatBankAnswerLines } = await server.ssrLoadModule('/src/admin/question-labels.ts'))
     ;({ readMode, modeHref } = await server.ssrLoadModule('/src/api/mode.ts'))
     ;({ LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord } = await server.ssrLoadModule('/src/admin/DifficultyBadge.tsx'))
     ;({ StateBadge } = await server.ssrLoadModule('/src/admin/StateBadge.tsx'))
@@ -113,5 +115,34 @@ describe('admin helpers', () => {
     const rating = { level: 'HARD', confidence: 'HIGH', decidedBy: 'ensemble', rubricVersion: 'difficulty/1', at: '2026-12-08T00:00:00.000Z', raters: [] }
     assert.equal(difficultyLine({ difficulty: { target: 'MEDIUM' }, rating, studioRating }), 'Target MEDIUM · AI-rated HARD, high confidence',
       "the Bank's own rating comes first")
+  })
+
+  it('formats interaction type codes, steps adjacent question ids, and formats typed/matching keys', () => {
+    assert.equal(formatInteractionType('TRUE_FALSE_GROUP'), 'Đúng/Sai')
+    assert.equal(formatInteractionType('SINGLE_CHOICE'), 'Single choice')
+    assert.equal(formatInteractionType('CUSTOM_TYPE'), 'custom type')
+
+    const list = [{ versionId: 'v1' }, { versionId: 'v2' }, { versionId: 'v3' }]
+    assert.equal(stepQuestionId(list, 'v1', -1), null)
+    assert.equal(stepQuestionId(list, 'v1', 1), 'v2')
+    assert.equal(stepQuestionId(list, 'v2', -1), 'v1')
+    assert.equal(stepQuestionId(list, 'v3', 1), null)
+    assert.equal(stepQuestionId(list, 'missing', 1), null)
+
+    assert.deepEqual(formatBankAnswerLines({ type: 'NUMERIC', label: 'Kết quả', unit: 'cm' }, { type: 'NUMERIC', value: 12.5 }), ['Kết quả: 12.5 cm'])
+    assert.deepEqual(
+      formatBankAnswerLines(
+        { type: 'CLOZE', fields: [{ id: 'b1', label: 'Ô (1)' }, { id: 'b2', label: 'Ô (2)' }] },
+        { type: 'CLOZE', acceptedValues: { b1: ['10', 'mười'], b2: ['20'] } },
+      ),
+      ['Ô (1): 10 / mười', 'Ô (2): 20'],
+    )
+    assert.deepEqual(
+      formatBankAnswerLines(
+        { type: 'MATCHING', rows: [{ id: 'r1', label: 'Hàm số 1' }], targets: [{ id: 't1', label: 'Đồ thị A' }, { id: 't2', label: 'Đồ thị B' }] },
+        { type: 'MATCHING', assignments: { r1: 't2' } },
+      ),
+      ['Hàm số 1 → Đồ thị B', 'Thẻ: Đồ thị A · Đồ thị B'],
+    )
   })
 })

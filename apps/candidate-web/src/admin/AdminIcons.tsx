@@ -1,6 +1,6 @@
 import React from 'react'
 
-// Small stroke icons for the admin page, drawn like the student app's icons (16-unit grid, currentColor).
+// Small stroke icons for the admin workbench, matched to the 16-unit grid and 1.4 stroke width.
 
 type IconProps = { size?: number; className?: string }
 
@@ -31,4 +31,34 @@ export const IconRefresh = (props: IconProps) => (
 )
 export const IconSignOut = (props: IconProps) => (
   <Icon {...props}><path d="M9.5 2.8H3.3v10.4h6.2" /><path d="M7 8h6.7M11.2 5.5 13.7 8l-2.5 2.5" /></Icon>
+)
+export const IconSearch = (props: IconProps) => (
+  <Icon {...props}><circle cx="7" cy="7" r="4.3" /><path d="m10.4 10.4 3.2 3.2" /></Icon>
+)
+export const IconChevronLeft = (props: IconProps) => (
+  <Icon {...props}><path d="M9.8 3.5 5.3 8l4.5 4.5" /></Icon>
+)
+export const IconChevronRight = (props: IconProps) => (
+  <Icon {...props}><path d="M6.2 3.5 10.7 8l-4.5 4.5" /></Icon>
+)
+export const IconChevronDown = (props: IconProps) => (
+  <Icon {...props}><path d="M3.8 6 8 10.2 12.2 6" /></Icon>
+)
+export const IconChevronUp = (props: IconProps) => (
+  <Icon {...props}><path d="M3.8 10 8 5.8 12.2 10" /></Icon>
+)
+export const IconPlus = (props: IconProps) => (
+  <Icon {...props}><path d="M8 3.2v9.6M3.2 8h9.6" /></Icon>
+)
+export const IconX = (props: IconProps) => (
+  <Icon {...props}><path d="m4 4 8 8M12 4l-8 8" /></Icon>
+)
+export const IconTrash = (props: IconProps) => (
+  <Icon {...props}><path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></Icon>
+)
+export const IconPaperclip = (props: IconProps) => (
+  <Icon {...props}><path d="m11.5 6.8-4.8 4.8a2.3 2.3 0 0 1-3.3-3.3l5.5-5.5a1.5 1.5 0 0 1 2.2 2.2L5.6 10.5a.7.7 0 0 1-1-1l4.7-4.7" /></Icon>
+)
+export const IconSend = (props: IconProps) => (
+  <Icon {...props}><path d="m13.5 2.5-11 4.8 4.6 1.6 1.6 4.6 4.8-11Z" /><path d="m7.1 8.9 6.4-6.4" /></Icon>
 )
