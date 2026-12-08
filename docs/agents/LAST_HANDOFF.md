@@ -9,8 +9,9 @@
 - Starting repository state: `feat/ui-upgrade-261208` at `767ef4c` (the plan commit). Another session's untracked
   `plans/reports/lecturer-qa-drill-261208-1358.md` was left untouched and uncommitted.
 - Current Git reference: `3ec1309` (studio), `f70aeae` (student app), `b76455b` (admin page), `f373ad4` (browser
-  suites), `50737b0` (guides) and the records commit holding this handoff, on `feat/ui-upgrade-261208`; it merges into
-  `main` by pull request when both CI jobs are green.
+  suites), `50737b0` (guides) and the records commit holding this handoff, on `feat/ui-upgrade-261208`, merged into
+  `main` by pull request 27 as `b8ebad4` after both CI jobs passed (runs 48075897862 and 48075951425); this record of
+  the merge follows in a docs pull request.
 - Files changed:
   - Student app: `apps/candidate-web/src/App.tsx`, `api/mode.ts`, `api/public.ts`, `attempt/`, `components/`,
     `index.css`, `ui/Shell.tsx` and the home, catalog, attempt, sign-in and simulation screens.

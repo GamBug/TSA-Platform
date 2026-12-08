@@ -70,8 +70,8 @@ independent review with seven lenses and a skeptic per finding confirmed 29 of 3
 full-test result page with the full-test home. Five more sub-agents fixed all 29 and the queued known issues (amber
 text contrast, the writer's struck-through level, keys removed from PostgreSQL and Git children, the harder-round
 wording, a stricter section-request rule, the chat title, unit tests for the admin helpers). Every gate below passed
-locally on the final tree; the backlog cards WEB-106 and AI-105 record the commands and results. CI and the merge
-are recorded after the pull request merges.
+locally on the final tree; the backlog cards WEB-106 and AI-105 record the commands and results. Pull request 27
+passed both CI jobs (runs 48075897862 and 48075951425) and merged into `main` as `b8ebad4` on 2026-12-08 at 20:59.
 
 Phases 1-3 run in parallel with disjoint files (each phase file lists the files it owns). Phase 4 starts when all three
 are done and owns every file from then on.
@@ -92,6 +92,6 @@ are done and owns every file from then on.
       alone when the raters cannot run; its level and confidence show in the batch; spend is capped by a ledger.
 - [x] A Math request in a Reading chat switches the chat to Math (with a notice) before writing; a batch that still
       belongs to another section switches the chat and is rewritten once.
-- [ ] `npm run verify`, `verify:student`, `test:admin`, `test:demo:uni`, `test:demo:public`, `test:demo:uni:browser`,
+- [x] `npm run verify`, `verify:student`, `test:admin`, `test:demo:uni`, `test:demo:public`, `test:demo:uni:browser`,
       `test:student-web:browser`, `test:student-web:public` and `verify:db` pass; CI green.
-- [ ] Decisions, backlog, project state, guides and handoff updated; pull request merged.
+- [x] Decisions, backlog, project state, guides and handoff updated; pull request merged.
