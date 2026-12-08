@@ -61,17 +61,43 @@ export function imageIds(...values) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** Plain text of content blocks, for search and list previews. Pure. */
-export function blocksText(blocks) {
+const PREVIEW_LIMIT = 220;
+const INLINE_MARKUP = /\$(?=\S)[^$]+?(?<=\S)\$|\\italic\{[^{}]+\}/gu;
+
+function joinBlocks(blocks, formatMath) {
   if (!Array.isArray(blocks)) return '';
   return blocks.map((block) => {
     if (!block || typeof block !== 'object') return '';
     if (block.type === 'text') return block.text ?? '';
-    if (block.type === 'math') return block.tex ?? '';
+    if (block.type === 'math') return formatMath(block);
     if (block.type === 'table') return [block.caption, ...(block.headers ?? []), ...(block.rows ?? []).flat()].filter(Boolean).join(' ');
     if (block.type === 'image') return block.alt ?? '';
     return '';
   }).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Plain text of content blocks, for search and plain extracts. Pure. */
+export function blocksText(blocks) {
+  return joinBlocks(blocks, (block) => block.tex ?? '');
+}
+
+/**
+ * Preview text for the admin question list: keeps math blocks delimited for rendering while preserving the raw TeX
+ * for search, and never splits an inline formula or legacy italic span across the length limit. Pure.
+ */
+export function questionPreview(blocks, limit = PREVIEW_LIMIT) {
+  const text = joinBlocks(blocks, (block) => {
+    const tex = typeof block.tex === 'string' ? block.tex.trim().replace(/^\$+|\$+$/g, '').trim() : '';
+    return tex ? `$${tex}$` : (block.accessibleText ?? '');
+  });
+  if (text.length <= limit) return text;
+  for (const match of text.matchAll(INLINE_MARKUP)) {
+    if (match.index >= limit) break;
+    if (match.index + match[0].length > limit) {
+      return match.index > 0 ? `${text.slice(0, match.index).trimEnd()}…` : text.slice(0, match[0].length);
+    }
+  }
+  return text.slice(0, limit);
 }
 
 function toDetail(row) {
@@ -129,7 +155,7 @@ export function toSummary(detail) {
     exchangeId: detail.exchangeId,
     hasPassage: detail.passage !== null,
     hasKey: detail.answerKey !== null,
-    preview: blocksText(detail.content).slice(0, 220),
+    preview: questionPreview(detail.content),
     createdAt: detail.createdAt,
   });
 }

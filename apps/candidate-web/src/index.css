@@ -166,6 +166,8 @@
 /* Formulas: KaTeX's fonts at the size of the surrounding text, so a prime or hat is as clear as the letters. */
 .content-math .katex { font-size: 1.12em; }
 .content-math.block .katex-display { margin: 0; }
+/* Two-line list previews already clip with line-clamp-2; keep inline math inline so italic swashes and vector hats are not clipped on phones. */
+[data-testid="admin-question-preview"] .content-math.inline { display: inline; overflow: visible; }
 
 /* ==========================================================================
    Magic cards: the collectible test cards of the student home, "Thi từng phần" and the full-test gate
