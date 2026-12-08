@@ -124,6 +124,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
             ))}
             {offers?.length === 0 && <p className="text-sm text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
           </div>
+          {busy && <p className="mt-3 text-sm text-ink-secondary" role="status">Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
           {history.some((item) => item.state === 'GRADED') && (
             <div className="mt-10">
               <h2 className="font-display text-xl font-semibold">Bài đã làm</h2>
@@ -229,20 +230,20 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
 
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="attempt-workspace">
-      <div className="sticky top-0 z-30 bg-paper">
-      <header className="border-b border-ink px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="sticky top-0 z-30 bg-paper border-b border-ink xl:flex xl:items-center xl:gap-4 xl:px-6">
+      <header className="px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3 xl:contents">
+        <div className="min-w-0 xl:order-1">
           <p className="font-display text-base sm:text-lg font-semibold">Thi thử đầy đủ</p>
           <p className="text-xs text-ink-secondary tabular-figures">Đã làm {answeredTotal}/100 · Luyện tập không chính thức</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 xl:order-3 xl:py-1.5">
           <PanelToggle open={panel.open} onToggle={panel.toggle} />
           <button type="button" className={`${buttonClass.primary} shrink-0 whitespace-nowrap`} disabled={busy} data-testid="submit-open"
             onClick={() => submitDialog.current?.showModal()}>Nộp cả bài</button>
         </div>
       </header>
 
-      <nav role="tablist" aria-label="Các phần thi" className="grid grid-cols-3 gap-2 px-4 sm:px-6 py-2 sm:py-3 border-b border-rule bg-paper">
+      <nav role="tablist" aria-label="Các phần thi" className="grid grid-cols-3 gap-2 px-4 sm:px-6 pb-1.5 xl:order-2 xl:flex-1 xl:px-0 xl:py-1.5">
         {view.sections.map((item) => {
           const selected = item.sectionId === section
           const time = remaining(item)
@@ -250,11 +251,13 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
           return (
             <button key={item.sectionId} type="button" role="tab" aria-selected={selected} disabled={busy}
               data-testid={`section-${item.sectionId}`} onClick={() => !selected && switchTo(item.sectionId)}
-              className={`grid grid-rows-[1fr_auto_auto] gap-0.5 text-left px-2 sm:px-3 py-2 border border-t-[3px] rounded-[3px] cursor-pointer min-w-0 ${
+              className={`grid grid-rows-[1fr_auto] text-left px-2 sm:px-3 py-1 border border-t-[3px] rounded-[3px] cursor-pointer min-w-0 min-h-[44px] ${
                 selected ? 'border-pen-red bg-pen-red-wash' : 'border-rule-strong border-t-rule-strong bg-paper-sheet hover:border-ink'}`}>
               <span className="text-xs font-semibold leading-tight">{SECTION_NAMES[item.sectionId]}</span>
-              <span className={`block tabular-figures text-lg sm:text-2xl font-bold ${item.isOpen && time <= 300 ? 'text-pen-red' : 'text-ink'}`}>{formatClockMMSS(time)}</span>
-              <span className="flex items-center gap-1 text-[11px] leading-tight text-ink-secondary">{(item.isLocked || time <= 0) && <IconLock size={11} className="shrink-0" />}{status}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className={`tabular-figures text-lg font-bold leading-tight ${item.isOpen && time <= 300 ? 'text-pen-red' : 'text-ink'}`}>{formatClockMMSS(time)}</span>
+                <span className="flex items-center gap-1 text-[11px] leading-tight text-ink-secondary">{(item.isLocked || time <= 0) && <IconLock size={11} className="shrink-0" />}{status}</span>
+              </span>
             </button>
           )
         })}
@@ -263,15 +266,15 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
 
       <div className={layout.body}>
         <main className="question-oly-surface min-w-0" role="tabpanel" aria-label={SECTION_NAMES[section]}>
-          <div className={`mx-auto px-4 sm:px-8 py-5 ${layout.width}`}>
+          <div className={`mx-auto px-4 sm:px-8 py-4 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="simulation-notice">{message.text}</Notice></div>}
             {locked && <div className="mb-4"><Notice tone="info">Phần thi này đã hết giờ. Bạn chỉ xem lại được, không sửa câu trả lời.</Notice></div>}
             {slot && (
               <div className={slot.stimulus?.content?.length ? layout.split : ''}>
                 {slot.stimulus?.content?.length ? (
                   <section aria-label="Đoạn văn" className={`bg-paper-sheet border border-rule-strong rounded-[3px] p-5 ${panel.open
-                    ? 'xl:sticky xl:top-4 xl:max-h-[calc(100dvh-220px)] xl:overflow-y-auto'
-                    : 'lg:sticky lg:top-4 lg:max-h-[calc(100dvh-220px)] lg:overflow-y-auto'}`}>
+                    ? 'xl:sticky xl:top-[76px] xl:max-h-[calc(100dvh-152px)] xl:overflow-y-auto'
+                    : 'lg:sticky lg:top-[128px] lg:max-h-[calc(100dvh-204px)] lg:overflow-y-auto xl:top-[76px] xl:max-h-[calc(100dvh-152px)]'}`}>
                     <ContentBlocks blocks={slot.stimulus.content} attemptId={view.attemptId} apiVersion="v5" className="text-[15px] leading-[1.75]" />
                   </section>
                 ) : null}
@@ -321,7 +324,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
         </aside>
       </div>
 
-      <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5">
+      <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-1.5">
         <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => goTo(section, position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
         <span className="tabular-figures text-sm font-semibold">{position + 1} / {slots.length}</span>
         <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => goTo(section, position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
