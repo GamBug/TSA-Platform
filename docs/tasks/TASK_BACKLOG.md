@@ -314,6 +314,30 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Done
 
+## WEB-108 Viewport-locked admin workbench and UI cleanup
+
+- Status: DONE 2026-12-08 (Antigravity, Gemini 4 Hydrogen; commits `4d74560` and `89e4920`; `npm run verify:student`,
+  `npm run verify`, `npm run test:admin`, `npm run test:demo:uni`, `npm run test:demo:public`,
+  `npm run test:demo:uni:browser`, `npm run test:student-web:browser` and `npm run test:student-web:public` all PASS) ·
+  Priority: P2 · Source: owner feedback with screenshots on 2026-12-08
+- Done 2026-12-08: converted `AdminScreen.tsx` and `App.tsx` (`?page=admin`) into a viewport-locked (`lg:h-dvh`)
+  split-pane workbench where the question list, pinned filters, pinned pagination, and question detail pane scroll
+  independently without outer-page grind scrolling; added `Prev`/`Next` detail navigation, `ArrowUp`/`ArrowDown` list
+  stepping, clickable single-row section stock strip, human-readable interaction labels and structured typed/matching
+  answer rendering (`src/admin/question-labels.ts`), softer dot state badges (`StateBadge.tsx`), and compact two-row
+  pagination (`Pagination.tsx`). Reworked `AiStudio.tsx` into a 3-column desktop layout from `xl:` (`1280px`) with
+  independently scrolling chat list, conversation thread + pinned composer, and compact settings rail without nested
+  fieldsets, multi-line prose bloat, or `window.confirm` dialogs; tightened `CoveragePanel.tsx` and `PublishLivePanel.tsx`.
+- Problem: admin question browsing rendered 50+ items in full page flow with pagination buried at the bottom and left
+  empty space beside the detail pane; at `1280px` AI studio stacked Chat settings underneath Chats inside a tall left
+  column; both screens had nested boxes, pill clutter, and verbose helper copy.
+- Scope: `apps/candidate-web` admin screens/helpers and `scripts/verify-uni-demo-browser.mjs`. No contract, migration,
+  route, student exam flow, or Bank change.
+- Acceptance: no outer-page vertical grind scroll at `1280px` and `1920px` on `All questions` or `AI studio`; all
+  existing admin and public view-only browser checks pass.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:admin`, `npm run test:demo:uni:browser`,
+  `npm run test:student-web:public`, `npm run test:student-web:browser`, `npm run test:demo:uni`, `npm run test:demo:public`.
+
 ## WEB-106 Student home cards, exam focus and a clearer admin page
 
 - Status: DONE 2026-12-08 (Claude Code, Opus 5.5; branch `feat/ui-upgrade-261208` from `767ef4c`, merged by pull
