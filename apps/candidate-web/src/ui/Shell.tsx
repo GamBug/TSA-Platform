@@ -1,30 +1,56 @@
 import React, { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { loadDemoNotice, type DemoNotice } from '@legacy/demo-notice.js'
-import { MODES, modeHref, type PracticeMode } from '@/api/mode'
-import { IconGrid } from '@/components/Icons'
+import { HOME_HREF, MODES, modeHref, type PracticeMode, type StudentPage } from '@/api/mode'
+import { IconChevronRight, IconGrid, IconKey } from '@/components/Icons'
 
-export function Masthead({ mode, actorLabel, onLogout, sticky = true }: { mode: PracticeMode; actorLabel?: string; onLogout?: () => void; sticky?: boolean }) {
+export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath, adminCurrent = false }: {
+  mode: StudentPage
+  actorLabel?: string
+  onLogout?: () => void
+  sticky?: boolean
+  // The admin page of a demo server (local and public); shown as the "Quản trị" button, marked current on that page.
+  adminPath?: string
+  adminCurrent?: boolean
+}) {
   return (
     <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 py-3">
         <div className="flex items-baseline gap-3 min-w-0">
-          <a href={modeHref('practice')} className="inline-flex items-center min-h-[44px] font-display text-lg sm:text-xl font-bold text-ink tracking-tight">TSA Practice</a>
+          <a href={HOME_HREF} className="inline-flex items-center min-h-[44px] font-display text-lg sm:text-xl font-bold text-ink tracking-tight">TSA Practice</a>
           <span className="hidden sm:inline text-xs text-ink-secondary border-l border-rule-strong pl-3">Bản luyện tập không chính thức</span>
         </div>
-        <nav aria-label="Chế độ luyện tập" className="flex flex-wrap items-center gap-1.5">
-          {(Object.keys(MODES) as PracticeMode[]).map((key) => (
-            <a
-              key={key}
-              href={modeHref(key)}
-              aria-current={key === mode ? 'page' : undefined}
-              data-testid={`mode-${key}`}
-              className={`px-3 min-h-[44px] inline-flex items-center text-xs font-semibold border rounded-[3px] transition-colors ${
-                key === mode ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'
-              }`}
-            >
-              {MODES[key].label}
-            </a>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="Chế độ luyện tập" className="flex flex-wrap items-center gap-1.5">
+            {(Object.keys(MODES) as PracticeMode[]).map((key) => (
+              <a
+                key={key}
+                href={modeHref(key)}
+                aria-current={key === mode ? 'page' : undefined}
+                data-testid={`mode-${key}`}
+                className={`px-3 min-h-[44px] inline-flex items-center text-xs font-semibold border rounded-[3px] transition-colors ${
+                  key === mode ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'
+                }`}
+              >
+                {MODES[key].label}
+              </a>
+            ))}
+          </nav>
+          {adminPath && (
+            <>
+              <span aria-hidden="true" className="hidden sm:block w-px h-6 mx-1.5 bg-rule-strong" />
+              <a
+                href={adminPath}
+                data-testid="admin-link"
+                aria-current={adminCurrent ? 'page' : undefined}
+                className={`px-3 min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold border border-ink rounded-[3px] transition-colors ${
+                  adminCurrent ? 'bg-ink text-paper-sheet' : 'bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet'
+                }`}
+              >
+                <IconKey size={14} /> Quản trị
+              </a>
+            </>
+          )}
           {onLogout && (
             <button
               type="button"
@@ -35,7 +61,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true }: { mode: 
               Đăng xuất{actorLabel ? ` · ${actorLabel}` : ''}
             </button>
           )}
-        </nav>
+        </div>
       </div>
     </header>
   )
@@ -93,7 +119,7 @@ export const buttonClass = {
   secondary: 'inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-sm font-semibold bg-paper-sheet text-ink border border-rule-strong hover:border-ink rounded-[3px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
 }
 
-/** Shows or hides the question grid on wide screens; on phones the grid sits below the question and stays. */
+/** The top-bar switch for the question board on wide screens; the board itself has its own hide and show buttons. */
 export function PanelToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <button type="button" aria-pressed={!open} onClick={onToggle} data-testid="panel-toggle"
@@ -103,13 +129,55 @@ export function PanelToggle({ open, onToggle }: { open: boolean; onToggle: () =>
   )
 }
 
-/** Layout classes for a test screen: the question area, the optional passage split and the grid column. */
+// The board's hide button and the hidden board's show button replace each other; focus follows to the new one.
+const BOARD_HIDE_ID = 'question-board-hide'
+const BOARD_SHOW_ID = 'question-board-show'
+
+function swapBoard(change: () => void, focusId: string) {
+  flushSync(change)
+  document.getElementById(focusId)?.focus()
+}
+
+/** The question board's header row: its title and the "Ẩn" button. */
+export function BoardHeader({ children, onHide }: { children: React.ReactNode; onHide: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-sm font-semibold">{children}</p>
+      <button type="button" id={BOARD_HIDE_ID} data-testid="panel-hide" aria-label="Ẩn bảng câu hỏi" onClick={() => swapBoard(onHide, BOARD_SHOW_ID)}
+        className="inline-flex shrink-0 items-center gap-1.5 px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border border-rule-strong bg-paper-sheet text-ink hover:border-ink rounded-[3px] cursor-pointer">
+        <IconChevronRight size={13} className="-rotate-90 lg:rotate-0" /> Ẩn
+      </button>
+    </div>
+  )
+}
+
+/**
+ * The hidden question board: one row under the question on phones ("Bảng câu hỏi · Đã làm n/N" and "Hiện"), a slim
+ * tab on the right edge from 1024 px. The tab is fixed, so the question area keeps `testLayout().main` clear of it.
+ */
+export function HiddenBoard({ summary, onShow }: { summary: React.ReactNode; onShow: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-ink bg-paper px-4 py-1.5 lg:contents" data-testid="panel-hidden">
+      <p className="min-w-0 text-sm text-ink-secondary lg:hidden"><span className="font-semibold text-ink">Bảng câu hỏi</span> · {summary}</p>
+      <button type="button" id={BOARD_SHOW_ID} data-testid="panel-show" aria-label="Hiện bảng câu hỏi" onClick={() => swapBoard(onShow, BOARD_HIDE_ID)}
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border border-ink bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet rounded-[3px] cursor-pointer transition-colors
+          lg:fixed lg:right-0 lg:top-1/2 lg:z-20 lg:-translate-y-1/2 lg:flex-col lg:gap-2 lg:w-11 lg:px-0 lg:py-3.5 lg:border-r-0 lg:rounded-r-none lg:shadow-[-6px_0_16px_-10px_rgba(27,34,48,0.55)]">
+        <IconChevronRight size={13} className="rotate-90 lg:rotate-180" />
+        <span className="lg:hidden">Hiện</span>
+        <span className="hidden lg:block [writing-mode:vertical-rl] rotate-180 tracking-wide">Bảng câu hỏi</span>
+      </button>
+    </div>
+  )
+}
+
+/** Layout classes for a test screen: the question area, the optional passage split and the board column. */
 export function testLayout(open: boolean, passage: boolean) {
   return {
-    body: open ? 'flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] min-h-0' : 'flex-1 grid grid-cols-1 min-h-0',
+    body: open ? 'flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] min-h-0' : 'flex-1 grid grid-cols-1 grid-rows-[1fr_auto] min-h-0',
     width: passage ? 'max-w-[1440px]' : 'max-w-[960px]',
-    // With the grid hidden there is room for passage and question side by side from 1024 px; otherwise from 1280 px.
+    // With the board hidden there is room for passage and question side by side from 1024 px; otherwise from 1280 px.
     split: open ? 'grid grid-cols-1 gap-6 xl:grid-cols-2 items-start' : 'grid grid-cols-1 gap-6 lg:grid-cols-2 items-start',
-    aside: open ? '' : 'lg:hidden',
+    // A hidden board is not rendered (HiddenBoard takes its place); keep the question clear of its tab from 1024 px.
+    main: open ? '' : 'lg:pr-11',
   }
 }

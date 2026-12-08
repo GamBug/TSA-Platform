@@ -35,6 +35,8 @@
   --ink-green-wash: #E6F0EB;
   --ink-ochre: #B7791F;
   --ink-ochre-wash: #F6EFE0;
+  /* Small amber text on the washes and paper: #B7791F reads at only 3.2:1, this at 5.2:1 (WCAG AA). */
+  --ink-ochre-text: #8A5A12;
 
   /* Họ phông chữ (Typography Families) */
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
@@ -58,6 +60,7 @@
   --color-ink-green-wash: var(--ink-green-wash);
   --color-ochre: var(--ink-ochre);
   --color-ochre-wash: var(--ink-ochre-wash);
+  --color-ochre-text: var(--ink-ochre-text);
 
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
@@ -163,3 +166,270 @@
 /* Formulas: KaTeX's fonts at the size of the surrounding text, so a prime or hat is as clear as the letters. */
 .content-math .katex { font-size: 1.12em; }
 .content-math.block .katex-display { margin: 0; }
+
+/* ==========================================================================
+   Magic cards: the collectible test cards of the student home, "Thi từng phần" and the full-test gate
+   (src/components/MagicCards.tsx). Paper-and-ink brand: a ruled face, a rotating foil ring, a floating
+   glyph, a pointer tilt and sheen on fine pointers. Every motion animates transform or opacity only, and
+   prefers-reduced-motion keeps the cards still.
+   ========================================================================== */
+@layer components {
+  .magic-kicker { display: inline-flex; align-items: center; gap: 0.75rem; }
+  .magic-kicker::before,
+  .magic-kicker::after { content: ''; width: 1.75rem; height: 1px; background: currentColor; opacity: 0.45; }
+
+  /* The teacher's red-pen stroke under a phrase of the home heading; it follows the phrase across lines. */
+  .magic-pen {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.5C52 4.5 104 3.5 197 6.5' fill='none' stroke='%23C4322B' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 96% / 100% 0.3em no-repeat;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding-bottom: 0.04em;
+  }
+
+  /* Each slot is an inline-size container, so a card can be at least 3:4 of its own width (100cqi) and still
+     stretch to the tallest card of its row; aspect-ratio would fight that stretch. */
+  .magic-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+  .magic-slot { display: grid; min-width: 0; container-type: inline-size; }
+
+  .magic-card {
+    --magic-ink: #2E4A7D;
+    --magic-ink-strong: #223A64;
+    --magic-on-ink: var(--paper-sheet);
+    --magic-title: var(--magic-ink);
+    --magic-wash: #E8EDF6;
+    --magic-text: var(--ink-secondary);
+    --magic-accent: var(--pen-red);
+    --magic-tint: rgba(46, 74, 125, 0.14);
+    --magic-glow: rgba(46, 74, 125, 0.26);
+    --magic-grid: rgba(46, 74, 125, 0.06);
+    --magic-grid-major: rgba(46, 74, 125, 0.1);
+    --magic-line: rgba(46, 74, 125, 0.24);
+    --magic-chip: rgba(255, 255, 255, 0.6);
+    --magic-foil-a: #2E4A7D;
+    --magic-foil-b: #C9A04A;
+    --magic-foil-c: #F3D98B;
+    --magic-shadow: 0 1px 1px rgba(27, 34, 48, 0.06), 0 3px 6px -2px rgba(27, 34, 48, 0.1), 0 16px 28px -18px rgba(27, 34, 48, 0.45);
+    --magic-shadow-lifted: 0 26px 44px -20px rgba(27, 34, 48, 0.55), 0 10px 20px -12px rgba(27, 34, 48, 0.25);
+    --magic-art: 7.5rem;
+    --magic-glyph: 6.75rem;
+    position: relative;
+    display: grid;
+    min-height: calc(100cqi * 4 / 3);
+    border-radius: 14px;
+    box-shadow: var(--magic-shadow);
+    isolation: isolate;
+  }
+  .magic-card--reading {
+    --magic-ink: #2F6B4F; --magic-ink-strong: #23553E; --magic-wash: #E6F0EB;
+    --magic-tint: rgba(47, 107, 79, 0.14); --magic-glow: rgba(47, 107, 79, 0.26);
+    --magic-grid: rgba(47, 107, 79, 0.06); --magic-grid-major: rgba(47, 107, 79, 0.1); --magic-line: rgba(47, 107, 79, 0.26);
+    --magic-foil-a: #2F6B4F;
+  }
+  .magic-card--science {
+    --magic-ink: #1E6B73; --magic-ink-strong: #15545B; --magic-wash: #E2F0F1;
+    --magic-tint: rgba(30, 107, 115, 0.14); --magic-glow: rgba(30, 107, 115, 0.26);
+    --magic-grid: rgba(30, 107, 115, 0.06); --magic-grid-major: rgba(30, 107, 115, 0.1); --magic-line: rgba(30, 107, 115, 0.26);
+    --magic-foil-a: #1E6B73;
+  }
+  /* The legendary card: ink face, gold foil, a red glow and light text. */
+  .magic-card--full {
+    --magic-ink: #F3D98B; --magic-ink-strong: #F8E7B4; --magic-on-ink: #1B2230; --magic-title: #F3D98B;
+    --magic-wash: #1B2230; --magic-text: rgba(251, 248, 241, 0.8); --magic-accent: #EC6A5F;
+    --magic-tint: rgba(243, 217, 139, 0.12); --magic-glow: rgba(196, 50, 43, 0.55);
+    --magic-grid: rgba(243, 217, 139, 0.045); --magic-grid-major: rgba(243, 217, 139, 0.08); --magic-line: rgba(243, 217, 139, 0.34);
+    --magic-chip: rgba(243, 217, 139, 0.1);
+    --magic-foil-a: #A57C2C; --magic-foil-b: #C9A04A; --magic-foil-c: #F3D98B;
+    --magic-shadow: 0 1px 1px rgba(27, 34, 48, 0.1), 0 4px 8px -2px rgba(27, 34, 48, 0.18), 0 18px 36px -16px rgba(196, 50, 43, 0.42);
+    --magic-shadow-lifted: 0 28px 50px -18px rgba(196, 50, 43, 0.55), 0 12px 22px -12px rgba(27, 34, 48, 0.35);
+  }
+  .magic-card--featured { --magic-art: 10.5rem; --magic-glyph: 9.5rem; }
+
+  /* The lifted shadow fades in (opacity) instead of animating box-shadow. */
+  .magic-card::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    box-shadow: var(--magic-shadow-lifted); opacity: 0; transition: opacity 0.35s ease;
+  }
+
+  /* The foil: a conic gradient (card hue → gold → card hue) spun behind the face; the frame shows a 2 px ring of it.
+     A square 1.5 times the card's height covers the ring at every angle, since a card is at least 4:3 tall. */
+  .magic-card__frame { position: relative; display: grid; padding: 2px; border-radius: inherit; overflow: hidden; isolation: isolate; }
+  .magic-card__foil { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .magic-card__foil::before {
+    content: ''; position: absolute; left: 50%; top: 50%; height: 150%; aspect-ratio: 1;
+    translate: -50% -50%;
+    background: conic-gradient(var(--magic-foil-a), var(--magic-foil-b) 17%, var(--magic-foil-c) 25%, var(--magic-foil-b) 33%,
+      var(--magic-foil-a) 50%, var(--magic-foil-b) 67%, var(--magic-foil-c) 75%, var(--magic-foil-b) 83%, var(--magic-foil-a));
+  }
+
+  .magic-card__face {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto var(--magic-art) 1fr;
+    grid-template-areas: 'top' 'art' 'body'; row-gap: 0.625rem;
+    padding: 1rem 1rem 1.125rem; border-radius: 12px;
+    color: var(--magic-text);
+    background-color: var(--magic-wash);
+    background-image:
+      linear-gradient(to right, var(--magic-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--magic-grid) 1px, transparent 1px),
+      linear-gradient(to right, var(--magic-grid-major) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--magic-grid-major) 1px, transparent 1px);
+    background-size: 16px 16px, 16px 16px, 64px 64px, 64px 64px;
+    background-position: -1px -1px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  /* The printed inner frame of a trading card. */
+  .magic-card__face::after {
+    content: ''; position: absolute; inset: 7px; z-index: 1; pointer-events: none;
+    border: 1px solid var(--magic-line); border-radius: 8px;
+  }
+
+  /* The holographic sheen: a glare and an iridescent band, moved with the pointer (translate) and shown (opacity). */
+  .magic-card__sheen {
+    position: absolute; inset: -50%; z-index: 1; pointer-events: none; opacity: 0;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.16) 12%, transparent 27%),
+      linear-gradient(115deg, transparent 38%, rgba(243, 217, 139, 0.3) 45%, rgba(143, 211, 255, 0.24) 51%, rgba(255, 158, 196, 0.2) 57%, transparent 64%);
+    translate: calc((var(--magic-x, 0.5) - 0.5) * 50%) calc((var(--magic-y, 0.5) - 0.5) * 50%);
+    transition: opacity 0.4s ease;
+  }
+  @media (hover: none), (pointer: coarse) {
+    .magic-card__sheen { display: none; }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .magic-card__sheen { will-change: translate, opacity; }
+  }
+
+  .magic-card__top { grid-area: top; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.125rem 0.25rem 0; }
+  .magic-card__index { font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; color: var(--magic-ink); font-variant-numeric: tabular-nums; }
+  .magic-card__chip {
+    display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; padding: 0.125rem 0.5rem;
+    font-size: 0.6875rem; font-weight: 600; line-height: 1rem; color: var(--magic-ink);
+    background: var(--magic-chip); border: 1px solid var(--magic-line); border-radius: 999px;
+  }
+
+  .magic-card__art { grid-area: art; z-index: 0; position: relative; display: grid; place-items: center; min-height: 0; color: var(--magic-ink); }
+  .magic-card__art::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--magic-glyph) * 1.45); aspect-ratio: 1;
+    translate: -50% -50%; border-radius: 50%;
+    background: radial-gradient(closest-side, var(--magic-glow), transparent);
+  }
+  .magic-card__glyph { position: relative; display: block; width: var(--magic-glyph); height: auto; max-height: 100%; overflow: visible; }
+
+  .magic-card__body { grid-area: body; z-index: 2; display: flex; flex-direction: column; min-width: 0; padding: 0 0.25rem; }
+  .magic-card__title {
+    font-family: var(--font-display); font-size: 1.75rem; line-height: 1.08; font-weight: 600;
+    letter-spacing: -0.015em; color: var(--magic-title);
+  }
+  .magic-card--featured .magic-card__title { font-size: 2.25rem; }
+  .magic-card__subtitle { margin-top: 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--magic-ink); }
+  .magic-card__text { margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.55; color: var(--magic-text); }
+  .magic-card__foot { margin-top: auto; padding-top: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; }
+  .magic-card__meta { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; color: var(--magic-ink); font-variant-numeric: tabular-nums; }
+
+  /* The CTA is the card's one control; its ::after stretches over the face, so the whole card is the hit area. */
+  .magic-card__cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 44px; padding: 0 1rem;
+    font-size: 0.875rem; font-weight: 600; text-decoration: none; cursor: pointer;
+    color: var(--magic-on-ink); background: var(--magic-ink); border: 1px solid var(--magic-ink); border-radius: 6px;
+  }
+  .magic-card__cta::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+  .magic-card__cta:focus-visible { outline: none; }
+  .magic-card__cta:disabled,
+  .magic-card__cta[aria-disabled='true'] { cursor: not-allowed; }
+  .magic-card__arrow { flex: none; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Glyph strokes and fills. */
+  .magic-glyph__thin { stroke-width: 1.6; }
+  .magic-glyph__guide { stroke-width: 1.4; stroke-dasharray: 2 4; opacity: 0.55; }
+  .magic-glyph__accent { stroke: var(--magic-accent); }
+  .magic-glyph__orbit { stroke: var(--magic-accent); opacity: 0.7; }
+  .magic-glyph__dot,
+  .magic-glyph__spark { fill: var(--magic-accent); stroke: none; }
+  .magic-glyph__fill { fill: var(--magic-wash); }
+  .magic-glyph__liquid { fill: var(--magic-tint); stroke: none; }
+  .magic-glyph__ribbon { fill: var(--magic-accent); stroke: var(--magic-accent); stroke-width: 1.6; }
+
+  /* States: keyboard focus rings the card; the card being opened stays lit; another card opening dims this one; a
+     closed card ("Chưa mở") greys only its foil and art and fades its disabled CTA, so its chip and text keep their AA
+     contrast. The CTA gets no filter: a filter would make it the containing block of the ::after hit area. */
+  .magic-slot:has(.magic-card__cta:focus-visible) .magic-card { outline: 3px solid var(--pen-red); outline-offset: 4px; }
+  .magic-slot:has(.magic-card__cta:focus-visible) .magic-card::before,
+  .magic-slot[data-state='opening'] .magic-card::before { opacity: 1; }
+  .magic-slot:not([data-state]):has(.magic-card__cta:focus-visible) .magic-card__arrow { transform: translateX(4px); }
+  .magic-slot[data-state='busy'] .magic-card { opacity: 0.55; }
+  .magic-slot[data-state='closed'] :is(.magic-card__foil, .magic-card__art) { opacity: 0.6; filter: grayscale(0.65); }
+  .magic-slot[data-state='closed'] .magic-card__cta { opacity: 0.6; }
+  .magic-slot:not([data-state]) .magic-card__cta:hover { background: var(--magic-ink-strong); border-color: var(--magic-ink-strong); }
+
+  /* Decks: one column of compact cards on phones; two from 640 px; three ("Thi từng phần") from 768 px; four from 1280 px. */
+  @media (min-width: 640px) {
+    .magic-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .magic-deck--4 { max-width: 40rem; margin-inline: auto; }
+    .magic-deck--3 > .magic-slot:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 0.625rem); }
+  }
+  @media (min-width: 768px) {
+    .magic-deck--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .magic-deck--3 > .magic-slot:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; }
+  }
+  @media (min-width: 1280px) {
+    .magic-deck--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; max-width: none; }
+  }
+  /* A lone card fills its column up to a card's width. Slots ignore their content's width (container queries), so the
+     deck must not shrink to fit its content, as an auto-margined grid item would. */
+  .magic-deck.magic-deck--1 { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 23.75rem; margin-inline: auto; }
+
+  /* Below 640 px a card is a compact row: the glyph on the left, the text on the right. */
+  @media (max-width: 639.98px) {
+    .magic-card:not(.magic-card--featured) {
+      --magic-glyph: 4rem;
+      min-height: 0;
+      & .magic-card__face {
+        grid-template-columns: 4.5rem minmax(0, 1fr); grid-template-rows: auto 1fr;
+        grid-template-areas: 'art top' 'art body'; column-gap: 0.75rem; row-gap: 0.125rem; padding: 0.75rem 0.875rem 0.875rem;
+      }
+      & .magic-card__face::after { inset: 5px; border-radius: 9px; }
+      & .magic-card__foil::before { width: 130%; height: auto; }
+      & .magic-card__top { padding: 0; }
+      & .magic-card__body { padding: 0; }
+      & .magic-card__title { font-size: 1.375rem; }
+      & .magic-card__text { display: none; }
+      & .magic-card__foot { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding-top: 0.5rem; }
+      & .magic-card__cta { width: auto; margin-left: auto; padding: 0 0.875rem; }
+    }
+  }
+
+  /* Motion, only without a reduced-motion preference: entrance rise, foil spin, glyph float, the legendary glow,
+     and one transform per card for its lift, tilt and press, eased by its transition. */
+  @media (prefers-reduced-motion: no-preference) {
+    .magic-slot { animation: magic-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--magic-i, 0) * 60ms); }
+    .magic-card__foil::before { animation: magic-spin 8s linear infinite; animation-delay: calc(var(--magic-i, 0) * -2s); }
+    .magic-card__glyph { animation: magic-float 6s ease-in-out infinite; animation-delay: calc(var(--magic-i, 0) * -1.5s); }
+    .magic-card--full .magic-card__art::before { animation: magic-glow 4s ease-in-out infinite; }
+    .magic-slot[data-state='opening'] .magic-card__arrow { animation: magic-blink 1s ease-in-out infinite; }
+
+    .magic-card {
+      transform: perspective(60rem) translateY(var(--magic-lift, 0px)) rotateX(var(--magic-rx, 0deg)) rotateY(var(--magic-ry, 0deg)) scale(var(--magic-press, 1));
+      transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+    }
+    .magic-slot[data-state='opening'] .magic-card,
+    .magic-slot:not([data-state]):has(.magic-card__cta:focus-visible) .magic-card { --magic-lift: -6px; }
+    .magic-slot:not([data-state]):active .magic-card { --magic-press: 0.98; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .magic-slot:not([data-state]):hover .magic-card { --magic-lift: -6px; }
+    .magic-slot:not([data-state]):hover .magic-card::before { opacity: 1; }
+    .magic-slot:not([data-state]):hover .magic-card__arrow { transform: translateX(4px); }
+    .magic-slot:not([data-state])[data-tilt] .magic-card {
+      --magic-rx: calc((0.5 - var(--magic-y, 0.5)) * 16deg);
+      --magic-ry: calc((var(--magic-x, 0.5) - 0.5) * 16deg);
+      transition-duration: 0.15s, 0.3s;
+    }
+    .magic-slot:not([data-state])[data-tilt] .magic-card__sheen { opacity: 1; }
+  }
+}
+
+@keyframes magic-rise { from { opacity: 0; translate: 0 1.25rem; } }
+@keyframes magic-spin { to { rotate: 1turn; } }
+@keyframes magic-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes magic-glow { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes magic-blink { 50% { opacity: 0.3; } }

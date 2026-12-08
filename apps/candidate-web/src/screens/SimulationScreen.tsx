@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { simulationApi, SimulationError, toAnswerValue, toRawValue, type SectionId, type SimulationOffer, type SimulationResult, type SimulationView, type SimulationHistoryItem } from '@/api/simulation'
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 import { formatClockMMSS } from '@/components/TimerChip'
-import { IconArrowLeft, IconArrowRight, IconFlag, IconLock } from '@/components/Icons'
-import { buttonClass, DemoNoticePanel, Notice, PanelToggle, testLayout } from '@/ui/Shell'
+import { IconArrowLeft, IconArrowRight, IconClock, IconFlag, IconLock } from '@/components/Icons'
+import { DeckStatus, FullTestCard, type DeckMessage } from '@/components/MagicCards'
+import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 
 const SECTION_NAMES: Record<SectionId, string> = { math: 'Tư duy Toán học', reading: 'Tư duy Đọc hiểu', science: 'Tư duy Khoa học' }
 const SECTION_PLAN: [SectionId, number, number][] = [['math', 40, 60], ['reading', 20, 30], ['science', 40, 60]]
@@ -15,7 +16,40 @@ function FlagMark({ attemptId, slotId, render }: { attemptId: string; slotId: st
   return <>{render(flags.has(slotId), () => toggle(slotId))}</>
 }
 
-export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: string) => void }) {
+/**
+ * The full test for a visitor without a session: the full-test card, large, and its three clocks. Its button starts
+ * this browser's guest and opens the full test; nothing is requested from the test API before that.
+ */
+export function FullTestGate({ busy, message, onEnter }: { busy: boolean; message: DeckMessage | null; onEnter: () => void }) {
+  return (
+    <main className="flex-1">
+      <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)] lg:items-center"
+        data-testid="simulation-gate">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-pen-red uppercase tracking-wide">Thi thử đầy đủ</p>
+          <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">100 câu, 3 đồng hồ</h1>
+          <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Ba phần thi liên tiếp, mỗi phần có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
+          <ol className="mt-6 max-w-[34rem] border-t border-ink divide-y divide-rule text-sm">
+            {SECTION_PLAN.map(([id, count, minutes], position) => (
+              <li key={id} className="flex items-center justify-between gap-3 py-3">
+                <span className="font-semibold">{position + 1}. {SECTION_NAMES[id]}</span>
+                <span className="inline-flex items-center gap-1.5 tabular-figures text-ink-secondary"><IconClock size={13} />{count} câu · {minutes} phút</span>
+              </li>
+            ))}
+          </ol>
+          <DeckStatus opening={busy} message={message} testId="gate-message" align="start" />
+          <DemoNoticePanel />
+        </div>
+        <ol className="magic-deck magic-deck--1" aria-label="Bài thi">
+          <FullTestCard total={1} busy={busy} opening={busy} featured onSelect={onEnter} />
+        </ol>
+      </section>
+    </main>
+  )
+}
+
+/** The signed-in full test. While a test is in progress it is the whole screen: `onFocusChange(true)` hides the site header. */
+export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLost: (message: string) => void; onFocusChange?: (focused: boolean) => void }) {
   const [view, setView] = useState<SimulationView | null>(null)
   const [offers, setOffers] = useState<SimulationOffer[] | null>(null)
   const [history, setHistory] = useState<SimulationHistoryItem[]>([])
@@ -24,20 +58,32 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
   const panel = useQuestionPanel()
   const [index, setIndex] = useState(0)
   const loadedAttempt = useRef<string | null>(null)
+  // The attempt on screen, so that a repeated home() keeps it instead of showing the full-test home.
+  const shownAttempt = useRef<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null)
   const [syncedAt, setSyncedAt] = useState(() => performance.now())
   const [, setTick] = useState(0)
   const submitDialog = useRef<HTMLDialogElement>(null)
 
+  // The parent's latest callbacks. Reading them through refs keeps fail, home and the mount effect independent of the
+  // callbacks' identity, so a parent render (the header hiding while a test is in progress) never reloads the test.
+  const sessionLost = useRef(onSessionLost)
+  const focusChange = useRef(onFocusChange)
+  useLayoutEffect(() => {
+    sessionLost.current = onSessionLost
+    focusChange.current = onFocusChange
+  })
+
   const fail = useCallback((error: unknown) => {
     const failure = error as SimulationError
-    if (failure?.status === 401 || failure?.code === 'UNAUTHENTICATED') return onSessionLost(failure.message)
+    if (failure?.status === 401 || failure?.code === 'UNAUTHENTICATED') return sessionLost.current(failure.message)
     setMessage({ tone: 'error', text: failure?.message || 'Yêu cầu chưa hoàn tất. Hãy thử lại.' })
-  }, [onSessionLost])
+  }, [])
 
   const load = useCallback(async (attemptId: string) => {
     const next = await simulationApi.read(attemptId)
+    shownAttempt.current = attemptId
     setView(next)
     setSyncedAt(performance.now())
     setResult(next.state === 'GRADED' ? await simulationApi.result(attemptId) : null)
@@ -59,16 +105,25 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
     return next
   }, [])
 
+  // The open attempt, else the attempt already on screen (a graded one shows its result), else the full-test home.
   const home = useCallback(async () => {
     try {
       const [catalog, attempts] = await Promise.all([simulationApi.catalog(), simulationApi.history()])
       setOffers(catalog); setHistory(attempts)
       const active = attempts.find((item) => ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(item.state))
+        ?? attempts.find((item) => item.attemptId === shownAttempt.current)
       if (active) await load(active.attemptId); else setView(null)
     } catch (error) { fail(error) }
   }, [fail, load])
 
   useEffect(() => { void home() }, [home])
+
+  const focused = view?.state === 'IN_PROGRESS'
+  useLayoutEffect(() => {
+    if (!focused) return
+    focusChange.current?.(true)
+    return () => focusChange.current?.(false)
+  }, [focused])
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return
@@ -172,7 +227,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
             </tbody>
           </table>
           <button type="button" className={`${buttonClass.secondary} mt-6 w-full`} data-testid="simulation-home-button"
-            onClick={() => { setView(null); setResult(null); void home() }}><IconArrowLeft /> Về trang thi thử</button>
+            onClick={() => { shownAttempt.current = null; setView(null); setResult(null); void home() }}><IconArrowLeft /> Về trang thi thử</button>
         </aside>
         <section className="px-5 py-8 sm:px-10 max-w-[900px]">
           <p className="text-xs font-semibold text-ink-secondary">Kết quả thi thử</p>
@@ -199,6 +254,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
   const position = Math.min(index, Math.max(0, slots.length - 1))
   const slot = slots[position]
   const answeredTotal = view.slots.filter((item) => isAnswered(item, answers.get(item.slotId))).length
+  const answeredHere = slots.filter((item) => isAnswered(item, answers.get(item.slotId))).length
   const layout = testLayout(panel.open, Boolean(slot?.stimulus?.content?.length))
 
   function goTo(target: SectionId, itemIndex: number, attempt = view) {
@@ -265,7 +321,7 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
       </div>
 
       <div className={layout.body}>
-        <main className="question-oly-surface min-w-0" role="tabpanel" aria-label={SECTION_NAMES[section]}>
+        <main className={`question-oly-surface min-w-0 ${layout.main}`} role="tabpanel" aria-label={SECTION_NAMES[section]}>
           <div className={`mx-auto px-4 sm:px-8 py-4 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="simulation-notice">{message.text}</Notice></div>}
             {locked && <div className="mb-4"><Notice tone="info">Phần thi này đã hết giờ. Bạn chỉ xem lại được, không sửa câu trả lời.</Notice></div>}
@@ -305,23 +361,26 @@ export function SimulationScreen({ onSessionLost }: { onSessionLost: (message: s
             )}
           </div>
         </main>
-        <aside className={`border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-5 ${layout.aside}`} aria-label="Bảng câu hỏi của phần">
-          <p className="text-sm font-semibold">{SECTION_NAMES[section]}</p>
-          <ol className="mt-3 grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5">
-            {slots.map((item, itemIndex) => {
-              const done = isAnswered(item, answers.get(item.slotId))
-              return (
-                <li key={item.slotId}>
-                  <button type="button" onClick={() => goTo(section, itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
-                    aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ''}`}
-                    className={`w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
-                    {String(itemIndex + 1).padStart(2, '0')}
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-        </aside>
+        {panel.open ? (
+          <aside className="border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-4" aria-label="Bảng câu hỏi của phần">
+            <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
+            <p className="mt-1 text-xs text-ink-secondary"><span className="font-semibold text-ink">{SECTION_NAMES[section]}</span> · <span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span></p>
+            <ol className="mt-3 grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5">
+              {slots.map((item, itemIndex) => {
+                const done = isAnswered(item, answers.get(item.slotId))
+                return (
+                  <li key={item.slotId}>
+                    <button type="button" onClick={() => goTo(section, itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
+                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ''}`}
+                      className={`w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
+                      {String(itemIndex + 1).padStart(2, '0')}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </aside>
+        ) : <HiddenBoard summary={<span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span>} onShow={panel.show} />}
       </div>
 
       <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-1.5">
