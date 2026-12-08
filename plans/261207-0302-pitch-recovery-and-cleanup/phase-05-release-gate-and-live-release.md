@@ -110,13 +110,13 @@ the new commit; a failure that cannot be fixed by 12:30 moves the release to the
 
 ## Todo
 
-- [ ] Owner's dry run passed and is recorded on issue 8
+- [x] Owner's dry run passed and is recorded on issue 8
 - [x] Gate green at the release commit (7 commands)
 - [x] Rehearsal on a copy passed at 1280 px and 360 px; server stopped, copies deleted
-- [ ] Credit line set on the server
-- [ ] Live publish done by the owner, or rolled back
+- [x] Credit line set on the server
+- [x] Live publish done by the owner, or rolled back (`demo-261208-rc1`, 2026-12-08 12:54; automatic checks passed 13:16)
 - [ ] Live verification passed on phone and laptop
-- [ ] Project state, backlog and issue 9 updated
+- [x] Project state, backlog and issue 9 updated
 
 ## Success Criteria
 

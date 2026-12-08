@@ -62,9 +62,9 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 |---|-------|------|--------|
 | 1 | [Recover the stalled campaign and clean the workspace](./phase-01-start.md) | Mon 12-07, 09:45-11:30 | Done |
 | 2 | [Land the campaign results in the retained Bank](./phase-02-land-the-campaign-results.md) | Mon 12-07, 10:49 | Done in the Bank; its report and the closing of issue 2 move to task 4 of the Tuesday schedule |
-| 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 11:16 to Tue 10:00 | Must done: 6 full tests on Mon 15:59; the optional Reading and Math batches were not run; freeze report in task 4 |
+| 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 11:16 to Tue 10:00 | Must done: 6 full tests on Mon 15:59; the optional Reading and Math batches were not run; [freeze report](../reports/content-campaign-261208-1318-at-freeze.md) written |
 | 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | After the pitch (owner, 2026-12-07) | Pending |
-| 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Gate and rehearsal Mon 17:07-17:47; Tue 12:30-15:15 | In progress: gate and copy rehearsal passed; dry run, publish and live check remain |
+| 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Gate and rehearsal Mon 17:07-17:47; Tue 12:30-15:15 | In progress: published and checked from outside on Tue 13:16; the owner's phone and laptop check remains |
 | 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 14:45-21:00; Wed 08:00-09:20 | Pending |
 | 7 | [After the pitch: retire legacy](./phase-07-after-the-pitch-retire-legacy.md) | From Thu 12-10 | Pending |
 

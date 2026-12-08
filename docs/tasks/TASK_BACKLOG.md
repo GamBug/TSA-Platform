@@ -15,11 +15,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 - **Now:** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) for the lecturer pitch of Wednesday 2026-12-09. It replaces the
   plan of 2026-12-06, whose build work is merged; decisions D1-D7 and ADR-010 stay in force
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). Order: AI-102 (DONE) and
-  CONTENT-103 (phase 2 and Science batches of phase 3 promoted, 6 full tests verified; optional Reading/Math batches
-  until the content freeze on Tuesday 10:00, [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md)),
-  OPS-104 and OPS-102 (owner's dry run, release gate, live release on Tuesday 2026-12-08, 13:00-16:00,
-  [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)), OPS-105 (pitch pack and rehearsals,
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). AI-102, CONTENT-103, OPS-104 and OPS-102 are DONE (live release on
+  2026-12-08). Next: OPS-105 (pitch pack and rehearsals,
   [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md)).
 - **After the pitch:** WEB-104, AI-101, TEST-101 ([phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)),
   then OPS-103, OPS-106, WEB-105, CONTENT-104, EXAM-102 ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)).
@@ -93,7 +90,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; only the owner's dry run is pending: not run by 2026-12-08 at 11:59 (no `.local/publish-log.jsonl`), re-timed to Tuesday 12:30-13:00, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: DONE 2026-12-08 (pull request 15 merged as `1fc8849`; release gate and copy rehearsal passed on 2026-12-07 at `1719bb3`; the owner's dry run passed on 2026-12-08 on `d67b63d`, GitHub issue 8; the same command published `demo-261208-rc1` at 12:54, `.local/publish-log.jsonl` result `published`) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
 - Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
   disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
@@ -209,7 +206,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## CONTENT-103 Fill the test pool to six full tests
 
-- Status: IN_PROGRESS (Must target of 6 full tests met on 2026-12-07; 70 questions across 7 batches promoted to the retained Bank; the content freeze passed on 2026-12-08 at 10:00 with no further batch; the copy rehearsal of 2026-12-07 17:07-17:47 ran on the frozen Bank; the freeze report is pending, task 4 of the plan's Tuesday schedule) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
+- Status: DONE 2026-12-08 (6 full tests measured on a copy of the frozen Bank: `verify-simulation-capacity.mjs`, exit 0, 600 unique questions; 70 questions in 7 batches, each review PASS and two ratings; [freeze report](../../plans/reports/content-campaign-261208-1318-at-freeze.md); the optional Reading and Math batches were not run) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
 - Progress 2026-12-07:
   - 10:49: promoted the first three gap-planned batches (`GPT-MATH-261207-A` EASY 1 / MEDIUM 7 / HARD 2,
     `GPT-READING-261207-A` 1 / 4 / 5, `GPT-SCIENCE-261207-A` 2 / 2 / 6; 30 questions, Claude Opus writer, Gemini 4
@@ -241,7 +238,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-105 Pitch pack, rehearsals and the Wednesday check
 
-- Status: READY (after OPS-102) · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
 - Problem: the pitch is on Wednesday 2026-12-09 in the morning; there is no run of show, no page of measured numbers
   and no fallback when the live site or the network fails.
 - Scope: [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md): `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, an
@@ -279,14 +276,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Blocked on the owner
 
-## OPS-102 Put the re-filed Bank on the live site
-
-- Status: BLOCKED (owner operation on the server, approved by the owner for Tuesday 2026-12-08, 13:00-16:00, decision D6; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; live publish runs after the owner's dry run (OPS-104) of [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · GitHub issue 7
-- Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
-  server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
-  [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
-- Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
-
 ## Card template
 
 ```md
@@ -300,6 +289,14 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## OPS-102 Put the re-filed Bank on the live site
+
+- Status: DONE 2026-12-08 (owner published `demo-261208-rc1`, commit `d67b63d`, at 12:54 with Math 570, Reading 240, Science 245; at 13:16 `/healthz` 200, `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed, live credit line Vietnamese; the owner's phone and laptop check is not yet reported) · Priority: P1 · GitHub issue 7
+- Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
+  server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
+  [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).
+- Acceptance: the live Reading test can include the re-filed questions; `scripts/verify-public-live.mjs --skip-load` passes.
 
 ## OPS-101 Push the repaired branch and confirm GitHub CI
 
