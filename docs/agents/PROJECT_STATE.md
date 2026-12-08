@@ -102,7 +102,8 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 - Seen on the live site on 2026-12-08 (owner's check): a full test takes about 15 seconds to start, and the pinned bars
   leave little room for the question. 15 served Science questions show some formulas as TeX source (Vietnamese words
   inside a formula; found on a Bank copy). The layout, a waiting message and the formulas are fixed in pull request 23
-  (all seven gate commands passed at `3abd936`), not merged or published; the owner decides. The start time is unchanged.
+  (all seven gate commands passed at `3abd936`), approved by the owner for a second publish before 16:00 and not yet
+  published. The start time is unchanged.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The content freeze passed on 2026-12-08 at 10:00 with no further batch; the retained Bank was last

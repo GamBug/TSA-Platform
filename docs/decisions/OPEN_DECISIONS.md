@@ -1,5 +1,14 @@
 # Architectural decisions and open questions
 
+## Owner decision: a second publish for the display fix — 2026-12-08
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, 13:59.
+Evidence: asked "Merge PR #23 into `main` so that you can publish it to the live site today?", with the plan that the
+owner runs the publish before 16:00, the owner answered "yes."
+Scope: merge pull request 23 (compact full-test header, waiting message, formulas with Vietnamese words) and one more
+live publish of `main` by the owner on 2026-12-08 before 16:00, which restarts the demo and clears guest attempts.
+Not changed: the Bank content, the live publish as the owner's own command, the 18:00 freeze.
+
 ## Owner answers for the pitch day — 2026-12-08
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, 12:11.
