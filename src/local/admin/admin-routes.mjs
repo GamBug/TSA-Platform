@@ -37,6 +37,19 @@ const HEADERS = Object.freeze({ 'content-type': 'application/json; charset=utf-8
 const json = (status, payload, extra = {}) => new Response(JSON.stringify(payload), { status, headers: { ...HEADERS, ...extra } });
 const error = (status, code, message) => json(status, { error: code, ...(message ? { message } : {}) });
 
+/**
+ * A list row with what the AI studio recorded when it saved the version: the reviewer's verdict, and the level its
+ * raters decided. The studio saves that level as the question's author label, so an AUTHOR level the raters decided
+ * reads as AI-rated. Pure.
+ */
+export function withStudioRecord(summary, record) {
+  if (!record) return summary;
+  const rating = record.rating;
+  const rated = rating?.level && summary.difficulty?.source === 'AUTHOR' && summary.difficulty.level === rating.level;
+  return { ...summary, ...(record.verdict ? { aiReview: record.verdict } : {}),
+    ...(rated ? { difficulty: { level: rating.level, source: 'AI', confidence: rating.confidence ?? null } } : {}) };
+}
+
 async function readBody(request, limit = MAX_BODY_BYTES) {
   if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return { ok: false };
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -62,7 +75,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
     if (readOnly) return { ...common, importTaxonomyId: null, jobs: { available: false, running: null },
       generation: { configured: false, model: null, providers: [] }, canRefresh: false };
     return { ...common, importTaxonomyId: snapshot.importTaxonomyId, jobs: jobs.status(), studio: studio !== null, livePublish: livePublish !== null,
-      generation: await generationStatus(env), canRefresh: refreshSnapshot !== null };
+      generation: await generationStatus(env), canRefresh: refreshSnapshot !== null, ...(studio ? { jev: await studio.jevStatus() } : {}) };
   };
   const sessionResponse = (payload, cookieFor) => {
     const response = json(200, payload, { 'set-cookie': cookieFor() });
@@ -117,10 +130,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
     if (method === 'GET') {
       if (route === 'overview') return json(200, await overview());
       if (route === 'questions') {
-        const items = studio ? getSnapshot().summaries.map((summary) => {
-          const review = studio.reviewOf(summary.versionId);
-          return review ? { ...summary, aiReview: review.verdict } : summary;
-        }) : getSnapshot().summaries;
+        const items = studio ? getSnapshot().summaries.map((summary) => withStudioRecord(summary, studio.reviewOf(summary.versionId))) : getSnapshot().summaries;
         return json(200, { readAt: getSnapshot().readAt, items });
       }
       // Coverage and deficits drive the studio, so they exist only where the studio can run (never on the public site).
@@ -140,7 +150,7 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
       }
       if (route === 'question') {
         const detail = getSnapshot().detail(url.searchParams.get('id'));
-        return detail ? json(200, detail) : error(404, 'NOT_FOUND');
+        return detail ? json(200, { ...detail, studioRating: studio?.ratingOf(detail.versionId) ?? null }) : error(404, 'NOT_FOUND');
       }
       if (route === 'image') {
         const meta = getSnapshot().image(url.searchParams.get('id'));

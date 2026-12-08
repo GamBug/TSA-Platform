@@ -120,6 +120,8 @@ export function toSummary(detail) {
     section: detail.section,
     state: detail.state,
     eligible: detail.eligible,
+    // The level the page colours and filters by: { level, source: AI | OWNER | AUTHOR, confidence }.
+    difficulty: detail.effectiveDifficulty ?? { level: null, source: null, confidence: null },
     interactionType: detail.interactionType,
     domainId: detail.domainId,
     taxonomy: detail.taxonomy,

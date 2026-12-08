@@ -73,4 +73,7 @@ test('the paragraph audit, blueprints and the harder message', () => {
   assert.match(blueprintInstructions(['two-viewpoints']), /^Passage 1 blueprint: two-viewpoints: .*Tag every question of the passage blueprint-two-viewpoints/);
   assert.equal(Object.keys(BLUEPRINTS).length, 6);
   assert.match(harderMessage([{ id: 'Q-1', slot: 'HARD', rated: 'MEDIUM', reasons: ['one inference'] }]), /^FIX · HARDER[\s\S]*- Q-1: slot HARD, rated MEDIUM\. Raters: one inference/);
+  // Jev can decide a level alone, so the message does not promise two independent raters.
+  assert.match(harderMessage([]), /^FIX · HARDER: the difficulty raters rated these questions below the level of their slot\. /);
+  assert.doesNotMatch(harderMessage([]), /two independent/);
 });

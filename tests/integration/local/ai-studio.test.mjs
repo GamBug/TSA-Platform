@@ -4,14 +4,18 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { agentArgs, explainFailure, parseAgyModels, parseCodexModels } from '../../../src/local/admin/ai-agents.mjs';
-import { parseReview } from '../../../src/local/admin/ai-review.mjs';
-import { createAiStudio, freeBatchLetter, localProblems, otherSection } from '../../../src/local/admin/ai-studio.mjs';
+import { parseReview, questionHash } from '../../../src/local/admin/ai-review.mjs';
+import { createAiStudio, freeBatchLetter, localProblems, otherSection, requestedSection } from '../../../src/local/admin/ai-studio.mjs';
+import { LEVEL_OF_STORED } from '../../../src/local/admin/difficulty-rating.mjs';
+import { JEV_ENDPOINT, JEV_OFF_NOTE, jevQuestion } from '../../../src/local/admin/jev-rater.mjs';
 import { selectBankExamples } from '../../../src/local/admin/bank-examples.mjs';
 import { batchIds, normalizeExchange } from '../../../src/local/admin/exchange-normalize.mjs';
 import { CHOICE_TYPES, MIX_MODES, TYPE_SHARES, fixedPlan, mixInstructions, mixProblem, typeTargets } from '../../../src/local/admin/question-mix.mjs';
 
 const EXAMPLE = JSON.parse(await readFile(new URL('../../../docs/question-bank/examples/valid/reading-passage.json', import.meta.url), 'utf8'));
 const fence = (value) => `Report line.\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
+/** A clock that moves one second forward at every reading, as minutes pass between real writer rounds. */
+const tickingClock = (start) => { let tick = 0; return () => new Date(Date.parse(start) + 1000 * tick++); };
 
 async function fakeBin(root, commands) {
   const bin = path.join(root, 'bin');
@@ -22,18 +26,21 @@ async function fakeBin(root, commands) {
 
 /**
  * A fake agent CLI: `script` answers each call from the prompt; codex writes its reply to the -o file. Difficulty rater
- * runs go to `raters` (recorded in `calls.raters`); without it they return no rating, so the writer's labels stay.
+ * runs go to `raters` (recorded in `calls.raters`); without it they return no rating, so the writer's labels stay. The
+ * environment of every run is kept in `calls.envs`.
  */
 function fakeRun(script, calls, raters = null) {
   calls.raters ??= [];
+  calls.envs ??= [];
   return async (executable, args, options) => {
     const name = path.basename(executable);
+    calls.envs.push(options.env);
     if (args[0] === 'debug') return { exitCode: 0, stdout: JSON.stringify({ models: [{ slug: 'gpt-test', display_name: 'GPT Test', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'ultra' }] }] }), stderr: '' };
     const prompt = options.stdin ?? await readFile(path.join(options.cwd, 'PROMPT.md'), 'utf8');
     const role = prompt.includes('===== REVIEWER.md') ? 'reviewer' : prompt.startsWith('FIGURES') ? 'figures' : prompt.startsWith('# Difficulty rater') ? 'rater' : 'writer';
     if (role === 'rater') calls.raters.push({ name, args, prompt });
     else calls.push({ name, role, args, prompt, cwd: options.cwd });
-    const answer = role === 'rater' ? (raters ? await raters({ name, prompt }) : { text: '{"ratings": []}' })
+    const answer = role === 'rater' ? (raters ? await raters({ name, args, prompt }) : { text: '{"ratings": []}' })
       : await script({ name, role, prompt, calls: calls.filter((call) => call.role === role).length, cwd: options.cwd });
     if (answer.exitCode && answer.exitCode !== 0) return { stdout: '', ...answer };
     if (name === 'codex') await writeFile(args[args.indexOf('-o') + 1], answer.text);
@@ -57,6 +64,34 @@ function fakeJobs(log) {
 
 const emptySnapshot = { summaries: [], detail: () => null, importTaxonomyId: 'pool' };
 
+/** A fake key for Jev: tests never reach OpenRouter. */
+const JEV_KEY = 'sk-or-test-not-a-real-key';
+
+/**
+ * A fake OpenRouter Decisions API: `level(request)` gives Jev's level index (0 EASY, 1 MEDIUM, 2 HARD) for one request,
+ * or null for a refusal. Every request is kept in `requests`.
+ */
+function fakeJev(level, requests) {
+  return async (url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push({ url, authorization: init.headers.authorization, body });
+    const index = level(body);
+    const probabilities = Object.fromEntries([0, 1, 2].map((i) => [String(i), i === index ? 0.81 : i === (index === 1 ? 2 : 1) ? 0.18 : 0.01]));
+    return new Response(JSON.stringify({ model: 'typesafe/jev-1.14-20261014', usage: { cost: 0.00004 },
+      answers: { level: index === null ? { type: 'refusal', reason: 'unsure' } : { type: 'score', score: index, confidence: 0.81, probabilities } } }), { status: 200 });
+  };
+}
+const LEVEL_INDEX = Object.freeze({ EASY: 0, MEDIUM: 1, HARD: 2 });
+/** The writer's label a fake writer puts into each question's text, as "(mức HARD)". */
+const markedLevel = (text) => text.match(/\(mức (EASY|MEDIUM|HARD)\)/)[1];
+const passAll = (prefix) => ({ prompt }) => {
+  const ids = [...new Set([...prompt.matchAll(new RegExp(`"question_id":\\s*"(${prefix}-[^"]+)"`, 'g'))].map((match) => match[1]))];
+  return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+};
+/** A rater's reply giving each item the level `levelOf(item)` (M1-M3). */
+const ratingsReply = (prompt, levelOf) => ({ text: JSON.stringify({ ratings: JSON.parse(prompt.split('## Items (JSON)\n\n')[1]).map((item) => ({ id: item.id,
+  steps: 2, sources: 1, transformation: 'INFERENCE', familiarity: 'VARIATION', lures: 1, seconds: 90, reason: `Rated ${levelOf(item)}.`, level: levelOf(item) })) }) });
+
 test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists, failures', () => {
   const ids = batchIds({ section: 'READING', yymmdd: '261124', letter: 'B' });
   assert.equal(ids.batchId, 'GPT-READING-261124-B');
@@ -65,6 +100,14 @@ test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists
     [['READ-G261124B-000001', 'READ-GP261124B-000001'], ['READ-G261124B-000002', 'READ-GP261124B-000001']]);
   assert.equal(document.questions[0].metadata.created_at, '2026-11-24T09:00:00Z');
   assert.ok(document.questions.every((question) => question.tags.includes('ai-original')));
+  // A question's fingerprint covers its content, not the time stamps of each normalisation.
+  const later = normalizeExchange(EXAMPLE, { section: 'READING', ids, now: new Date('2026-11-24T09:04:00Z') }).document;
+  assert.equal(later.questions[0].metadata.updated_at, '2026-11-24T09:04:00Z');
+  assert.equal(questionHash(later.questions[0], later.passages[0]), questionHash(document.questions[0], document.passages[0]));
+  const edited = structuredClone(later); edited.questions[0].content_blocks[0].content += ' (sửa)';
+  assert.notEqual(questionHash(edited.questions[0], edited.passages[0]), questionHash(document.questions[0], document.passages[0]));
+  const promoted = structuredClone(later); promoted.questions[0].metadata.status = 'APPROVED';
+  assert.notEqual(questionHash(promoted.questions[0], promoted.passages[0]), questionHash(document.questions[0], document.passages[0]), 'other metadata still counts');
   assert.deepEqual(localProblems(document, new Set()).problems, []);
   const numeric = structuredClone(document); numeric.questions[1].question_type = 'NUMERIC';
   assert.ok(localProblems(numeric, new Set(), { allowed: CHOICE_TYPES }).problems.some((problem) => problem.code === 'TYPE_NOT_ALLOWED' && problem.questionId === 'READ-G261124B-000002'));
@@ -104,7 +147,7 @@ test('the type mix scales to the batch, flags only a lopsided new batch, and kee
   assert.equal(otherSection({ passages: [{ content_blocks: text(900) }], questions: [{ subject: 'READING' }] }, 'READING'), null);
 });
 
-test('a lopsided batch is sent back once, and material of another subject stops the chat', { timeout: 60_000 }, async () => {
+test('a lopsided batch is sent back once', { timeout: 60_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-mix-'));
   try {
     const bin = await fakeBin(root, ['claude', 'codex']);
@@ -135,17 +178,8 @@ test('a lopsided batch is sent back once, and material of another subject stops 
     assert.match(calls[0].prompt, /Batch plan: the platform planned these 10 questions from what the Bank is missing/);
     assert.match(calls[0].prompt, /Totals: types SINGLE_CHOICE 4, TRUE_FALSE_GROUP 2, MATCHING 2, MULTIPLE_CHOICE 1, CLOZE 1; levels EASY 4, MEDIUM 3, HARD 3/);
     assert.match(calls[1].prompt, /FIX · PLAN:/);
-
-    const math = await studio.create({ section: 'MATH' });
-    await studio.send(math.id, { text: 'Chép các câu trong ảnh' });
-    await studio.settle(math.id);
-    const stopped = (await studio.get(math.id)).messages.at(-1);
-    assert.equal(stopped.role, 'notice');
-    assert.match(stopped.text, /belongs to Reading, but the chat is set to Math/);
-    assert.deepEqual(stopped.actions, ['settings', 'retry']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
-
 
 const MATH_TEMPLATES = Object.fromEntries(await Promise.all([['SINGLE_CHOICE', 'single-choice.json'], ['TRUE_FALSE_GROUP', 'true-false-group.json'], ['MULTIPLE_CHOICE', 'multiple-choice.json']]
   .map(async ([type, file]) => [type, JSON.parse(await readFile(new URL(`../../../docs/question-bank/examples/valid/${file}`, import.meta.url), 'utf8')).questions[0]])));
@@ -276,13 +310,20 @@ test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" ro
       const level = (item) => ({ EASY: 'M1', MEDIUM: 'M2', HARD: 'M2' })[item.prompt.match(/\(mức (EASY|MEDIUM|HARD)\)/)[1]];
       return { text: JSON.stringify({ ratings: items.map((item) => ({ id: item.id, steps: 2, sources: 1, transformation: 'INFERENCE', familiarity: 'VARIATION', lures: 1, seconds: 90, reason: 'Two steps.', level: level(item) })) }) };
     });
+    // Without OPENROUTER_API_KEY Jev is off: no request leaves the computer.
+    let jevRequests = 0;
+    // The clock moves on between writer rounds, so only a question whose content changed is rated again.
     const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
-      env: { PATH: bin }, run, now: () => new Date('2026-12-06T09:00:00Z') });
+      env: { PATH: bin }, run, fetchImpl: async () => { jevRequests += 1; throw new TypeError('no network in tests'); }, now: tickingClock('2026-12-06T09:00:00Z') });
     const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
     await studio.send(chat.id, { text: 'Mười câu' });
     await studio.settle(chat.id);
     const batch = (await studio.get(chat.id)).messages.at(-1).batch;
     assert.equal(batch?.status, 'READY', JSON.stringify((await studio.get(chat.id)).messages.at(-1)).slice(0, 400));
+    assert.equal(jevRequests, 0);
+    assert.equal(batch.jevNote, JEV_OFF_NOTE);
+    assert.equal(batch.ratingNote, null);
+    assert.deepEqual(await studio.jevStatus(), { configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null });
     const hardSlots = batch.plan.levels.HARD;
     assert.ok(hardSlots > 0);
     assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
@@ -294,6 +335,8 @@ test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" ro
     const rated = batch.questions.filter((question) => question.rating?.status === 'DECIDED');
     assert.equal(rated.length, 10);
     assert.ok(batch.questions.every((question) => question.difficulty === question.rating.level));
+    assert.ok(batch.questions.every((question) => question.rating.decidedBy === 'ensemble' && question.rating.jev === null
+      && question.rating.raters.map((item) => item.role).join() === 'A,B'), 'the two raters of record decide without Jev');
     assert.equal(batch.document.questions.filter((question) => question.difficulty === 'HARD').length, 0, 'the saved batch carries the rated levels');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -326,6 +369,520 @@ test('a rater out of quota leaves the writer\'s labels and says why on the batch
     assert.ok(batch.questions.every((question) => question.rating?.status !== 'DECIDED'));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+/** A Math writer that marks each question with its label, as "(mức HARD)", and makes its HARD questions harder when asked. */
+async function markedMathWriter({ role, prompt }) {
+  if (role === 'reviewer') return passAll('MATH')({ prompt });
+  if (prompt.includes('===== Message from the platform =====\nFIX · HARDER')) {
+    const current = JSON.parse(prompt.split('===== Your current batch (JSON) =====\n')[1].split('\n\n=====')[0]);
+    for (const question of current.questions) if (question.difficulty === 'HARD') question.content_blocks.push({ type: 'text', content: '(nâng mức)' });
+    return { text: fence(current) };
+  }
+  const batch = mathBatch(slotsOf(prompt));
+  for (const question of batch.questions) question.content_blocks.push({ type: 'text', content: `(mức ${question.difficulty})` });
+  return { text: fence(batch) };
+}
+/** Raters that rate every question at its label, except `rater` rates its MEDIUM questions EASY: a one-level split. */
+const splitOnMedium = (rater) => async ({ name, prompt }) => ratingsReply(prompt, (item) => {
+  const level = markedLevel(item.prompt);
+  return name === rater && level === 'MEDIUM' ? 'M1' : LEVEL_OF_STORED[level];
+});
+/** Jev's level index for a request: the question's label, or `override(label, body)` when it gives one. */
+const jevAtLabel = (override = () => undefined) => (body) => {
+  const label = markedLevel(body.state.question.prompt);
+  const changed = override(label, body);
+  return changed === undefined ? LEVEL_INDEX[label] : changed;
+};
+const roles = (question) => question.rating.raters.map((item) => item.role).join();
+/** No agent run got Jev's key or budget. */
+const withoutJev = (envs) => envs.length > 0 && envs.every((childEnv) => childEnv && !('OPENROUTER_API_KEY' in childEnv) && !('JEV_BUDGET_USD' in childEnv));
+/** The text of every file under `directory`. */
+async function filesText(directory) {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  return Promise.all(entries.filter((entry) => entry.isFile()).map((entry) => readFile(path.join(entry.parentPath, entry.name), 'utf8')));
+}
+/**
+ * A studio with Jev's fake key whose chat writes ten Math questions for "Mười câu"; resolves the studio, chat id, the
+ * owner's message and the batch message. Its clock moves on between writer rounds, so a re-rating test cannot pass
+ * only because every round shares one time stamp.
+ */
+async function jevBatch(root, { commands = ['claude', 'codex', 'agy'], calls, raters = null, fetchImpl, extraEnv = {}, getSnapshot = () => emptySnapshot, script = markedMathWriter }) {
+  const bin = await fakeBin(root, commands);
+  const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs([]), getSnapshot,
+    env: Object.assign({ PATH: bin, OPENROUTER_API_KEY: JEV_KEY }, extraEnv), run: fakeRun(script, calls, raters), fetchImpl, now: tickingClock('2026-12-08T09:00:00Z') });
+  const chat = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+  await studio.send(chat.id, { text: 'Mười câu' });
+  await studio.settle(chat.id);
+  const [request, message] = (await studio.get(chat.id)).messages.slice(-2);
+  assert.equal(message.batch?.status, 'READY', JSON.stringify(message).slice(0, 400));
+  assert.equal(message.batch.questions.length, 10);
+  return { studio, chatId: chat.id, request, message, batch: message.batch };
+}
+
+test('Jev rates every new question beside the two raters and casts the third vote of a one-level split, so Opus does not run', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-'));
+  try {
+    const calls = [], requests = [];
+    const { studio, request: asked, message, batch } = await jevBatch(root, { calls, raters: splitOnMedium('agy'), fetchImpl: fakeJev(jevAtLabel(), requests), extraEnv: { JEV_BUDGET_USD: '0.5' } });
+    const medium = batch.questions.filter((question) => question.difficulty === 'MEDIUM');
+    assert.ok(medium.length > 0);
+
+    // One request per question, in the Decisions API's shape, with the key only in its header.
+    assert.equal(requests.length, 10);
+    for (const request of requests) {
+      assert.equal(request.url, JEV_ENDPOINT);
+      assert.equal(request.authorization, `Bearer ${JEV_KEY}`);
+      assert.deepEqual([request.body.model, request.body.provider, request.body.questions], ['typesafe/jev-1.14', { zdr: true }, { level: jevQuestion }]);
+      assert.equal(request.body.state.section, 'MATH');
+      assert.doesNotMatch(JSON.stringify(request.body), /sk-or/);
+    }
+    assert.deepEqual(requests.map((request) => request.body.state.question_type).sort(), batch.questions.map((question) => question.type).sort());
+
+    // The split goes to Jev's vote; the third rater of record is not asked.
+    assert.deepEqual(calls.raters.map((call) => call.name).sort(), ['agy', 'claude']);
+    assert.ok(calls.raters.every((call) => !call.args.includes('opus')), 'no Claude Opus run');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer'], 'every level matches its slot: no "harder" round');
+    for (const question of batch.questions) {
+      assert.deepEqual([question.rating?.status, question.rating.level, question.rating.decidedBy, roles(question)], ['DECIDED', question.difficulty, 'ensemble', 'A,B,J'], question.id);
+    }
+    for (const question of medium) {
+      assert.equal(question.rating.confidence, 'MEDIUM');
+      assert.deepEqual(question.rating.raters.map((item) => item.level), ['MEDIUM', 'EASY', 'MEDIUM']);
+      assert.deepEqual(question.rating.raters[2], { role: 'J', rater: 'Jev · typesafe/jev-1.14', level: 'MEDIUM', reason: 'confidence 0.81 · EASY 0.01 · MEDIUM 0.81 · HARD 0.18', confidence: 0.81 });
+      assert.deepEqual(question.rating.jev, { level: 'MEDIUM', confidence: 0.81, probabilities: { EASY: 0.01, MEDIUM: 0.81, HARD: 0.18 } });
+    }
+    assert.equal(batch.ratingNote, null);
+    assert.equal(batch.jevNote, null);
+
+    // The spending is kept beside the chats, with the time of the last paid call (during this turn); the key is in no
+    // file and in no agent's environment.
+    const usage = JSON.parse(await readFile(path.join(root, 'studio', 'jev-usage.json'), 'utf8'));
+    assert.deepEqual(Object.keys(usage), ['spentUsd', 'calls', 'lastAt']);
+    assert.deepEqual([usage.spentUsd, usage.calls], [0.0004, 10]);
+    assert.ok(asked.at < usage.lastAt && usage.lastAt < message.at, `${asked.at} < ${usage.lastAt} < ${message.at}`);
+    assert.deepEqual(await studio.jevStatus(), { configured: true, spentUsd: 0.0004, budgetUsd: 0.5, model: 'typesafe/jev-1.14', problem: null });
+    for (const text of await filesText(path.join(root, 'studio'))) assert.doesNotMatch(text, /sk-or/);
+    assert.ok(withoutJev(calls.envs), 'no agent run gets Jev\'s key or budget');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a split Jev did not rate goes to the third rater of record, for that question only', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-refusal-'));
+  try {
+    const calls = [], requests = [];
+    // Jev refuses the first MEDIUM question it is asked about.
+    let refused = null;
+    const fetchImpl = fakeJev(jevAtLabel((label, body) => {
+      if (label !== 'MEDIUM' || refused !== null) return undefined;
+      refused = body.state.question.prompt;
+      return null;
+    }), requests);
+    const { batch } = await jevBatch(root, { calls, raters: splitOnMedium('agy'), fetchImpl });
+    assert.equal(requests.length, 10);
+    const opus = calls.raters.filter((call) => call.args.includes('opus'));
+    assert.equal(opus.length, 1, 'Claude Opus runs once');
+    const asked = JSON.parse(opus[0].prompt.split('## Items (JSON)\n\n')[1]);
+    assert.deepEqual(asked.map((item) => item.prompt), [refused], 'only for the split Jev did not rate');
+    const third = batch.questions.filter((question) => roles(question) === 'A,B,C');
+    assert.equal(third.length, 1);
+    assert.deepEqual([third[0].rating.status, third[0].rating.level, third[0].rating.confidence, third[0].rating.decidedBy, third[0].rating.jev], ['DECIDED', 'MEDIUM', 'MEDIUM', 'ensemble', null]);
+    assert.ok(batch.questions.filter((question) => question !== third[0]).every((question) => roles(question) === 'A,B,J' && question.rating.level === question.difficulty));
+    assert.equal(batch.jevNote, 'Jev did not rate 1 of 10 question(s) (a refusal).');
+    assert.equal(batch.ratingNote, null);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('without both raters Jev decides alone, and a "harder" round reads its line', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-alone-'));
+  try {
+    const calls = [], requests = [];
+    // Antigravity is not installed; Jev rates every HARD question MEDIUM.
+    const { batch } = await jevBatch(root, { commands: ['claude', 'codex'], calls, fetchImpl: fakeJev(jevAtLabel((label) => (label === 'HARD' ? 1 : undefined)), requests) });
+    const hardSlots = batch.plan.levels.HARD;
+    assert.ok(hardSlots > 0);
+    assert.equal(calls.raters.length, 0, 'no rater of record runs');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
+    assert.match(calls[2].prompt, /FIX · HARDER[\s\S]*slot HARD, rated MEDIUM\. Raters: MEDIUM: confidence 0\.81 · EASY 0\.01 · MEDIUM 0\.81 · HARD 0\.18\n/);
+    assert.equal(requests.length, 10 + hardSlots, 'Jev rates the changed questions again');
+    for (const question of batch.questions) {
+      assert.deepEqual([question.rating?.status, question.rating.confidence, question.rating.decidedBy, roles(question)], ['DECIDED', 'MEDIUM', 'jev', 'J'], question.id);
+      assert.equal(question.rating.level, question.difficulty);
+    }
+    assert.equal(batch.planActual.levels.HARD ?? 0, 0);
+    assert.equal(batch.planActual.levels.MEDIUM, batch.plan.levels.MEDIUM + hardSlots);
+    assert.equal(batch.ratingNote, 'The difficulty raters (Claude Code and Antigravity) are not both available here, so Jev decided the levels alone.');
+    assert.equal(batch.jevNote, null);
+    assert.ok(withoutJev(calls.envs));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('when a rater does not answer, Jev decides those questions alone and a "harder" round reads both lines', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-short-'));
+  try {
+    const calls = [], requests = [];
+    // Antigravity is out of quota; Claude Sonnet rates every label as it is; Jev rates every HARD question MEDIUM.
+    const raters = async ({ name, prompt }) => (name === 'agy' ? { exitCode: 1, stderr: 'Error: quota exceeded for this model.' }
+      : ratingsReply(prompt, (item) => LEVEL_OF_STORED[markedLevel(item.prompt)]));
+    const { batch } = await jevBatch(root, { calls, raters, fetchImpl: fakeJev(jevAtLabel((label) => (label === 'HARD' ? 1 : undefined)), requests) });
+    const hardSlots = batch.plan.levels.HARD;
+    assert.ok(hardSlots > 0);
+    // The note counts the whole batch: the first pass and the "harder" pass each lost Antigravity's run, and each of the
+    // ten levels comes from one of them.
+    assert.match(batch.ratingNote, /^2 rating run\(s\) did not answer \(Antigravity has reached its usage limit for now\. Choose another agent, or try again later\.\); /);
+    assert.match(batch.ratingNote, /\); Jev decided those questions alone\.$/);
+    assert.equal(calls.raters.filter((call) => call.name === 'agy').length, 2, 'Antigravity was asked once per pass');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
+    assert.match(calls[2].prompt, /slot HARD, rated MEDIUM\. Raters: HARD: Rated M3\. \| MEDIUM: confidence 0\.81 · EASY 0\.01 · MEDIUM 0\.81 · HARD 0\.18\n/,
+      'the writer reads the rater who answered and Jev, who decided');
+    for (const question of batch.questions) {
+      assert.deepEqual([question.rating?.status, question.rating.level, question.rating.confidence, question.rating.decidedBy, roles(question)],
+        ['DECIDED', question.difficulty, 'MEDIUM', 'jev', 'A,J'], question.id);
+    }
+    assert.equal(batch.planActual.levels.HARD ?? 0, 0);
+    assert.equal(requests.length, 10 + hardSlots);
+    assert.equal(batch.jevNote, null);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('the rating note counts the whole batch, so a pass over the changed questions does not hide a level Jev left to the writer', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-note-'));
+  try {
+    const calls = [], requests = [];
+    // Antigravity is not installed; Jev refuses the first EASY question it is asked about and rates every HARD one MEDIUM.
+    let refused = null;
+    const fetchImpl = fakeJev(jevAtLabel((label, body) => {
+      if (label === 'HARD') return 1;
+      if (label !== 'EASY' || refused !== null) return undefined;
+      refused = body.state.question.prompt;
+      return null;
+    }), requests);
+    // The reviewer passes the first batch and then stops, so the last rating pass covers only what the "harder" round changed.
+    let reviews = 0;
+    const script = async (call) => (call.role === 'reviewer' && reviews++ > 0 ? { exitCode: 1, stderr: 'Error: the review service stopped.' } : markedMathWriter(call));
+    const { batch } = await jevBatch(root, { commands: ['claude', 'codex'], calls, fetchImpl, script });
+    const hardSlots = batch.plan.levels.HARD;
+    assert.ok(hardSlots > 0 && batch.plan.levels.EASY > 0);
+    assert.equal(calls.filter((call) => call.role === 'writer').length, 2, 'one "harder" round');
+    assert.match(batch.reviewNote, /^The review could not run: /);
+    assert.equal(requests.length, 10 + hardSlots, 'the "harder" round sends only the changed questions to Jev');
+    const left = batch.questions.filter((question) => question.rating.decidedBy !== 'jev');
+    assert.equal(left.length, 1);
+    assert.deepEqual([left[0].rating.status, left[0].rating.level, left[0].difficulty, left[0].writerLevel], ['PENDING', null, 'EASY', 'EASY']);
+    assert.equal(batch.ratingNote, "The difficulty raters (Claude Code and Antigravity) are not both available here, so Jev decided 9 of the 10 levels alone and the rest are the writer's labels.");
+    assert.equal(batch.jevNote, 'Jev did not rate 1 of 10 question(s) (a refusal).');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a later pass that both raters answer for every question clears the note of a run that did not answer', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-note-cleared-'));
+  try {
+    const calls = [], requests = [];
+    // Antigravity is out of quota once; Jev rates every HARD question MEDIUM, so a "harder" round follows, and the
+    // writer's "harder" reply changes every question, so the second pass rates them all with both raters.
+    let agyRuns = 0;
+    const raters = async ({ name, prompt }) => (name === 'agy' && agyRuns++ === 0 ? { exitCode: 1, stderr: 'Error: quota exceeded for this model.' }
+      : ratingsReply(prompt, (item) => LEVEL_OF_STORED[markedLevel(item.prompt)]));
+    const script = async (call) => {
+      if (call.role !== 'writer' || !call.prompt.includes('===== Message from the platform =====\nFIX · HARDER')) return markedMathWriter(call);
+      const current = JSON.parse(call.prompt.split('===== Your current batch (JSON) =====\n')[1].split('\n\n=====')[0]);
+      for (const question of current.questions) question.content_blocks.push({ type: 'text', content: '(viết lại)' });
+      return { text: fence(current) };
+    };
+    const { batch } = await jevBatch(root, { calls, raters, script, fetchImpl: fakeJev(jevAtLabel((label) => (label === 'HARD' ? 1 : undefined)), requests) });
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer'], 'one "harder" round');
+    assert.equal(agyRuns, 2);
+    assert.equal(requests.length, 20, 'every question changed, so every question was rated again');
+    for (const question of batch.questions) {
+      assert.deepEqual([question.rating.status, question.rating.level, question.rating.decidedBy, roles(question)], ['DECIDED', question.writerLevel, 'ensemble', 'A,B,J'], question.id);
+    }
+    assert.equal(batch.ratingNote, null, 'no level comes from the run that did not answer');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('EASY against HARD stays the owner\'s even when Jev answered: no level is decided and Opus does not run', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-jev-owner-'));
+  try {
+    const calls = [], requests = [];
+    // Claude Sonnet rates every MEDIUM question EASY and Antigravity rates it HARD; Jev answers every question at its label.
+    const raters = async ({ name, prompt }) => ratingsReply(prompt, (item) => {
+      const level = markedLevel(item.prompt);
+      return level !== 'MEDIUM' ? LEVEL_OF_STORED[level] : name === 'claude' ? 'M1' : 'M3';
+    });
+    const { batch } = await jevBatch(root, { calls, raters, fetchImpl: fakeJev(jevAtLabel(), requests) });
+    const split = batch.questions.filter((question) => question.difficulty === 'MEDIUM');
+    assert.ok(split.length > 0);
+    assert.equal(requests.length, 10, 'Jev answered every question');
+    for (const question of split) {
+      assert.deepEqual([question.rating.status, question.rating.level, question.rating.confidence, question.rating.decidedBy, roles(question)],
+        ['NEEDS_OWNER', null, null, 'ensemble', 'A,B,J'], question.id);
+      assert.deepEqual(question.rating.raters.map((item) => item.level), ['EASY', 'HARD', 'MEDIUM']);
+      assert.equal(question.writerLevel, 'MEDIUM', "the question keeps the writer's label");
+    }
+    assert.ok(batch.questions.filter((question) => !split.includes(question))
+      .every((question) => question.rating.status === 'DECIDED' && question.rating.level === question.difficulty && roles(question) === 'A,B,J'));
+    assert.deepEqual(calls.raters.map((call) => call.name).sort(), ['agy', 'claude']);
+    assert.ok(calls.raters.every((call) => !call.args.includes('opus')), 'no Claude Opus run');
+    assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer']);
+    assert.equal(batch.ratingNote, null);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a level the raters decided below the label keeps the writer\'s own label beside it, also after a restart', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-writer-level-'));
+  try {
+    const calls = [];
+    // Both raters rate every HARD question MEDIUM, even after the "harder" round, and the others at their labels.
+    const raters = async ({ prompt }) => ratingsReply(prompt, (item) => (markedLevel(item.prompt) === 'HARD' ? 'M2' : LEVEL_OF_STORED[markedLevel(item.prompt)]));
+    const { chatId, message, batch } = await jevBatch(root, { calls, raters, fetchImpl: fakeJev(jevAtLabel(), []) });
+    const hardSlots = batch.plan.levels.HARD;
+    assert.ok(hardSlots > 0);
+    const lowered = batch.questions.filter((question) => question.writerLevel === 'HARD');
+    assert.equal(lowered.length, hardSlots);
+    for (const question of lowered) assert.deepEqual([question.difficulty, question.rating.status, question.rating.level], ['MEDIUM', 'DECIDED', 'MEDIUM'], question.id);
+    assert.ok(batch.questions.filter((question) => !lowered.includes(question)).every((question) => question.writerLevel === question.difficulty));
+    assert.deepEqual(batch.writerLevels, Object.fromEntries(batch.questions.map((question) => [question.id, question.writerLevel])));
+    assert.equal(batch.document.questions.filter((question) => question.difficulty === 'HARD').length, 0, 'the batch itself carries the decided levels');
+    // A fresh studio reads the writer's labels back from the chat.
+    const again = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs([]), getSnapshot: () => emptySnapshot, env: {} });
+    const reread = (await again.get(chatId)).messages.find((item) => item.id === message.id).batch;
+    assert.deepEqual(reread.writerLevels, batch.writerLevels);
+    assert.deepEqual(reread.questions.map((question) => [question.id, question.difficulty, question.writerLevel]),
+      batch.questions.map((question) => [question.id, question.difficulty, question.writerLevel]));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a saved version keeps the level its raters decided, for the admin page, and a later review keeps it', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rating-store-'));
+  try {
+    const studioRoot = path.join(root, 'studio');
+    // A draft the studio saved before: rated then, flagged by its last review.
+    const OLD = '33333333-3333-4333-8333-333333333333';
+    const oldRating = { level: 'HARD', confidence: 'HIGH', decidedBy: 'ensemble', raters: [], jev: null, at: '2026-12-07T09:00:00.000Z', batchId: 'GPT-MATH-261207-A' };
+    await mkdir(studioRoot, { recursive: true });
+    await writeFile(path.join(studioRoot, 'reviews.json'), JSON.stringify({ [OLD]: { verdict: 'FIX', issues: ['Say which value.'], reviewer: 'Codex',
+      at: '2026-12-07T09:00:00.000Z', batchId: 'GPT-MATH-261207-A', rating: oldRating } }));
+    const calls = [];
+    let snapshot = emptySnapshot;
+    const script = async (call) => {
+      // The reviewer of drafts already in the Bank reads them by their short ids.
+      if (call.role === 'reviewer' && call.prompt.includes('Drafts already in the Bank')) {
+        const ids = [...call.prompt.matchAll(/^question_id: (\S+)$/gm)].map((match) => match[1]);
+        return { text: fence({ reviews: ids.map((id) => ({ question_id: id, verdict: 'PASS', issues: [] })) }) };
+      }
+      return markedMathWriter(call);
+    };
+    const { studio, chatId, message, batch } = await jevBatch(root, { calls, script, getSnapshot: () => snapshot,
+      raters: async ({ prompt }) => ratingsReply(prompt, (item) => LEVEL_OF_STORED[markedLevel(item.prompt)]), fetchImpl: fakeJev(jevAtLabel(), []) });
+    const [first, second] = batch.questions;
+
+    // The Bank creates two versions for the batch (fakeJobs); the admin snapshot names them by their exchange ids.
+    const V1 = '11111111-1111-4111-8111-111111111111', V2 = '22222222-2222-4222-8222-222222222222';
+    const oldDraft = { versionId: OLD, displayId: 'MATH-G261207A-000001', section: 'MATH', state: 'DRAFT', answerKey: { optionId: 'A' }, taxonomyVersionId: 'pool',
+      stimulusVersionId: null, passage: null, content: [{ type: 'text', text: 'Tính 2 + 2.' }], interaction: { options: [{ id: 'A', content: [{ type: 'text', text: '4' }] }] },
+      interactionType: 'SINGLE_CHOICE', explanation: [], difficulty: { target: 'HARD' } };
+    snapshot = { importTaxonomyId: 'pool', summaries: [{ versionId: V1, exchangeId: first.id }, { versionId: V2, exchangeId: second.id }, { versionId: OLD, exchangeId: oldDraft.displayId }],
+      detail: (id) => (id === OLD ? oldDraft : null) };
+    await studio.publish(chatId, { messageId: message.id, draftsOnly: true });
+    await studio.settle(chatId);
+    const saved = (await studio.get(chatId)).messages.find((item) => item.id === message.id).batch;
+    assert.equal(saved.status, 'SAVED', JSON.stringify((await studio.get(chatId)).messages.at(-1)).slice(0, 400));
+    assert.ok(saved.savedAt > message.at, 'saved after it was written');
+    for (const [versionId, row] of [[V1, first], [V2, second]]) {
+      assert.deepEqual(studio.ratingOf(versionId), { level: row.rating.level, confidence: row.rating.confidence, decidedBy: 'ensemble', raters: row.rating.raters,
+        jev: row.rating.jev, at: saved.savedAt, batchId: batch.batchId });
+      assert.equal(studio.reviewOf(versionId).verdict, 'PASS');
+    }
+    assert.deepEqual(studio.ratingOf(V1).raters.map((item) => item.role), ['A', 'B', 'J']);
+    assert.equal(studio.ratingOf('44444444-4444-4444-8444-444444444444'), null);
+    assert.deepEqual(JSON.parse(await readFile(path.join(studioRoot, 'reviews.json'), 'utf8'))[V1].rating, studio.ratingOf(V1));
+
+    // A later review of the earlier draft records its new verdict and keeps the rating saved with the draft.
+    await studio.reviewDrafts(chatId, { section: 'MATH' });
+    await studio.settle(chatId);
+    const reviewed = (await studio.get(chatId)).messages.at(-1);
+    assert.deepEqual(reviewed.draftReview?.items.map((item) => [item.versionId, item.review.verdict]), [[OLD, 'PASS']], JSON.stringify(reviewed).slice(0, 400));
+    assert.equal(studio.reviewOf(OLD).verdict, 'PASS');
+    assert.deepEqual(studio.ratingOf(OLD), oldRating);
+    assert.deepEqual(JSON.parse(await readFile(path.join(studioRoot, 'reviews.json'), 'utf8'))[OLD].rating, oldRating);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a version saved without an AI review still keeps the level its raters decided', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rating-unreviewed-'));
+  try {
+    const calls = [];
+    let snapshot = emptySnapshot;
+    // The reviewer and its stand-in both stop without verdicts.
+    const script = async (call) => (call.role === 'reviewer' ? { exitCode: 1, stderr: 'Error: the review service stopped.' } : markedMathWriter(call));
+    const { studio, chatId, message, batch } = await jevBatch(root, { calls, script, getSnapshot: () => snapshot,
+      raters: async ({ prompt }) => ratingsReply(prompt, (item) => LEVEL_OF_STORED[markedLevel(item.prompt)]), fetchImpl: fakeJev(jevAtLabel(), []) });
+    assert.equal(batch.reviewed, false);
+    assert.match(batch.reviewNote, /^The review could not run: /);
+    const [first, second] = batch.questions;
+    assert.deepEqual([first.review, first.rating.status], [null, 'DECIDED']);
+
+    const V1 = '11111111-1111-4111-8111-111111111111', V2 = '22222222-2222-4222-8222-222222222222';
+    snapshot = { importTaxonomyId: 'pool', summaries: [{ versionId: V1, exchangeId: first.id }, { versionId: V2, exchangeId: second.id }], detail: () => null };
+    await studio.publish(chatId, { messageId: message.id, draftsOnly: true });
+    await studio.settle(chatId);
+    const saved = (await studio.get(chatId)).messages.find((item) => item.id === message.id).batch;
+    assert.equal(saved.status, 'SAVED', JSON.stringify((await studio.get(chatId)).messages.at(-1)).slice(0, 400));
+    const stored = JSON.parse(await readFile(path.join(root, 'studio', 'reviews.json'), 'utf8'));
+    for (const [versionId, row] of [[V1, first], [V2, second]]) {
+      const rating = { level: row.rating.level, confidence: row.rating.confidence, decidedBy: 'ensemble', raters: row.rating.raters, jev: row.rating.jev,
+        at: saved.savedAt, batchId: batch.batchId };
+      assert.deepEqual(studio.ratingOf(versionId), rating);
+      assert.deepEqual(studio.reviewOf(versionId), { rating, at: saved.savedAt, batchId: batch.batchId }, 'a rating without a verdict');
+      assert.deepEqual(stored[versionId].rating, rating);
+    }
+    assert.deepEqual((await readdir(path.join(root, 'studio'))).filter((name) => name.includes('reviews')), ['reviews.json'], 'no temporary file is left');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a batch of another section moves the chat once and is written again; a second mismatch stops the chat', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-section-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [], log = [];
+    // The writer answers a Math prompt with a Reading passage; under Reading it writes Reading, or Math again ("stubborn").
+    let stubborn = false;
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') return passAll('READ')({ prompt });
+      if (prompt.includes('Subject: MATH.')) return { text: fence(EXAMPLE) };
+      return { text: fence(stubborn ? mathBatch([['SINGLE_CHOICE', 'EASY']]) : EXAMPLE) };
+    }, calls);
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-08T09:00:00Z') });
+    assert.equal(requestedSection('Chép các câu trong ảnh'), null, 'the message names no section');
+
+    const math = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    await studio.send(math.id, { text: 'Chép các câu trong ảnh' });
+    await studio.settle(math.id);
+    let view = await studio.get(math.id);
+    assert.equal(view.settings.section, 'READING', 'the chat moved to the section of the material');
+    assert.deepEqual(view.messages.map((message) => message.role), ['user', 'notice', 'assistant']);
+    assert.equal(view.messages[1].tone, 'info');
+    assert.equal(view.messages[1].text, "Switched this chat from Math to Reading: the writer's questions belong to Reading. Change the subject in the chat settings if you meant Math.");
+    assert.deepEqual(view.messages[0].sectionSwitch, { from: 'MATH', to: 'READING' });
+    const writers = calls.filter((call) => call.role === 'writer');
+    assert.equal(writers.length, 2, 'the writer was asked once more, for the same message');
+    assert.match(writers[0].prompt, /===== SUBJECT_MATH\.md =====[\s\S]*Subject: MATH\./);
+    assert.match(writers[1].prompt, /===== SUBJECT_READING\.md =====[\s\S]*Subject: READING\.[\s\S]*===== Owner's new message =====\nChép các câu trong ảnh/);
+    assert.match(writers[0].prompt, /The platform moves the chat to that section and asks you again\./);
+    const batch = view.messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY', JSON.stringify(view.messages.at(-1)).slice(0, 400));
+    assert.equal(batch.section, 'READING');
+    assert.match(batch.batchId, /^(GPT|SRC)-READING-261208-[A-Z]/);
+    assert.equal((await studio.list()).find((chat) => chat.id === math.id).section, 'READING');
+
+    // A writer that still answers with another section after the switch: the turn stops; nothing loops.
+    stubborn = true;
+    calls.length = 0;
+    const second = await studio.create({ section: 'MATH', questionTypes: 'CHOICE' });
+    await studio.send(second.id, { text: 'Chép các câu trong ảnh' });
+    await studio.settle(second.id);
+    view = await studio.get(second.id);
+    assert.deepEqual(view.messages.map((message) => [message.role, message.tone ?? null]), [['user', null], ['notice', 'info'], ['notice', 'error']]);
+    const stopped = view.messages.at(-1);
+    assert.equal(stopped.text, 'This material belongs to Math, but the chat is set to Reading. Nothing was saved. Change the subject in the chat settings to Math and press Try again.');
+    assert.deepEqual(stopped.actions, ['settings', 'retry']);
+    assert.equal(calls.filter((call) => call.role === 'writer').length, 2);
+    assert.equal(view.settings.section, 'READING');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a request for another section moves the chat before the writer runs; neither its retry nor a gap fill moves it again',{ timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-request-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [], log = [];
+    let writerDown = false;
+    const run = fakeRun(async ({ role, prompt }) => {
+      if (role === 'reviewer') return passAll('(?:MATH|READ)')({ prompt });
+      if (writerDown) return { exitCode: 1, stderr: 'Error: overloaded, try again (529)' };
+      // The writer answers a gap fill with Math questions, whatever the chat's section.
+      if (prompt.includes("that fill the Bank's largest gaps")) return { text: fence(mathBatch([['SINGLE_CHOICE', 'EASY']])) };
+      return { text: fence(prompt.includes('Subject: MATH.') ? mathBatch(slotsOf(prompt)) : EXAMPLE) };
+    }, calls);
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-08T09:00:00Z') });
+    const chat = await studio.create({ section: 'READING', questionTypes: 'CHOICE' });
+    await studio.send(chat.id, { text: 'Viết 10 câu Toán về hàm số' });
+    await studio.settle(chat.id);
+    let view = await studio.get(chat.id);
+    assert.equal(view.settings.section, 'MATH');
+    assert.equal(view.title, 'Math · Viết 10 câu Toán về hàm số');
+    assert.deepEqual(view.messages.map((message) => message.role), ['user', 'notice', 'assistant'], 'the notice comes before the batch');
+    assert.equal(view.messages[1].tone, 'info');
+    assert.equal(view.messages[1].text, 'Switched this chat from Reading to Math: your message asks for Math questions. Change the subject in the chat settings if you meant Reading.');
+    assert.equal(calls.filter((call) => call.role === 'writer').length, 1, 'no Reading batch was written first');
+    assert.match(calls[0].prompt, /===== SUBJECT_MATH\.md =====/);
+    assert.doesNotMatch(calls[0].prompt, /===== SUBJECT_READING\.md =====/);
+    assert.match(calls[0].prompt, /Subject: MATH\.\nNew questions: batch_id GPT-MATH-261208-A/);
+    const batch = view.messages.at(-1).batch;
+    assert.equal(batch?.status, 'READY', JSON.stringify(view.messages.at(-1)).slice(0, 400));
+    assert.deepEqual([batch.section, batch.batchId, batch.questions.length], ['MATH', 'GPT-MATH-261208-A', 10]);
+
+    // The owner moves the chat back and asks again; the writer fails, so the owner retries the same message.
+    await studio.update(chat.id, { section: 'READING' });
+    writerDown = true;
+    await studio.send(chat.id, { text: 'Tư duy Toán học: 5 câu khó' });
+    await studio.settle(chat.id);
+    view = await studio.get(chat.id);
+    assert.equal(view.settings.section, 'MATH', 'a new message is read again');
+    assert.equal(view.messages.at(-1).tone, 'error');
+    await studio.update(chat.id, { section: 'READING' });
+    writerDown = false;
+    calls.length = 0;
+    await studio.retry(chat.id);
+    await studio.settle(chat.id);
+    view = await studio.get(chat.id);
+    assert.equal(view.settings.section, 'READING', 'the retry of a message that already moved the chat keeps the owner\'s choice');
+    assert.equal(view.messages.filter((message) => message.role === 'notice' && message.tone === 'info').length, 2);
+    assert.match(calls[0].prompt, /Subject: READING\./);
+    assert.equal(view.messages.at(-1).batch?.section, 'READING');
+
+    // A gap fill never moves the chat: Math questions for a Reading gap fill stop the turn instead.
+    const before = view.messages.filter((message) => message.tone === 'info').length;
+    calls.length = 0;
+    await studio.fill(chat.id, { batches: 1 });
+    await studio.settle(chat.id);
+    view = await studio.get(chat.id);
+    assert.equal(view.settings.section, 'READING');
+    assert.equal(view.messages.filter((message) => message.tone === 'info').length, before, 'no switch notice');
+    const stopped = view.messages.at(-1);
+    assert.deepEqual([stopped.role, stopped.tone], ['notice', 'error']);
+    assert.equal(stopped.text, 'This material belongs to Math, but the chat is set to Reading. Nothing was saved. Change the subject in the chat settings to Math and press Try again.');
+    assert.deepEqual(stopped.actions, ['settings', 'retry']);
+    assert.equal(calls.filter((call) => call.role === 'writer').length, 1, 'the fill is written once');
+    assert.match(calls[0].prompt, /Subject: READING\./);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a request that moved the chat stops, without moving it back, when the writer still answers with another section', { timeout: 60_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-request-mismatch-'));
+  try {
+    const bin = await fakeBin(root, ['claude', 'codex']);
+    const calls = [];
+    // The writer answers every prompt with a Reading passage.
+    const run = fakeRun(async ({ role, prompt }) => (role === 'reviewer' ? passAll('(?:MATH|READ)')({ prompt }) : { text: fence(EXAMPLE) }), calls);
+    const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory: path.join(root, 'inbox'), jobs: fakeJobs([]), getSnapshot: () => emptySnapshot,
+      env: { PATH: bin }, run, now: () => new Date('2026-12-08T09:00:00Z') });
+    const chat = await studio.create({ section: 'READING', questionTypes: 'CHOICE' });
+    await studio.send(chat.id, { text: 'Viết 10 câu Toán về hàm số' });
+    await studio.settle(chat.id);
+    const view = await studio.get(chat.id);
+    assert.equal(view.settings.section, 'MATH', 'the request moved the chat');
+    assert.deepEqual(view.messages.map((message) => [message.role, message.tone ?? null]), [['user', null], ['notice', 'info'], ['notice', 'error']], 'exactly one switch notice');
+    assert.equal(view.messages[1].text, 'Switched this chat from Reading to Math: your message asks for Math questions. Change the subject in the chat settings if you meant Reading.');
+    const stopped = view.messages.at(-1);
+    assert.equal(stopped.text, 'This material belongs to Reading, but the chat is set to Math. Nothing was saved. Change the subject in the chat settings to Reading and press Try again.');
+    assert.deepEqual(stopped.actions, ['settings', 'retry']);
+    assert.equal(calls.filter((call) => call.role === 'writer').length, 1, 'the writer runs once');
+    assert.match(calls[0].prompt, /Subject: MATH\./);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 
 test('bank examples give Reading whole passages with every question and their keys', () => {
   const passage = [{ type: 'text', text: 'Năng lượng mặt trời ở Việt Nam phát triển nhanh.' }];
@@ -404,6 +961,32 @@ test('a chat turn writes, fixes, reviews and publishes exactly its batch', { tim
     // A fresh studio reads the chats back.
     const again = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory, jobs: fakeJobs([]), getSnapshot: () => emptySnapshot, env: { PATH: bin }, run });
     assert.equal((await again.list()).length, 1);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a torn reviews.json is moved aside with a warning and the studio starts without it', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-torn-reviews-'));
+  try {
+    const studioRoot = path.join(root, 'studio');
+    await mkdir(studioRoot, { recursive: true });
+    // A write cut off half-way.
+    const torn = '{"11111111-1111-4111-8111-111111111111":{"verdict":"PASS","issues":[],"reviewer":"Cod';
+    await writeFile(path.join(studioRoot, 'reviews.json'), torn);
+    const warn = t.mock.method(console, 'warn', () => {});
+    const studio = createAiStudio({ rootDirectory: studioRoot, inboxDirectory: path.join(root, 'inbox'), jobs: null, getSnapshot: () => emptySnapshot, env: {},
+      now: () => new Date('2026-12-08T09:00:00Z') });
+    assert.deepEqual(await studio.list(), []);
+    assert.equal(studio.reviewOf('11111111-1111-4111-8111-111111111111'), null);
+    const aside = 'reviews.json.corrupt-2026-12-08T09-00-00-000Z';
+    assert.deepEqual((await readdir(studioRoot)).filter((name) => name.startsWith('reviews.json')), [aside]);
+    assert.equal(await readFile(path.join(studioRoot, aside), 'utf8'), torn, 'the torn file is kept as it was');
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(warn.mock.calls[0].arguments[0], /reviews\.json could not be read; it was moved to \S+reviews\.json\.corrupt-2026-12-08T09-00-00-000Z\./);
+
+    // A missing file is an empty store, not a problem.
+    const fresh = createAiStudio({ rootDirectory: path.join(root, 'fresh'), inboxDirectory: path.join(root, 'inbox'), jobs: null, getSnapshot: () => emptySnapshot, env: {} });
+    assert.deepEqual(await fresh.list(), []);
+    assert.equal(warn.mock.callCount(), 1);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

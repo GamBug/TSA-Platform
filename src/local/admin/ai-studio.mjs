@@ -21,6 +21,7 @@ import { blocksToText, questionText, selectBankExamples } from './bank-examples.
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
 import { coverageReport, deficits, inventory, planBatch, planRequestText } from './bank-coverage.mjs';
 import { decide, exchangeRaterView, parseRatings, raterPrompt, STORED_LEVEL } from './difficulty-rating.mjs';
+import { createJevRater, JEV_OFF_NOTE, jevRaterEntry, jevRequest, jevSummary } from './jev-rater.mjs';
 import { assignBlueprints, blueprintInstructions, firstSentenceCounts, harderMessage, paragraphProblem, thinkingProblems } from './thinking-lint.mjs';
 import { ALL_TYPES, CHOICE_TYPES, MIX_MODES, mixInstructions, mixProblem } from './question-mix.mjs';
 
@@ -38,7 +39,10 @@ const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json
   'matching.json', 'reading-passage.json', 'image-needed.json']);
 /** Curated hard exemplars, shown to the writer of their section only. */
 export const HARD_EXEMPLARS = Object.freeze({ READING: 'reading-passage-inductive.json' });
-/** The difficulty raters of a new batch (the raters of record of ADR-010): two model families; a third only on a one-level split. */
+/**
+ * The difficulty raters of a new batch (the raters of record of ADR-010): two model families. Jev breaks a one-level
+ * split when it answered (owner decision 2026-12-08); the third rater runs only on a split Jev did not rate.
+ */
 export const STUDIO_RATERS = Object.freeze([Object.freeze({ provider: 'claude', model: 'sonnet', effort: 'medium' }), Object.freeze({ provider: 'agy', model: 'gemini-4-hydrogen-medium', effort: 'medium' })]);
 export const STUDIO_THIRD_RATER = Object.freeze({ provider: 'claude', model: 'opus', effort: 'medium' });
 /** The writer default: the strongest model of the provider at high effort (writing never uses a weak model). */
@@ -74,6 +78,61 @@ export function otherSection(document, section) {
   if (named) return named;
   const words = (passage) => blocksToText(passage?.content_blocks ?? []).split(/\s+/).filter(Boolean).length;
   return section === 'MATH' && (document?.passages ?? []).some((passage) => words(passage) >= MATH_PASSAGE_WORD_LIMIT) ? 'READING' : null;
+}
+
+/** The words that name one TSA section in an owner's message, Vietnamese and English; the first is the TSA's own name. */
+const SECTION_PHRASES = Object.freeze({
+  MATH: ['tư duy toán học', 'toán học', 'toán', 'mathematics', 'maths', 'math'],
+  READING: ['tư duy đọc hiểu', 'đọc hiểu', 'bài đọc', 'reading'],
+  SCIENCE: ['tư duy khoa học', 'khoa học', 'science'],
+});
+/** Vietnamese nouns that ask for a section's questions when they stand directly before its word ("câu Toán", "môn Khoa học"). */
+const QUESTION_NOUNS = Object.freeze(['câu hỏi', 'câu', 'đề thi', 'đề', 'bài thi', 'bài tập', 'phần thi', 'phần', 'môn', 'chủ đề']);
+/** English nouns that ask for a section's questions when they stand directly after its word ("Math questions"). */
+const ENGLISH_NOUNS = Object.freeze(['questions?', 'problems?', 'items?', 'passages?', 'practice', 'tests?', 'sets?', 'sections?']);
+/** Reading material by name: it asks for Reading wherever it stands. */
+const READING_MATERIAL = Object.freeze(['bài đọc', 'reading passages?']);
+const spaced = (phrases) => phrases.map((phrase) => phrase.replace(/ /g, '\\s+')).join('|');
+// \b does not see Vietnamese letters: a phrase stands alone when no letter, mark or digit touches it.
+const wordPattern = (alternatives, flags = 'u') => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${alternatives})(?![\\p{L}\\p{M}\\p{N}])`, flags);
+/** Per section: any mention of its words, a framed request for it, and a head that is only its name. */
+const SECTION_PATTERNS = Object.freeze(Object.fromEntries(Object.entries(SECTION_PHRASES).map(([section, phrases]) => {
+  const words = spaced(phrases);
+  const framed = [spaced(phrases.slice(0, 1)), `(?:${spaced(QUESTION_NOUNS)})\\s+(?:${words})`, `(?:${words})\\s+(?:${ENGLISH_NOUNS.join('|')})`,
+    ...(section === 'READING' ? [spaced(READING_MATERIAL)] : [])];
+  return [section, Object.freeze({ mentioned: wordPattern(words), framed: wordPattern(framed.join('|')), only: new RegExp(`^(?:${words})$`, 'u'),
+    lead: new RegExp(`^(?:${words})\\s*[,\\-–—]`, 'u') })];
+})));
+/** Words in which "toán" is not the subject: a generic problem, calculation, payment, accounting, estimate, settlement. */
+const NOT_THE_SUBJECT = wordPattern('(?:bài|tính|thanh|kế|dự|quyết)\\s+toán', 'gu');
+/** The request is the head of a message, read up to this length: what follows a line break or a colon is material, whose words ask for nothing. */
+const MAX_REQUEST_CHARACTERS = 400;
+
+/**
+ * The one TSA section an owner's message explicitly asks for: 'MATH', 'READING', 'SCIENCE', or null. Only the head of
+ * the message is read (its first line, cut at the first colon, at most 400 characters). A section counts when the head
+ * frames it as a request: the TSA's full name of the section, a question noun directly before its word, an English
+ * noun directly after it, Reading material by name, a head that is only the section's name, or a head that starts with
+ * it followed by a comma or a dash ("Toán, 10 câu hàm số"). A mention of a second
+ * section, framed or not, gives null. Case-insensitive and NFC. Pure.
+ */
+export function requestedSection(text) {
+  const plain = String(text ?? '').normalize('NFC').toLowerCase().normalize('NFC').trim();
+  const head = plain.split('\n')[0].split(':')[0].slice(0, MAX_REQUEST_CHARACTERS).replace(NOT_THE_SUBJECT, ' ');
+  const named = SECTIONS.filter((section) => SECTION_PATTERNS[section].mentioned.test(head));
+  if (named.length !== 1) return null;
+  const [section] = named, patterns = SECTION_PATTERNS[section];
+  const bare = head.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+  return patterns.framed.test(head) || patterns.only.test(bare) || patterns.lead.test(bare) ? section : null;
+}
+
+/** A chat title from the owner's first message: one line of at most 60 characters, cut after a word with an ellipsis. */
+function titleText(text, max = 60) {
+  const line = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /** Labels the student page shows as plain text, so TeX in them would be read raw. */
@@ -113,13 +172,41 @@ function idsOwning(document, ownerIds) {
   return (document.questions ?? []).filter((question) => owners.has(question.question_id) || (question.passage_ref && owners.has(question.passage_ref))).map((question) => question.question_id);
 }
 
-function questionRows(document, reviews, ratings = new Map()) {
+/** The rows of a batch; `writerLevels` are the writer's own labels by question id (`difficulty` is the decided level). */
+function questionRows(document, reviews, ratings = new Map(), writerLevels = {}) {
   return (document.questions ?? []).map((question) => ({
-    id: question.question_id, type: question.question_type, difficulty: question.difficulty ?? null, topic: question.topic ?? null,
-    passageRef: question.passage_ref ?? null, preview: blocksToText(question.content_blocks ?? []).slice(0, 240),
+    id: question.question_id, type: question.question_type, difficulty: question.difficulty ?? null, writerLevel: writerLevels[question.question_id] ?? null,
+    topic: question.topic ?? null, passageRef: question.passage_ref ?? null, preview: blocksToText(question.content_blocks ?? []).slice(0, 240),
     review: reviews.get(question.question_id) ?? null, rating: ratings.get(question.question_id) ?? null,
     skill: (question.tags ?? []).find((tag) => typeof tag === 'string' && tag.startsWith('skill-'))?.slice(6) ?? null,
   }));
+}
+
+const MISSING_RATERS = 'The difficulty raters (Claude Code and Antigravity) are not both available here, so';
+
+/**
+ * Why levels of a batch are not the two raters' decision, counted over every question of the batch from the rating
+ * cache (a later pass rates only the questions that changed): the raters are not both available here, or rating runs
+ * did not answer, and then Jev decided alone or the writer's label stays. Null when no rating run was missed. Pure.
+ */
+function ratingNoteOf(document, cache, ratersReady) {
+  const entries = (document.questions ?? []).map((question) => cache.get(question.question_id)).filter(Boolean);
+  const alone = (list) => list.filter((entry) => entry.decision.decidedBy === 'jev').length;
+  if (!ratersReady) {
+    const count = alone(entries);
+    const outcome = count === 0 ? "the levels are the writer's labels" : count === entries.length ? 'Jev decided the levels alone'
+      : `Jev decided ${count} of the ${entries.length} levels alone and the rest are the writer's labels`;
+    return `${MISSING_RATERS} ${outcome}.`;
+  }
+  const missed = new Set(entries.map((entry) => entry.missedRun).filter(Boolean));
+  if (missed.size === 0) return null;
+  // The questions fewer than two raters answered; Jev decided some or all of them by itself.
+  const short = entries.filter((entry) => !['A', 'B'].every((role) => entry.raters.some((item) => item.role === role)));
+  const count = alone(short);
+  const reasons = new Set([...missed].flatMap((run) => [...run.reasons]));
+  const outcome = count === 0 ? "those questions keep the writer's label" : count === short.length ? 'Jev decided those questions alone'
+    : `Jev decided ${count} of those questions alone and the rest keep the writer's label`;
+  return `${missed.size} rating run(s) did not answer${reasons.size ? ` (${[...reasons].join(' ')})` : ''}; ${outcome}.`;
 }
 
 function groupByPassage(items, keyOf) {
@@ -136,6 +223,8 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   now = () => new Date(), maxRounds = 4 }) {
   const sessionsDirectory = path.join(rootDirectory, 'sessions');
   const reviewsFile = path.join(rootDirectory, 'reviews.json');
+  // Jev rates every new question when OPENROUTER_API_KEY is set; its spending is kept beside the chats.
+  const jev = createJevRater({ env, fetchImpl, ledgerFile: path.join(rootDirectory, 'jev-usage.json'), now });
   const sessions = new Map();
   const controllers = new Map();
   const running = new Map();
@@ -143,9 +232,23 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   let reviewStore = {};
   let catalogCache = null;
 
+  /**
+   * The stored reviews: {} when reviews.json does not exist yet. A file that cannot be read or is not a JSON object is
+   * moved aside as reviews.json.corrupt-<time> (never deleted) with a warning, and the studio starts without reviews.
+   */
+  async function loadReviews() {
+    let store = null;
+    try { store = JSON.parse(await readFile(reviewsFile, 'utf8')); } catch (error) { if (error?.code === 'ENOENT') return {}; }
+    if (store && typeof store === 'object' && !Array.isArray(store)) return store;
+    const aside = `${reviewsFile}.corrupt-${nowIso(now).replace(/[:.]/g, '-')}`;
+    const moved = await rename(reviewsFile, aside).then(() => true, () => false);
+    console.warn(`AI studio: ${reviewsFile} could not be read${moved ? `; it was moved to ${aside}` : ' or moved aside'}. The studio starts without its stored reviews and ratings.`);
+    return {};
+  }
+
   const loaded = (async () => {
     await mkdir(sessionsDirectory, { recursive: true });
-    reviewStore = await readFile(reviewsFile, 'utf8').then(JSON.parse, () => ({}));
+    reviewStore = await loadReviews();
     for (const id of await readdir(sessionsDirectory).catch(() => [])) {
       if (!ID.test(id)) continue;
       const session = await readFile(path.join(sessionsDirectory, id, 'session.json'), 'utf8').then(JSON.parse, () => null);
@@ -157,6 +260,8 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       sessions.set(id, session);
     }
   })();
+  // Every call awaits the start; a failed start is logged and never ends the demo as an unhandled rejection.
+  loaded.catch((error) => console.error('The AI studio could not start:', error));
 
   async function save(session) {
     session.updatedAt = nowIso(now);
@@ -167,9 +272,26 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     await rename(temporary, path.join(directory, 'session.json'));
   }
 
-  async function saveReviews(entries) {
-    Object.assign(reviewStore, entries);
-    await writeFile(reviewsFile, JSON.stringify(reviewStore), 'utf8');
+  // One reviews.json write at a time, each of the whole current store, so two chats saving together never interleave.
+  let reviewsWriting = Promise.resolve();
+
+  /**
+   * Record AI verdicts by version id; a later review of a version keeps the rating the studio stored when it saved it.
+   * The file is written like session.json (a temporary file, then a rename), so a write cut off half-way leaves the
+   * previous file whole.
+   */
+  function saveReviews(entries) {
+    for (const [versionId, entry] of Object.entries(entries)) {
+      const rating = entry.rating ?? reviewStore[versionId]?.rating;
+      reviewStore[versionId] = rating ? { ...entry, rating } : entry;
+    }
+    const write = reviewsWriting.then(async () => {
+      const temporary = path.join(rootDirectory, `.reviews-${randomUUID()}.json`);
+      await writeFile(temporary, JSON.stringify(reviewStore), 'utf8');
+      await rename(temporary, reviewsFile);
+    });
+    reviewsWriting = write.catch(() => {});
+    return write;
   }
 
   async function catalog({ fresh = false } = {}) {
@@ -297,7 +419,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       `Transcription of the owner's material: batch_id ${ids.transcribe.batchId}; question ids ${ids.transcribe.questionPrefix}000001 up; passage ids ${ids.transcribe.passagePrefix}000001 up.`,
       mixInstructions(section, session.settings.questionTypes ?? 'MIX', plan),
       blueprints.length ? blueprintInstructions(blueprints) : '',
-      `Section check: set each question's "subject" to the section the material really belongs to (a text with comprehension questions is READING even in a Math chat). The platform stops a batch of another section and asks the owner to switch the chat.`,
+      `Section check: set each question's "subject" to the section the material really belongs to (a text with comprehension questions is READING even in a Math chat). The platform moves the chat to that section and asks you again.`,
       pending ? `The current unsaved batch is ${pending.batchId}. To change it, send it again with batch_id ${pending.batchId} and the same ids.` : '',
       session.settings.web ? 'Web search: available. Use it for TSA style and to check facts.' : 'Web search: off for this chat.',
       canDraw ? 'Figures: you can run python3 in this folder. Save each figure as figures/<question_or_passage_id>_<request_id>.png.'
@@ -431,7 +553,9 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     return planBatch({ section, mode, deficit: deficits(section, stock) });
   }
 
-  const latestPending = (session) => [...session.messages].reverse().find((message) => message.batch && message.batch.status === 'READY')?.batch ?? null;
+  /** The chat's latest unsaved batch of `section` (a batch written before the chat changed section is not revised). */
+  const latestPending = (session, section) => [...session.messages].reverse()
+    .find((message) => message.batch && message.batch.status === 'READY' && message.batch.section === section)?.batch ?? null;
 
   async function assignIds(session) {
     const section = session.settings.section, yymmdd = batchDate(now());
@@ -466,21 +590,34 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   };
 
   /**
-   * Rate the questions of a new batch whose text changed since their last rating, with the two raters of record and a
-   * third on a one-level split (decision rule of the difficulty engine). `cache` maps a question id to
-   * { hash, decision, raters }. Resolves { note } when the raters cannot run.
+   * Rate the questions of a new batch whose content changed since their last rating (owner decision 2026-12-08, "rates
+   * all, breaks ties"). The two raters of record decide; Jev rates every such question at the same time, casts the third
+   * vote on a one-level split (no Claude Opus run then; Opus only when Jev has no answer) and decides alone when fewer
+   * than two raters answered. EASY against HARD stays the owner's. `cache` maps a question id to
+   * { hash, decision: { status, level, confidence, decidedBy }, raters, jev, missedRun }, where `missedRun` is the
+   * rating run of its group that did not answer (one object shared by the group's questions) or null. Resolves
+   * { note, jevNote }: `note` (ratingNoteOf) describes the whole batch after this pass; `jevNote` says why Jev did not
+   * rate in this pass (absent when nothing needed rating).
    */
   async function rateBatch(session, document, cache, signal) {
     const section = session.settings.section;
     const entries = await catalog();
     const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available);
-    if (!STUDIO_RATERS.every(available)) return { note: 'The difficulty raters (Claude Code and Antigravity) are not both available here, so the levels are the writer\'s labels.' };
+    const ratersReady = STUDIO_RATERS.every(available);
+    if (!ratersReady && !jev.configured) return { note: `${MISSING_RATERS} the levels are the writer's labels.`, jevNote: JEV_OFF_NOTE };
     const passages = new Map((document.passages ?? []).map((passage) => [passage.passage_id, passage]));
     const hashOf = (question) => questionHash(question, passages.get(question.passage_ref));
     const todo = (document.questions ?? []).filter((question) => cache.get(question.question_id)?.hash !== hashOf(question));
-    if (todo.length === 0) return {};
-    progress(session, 'rating', `Two difficulty raters rate ${todo.length} question(s)…`);
-    const instructions = await readFile(path.join(GUIDE, 'ai-studio', 'RATER.md'), 'utf8');
+    if (todo.length === 0) return { note: ratingNoteOf(document, cache, ratersReady) };
+    const figure = (question) => imageRequests({ questions: [question], passages: question.passage_ref ? [passages.get(question.passage_ref)].filter(Boolean) : [] }).length > 0;
+    const passageOf = (question) => (question.passage_ref ? blocksToText(passages.get(question.passage_ref)?.content_blocks ?? []) : null);
+    progress(session, 'rating', ratersReady ? `Two difficulty raters${jev.configured ? ' and Jev' : ''} rate ${todo.length} question(s)…` : `Jev rates ${todo.length} question(s)…`);
+    const jevRun = jev.configured
+      ? jev.rate(todo.map((question) => ({ id: question.question_id, request: jevRequest({ section, type: question.question_type,
+        view: exchangeRaterView(question, section, blocksToText), passage: passageOf(question), figure: figure(question) }) })), { signal })
+        .catch(() => ({ results: new Map(), note: 'Jev could not run.' }))
+      : Promise.resolve({ results: new Map(), note: JEV_OFF_NOTE });
+    const instructions = ratersReady ? await readFile(path.join(GUIDE, 'ai-studio', 'RATER.md'), 'utf8') : '';
     const reasons = new Set();
     const runOne = async (agent, prompt, expected) => {
       const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-'));
@@ -490,50 +627,68 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         return parseRatings(answer.text, expected).ratings;
       } finally { await rm(directory, { recursive: true, force: true }); }
     };
-    let failed = 0;
+    const labels = { A: agentLabel(STUDIO_RATERS[0]), B: agentLabel(STUDIO_RATERS[1]), C: agentLabel(STUDIO_THIRD_RATER) };
+    const rater = (role, rating) => ({ role, rater: labels[role], level: STORED_LEVEL[rating.level], reason: rating.reason, steps: rating.steps,
+      sources: rating.sources, transformation: rating.transformation });
     for (const group of groupByPassage(todo, (question) => question.passage_ref ?? null)) {
       const ids = group.map((_, index) => `Q${index + 1}`);
-      const figure = (question) => imageRequests({ questions: [question], passages: question.passage_ref ? [passages.get(question.passage_ref)].filter(Boolean) : [] }).length > 0;
       const items = group.map((question, index) => ({ id: ids[index], ...exchangeRaterView(question, section, blocksToText),
         ...(figure(question) ? { figureNote: 'This question shows a figure that you cannot see; rate from the text.' } : {}) }));
-      const passageText = group[0].passage_ref ? blocksToText(passages.get(group[0].passage_ref)?.content_blocks ?? []) : null;
-      const [first, second] = await Promise.all(STUDIO_RATERS.map((agent) => runOne(agent, raterPrompt({ instructions, items, passage: passageText }), ids)));
-      if (!first || !second) failed += 1;
-      const pairs = ids.map((id) => [first?.get(id), second?.get(id)].filter(Boolean));
+      const passageText = passageOf(group[0]);
+      const [first, second] = ratersReady
+        ? await Promise.all(STUDIO_RATERS.map((agent) => runOne(agent, raterPrompt({ instructions, items, passage: passageText }), ids))) : [null, null];
+      const missedRun = ratersReady && (!first || !second) ? { reasons } : null;
+      const answers = (await jevRun).results;
+      if (signal?.aborted) throw stopped();
+      const pairs = ids.map((id) => [first?.get(id) ?? null, second?.get(id) ?? null]);
+      const jevOf = (index) => answers.get(group[index].question_id) ?? null;
+      const split = ids.filter((id, index) => pairs[index].every(Boolean) && !jevOf(index) && decide(pairs[index], { figure: figure(group[index]) }).status === 'NEEDS_THIRD');
       const third = new Map();
-      const split = ids.filter((id, index) => decide(pairs[index], { figure: figure(group[index]) }).status === 'NEEDS_THIRD');
       if (split.length && available(STUDIO_THIRD_RATER)) {
         const answer = await runOne(STUDIO_THIRD_RATER, raterPrompt({ instructions, items: items.filter((item) => split.includes(item.id)), passage: passageText }), split);
         for (const [id, rating] of answer ?? []) third.set(id, rating);
       }
-      const labels = [agentLabel(STUDIO_RATERS[0]), agentLabel(STUDIO_RATERS[1]), agentLabel(STUDIO_THIRD_RATER)];
       group.forEach((question, index) => {
-        const ratings = [...pairs[index], ...(third.has(ids[index]) ? [third.get(ids[index])] : [])];
-        const decision = decide(ratings, { figure: figure(question) });
+        const [a, b] = pairs[index], c = third.get(ids[index]) ?? null, j = jevOf(index), options = { figure: figure(question) };
+        let decision;
+        if (a && b) {
+          const two = decide([a, b], options);
+          // Jev's level is the third vote of a one-level split; without it, the third rater of record's.
+          const tie = two.status === 'NEEDS_THIRD' ? (j ? { level: j.level } : c) : null;
+          decision = { ...(tie ? decide([a, b, tie], options) : two), decidedBy: 'ensemble' };
+        } else {
+          decision = j ? { status: 'DECIDED', level: j.level, confidence: 'MEDIUM', decidedBy: 'jev' } : { ...decide([a, b].filter(Boolean), options), decidedBy: 'ensemble' };
+        }
         cache.set(question.question_id, { hash: hashOf(question),
-          decision: { status: decision.status, level: decision.level ? STORED_LEVEL[decision.level] : null, confidence: decision.confidence ?? null },
-          raters: ratings.map((rating, position) => ({ rater: labels[position], level: STORED_LEVEL[rating.level], reason: rating.reason, steps: rating.steps,
-            sources: rating.sources, transformation: rating.transformation })) });
+          decision: { status: decision.status, level: decision.level ? STORED_LEVEL[decision.level] : null, confidence: decision.confidence ?? null, decidedBy: decision.decidedBy },
+          raters: [...(a ? [rater('A', a)] : []), ...(b ? [rater('B', b)] : []), ...(c ? [rater('C', c)] : []), ...(j ? [jevRaterEntry(j)] : [])],
+          jev: j ? jevSummary(j) : null, missedRun });
       });
     }
-    return failed ? { note: `${failed} rating run(s) did not answer${reasons.size ? ` (${[...reasons].join(' ')})` : ''}; those questions keep the writer's label.` } : {};
+    return { note: ratingNoteOf(document, cache, ratersReady), jevNote: (await jevRun).note ?? null };
   }
 
   /** Questions the raters decided below the level of their slot (their label). Pure given the cache. */
   const belowSlot = (document, cache) => (document.questions ?? []).flatMap((question) => {
-    const decision = cache.get(question.question_id)?.decision;
+    const entry = cache.get(question.question_id), decision = entry?.decision;
     if (decision?.status !== 'DECIDED' || !(question.difficulty in LEVEL_RANK) || LEVEL_RANK[decision.level] >= LEVEL_RANK[question.difficulty]) return [];
-    return [{ id: question.question_id, slot: question.difficulty, rated: decision.level,
-      reasons: cache.get(question.question_id).raters.map((rater) => `${rater.level}: ${rater.reason}`) }];
+    // Jev gives probabilities, not reasons: the writer reads the raters' reasons, and Jev's line too when Jev decided.
+    const voices = decision.decidedBy === 'jev' ? entry.raters : entry.raters.filter((item) => item.role !== 'J');
+    return [{ id: question.question_id, slot: question.difficulty, rated: decision.level, reasons: voices.map((item) => `${item.level}: ${item.reason}`) }];
   });
 
-  async function writeTurn(session, userMessage, signal) {
+  /**
+   * One writer run for the owner's message under the chat's section. With `canSwitch`, a batch that belongs to another
+   * section ends the run with an OTHER_SECTION failure (the caller switches the chat and writes again); without it, the
+   * owner is told to switch.
+   */
+  async function writeTurn(session, userMessage, signal, { canSwitch = false } = {}) {
     const settings = session.settings, section = settings.section, writer = settings.writer;
     const writerEntry = writer ? await provider(writer.provider) : null;
     if (!writerEntry?.available) throw failure(`${writer ? PROVIDER_LABELS[writer.provider] ?? writer.provider : 'No writer'} is not installed or not set up on this computer. Choose another writer.`, { actions: ['settings'] });
     const canDraw = writerEntry.abilities.figures === true;
     // A gap-fill request always writes a new batch, never a revision of the chat's unsaved one.
-    const pending = userMessage.fill ? null : latestPending(session);
+    const pending = userMessage.fill ? null : latestPending(session, section);
     const ids = await assignIds(session);
     const plan = planFor(session);
     const blueprints = section === 'READING' ? assignBlueprints(blueprintUsage(), Math.max(1, Math.round(plan.size / 10))) : [];
@@ -564,6 +719,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         const parsed = extractJson(text);
         if (parsed.error) { parseError = parsed.error; return; }
         const belongs = otherSection(parsed.document, section);
+        if (belongs && canSwitch) throw failure(`The writer's questions belong to ${SECTION_LABELS[belongs]}.`, { kind: 'OTHER_SECTION', section: belongs });
         if (belongs) {
           throw failure(`This material belongs to ${SECTION_LABELS[belongs]}, but the chat is set to ${SECTION_LABELS[section]}. Nothing was saved. Change the subject in the chat settings to ${SECTION_LABELS[belongs]} and press Try again.`,
             { actions: ['settings', 'retry'] });
@@ -576,9 +732,15 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       const reviews = new Map(), reviewHashes = new Map(), dropped = [];
       let rounds = 0, reviewed = false, reviewNote = null, finalPass = false;
       // Thinking demand: the lint, the reviewer's paragraph audit and the raters' "harder" round are each asked once.
-      let lint = [], lintAsked = false, paragraphAsked = false, harderAsked = false, paragraphAudit = [], ratingNote = null;
+      let lint = [], lintAsked = false, paragraphAsked = false, harderAsked = false, paragraphAudit = [], ratingNote = null, jevNote = null;
       const ratings = new Map();
       const rateOn = settings.rateDifficulty !== false;
+      // Each pass describes the whole batch, so its note replaces the previous one.
+      const rate = async () => {
+        const rated = await rateBatch(session, document, ratings, signal);
+        ratingNote = rated.note;
+        jevNote = rated.jevNote ?? jevNote;
+      };
       const writerFix = async (fix, note) => {
         rounds += 1;
         progress(session, 'fixing', `${note} → ${agentLabel(writer)} fixes them (round ${rounds} of ${maxRounds})…`);
@@ -683,7 +845,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           const restructure = section === 'READING' && !transcription ? paragraphProblem(paragraphAudit, document) : null;
           if (restructure && !paragraphAsked && rounds < maxRounds && !finalPass) { paragraphAsked = true; await writerFix(restructure, 'Paragraphs open with their main idea'); continue; }
           if (rateOn && !transcription) {
-            ratingNote = (await rateBatch(session, document, ratings, signal)).note ?? null;
+            await rate();
             const below = belowSlot(document, ratings);
             if (below.length && !harderAsked && rounds < maxRounds && !finalPass) {
               harderAsked = true;
@@ -701,9 +863,12 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         break;
       }
       if (!document) throw failure('The writer did not produce a batch.', { actions: ['retry'] });
+      // The writer's own labels, kept with the batch before a decided level replaces them (the admin page shows both).
+      const writerLevels = Object.fromEntries((document.questions ?? []).filter((question) => Object.hasOwn(LEVEL_RANK, question.difficulty))
+        .map((question) => [question.question_id, question.difficulty]));
       // A question keeps the level the raters decided: the batch is saved with rated levels, never with the writer's wish.
       if (rateOn && !transcription) {
-        ratingNote = (await rateBatch(session, document, ratings, signal)).note ?? ratingNote;
+        await rate();
         for (const question of document.questions ?? []) {
           const decision = ratings.get(question.question_id)?.decision;
           if (decision?.status === 'DECIDED') question.difficulty = decision.level;
@@ -726,11 +891,44 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           section, reviews, reviewed, reviewNote, dropped, rounds, replaces: revision ? pending.messageId : null,
           plan: transcription ? null : { types: plan.types, levels: plan.levels, slots: plan.slots, gaps: plan.gaps, gapFill: plan.gapFill },
           blueprints: transcription ? [] : blueprints, lint: transcription ? [] : lint.map(({ questionId, code, message }) => ({ questionId, code, message })),
-          paragraphAudit: transcription ? null : firstSentenceCounts(paragraphAudit), ratings: new Map([...ratings].map(([id, entry]) => [id, { ...entry.decision, raters: entry.raters }])),
-          ratingNote } };
+          paragraphAudit: transcription ? null : firstSentenceCounts(paragraphAudit),
+          ratings: new Map([...ratings].map(([id, entry]) => [id, { ...entry.decision, raters: entry.raters, jev: entry.jev ?? null }])),
+          writerLevels, ratingNote, jevNote } };
     } finally {
       reservedLetters.delete(ids.letter);
       await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  /** Move the chat to `to`, say why in a notice and mark the owner's message, so a retry of it does not switch again. */
+  async function switchSection(session, userMessage, to, reason) {
+    const from = session.settings.section;
+    session.settings = { ...session.settings, section: to };
+    const prefix = `${SECTION_LABELS[from]} · `;
+    if (session.title.startsWith(prefix)) session.title = `${SECTION_LABELS[to]} · ${session.title.slice(prefix.length)}`;
+    userMessage.sectionSwitch = { from, to };
+    session.messages.push({ id: randomUUID(), role: 'notice', at: nowIso(now), tone: 'info', actions: [],
+      text: `Switched this chat from ${SECTION_LABELS[from]} to ${SECTION_LABELS[to]}: ${reason}. Change the subject in the chat settings if you meant ${SECTION_LABELS[from]}.` });
+    await save(session);
+  }
+
+  /**
+   * Write under the section the owner means (owner request 2026-12-08). Before the writer runs on an owner's message
+   * that names exactly one other section, the chat switches to it; a retry of a message that already switched the chat
+   * does not switch again. When the writer's batch still belongs to another section, the chat switches once and the
+   * writer runs again for the same message; a second mismatch stops the turn. Gap-fill batches never switch the chat.
+   */
+  async function writeInSection(session, userMessage, signal) {
+    const owner = !userMessage.fill;
+    const asked = owner && !userMessage.sectionSwitch ? requestedSection(userMessage.text) : null;
+    const switchedFirst = Boolean(asked && asked !== session.settings.section);
+    if (switchedFirst) await switchSection(session, userMessage, asked, `your message asks for ${SECTION_LABELS[asked]} questions`);
+    try {
+      return await writeTurn(session, userMessage, signal, { canSwitch: owner && !switchedFirst });
+    } catch (error) {
+      if (error?.kind !== 'OTHER_SECTION') throw error;
+      await switchSection(session, userMessage, error.section, `the writer's questions belong to ${SECTION_LABELS[error.section]}`);
+      return writeTurn(session, userMessage, signal, { canSwitch: false });
     }
   }
 
@@ -796,10 +994,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       batch.savedAt = nowIso(now);
       const created = new Set(batch.versionIds);
       const entries = {};
+      // Each saved version keeps its AI review and the level the raters decided, for the admin page (never the Bank).
       for (const summary of getSnapshot?.()?.summaries ?? []) {
         if (!created.has(summary.versionId) || !summary.exchangeId) continue;
         const row = batch.questions.find((question) => question.id === summary.exchangeId);
-        if (row?.review) entries[summary.versionId] = { ...row.review, at: batch.savedAt, batchId: batch.batchId };
+        const rated = row?.rating?.status === 'DECIDED' && row.rating.level ? row.rating : null;
+        const rating = rated ? { level: rated.level, confidence: rated.confidence ?? null, decidedBy: rated.decidedBy ?? 'ensemble', raters: rated.raters ?? [],
+          jev: rated.jev ?? null, at: batch.savedAt, batchId: batch.batchId } : null;
+        if (row?.review || rating) entries[summary.versionId] = { ...row?.review, ...(rating ? { rating } : {}), at: batch.savedAt, batchId: batch.batchId };
       }
       if (Object.keys(entries).length) await saveReviews(entries);
       await save(session);
@@ -918,10 +1120,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         return [passage.passage_id, { title: passage.title ?? null, preview: text.slice(0, 400), words: text.split(/\s+/).filter(Boolean).length }];
       }));
       message.batch = { messageId: message.id, batchId: batch.batchId, kind: batch.kind, letter: batch.letter, yymmdd: batch.yymmdd, section: batch.section,
-        questions: questionRows(batch.document, batch.reviews, batch.ratings), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
+        questions: questionRows(batch.document, batch.reviews, batch.ratings, batch.writerLevels), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
         reviewed: batch.reviewed, reviewNote: batch.reviewNote, status: 'READY', document: batch.document,
         plan: batch.plan, planActual: batch.plan ? countsOf(batch.document) : null, blueprints: batch.blueprints ?? [], lint: batch.lint ?? [],
-        paragraphAudit: batch.paragraphAudit ?? null, ratingNote: batch.ratingNote ?? null };
+        paragraphAudit: batch.paragraphAudit ?? null, writerLevels: batch.writerLevels ?? {}, ratingNote: batch.ratingNote ?? null, jevNote: batch.jevNote ?? null };
     }
     if (outcome.draftReview) message.draftReview = outcome.draftReview;
     session.messages.push(message);
@@ -942,7 +1144,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
   const allPassed = (batch) => batch.reviewed && batch.questions.length > 0 && batch.questions.every((question) => question.review?.verdict === 'PASS');
 
   async function writeAndMaybePublish(session, userMessage, signal) {
-    const saved = await finishWrite(session, await writeTurn(session, userMessage, signal));
+    const saved = await finishWrite(session, await writeInSection(session, userMessage, signal));
     if (!saved.batch || !session.settings.autoPublish) return;
     if (!allPassed(saved.batch) || !jobs?.available) {
       saved.batch.autoNote = !jobs?.available ? 'Not published automatically: this demo has no real Bank.'
@@ -999,7 +1201,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       const stored = await storeAttachments(session, messageId, attachments);
       const message = { id: messageId, role: 'user', at: nowIso(now), text: clean || 'Turn the attached material into questions.', attachments: stored };
       session.messages.push(message);
-      if (session.title === 'New chat') session.title = `${session.settings.section.charAt(0)}${session.settings.section.slice(1).toLowerCase()} · ${message.text.slice(0, 60)}`;
+      if (session.title === 'New chat') session.title = `${session.settings.section.charAt(0)}${session.settings.section.slice(1).toLowerCase()} · ${titleText(message.text)}`;
       startTurn(session, 'write', (signal) => writeAndMaybePublish(session, message, signal));
       return view(session);
     },
@@ -1093,8 +1295,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       return file ? readFile(file).then((bytes) => ({ bytes, name }), () => null) : null;
     },
 
-    /** The AI verdict recorded for a saved version, or null. */
+    /** The AI verdict recorded for a saved version (with the studio's rating when it has one), or null. */
     reviewOf: (versionId) => reviewStore[versionId] ?? null,
+
+    /** The level the studio's raters decided for a saved version: { level, confidence, decidedBy, raters, jev, at, batchId }, or null. */
+    ratingOf: (versionId) => reviewStore[versionId]?.rating ?? null,
+
+    /** Jev's state for the admin page: { configured, spentUsd, budgetUsd, model, problem } (never the key). */
+    jevStatus: () => jev.status(),
 
     /** Wait for a chat's running turn (tests). */
     settle: async (id) => { await running.get(id)?.catch(() => {}); },

@@ -10,11 +10,14 @@ const OWNER_ROLE = 'tsa_local_owner';
 const OWNER_MARKER = '.tsa-track-b-cluster';
 const OWNER_MARKER_CONTENT = 'track-b-local-cluster/1\n';
 const COMMAND_TIMEOUT_MS = 8_000;
+/** The owner's keys, Jev's budget and the admin password: no PostgreSQL program needs them. */
+const SECRET_ENVIRONMENT = Object.freeze(['OPENROUTER_API_KEY', 'JEV_BUDGET_USD', 'OPENAI_API_KEY', 'AI_ENDPOINT_KEY', 'DEMO_ADMIN_PASSWORD']);
 
-function cleanEnvironment() {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) if (/^PG/i.test(key)) delete env[key];
-  return env;
+/** The environment of a PostgreSQL program: a copy of `env` (this process's by default) without PG* settings or the secrets above. */
+export function cleanEnvironment(env = process.env) {
+  const clean = { ...env };
+  for (const key of Object.keys(clean)) if (/^PG/i.test(key) || SECRET_ENVIRONMENT.includes(key)) delete clean[key];
+  return clean;
 }
 
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
