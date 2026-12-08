@@ -65,7 +65,7 @@ rehearsals. No sub-agent, no paid tool.
 
 ## Todo
 
-- [ ] Evidence page written, every number traceable to a command
+- [x] Evidence page written, every number traceable to a command ([page](../reports/pitch-evidence-261208-1340.md))
 - [ ] Run of show written and linked
 - [ ] Fallback recording made
 - [ ] Freeze at 18:00 respected
