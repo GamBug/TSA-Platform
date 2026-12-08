@@ -309,8 +309,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-106 Student home cards, exam focus and a clearer admin page
 
-- Status: DONE 2026-12-08 (Claude Code, Opus 5.5; branch `feat/ui-upgrade-261208` from `767ef4c`, merging by pull
-  request when both CI jobs are green; local gates in [project state](../agents/PROJECT_STATE.md#verified-baseline), all PASS) ·
+- Status: DONE 2026-12-08 (Claude Code, Opus 5.5; branch `feat/ui-upgrade-261208` from `767ef4c`, merged by pull
+  request 27 as `b8ebad4` after both CI jobs passed; local gates in [project state](../agents/PROJECT_STATE.md#verified-baseline), all PASS) ·
   Priority: P1 · Source: owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08),
   [plan](../../plans/261208-1632-ui-upgrade/plan.md))
 - Problem: the site header stays on screen during a test, the full test sits above the section tests on "Thi từng
@@ -324,7 +324,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-105 Jev rates new studio questions; the studio corrects a wrong section
 
-- Status: DONE 2026-12-08 (with WEB-106, same branch and pull request; `node --test` of the three files in Verify
+- Status: DONE 2026-12-08 (with WEB-106, same branch and pull request 27; `node --test` of the three files in Verify
   PASS, `npm run test:admin` PASS with 40 tests; a real Jev request is REQUIRES_VERIFICATION) · Priority: P1 · Source:
   owner request and answer of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08))
 - Problem: new studio questions are rated only by the two AI raters, and a Math request in a Reading chat is written

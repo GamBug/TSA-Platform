@@ -100,7 +100,7 @@ alone, on the final tree of branch `feat/ui-upgrade-261208` (WEB-106, AI-105) be
 | `npm run test:demo:uni:browser` | PASS (`80.5s`: cards, guest start, typed, fill-in and dragged answers, full test 6/100 still shown 4 s later; admin tabs, level colours, filter and numbered pages; the AI studio on a throwaway folder with Jev's level and confidence and the struck writer label; the Live site tab with every live request answered in the browser; no process left) |
 | `npm run test:student-web:browser` | PASS (`103.9s`: desktop and phone journeys, board hidden and shown, no site header during tests, returning signed-in guest's cards, 44 px targets on the signed-in full-test home, result still shown 4 s later) |
 | `npm run test:student-web:public` | PASS (`85.9s`: public build at 1280, 768 and 360 px: 40/40 section tests, full test 6/100, returning guest's home, view-only admin) |
-| GitHub CI | PASS on `main` at `1df415e` and on `docs/science-campaign-261207` at `1719bb3` (both jobs); the UI upgrade's pull request runs both jobs before it merges |
+| GitHub CI | PASS on pull request 27 at `8b8e13d` (runs 48075897862 and 48075951425, both jobs), merged into `main` as `b8ebad4` on 2026-12-08 |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The copy rehearsal of the
