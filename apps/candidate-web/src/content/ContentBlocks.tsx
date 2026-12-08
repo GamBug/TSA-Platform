@@ -20,6 +20,10 @@ export function displayTex(tex: string): string {
     .replace(/\\vec\s*\{([^{}]{2,})\}/g, '\\overrightarrow{$1}')
 }
 
+// KaTeX has no metrics for many Vietnamese letters ("nước", "thực"); in strict mode they made the whole formula fall
+// back to its TeX source. Those two reports are ignored; every other strictness error still applies.
+export const mathStrictness = (code: string) => (code === 'unknownSymbol' || code === 'symbolNotInFont' ? 'ignore' : 'error')
+
 function MathSpan({ tex, display = false, inline = false, accessibleText }: { tex: string; display?: boolean; inline?: boolean; accessibleText?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [failed, setFailed] = useState(false)
@@ -28,7 +32,7 @@ function MathSpan({ tex, display = false, inline = false, accessibleText }: { te
     if (!node) return
     try {
       katex.render(displayTex(tex || ''), node, {
-        output: 'htmlAndMathml', displayMode: display, throwOnError: true, trust: false, strict: 'error',
+        output: 'htmlAndMathml', displayMode: display, throwOnError: true, trust: false, strict: mathStrictness,
         maxSize: 10, maxExpand: 500, macros: Object.create(null),
       })
       setFailed(false)

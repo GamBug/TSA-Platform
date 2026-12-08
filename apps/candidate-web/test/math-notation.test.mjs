@@ -10,13 +10,19 @@ import katex from 'katex'
 // \prime is drawn as a superscript prime, a vector over several letters gets a full-width arrow, and a point name with
 // primes written outside $...$ ("ABCD.A'B'C'D'") is typeset as a formula instead of showing faint apostrophes.
 describe('math notation', () => {
-  let server, displayTex, TextWithMath
+  let server, displayTex, TextWithMath, mathStrictness
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
       server: { middlewareMode: true }, logLevel: 'silent' })
-    ;({ displayTex, TextWithMath } = await server.ssrLoadModule('/src/content/ContentBlocks.tsx'))
+    ;({ displayTex, TextWithMath, mathStrictness } = await server.ssrLoadModule('/src/content/ContentBlocks.tsx'))
   })
   after(() => server?.close())
+
+  it('renders Vietnamese words inside a formula instead of showing the TeX source', () => {
+    const options = { throwOnError: true, strict: mathStrictness }
+    assert.match(katex.renderToString('Q_{\\text{nước}} = P_{\\text{thực}}', options), /katex/)
+    assert.throws(() => katex.renderToString('é + 1', options), /strict mode/) // accented letters outside \text stay rejected
+  })
 
   it('draws a bare \\prime like an apostrophe prime and leaves superscript primes alone', () => {
     assert.equal(displayTex('f\\prime(x)'), "f'(x)")
