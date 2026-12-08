@@ -56,6 +56,35 @@ async function journeyPage(browser, viewport, base = origin) {
   return { page, problems, byId, snap };
 }
 
+/** Check visible text (outside screen-reader MathML annotations) and aria-label attributes for unrendered TeX. */
+async function assertReadableMath(page, rootSelector, { requireRenderedMath = false } = {}) {
+  const findings = await page.evaluate(({ selector }) => {
+    const visibleText = (node) => {
+      const clone = node.cloneNode(true);
+      clone.querySelectorAll('.katex-mathml').forEach((el) => el.remove());
+      return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+    };
+    const elements = [...document.querySelectorAll(selector)];
+    const leaks = [];
+    let rendered = 0;
+    let emptyMath = 0;
+    for (const el of elements) {
+      const text = visibleText(el);
+      const aria = el.getAttribute('aria-label');
+      if (/\$|\\[a-zA-Z]/.test(text) || (aria && /\$|\\[a-zA-Z]/.test(aria))) leaks.push({ text, aria });
+      for (const math of el.querySelectorAll('.content-math')) {
+        if (math.querySelector('.katex-html')) rendered += 1;
+        else emptyMath += 1;
+      }
+    }
+    return { count: elements.length, leaks, rendered, emptyMath };
+  }, { selector: rootSelector });
+  assert.ok(findings.count > 0, `expected elements for ${rootSelector}`);
+  assert.deepEqual(findings.leaks, [], `no raw $ or backslash command in visible text or aria-label of ${rootSelector}`);
+  assert.equal(findings.emptyMath, 0, `every formula in ${rootSelector} rendered with KaTeX`);
+  if (requireRenderedMath) assert.ok(findings.rendered > 0, `expected at least one rendered formula in ${rootSelector}`);
+}
+
 /**
  * Rehearsal questions name their key in the text ("nêu nhãn B", "nêu số 2.5"); answer it so grading is predictable.
  * The mixed tests draw numeric questions too: those are typed and saved with the Save button.
@@ -65,6 +94,7 @@ async function answerByNote(page, byId, keyboard = false) {
   const number = /nêu số (\S+?)\.(?:\s|$)/u.exec(text)?.[1];
   if (number) {
     assert.equal(keyboard, false, 'keyboard checks use a choice question');
+    await assertReadableMath(page, 'label[for^="numeric-"], [data-testid="numeric-answer-input"]');
     const field = byId('numeric-answer-input');
     await field.fill(number.replace('.', ','));
     typedAnswers.numeric += 1;
@@ -77,11 +107,25 @@ async function answerByNote(page, byId, keyboard = false) {
   if (word || pairs.length) {
     assert.equal(keyboard, false, 'keyboard checks use a choice question');
     if (word) {
+      await assertReadableMath(page, '[data-testid="cloze-response-control"] label, [data-testid^="cloze-answer-"]');
       await byId('cloze-answer-tu').fill(word);
       typedAnswers.cloze += 1;
     } else {
+      await assertReadableMath(page, '[data-testid^="matching-row-"]', { requireRenderedMath: true });
+      await assertReadableMath(page, '[data-testid^="matching-card-"]', { requireRenderedMath: true });
+      await assertReadableMath(page, '[data-testid^="matching-answer-"] option');
+      if (typedAnswers.matching === 0) {
+        // Also exercise the tap-card-then-row interaction before dragging all pairs.
+        const [, firstRow, firstTarget] = pairs[0];
+        await byId(`matching-card-m${firstTarget}`).click();
+        await assertReadableMath(page, `[data-testid="matching-drop-${firstRow.toLowerCase()}"]`);
+        await byId(`matching-drop-${firstRow.toLowerCase()}`).click();
+        await assertReadableMath(page, `[data-testid="matching-drop-${firstRow.toLowerCase()}"]`, { requireRenderedMath: true });
+        await byId(`matching-drop-${firstRow.toLowerCase()}`).click();
+      }
       // Drag each card onto its row, as a student does with a mouse.
       for (const [, row, target] of pairs) await byId(`matching-card-m${target}`).dragTo(byId(`matching-drop-${row.toLowerCase()}`));
+      await assertReadableMath(page, '[data-testid^="matching-drop-"]', { requireRenderedMath: true });
       typedAnswers.matching += 1;
     }
     await byId('answer-save').click();
@@ -291,6 +335,8 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
   await byId('review').waitFor();
   await assertTapTargets(page);
   await snap(`${label}-review`);
+  await page.locator('[data-testid="review"] button:has-text("Tất cả")').click();
+  await assertReadableMath(page, '[data-testid^="review-item-"]', { requireRenderedMath: true });
   if (returning) {
     // The signed-in home of a returning guest: the same four cards. The full-test card is then a plain link, and the
     // Reading card opens its test for this guest. The full test comes first: an open Reading test would resume instead.

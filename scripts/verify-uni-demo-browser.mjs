@@ -239,9 +239,40 @@ try {
   await command('Log.enable');
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
+  // Check visible text (excluding KaTeX's hidden MathML annotation) and aria-labels for raw TeX.
+  const inspectVisibleMath = (selector) => evaluate(`(()=>{
+    const visibleText = (node) => {
+      const clone = node.cloneNode(true);
+      clone.querySelectorAll('.katex-mathml').forEach((el) => el.remove());
+      return (clone.textContent ?? '').replace(/\\s+/g, ' ').trim();
+    };
+    const elements = [...document.querySelectorAll(${JSON.stringify(selector)})];
+    const leaks = [];
+    let rendered = 0;
+    let emptyMath = 0;
+    for (const el of elements) {
+      const text = visibleText(el);
+      const aria = el.getAttribute('aria-label');
+      if (/\\$|\\\\[a-zA-Z]/.test(text) || (aria && /\\$|\\\\[a-zA-Z]/.test(aria))) leaks.push({ text, aria });
+      for (const math of el.querySelectorAll('.content-math')) {
+        if (math.querySelector('.katex-html')) rendered += 1;
+        else emptyMath += 1;
+      }
+    }
+    return { count: elements.length, leaks, rendered, emptyMath };
+  })()`);
+  const assertVisibleMath = async (selector, label, { requireRendered = false } = {}) => {
+    const res = await inspectVisibleMath(selector);
+    assert.ok(res.count > 0, `${label}: expected elements for ${selector}`);
+    assert.deepEqual(res.leaks, [], `${label}: no raw $ or backslash command in visible text or aria-label`);
+    assert.equal(res.emptyMath, 0, `${label}: every formula rendered with KaTeX`);
+    if (requireRendered) assert.ok(res.rendered > 0, `${label}: expected at least one rendered formula`);
+  };
+
   // 2. Student catalog in the React student app with the three notices.
   // Mixed tests draw choice and typed questions; each rehearsal item names its own answer.
   let typedAnswers = 0;
+  let checkedMatchingTeX = 0;
   const answerOnScreen = async (label) => {
     const title = await evaluate(`document.querySelector('#question-title')?.innerText??''`);
     const number = title.match(/nêu số (\S+?)\.(?:\s|$)/u)?.[1];
@@ -249,19 +280,26 @@ try {
     const pairs = [...title.matchAll(/([AB]) với Mục (\d)/gu)];
     if (number) {
       await waitFor(`Boolean(${query('numeric-answer-input')})`, `${label}: numeric input`);
+      await assertVisibleMath('label[for^="numeric-"], [data-testid="numeric-answer-input"]', `${label} numeric label`);
       await typeInto('numeric-answer-input', number.replace('.', ','));
       await click('answer-save');
       typedAnswers += 1;
     } else if (word) {
       await waitFor(`Boolean(${query('cloze-answer-tu')})`, `${label}: cloze input`);
+      await assertVisibleMath('[data-testid="cloze-response-control"] label, [data-testid^="cloze-answer-"]', `${label} cloze labels`);
       await typeInto('cloze-answer-tu', word);
       await click('answer-save');
       typedAnswers += 1;
     } else if (pairs.length) {
       // The list fallback of the drag-and-drop control; the Playwright check drags the cards.
+      await assertVisibleMath('[data-testid^="matching-row-"]', `${label} matching rows`, { requireRendered: true });
+      await assertVisibleMath('[data-testid^="matching-card-"]', `${label} matching cards`, { requireRendered: true });
+      await assertVisibleMath('[data-testid^="matching-answer-"] option', `${label} matching select options`);
       for (const [, row, target] of pairs) await chooseOption(`matching-answer-${row.toLowerCase()}`, `m${target}`);
+      await assertVisibleMath('[data-testid^="matching-drop-"]', `${label} matching selected drop`, { requireRendered: true });
       await click('answer-save');
       typedAnswers += 1;
+      checkedMatchingTeX += 1;
     } else {
       const option = title.match(/nêu nhãn ([ABC])\./)?.[1]?.toLowerCase();
       assert.ok(option, `${label}: rehearsal item states its label`);
@@ -317,6 +355,7 @@ try {
   await waitFor(`Boolean(${query('result')})`, 'practice result released', 30_000);
   const practiceResult = await evaluate(`fetch('/api/v4/attempts/${practiceAttempt.attemptId}/result').then(r=>r.json())`);
   assert.equal(practiceResult.correctCount, practiceResult.totalCount);
+  assert.ok(checkedMatchingTeX > 0, 'answered at least one matching question with rendered TeX labels and plain select options');
   assert.equal(await evaluate(`Boolean(${query('result')}.querySelector('[data-testid="demo-notice"]'))`), true, 'notice sits on the result page');
   await readNotice('practice result');
   await capture('03-section-practice-result');
@@ -407,6 +446,13 @@ try {
   await waitFor(`Boolean(${query('admin-question-list')})&&${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]').length>0`, 'admin question list');
   await chooseOption('admin-filter-state', 'DRAFT');
   await waitFor(`${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]').length===5`, 'five unpublished versions (drafts and versions in review)');
+  await assertVisibleMath('[data-testid="admin-question-preview"]', 'admin DRAFT previews', { requireRendered: true });
+  const draftClamp = await evaluate(`[...document.querySelectorAll('[data-testid="admin-question-preview"]')].map(el=>({
+    clamp:getComputedStyle(el).webkitLineClamp, overflow:getComputedStyle(el).overflow,
+    height:el.getBoundingClientRect().height, overflowX:el.closest('button').scrollWidth-el.closest('button').clientWidth
+  }))`);
+  assert.ok(draftClamp.every((row) => row.clamp === '2' && row.overflow === 'hidden' && row.height <= 56 && row.overflowX <= 1),
+    `admin previews keep two-line clamp without horizontal overflow: ${JSON.stringify(draftClamp)}`);
   const listedId = await evaluate(`${query('admin-question-id')}?.innerText??''`);
   assert.match(listedId, /^(Q-[0-9A-F]{8}|[A-Z]+-[A-Z0-9]+-\d{6})$/, 'each listed question shows its id');
   await click('admin-question-item');
@@ -436,6 +482,13 @@ try {
   assert.ok(summaries.every((item) => item.difficulty && 'level' in item.difficulty && 'source' in item.difficulty), 'every summary carries its difficulty');
   const levelById = new Map(summaries.map((item) => [item.displayId, levelOf(item)]));
   await waitFor(`${query('admin-result-count')}?.innerText==='${total} of ${total} versions'`, 'the whole list again');
+  await assertVisibleMath('[data-testid="admin-question-preview"]', 'admin page 1 previews', { requireRendered: true });
+  // Search still matches on the plain preview text (including TeX commands such as \vec u).
+  await typeInto('admin-search', '\\vec u');
+  await waitFor(`${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]').length>=1 && (${query('admin-result-count')}?.innerText??'')!=='${total} of ${total} versions'`, 'search by TeX preview text');
+  await assertVisibleMath('[data-testid="admin-question-preview"]', 'admin search \\vec u previews', { requireRendered: true });
+  await click('admin-clear-filters');
+  await waitFor(`!${query('admin-clear-filters')} && ${query('admin-result-count')}?.innerText==='${total} of ${total} versions'`, 'search cleared');
   const rows = await evaluate(`[...${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]')].map(item=>[item.querySelector('[data-testid="admin-question-id"]')?.innerText,item.querySelector('[data-testid="admin-difficulty"]')?.dataset.level??null])`);
   assert.ok(rows.length > 0 && rows.every(([id, level]) => level !== null && level === levelById.get(id)),
     `every listed question shows its own difficulty badge: ${JSON.stringify(rows.slice(0, 3))}`);
