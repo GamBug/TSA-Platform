@@ -166,8 +166,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-107 Render formulas in matching rows and cards
 
-- Status: READY · Priority: P2 · Source: visual check of 2026-12-08 (throwaway demo on a `cp -a` copy of the Bank,
+- Status: DONE 2026-12-08 (pull request 30, commits `da726c7` and `7b07693`, awaiting review; `npm run verify:student`, `npm run verify`, `npm run test:admin`, `npm run test:demo:uni:browser`, `npm run test:student-web:browser`, `npm run test:student-web:public`, `npm run test:demo:uni`, `npm run test:demo:public`; Bank copy count: 4 of 1,055 served questions have TeX in labels, unchanged) · Priority: P2 · Source: visual check of 2026-12-08 (throwaway demo on a `cp -a` copy of the Bank,
   full test at 1280 px), student-facing, predates WEB-106
+- Done 2026-12-08: `Interactions.tsx` renders `MatchingControl` row labels, card labels, assigned drop targets, and `NumericControl`/`ClozeControl` labels with `TextWithMath`, and `ResultView.tsx` renders matching response/key target labels with `TextWithMath`. Added `apps/candidate-web/src/content/plain-math.ts` (`plainMathText`, `texToPlainText`) so native `<select>` options and `aria-label` attributes (`MatchingControl`, `TrueFalseControl`, `NumericControl`, `ClozeControl`, `plainCaption`, `plainText`) show readable Unicode without `$` or backslash commands. Counted on a `cp -a` copy of `.local/track-b`: 4 of 1,055 served questions (`Q-A6F26E87`, `Q-231AD97C`, `Q-240C38E6`, `Q-08D335A6`, all `MATCHING`) hold TeX in interaction labels before and after.
 - Problem: a served Math matching question shows raw TeX in its rows and cards (`$y=\sin x+\sqrt3\cos x$`,
   `Đồ thị $C_1$`): `apps/candidate-web/src/attempt/Interactions.tsx` writes `row.label` and the card labels as plain
   text. The AI studio already refuses TeX in such labels for new batches (`plainLabels` in
@@ -182,7 +183,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-104 Readable maths in the admin question list
 
-- Status: READY (after the pitch, owner decision of 2026-12-07; a half-written change is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
+- Status: DONE 2026-12-08 (pull request 30, commits `47dbfd5` and `7b07693`, awaiting review; `npm run verify:student`, `npm run verify`, `npm run test:admin`, `npm run test:demo:uni:browser`, `npm run test:student-web:browser`, `npm run test:student-web:public`, `npm run test:demo:uni`, `npm run test:demo:public`) · Priority: P3 · Source: QA finding F-02-04 (2026-11-23), admin-only
+- Done 2026-12-08: `src/local/admin/admin-bank.mjs` (`questionPreview`) wraps `math` blocks in `$...$` and avoids splitting inline `$...$` or `\italic{...}` across the 220-character limit while preserving raw TeX in `preview` for search; `AdminScreen.tsx` renders each preview line with `TextWithMath` inside a memoized `QuestionListRow` with `line-clamp-2`, and `index.css` keeps `.content-math.inline` inline inside list previews so narrow viewports do not clip vector arrows or italic letters. Measured on a `cp -a` copy of the 1,526-version Bank: page-2 switch rendered 50 rows (152 formulas) in 193 ms with 0 leaks and 0 px horizontal overflow at 360 px.
 - Problem: list previews show raw TeX such as `$\vec u=(2;-2;1)$`; the open question renders correctly.
 - Scope: `apps/candidate-web/src/screens/AdminScreen.tsx`, reusing the existing content renderer.
 - Acceptance: previews render formulas or show readable text without `$` and backslash commands; the list stays fast with
