@@ -34,11 +34,13 @@ Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: the owner's phone and laptop check (task 3) is not yet reported; its box in phase 5 is open.
-  A rollback condition of phase 5 section F (a guest cannot submit a full test) is covered only by that check.
-- Remaining work: schedule tasks 3 and 5 to 18 in the
+- Known issues / blockers: the owner's check (task 3) passed, so no rollback condition applies. It reported a start of
+  about 15 seconds and a cramped layout; this session also found TeX source in 15 Science questions. Pull request 23
+  fixes layout and formulas and waits for the owner. All seven gate commands passed at `3abd936`. To release it: merge,
+  then the owner runs the publish before 16:00 (it clears guest attempts); the full copy rehearsal was not repeated.
+- Remaining work: the decision on pull request 23, then schedule tasks 5 to 18 in the
   [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md). No code or Bank change after Tuesday 18:00.
-- Recommended next action: the owner does task 3, then task 7 (evidence page) in a new session. Recommended agent:
+- Recommended next action: the owner decides on pull request 23, then task 7 (evidence page) in a new session. Recommended agent:
   Claude Code, Opus 5.5, high effort, because every number on the page must trace to a command. Fallback: Antigravity,
   Gemini 4 Hydrogen, XHigh. Reviewer (proposed, task 10): Antigravity, Gemini 4 Hydrogen, High, read-only.
 - Ownership transfer: nothing reserved. The admin page may be opened.
