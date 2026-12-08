@@ -65,7 +65,7 @@ The removed plan, the review records and the other history deleted on 2026-12-07
 | 3 | [Fill the pool to six full tests](./phase-03-fill-the-pool-to-six-full-tests.md) | Mon 11:16 to Tue 10:00 | Must done: 6 full tests on Mon 15:59; the optional Reading and Math batches were not run; freeze report in task 4 |
 | 4 | [Follow-up fixes off the critical path](./phase-04-follow-up-fixes-off-the-critical-path.md) | After the pitch (owner, 2026-12-07) | Pending |
 | 5 | [Release gate and live release](./phase-05-release-gate-and-live-release.md) | Gate and rehearsal Mon 17:07-17:47; Tue 12:30-15:15 | In progress: gate and copy rehearsal passed; dry run, publish and live check remain |
-| 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 14:45-21:00; Wed morning | Pending |
+| 6 | [Pitch pack, rehearsal and close](./phase-06-pitch-pack-rehearsal-and-close.md) | Tue 14:45-21:00; Wed 08:00-09:20 | Pending |
 | 7 | [After the pitch: retire legacy](./phase-07-after-the-pitch-retire-legacy.md) | From Thu 12-10 | Pending |
 
 ## Tuesday schedule, re-timed on 2026-12-08 at 11:55
@@ -76,6 +76,10 @@ The release gate and the copy rehearsal of phase 5 passed on Monday at `1719bb3`
 `.local/publish-log.jsonl`). The owner follows the day on a local board, `.local/pitch-261207/pitch-day-board.html`
 (not in Git; its statuses stay in the browser), which gives every task its steps, its "done when" line and a prompt
 for a new session. This table supersedes the times written in phases 5 and 6.
+
+Owner answers of 2026-12-08, 12:11 ([decisions](../../docs/decisions/OPEN_DECISIONS.md)): the pitch is on Wednesday at
+09:00; the sentences of the run of show are spoken in Vietnamese; GitHub issue 8 is brought up to date; this schedule
+is pushed with a pull request that merges after the live release.
 
 | # | When | Who | Task | AI to use | Waits for |
 |---|---|---|---|---|---|
@@ -94,9 +98,9 @@ for a new session. This table supersedes the times written in phases 5 and 6.
 | 13 | 19:30-20:00 | Claude Code | Tune the run of show | Opus 5.5, medium | 12 |
 | 14 | 20:00-20:30 | Owner | Rehearsal 2, ten minutes at most | None | 13 |
 | 15 | 20:30-21:00 | Owner | Charge and pack the devices, test the hotspot | None | 14 |
-| 16 | Pitch minus 60 min | Owner | Morning check: `/healthz`, one guest full test, admin page open | None | 15 |
-| 17 | Pitch | Owner | Pitch | None | 16 |
-| 18 | Pitch plus 90 min | Claude Code | Record the outcome (phase 6, step 7) | Sonnet 5.5, medium | 17 |
+| 16 | Wed 08:00-08:30 | Owner | Morning check: `/healthz`, one guest full test, admin page open | None | 15 |
+| 17 | Wed 09:00 | Owner | Pitch, spoken in Vietnamese from the run of show | None | 16 |
+| 18 | Wed 10:30-11:30 | Claude Code | Record the outcome (phase 6, step 7) | Sonnet 5.5, medium | 17 |
 
 Rules for the day:
 

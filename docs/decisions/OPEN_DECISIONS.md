@@ -1,5 +1,23 @@
 # Architectural decisions and open questions
 
+## Owner answers for the pitch day — 2026-12-08
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, 12:11.
+Evidence: after the agent re-timed the Tuesday schedule of the
+[plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md), it asked four questions; the owner answered:
+
+1. Pitch time: "pitching time is 9am", that is Wednesday 2026-12-09 at 09:00. The morning check of phase 6 moves to
+   08:00-08:30.
+2. Language of the run of show: "Yes, Vietnamese, as we both Vietnamese." The sentences the owner says and the answers
+   to expected questions are written in Vietnamese; headings, stage directions and timings stay in English like the
+   rest of the repository.
+3. GitHub issue 8, the owner's checklist, still planned the dry run for Monday: "Update."
+4. Push the branch `docs/pitch-day-schedule-261208` and open a pull request into `main`, merged only after the live
+   release is checked: "ye".
+
+Not changed: the live window of Tuesday 2026-12-08, 13:00-16:00, the live publish as the owner's own command, the
+18:00 freeze and the campaign authority of 2026-12-07.
+
 ## Owner decisions for the pitch recovery plan — 2026-12-07
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-07, 10:25.
