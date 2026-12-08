@@ -1,13 +1,25 @@
 import React, { useState } from 'react'
 import type { AnswerValue, Attempt, ReviewSlot, Slot } from '@/api/types'
-import { ContentBlocks } from '@/content/ContentBlocks'
+import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { KIND_LABELS } from '@/attempt/Interactions'
 import { buttonClass, DemoNoticePanel, Notice } from '@/ui/Shell'
 import { IconArrowLeft, IconCheck, IconCross } from '@/components/Icons'
 
 const DOMAIN_NAMES: Record<string, string> = { MATH: 'Tư duy Toán học', READING: 'Tư duy Đọc hiểu', SCIENCE: 'Tư duy Khoa học' }
 
-function describeResponse(slot: Slot, answer: AnswerValue | undefined): string {
+function joinMathLabels(values: (string | null | undefined)[], labels: Map<string, string>): React.ReactNode {
+  return values.map((value, index) => {
+    const label = value ? labels.get(value) : undefined
+    return (
+      <React.Fragment key={index}>
+        {index > 0 ? ' · ' : null}
+        {label ? <TextWithMath text={label} /> : (value ?? '—')}
+      </React.Fragment>
+    )
+  })
+}
+
+function describeResponse(slot: Slot, answer: AnswerValue | undefined): React.ReactNode {
   if (!answer) return 'Bỏ trống'
   switch (answer.type) {
     case 'SINGLE_CHOICE': return answer.optionId ? `Chọn ${answer.optionId.toUpperCase()}` : 'Bỏ trống'
@@ -17,12 +29,12 @@ function describeResponse(slot: Slot, answer: AnswerValue | undefined): string {
     case 'CLOZE': return Object.values(answer.values).map((value) => value ?? '—').join(' · ')
     case 'MATCHING': {
       const labels = slot.interaction.type === 'MATCHING' ? new Map(slot.interaction.targets.map((target) => [target.id, target.label])) : new Map()
-      return Object.values(answer.assignments).map((value) => value ? labels.get(value) ?? value : '—').join(' · ')
+      return joinMathLabels(Object.values(answer.assignments), labels)
     }
   }
 }
 
-function describeKey(slot: Slot, item: ReviewSlot): string {
+function describeKey(slot: Slot, item: ReviewSlot): React.ReactNode {
   if (item.correctOptionId) return `Đáp án ${item.correctOptionId.toUpperCase()}`
   if (item.correctOptionIds) return `Đáp án ${item.correctOptionIds.map((id) => id.toUpperCase()).join(', ')}`
   if (item.correctNumericValue !== undefined) return item.correctNumericValue
@@ -30,7 +42,7 @@ function describeKey(slot: Slot, item: ReviewSlot): string {
   if (item.clozeAcceptedValues) return Object.values(item.clozeAcceptedValues).map((values) => values.join(' / ')).join(' · ')
   if (item.correctMatchingAnswers) {
     const labels = slot.interaction.type === 'MATCHING' ? new Map(slot.interaction.targets.map((target) => [target.id, target.label])) : new Map()
-    return Object.values(item.correctMatchingAnswers).map((value) => labels.get(value) ?? value).join(' · ')
+    return joinMathLabels(Object.values(item.correctMatchingAnswers), labels)
   }
   return ''
 }
