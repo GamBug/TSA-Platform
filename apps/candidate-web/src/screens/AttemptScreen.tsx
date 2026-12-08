@@ -4,7 +4,7 @@ import { ContentBlocks } from '@/content/ContentBlocks'
 import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
 import { TimerChip, formatClockMMSS } from '@/components/TimerChip'
 import { IconFlag, IconArrowLeft, IconArrowRight } from '@/components/Icons'
-import { buttonClass, Notice, PanelToggle, testLayout } from '@/ui/Shell'
+import { BoardHeader, buttonClass, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { ResultView } from '@/screens/ResultView'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 
@@ -195,7 +195,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
       </header>
 
       <div className={layout.body}>
-        <main className="question-oly-surface min-w-0">
+        <main className={`question-oly-surface min-w-0 ${layout.main}`}>
           <div className={`mx-auto px-4 sm:px-8 py-5 sm:py-6 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="screen-message">{message.text}</Notice></div>}
             <div className={passage ? layout.split : ''}>
@@ -237,40 +237,40 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
           </div>
         </main>
 
-        <aside className={`border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-5 lg:overflow-y-auto ${layout.aside}`} aria-label="Bảng câu hỏi">
-          <div className="hidden lg:block mb-5">
-            <p className="text-xs font-bold uppercase tracking-wide text-ink-secondary">Đồng hồ</p>
-            <p className={`mt-1 tabular-figures text-3xl font-bold ${lowTime ? 'text-pen-red' : 'text-ink'}`} aria-live="off">{formatClockMMSS(remaining)}</p>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <p className="text-sm font-semibold">Bảng câu hỏi</p>
-            <p className="tabular-figures text-xs text-ink-secondary" data-testid="answered-count">Đã làm {answeredCount}/{slots.length}</p>
-          </div>
-          <ol className="mt-3 grid grid-cols-5 gap-1.5" data-testid="question-grid">
-            {slots.map((item, itemIndex) => {
-              const done = isAnswered(item, answers.get(item.slotId))
-              const current = itemIndex === position
-              return (
-                <li key={item.slotId}>
-                  <button type="button" onClick={() => go(itemIndex)} aria-current={current ? 'step' : undefined}
-                    aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flags.has(item.slotId) ? ', đã đánh dấu' : ''}`}
-                    data-testid={`question-jump-${itemIndex + 1}`}
-                    className={`relative w-full aspect-square min-h-[44px] tabular-figures text-xs font-bold border rounded-[2px] cursor-pointer ${
-                      done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'} ${current ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
-                    {String(itemIndex + 1).padStart(2, '0')}
-                    {flags.has(item.slotId) && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-          <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong relative"><span className="absolute top-0 right-0 w-1.5 h-1.5 bg-ochre" /></span>Đánh dấu</li>
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 border-2 border-pen-red" />Đang xem</li>
-          </ul>
-        </aside>
+        {panel.open ? (
+          <aside className="border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-4 lg:overflow-y-auto" aria-label="Bảng câu hỏi">
+            <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
+            <div className="hidden lg:block mt-3 mb-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink-secondary">Đồng hồ</p>
+              <p className={`mt-1 tabular-figures text-3xl font-bold ${lowTime ? 'text-pen-red' : 'text-ink'}`} aria-live="off">{formatClockMMSS(remaining)}</p>
+            </div>
+            <p className="mt-1 lg:mt-0 tabular-figures text-xs text-ink-secondary" data-testid="answered-count">Đã làm {answeredCount}/{slots.length}</p>
+            <ol className="mt-3 grid grid-cols-5 gap-1.5" data-testid="question-grid">
+              {slots.map((item, itemIndex) => {
+                const done = isAnswered(item, answers.get(item.slotId))
+                const current = itemIndex === position
+                return (
+                  <li key={item.slotId}>
+                    <button type="button" onClick={() => go(itemIndex)} aria-current={current ? 'step' : undefined}
+                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flags.has(item.slotId) ? ', đã đánh dấu' : ''}`}
+                      data-testid={`question-jump-${itemIndex + 1}`}
+                      className={`relative w-full aspect-square min-h-[44px] tabular-figures text-xs font-bold border rounded-[2px] cursor-pointer ${
+                        done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'} ${current ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
+                      {String(itemIndex + 1).padStart(2, '0')}
+                      {flags.has(item.slotId) && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong relative"><span className="absolute top-0 right-0 w-1.5 h-1.5 bg-ochre" /></span>Đánh dấu</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border-2 border-pen-red" />Đang xem</li>
+            </ul>
+          </aside>
+        ) : <HiddenBoard summary={<span className="tabular-figures" data-testid="answered-count">Đã làm {answeredCount}/{slots.length}</span>} onShow={panel.show} />}
       </div>
 
       <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink">

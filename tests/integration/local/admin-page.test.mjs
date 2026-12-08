@@ -9,7 +9,8 @@ import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { ADMIN_USERNAME, createAdminAuth, hashPassword, verifyPassword } from '../../../src/local/admin/admin-auth.mjs';
 import { blocksText } from '../../../src/local/admin/admin-bank.mjs';
-import { confirmationFromOutput, createAdminJobs, inboxFileName } from '../../../src/local/admin/admin-jobs.mjs';
+import { confirmationFromOutput, createAdminJobs, inboxFileName, runNodeScript } from '../../../src/local/admin/admin-jobs.mjs';
+import { createAdminRoutes } from '../../../src/local/admin/admin-routes.mjs';
 import { batchDate, createMessage, generateQuestions, generationStatus, nextBatchLetter } from '../../../src/local/admin/admin-generate.mjs';
 import { startUniDemo } from '../../../src/local/uni-demo.mjs';
 import { startPersistentPostgres } from '../../../src/local/postgres.mjs';
@@ -154,6 +155,53 @@ test('admin jobs save figures, return rejected files to the inbox and change one
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+// Jev's OpenRouter key is used by the demo itself: no admin job (a Node script that may start more programs) gets it.
+test('admin jobs never pass on API keys, Jev\'s key or its budget', async () => {
+  const names = ['OPENROUTER_API_KEY', 'JEV_BUDGET_USD', 'OPENAI_API_KEY', 'DEMO_ADMIN_PASSWORD', 'TSA_JOB_PROBE'];
+  const probe = `process.stdout.write(JSON.stringify(${JSON.stringify(names)}.map((name) => name in process.env)))`;
+  const result = await runNodeScript(['-e', probe], { OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key', JEV_BUDGET_USD: '0.5', OPENAI_API_KEY: 'sk-test',
+    DEMO_ADMIN_PASSWORD: 'rehearsal-secret', TSA_JOB_PROBE: 'kept' });
+  assert.equal(result.exitCode, 0, result.output);
+  assert.deepEqual(JSON.parse(result.output), [false, false, false, false, true]);
+});
+
+// The list colours and filters by each version's level; the studio adds the level its raters decided, and the local page
+// shows what Jev spent. The public page has no studio.
+test('the admin list carries each version\'s level, the studio\'s rating where it runs, and Jev\'s spending on the local page', async () => {
+  const AUTHOR_HARD = { level: 'HARD', source: 'AUTHOR', confidence: null };
+  const UNRATED = { level: null, source: null, confidence: null };
+  const summary = (versionId, difficulty) => ({ versionId, displayId: versionId.toUpperCase(), section: 'MATH', state: 'DRAFT', difficulty });
+  const snapshot = { readAt: '2026-12-08T09:00:00.000Z', total: 4, counts: { MATH: { DRAFT: 4 } }, importTaxonomyId: 'pool', image: () => null,
+    summaries: [summary('v-rated', AUTHOR_HARD), summary('v-relabelled', AUTHOR_HARD), summary('v-bank', { level: 'EASY', source: 'AI', confidence: 'HIGH' }), summary('v-none', UNRATED)],
+    detail: (id) => (['v-rated', 'v-none'].includes(id) ? { versionId: id, state: 'DRAFT', effectiveDifficulty: UNRATED } : null) };
+  const rating = (level) => ({ level, confidence: 'MEDIUM', decidedBy: 'jev', raters: [], jev: null, at: '2026-12-08T09:00:00.000Z', batchId: 'GPT-MATH-261208-A' });
+  const records = { 'v-rated': { verdict: 'PASS', rating: rating('HARD') }, 'v-relabelled': { rating: rating('MEDIUM') }, 'v-bank': { verdict: 'FIX', rating: rating('MEDIUM') } };
+  const jev = { configured: true, spentUsd: 0.0123, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null };
+  const studio = { reviewOf: (id) => records[id] ?? null, ratingOf: (id) => records[id]?.rating ?? null, jevStatus: async () => jev };
+  const auth = { session: () => ({ username: 'AdminBao', csrf: 'token' }), mutation: () => null };
+  const routes = (readOnly) => createAdminRoutes({ auth, jobs: readOnly ? null : { status: () => ({ available: false, running: null }) }, studio: readOnly ? null : studio,
+    getSnapshot: () => snapshot, contentMode: 'REHEARSAL', inboxDirectory: null, env: { PATH: '' }, readOnly });
+  const get = async (handler, route) => (await handler(new Request(`http://127.0.0.1/local/admin/${route}`))).json();
+
+  const local = routes(false);
+  assert.deepEqual((await get(local, 'questions')).items.map((item) => [item.versionId, item.difficulty, item.aiReview ?? null]), [
+    // The studio saved the level its raters decided as the author's label: it reads as AI-rated.
+    ['v-rated', { level: 'HARD', source: 'AI', confidence: 'MEDIUM' }, 'PASS'],
+    // A label that differs from the studio's rating stays the author's.
+    ['v-relabelled', AUTHOR_HARD, null],
+    // The Bank's own rating is kept.
+    ['v-bank', { level: 'EASY', source: 'AI', confidence: 'HIGH' }, 'FIX'],
+    ['v-none', UNRATED, null]]);
+  assert.deepEqual((await get(local, 'question?id=v-rated')).studioRating, rating('HARD'));
+  assert.equal((await get(local, 'question?id=v-none')).studioRating, null);
+  assert.deepEqual((await get(local, 'overview')).jev, jev);
+
+  const readOnly = routes(true);
+  assert.equal('jev' in await get(readOnly, 'overview'), false, 'the public page says nothing about Jev');
+  assert.deepEqual((await get(readOnly, 'questions')).items.map((item) => item.difficulty), snapshot.summaries.map((item) => item.difficulty));
+  assert.equal((await get(readOnly, 'question?id=v-rated')).studioRating, null);
+});
+
 test('AI generation needs a key, sends the Project instructions and saves the reply into the inbox', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-generate-'));
   try {
@@ -241,7 +289,11 @@ test('AI generation runs a signed-in agent CLI without a shell and saves its rep
 test('the local demo starts guests, hides the old staff home and serves the whole Bank to AdminBao only', { timeout: 240_000 }, async (t) => {
   const source = await buildRehearsalSource({});
   t.after(() => source.close());
-  const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source, adminEnv: { DEMO_ADMIN_PASSWORD: 'rehearsal-secret' } });
+  // The studio gets a throwaway folder, so the test never reads or creates chats in the owner's .local/ai-studio.
+  const studioDirectory = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-studio-'));
+  t.after(() => rm(studioDirectory, { recursive: true, force: true }));
+  const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source,
+    adminEnv: { DEMO_ADMIN_PASSWORD: 'rehearsal-secret', TSA_AI_STUDIO_DIRECTORY: studioDirectory } });
   t.after(() => demo.close());
   const origin = demo.origin;
   assert.equal(demo.urls.staff, null);
@@ -280,13 +332,23 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   assert.deepEqual(overview.counts.MATH, { APPROVED: 100, DRAFT: 5 }, 'drafts and versions in review count as the owner\'s DRAFT');
   assert.equal(overview.readOnly, false);
   assert.equal(overview.jobs.available, false);
+  // Jev is off without OPENROUTER_API_KEY; the page still shows its budget and what it spent.
+  assert.deepEqual(Object.keys(overview.jev).sort(), ['budgetUsd', 'configured', 'model', 'problem', 'spentUsd']);
+  assert.equal(overview.jev.problem, null, 'a valid setup reports no Jev problem');
+  assert.deepEqual([overview.jev.configured, overview.jev.budgetUsd, overview.jev.model, typeof overview.jev.spentUsd], [false, 0.9, 'typesafe/jev-1.14', 'number']);
   const { items } = await (await fetch(`${origin}/local/admin/questions`, { headers: admin })).json();
   assert.equal(items.length, overview.total);
+  for (const item of items) {
+    assert.deepEqual(Object.keys(item.difficulty).sort(), ['confidence', 'level', 'source'], item.displayId);
+    assert.ok([null, 'EASY', 'MEDIUM', 'HARD'].includes(item.difficulty.level) && [null, 'AI', 'OWNER', 'AUTHOR'].includes(item.difficulty.source), item.displayId);
+  }
+  assert.ok(items.some((item) => item.difficulty.level !== null), 'the list carries the level of each rated or labelled version');
   assert.doesNotMatch(JSON.stringify(items), /answerKey|explanation/, 'the list carries no keys');
   const draft = items.find((item) => item.state === 'DRAFT');
   const detail = await (await fetch(`${origin}/local/admin/question?id=${draft.versionId}`, { headers: admin })).json();
   assert.equal(detail.state, 'DRAFT');
   assert.ok(detail.answerKey?.type, 'the admin sees the private key');
+  assert.equal(detail.studioRating, null, 'rehearsal content was not written by the studio');
   assert.match(detail.displayId, /^(Q-[0-9A-F]{8}|[A-Z]+-[A-Z0-9]+-\d{6})$/);
   assert.equal(items.find((item) => item.versionId === draft.versionId).displayId, detail.displayId);
   assert.ok(items.some((item) => item.state === 'DRAFT' && detail.workflowState) && items.every((item) => ['DRAFT', 'APPROVED', 'QUARANTINED'].includes(item.state)));

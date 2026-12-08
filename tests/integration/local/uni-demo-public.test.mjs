@@ -165,7 +165,8 @@ test('public mode serves the student app only, to one guest per browser', { time
 
     const notice = await call(demo, '/local/demo-notice');
     assert.equal(notice.status, 200);
-    assert.deepEqual(notice.json().publicDemo, { enabled: true, guestPath: '/local-auth/guest' });
+    // The student app links the view-only admin page from the public demo too.
+    assert.deepEqual(notice.json().publicDemo, { enabled: true, guestPath: '/local-auth/guest', adminPath: '/student/?page=admin' });
     assert.equal(notice.json().contentMode, 'REHEARSAL');
 
     for (const response of [health, notice, await call(demo, '/student/'), await call(demo, '/'),
@@ -217,12 +218,15 @@ test('public mode serves the student app only, to one guest per browser', { time
     const overview = (await admin('overview', { headers })).json();
     assert.equal(overview.readOnly, true);
     assert.deepEqual(overview.generation.providers, [], 'no AI writer is offered on the server');
+    assert.equal(overview.jev, undefined, 'Jev runs only beside the local studio');
     const items = (await admin('questions', { headers })).json().items;
     assert.ok(items.length > 0);
     assert.ok(items.every((item) => ['DRAFT', 'APPROVED', 'QUARANTINED'].includes(item.state) && item.displayId));
+    assert.ok(items.every((item) => item.difficulty && Object.keys(item.difficulty).sort().join() === 'confidence,level,source'), 'each row carries its level');
     const detail = (await admin(`question?id=${items[0].versionId}`, { headers })).json();
     assert.ok(detail.answerKey, 'the owner sees the key');
     assert.equal(detail.displayId, items[0].displayId);
+    assert.equal(detail.studioRating, null, 'the public site has no studio');
 
     const mutation = { ...headers, 'x-admin-csrf': login.json().csrf };
     assert.equal(overview.livePublish, undefined);

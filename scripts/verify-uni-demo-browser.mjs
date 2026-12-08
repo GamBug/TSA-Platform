@@ -4,6 +4,7 @@
 // nothing it started is left behind.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,10 +34,54 @@ async function stop(child, signal = 'SIGTERM') {
   if (!done) { child.kill('SIGKILL'); await once(child, 'close'); }
 }
 
+// The text colour of a difficulty badge per level: the --ink-green, --ink-ochre-text and --pen-red tokens, and the grey
+// --ink-secondary of an unrated version.
+const LEVEL_COLOURS = Object.freeze({ EASY: 'rgb(47, 107, 79)', MEDIUM: 'rgb(138, 90, 18)', HARD: 'rgb(196, 50, 43)', UNRATED: 'rgb(72, 81, 100)' });
+
+// The rehearsal's AI studio reads a disposable folder (TSA_AI_STUDIO_DIRECTORY), never the owner's .local/ai-studio. It
+// holds one saved Science chat in the shape ai-studio.mjs saves: a READY batch of three rated questions. Jev rated two
+// (MEDIUM 81%, EASY 74%) and not the third (the batch's Jev note); the raters decided MEDIUM where the writer said HARD.
+const STUDIO_SECTION = 'SCIENCE';
+const STUDIO_JEV_NOTE = 'Jev did not rate 1 of 3 question(s) (HTTP 503 after 4 tries).';
+async function writeStudioFixture(directory) {
+  const at = new Date().toISOString(), yymmdd = at.slice(2, 10).replaceAll('-', ''), batchId = `GPT-${STUDIO_SECTION}-${yymmdd}-Z`;
+  const raters = ['Claude Code · sonnet · medium', 'Antigravity · gemini-4-hydrogen-medium · medium'];
+  const plan = [
+    { writer: 'HARD', decided: 'MEDIUM', votes: ['MEDIUM', 'HARD'], jev: { level: 'MEDIUM', confidence: 0.81, probabilities: { EASY: 0.07, MEDIUM: 0.81, HARD: 0.12 } } },
+    { writer: 'EASY', decided: 'EASY', votes: ['EASY', 'EASY'], jev: { level: 'EASY', confidence: 0.74, probabilities: { EASY: 0.74, MEDIUM: 0.2, HARD: 0.06 } } },
+    { writer: 'HARD', decided: 'HARD', votes: ['HARD', 'HARD'], jev: null },
+  ].map((entry, index) => ({ ...entry, id: `SCIE-G${yymmdd}Z-${String(index + 1).padStart(6, '0')}`,
+    text: `Câu kiểm thử ${index + 1}: dựa vào bảng số liệu của thí nghiệm, chọn kết luận đúng.` }));
+  const exchange = { batch_id: batchId, questions: plan.map(({ id, decided, text }) => ({ question_id: id, question_type: 'SINGLE_CHOICE',
+    subject: STUDIO_SECTION, difficulty: decided, topic: 'Đọc bảng số liệu', tags: ['skill-data-reading'], content_blocks: [{ type: 'text', content: text }],
+    options: ['A', 'B', 'C', 'D'].map((option) => ({ option_id: option, content_blocks: [{ type: 'text', content: `Kết luận ${option}` }] })),
+    answer: { option_id: 'B' }, explanation: [{ type: 'text', content: 'Lời giải của câu kiểm thử.' }] })) };
+  const rows = plan.map(({ id, writer, decided, votes, jev, text }) => ({ id, type: 'SINGLE_CHOICE', difficulty: decided, writerLevel: writer,
+    topic: 'Đọc bảng số liệu', passageRef: null, preview: text, skill: 'data-reading',
+    review: { verdict: 'PASS', myAnswer: 'B', issues: [], reviewer: 'Antigravity · gemini-4-hydrogen-high · high' },
+    rating: { status: 'DECIDED', level: decided, confidence: votes[0] === votes[1] ? 'HIGH' : 'MEDIUM', decidedBy: 'ensemble', jev,
+      raters: [...votes.map((level, index) => ({ role: 'AB'[index], rater: raters[index], level, reason: `Rated ${level} for the browser check.` })),
+        ...(jev ? [{ role: 'J', rater: 'Jev · typesafe/jev-1.14', level: jev.level, confidence: jev.confidence,
+          reason: [`confidence ${jev.confidence.toFixed(2)}`, ...Object.entries(jev.probabilities).map(([level, share]) => `${level} ${share.toFixed(2)}`)].join(' · ') }] : [])] } }));
+  const messageId = randomUUID();
+  const session = { id: randomUUID(), title: 'Science · three questions on one data table', createdAt: at, updatedAt: at, turn: null,
+    settings: { section: STUDIO_SECTION, writer: { provider: 'claude', model: 'opus', effort: 'high' }, reviewer: { provider: 'agy', model: '', effort: '' },
+      questionTypes: 'MIX', gapFill: true, rateDifficulty: true, web: true, bankExamples: true, autoPublish: false },
+    messages: [{ id: randomUUID(), role: 'user', at, text: '3 câu Khoa học dựa trên một bảng số liệu (1 dễ, 1 vừa, 1 khó)', attachments: [] },
+      { id: messageId, role: 'assistant', at, text: 'Three Science questions on one data table.', author: 'Claude Code · opus · high',
+        batch: { messageId, batchId, kind: 'CREATE', letter: 'Z', yymmdd, section: STUDIO_SECTION, questions: rows, passages: {}, figures: [], dropped: [],
+          rounds: 1, reviewed: true, reviewNote: null, status: 'READY', document: exchange, plan: null, planActual: null, blueprints: [], lint: [],
+          paragraphAudit: null, ratingNote: null, jevNote: STUDIO_JEV_NOTE, writerLevels: Object.fromEntries(rows.map((row) => [row.id, row.writerLevel])) } }] };
+  const folder = path.join(directory, 'sessions', session.id);
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, 'session.json'), JSON.stringify(session), 'utf8');
+  return session;
+}
+
 await mkdir(artifacts, { recursive: true });
 const baselineProcesses = ownedProcesses();
 const baselineDirectories = await demoDirectories();
-let launcher, browser, socket, profile, launcherLog = '', browserLog = '', sequence = 0;
+let launcher, browser, socket, profile, studioDirectory, launcherLog = '', browserLog = '', sequence = 0;
 const pending = new Map();
 const consoleErrors = [];
 
@@ -52,6 +97,34 @@ async function evaluate(expression) {
   const value = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   if (value.exceptionDetails) throw new Error(value.exceptionDetails.exception?.description ?? value.exceptionDetails.text);
   return value.result.value;
+}
+
+// A rehearsal has no live publish job. For the Live site check the browser holds two kinds of request (CDP Fetch) and the
+// suite answers them: the overview comes back from the server with livePublish true, and every live-publish request is
+// answered in the browser with canned JSON before it is sent, so none of them reaches a server.
+const LIVE_STATUS = Object.freeze({ live: { release: 'rehearsal-canned-release', commit: null }, lastPublish: null, statusError: null, job: null,
+  confirmation: 'PUBLISH REHEARSAL', warning: 'Canned answer of the rehearsal check: nothing is published.' });
+const liveAnswered = [], heldProblems = [];
+async function answerHeld({ requestId, request, responseStatusCode, responseHeaders = [] }) {
+  const url = new URL(request.url);
+  const fulfil = (responseCode, text, headers = [{ name: 'content-type', value: 'application/json; charset=utf-8' }]) =>
+    command('Fetch.fulfillRequest', { requestId, responseCode, responseHeaders: headers, body: Buffer.from(text).toString('base64') });
+  try {
+    if (url.pathname.startsWith('/api/admin/live/')) {
+      liveAnswered.push(`${request.method} ${url.pathname}${url.search}`);
+      const publish = url.pathname.endsWith('/publish');
+      await fulfil(publish ? 202 : 200, JSON.stringify(publish ? { started: true } : LIVE_STATUS));
+      return;
+    }
+    // The overview, held at the response stage: the server's own answer, re-sent without its length and encoding headers.
+    const { body, base64Encoded } = await command('Fetch.getResponseBody', { requestId });
+    const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+    await fulfil(responseStatusCode, responseStatusCode === 200 ? JSON.stringify({ ...JSON.parse(text), livePublish: true }) : text,
+      responseHeaders.filter(({ name }) => !/^content-(length|encoding)$/i.test(name)));
+  } catch (error) {
+    heldProblems.push(`${url.pathname}: ${error.message}`);
+    await command('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+  }
 }
 async function waitFor(expression, label, timeout = 20_000) {
   const until = Date.now() + timeout;
@@ -71,7 +144,12 @@ async function clickElement(expression, label) {
 }
 const click = (id) => clickElement(query(id), id);
 async function capture(name) {
+  // Finite animations and transitions end first (cards rise in, buttons fade). The full-page shot is taken from the top,
+  // where a visitor sees the sticky header, and the scroll position is restored after it.
+  const scrolled = await evaluate(`Promise.race([Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime!==Infinity)
+    .map(a=>a.finished.then(()=>null,()=>null))),new Promise(r=>setTimeout(r,3000))]).then(()=>{const y=scrollY;scrollTo(0,0);return y})`);
   const data = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+  await evaluate(`scrollTo(0,${scrolled})`);
   const target = path.join(artifacts, `${name}.png`);
   await writeFile(target, Buffer.from(data.data, 'base64'));
   report.screenshots.push(target);
@@ -104,9 +182,13 @@ const typeInto = (testId, value) => evaluate(`(()=>{const el=${query(testId)};co
 const chooseOption = (testId, value) => evaluate(`(()=>{const el=${query(testId)};const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('change',{bubbles:true}));return el.value})()`);
 
 try {
-  // 1. One command starts the database, the server and the staff and student URLs.
+  // 1. One command starts the database, the server and the staff and student URLs. Its AI studio reads a disposable
+  // folder holding one saved chat.
+  studioDirectory = await mkdtemp(path.join(tmpdir(), 'tsa-ai-studio-fixture-'));
+  const studioChat = await writeStudioFixture(studioDirectory);
   launcher = spawn(process.execPath, ['scripts/start-uni-demo.mjs', '--rehearsal'], {
-    cwd: ROOT, env: { ...process.env, DEMO_UNI_PORT: port, DEMO_ADMIN_PASSWORD: ADMIN_CHECK_PASSWORD }, stdio: ['ignore', 'pipe', 'pipe'] });
+    cwd: ROOT, env: { ...process.env, DEMO_UNI_PORT: port, DEMO_ADMIN_PASSWORD: ADMIN_CHECK_PASSWORD, TSA_AI_STUDIO_DIRECTORY: studioDirectory },
+    stdio: ['ignore', 'pipe', 'pipe'] });
   for (const stream of [launcher.stdout, launcher.stderr]) {
     stream.setEncoding('utf8');
     stream.on('data', (chunk) => { launcherLog += chunk; });
@@ -145,6 +227,7 @@ try {
     if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') consoleErrors.push(value.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
     if (value.method === 'Runtime.exceptionThrown') consoleErrors.push(value.params.exceptionDetails.text);
     if (value.method === 'Log.entryAdded' && value.params.entry.level === 'error') consoleErrors.push(`${value.params.entry.text} ${value.params.entry.url ?? ''}`);
+    if (value.method === 'Fetch.requestPaused') void answerHeld(value.params);
     const task = value.id ? pending.get(value.id) : null;
     if (!task) return;
     pending.delete(value.id);
@@ -189,29 +272,41 @@ try {
   for (const width of [1280, 360]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width === 360 });
     consoleErrors.length = 0;
-    await navigate(ready.urls.simulation, `Boolean(${query('guest-start')})`, 'guest simulation entry');
+    await navigate(ready.urls.simulation, `Boolean(${query('simulation-gate')})&&Boolean(${query('full-test-start')})`, 'full-test gate for a new visitor');
     await evaluate('new Promise((resolve) => setTimeout(resolve, 500))');
     const protectedCalls = await evaluate("performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/api/v5/')).length");
     assert.equal(protectedCalls, 0, `fresh guest at ${width}px loads no authenticated exam resources`);
     assert.deepEqual(consoleErrors, [], `fresh guest at ${width}px logs no console error`);
   }
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  report.checks.push('Fresh guest entry at 1280 and 360 CSS pixels showed the start button with no exam request and no console error');
-  await navigate(ready.urls.student, `Boolean(${query('guest-start')})`, 'student start screen');
+  report.checks.push('Fresh visitor on the full-test page at 1280 and 360 CSS pixels saw the full-test card with no exam request and no console error');
+  const guestPrincipal = () => evaluate("fetch('/local-auth/session',{cache:'no-store'}).then(r=>r.json()).then(s=>s.principal?.userId??null)");
+  await navigate(ready.urls.student, `document.querySelectorAll('[data-testid="catalog-item"]').length===3&&Boolean(${query('full-test-card')})&&Boolean(${query('home')})`, 'student home with its four cards');
   assert.equal(await evaluate(`Boolean(${query('login-studentA')})`), false, 'the synthetic A/B accounts are not offered');
-  await click('guest-start');
-  await waitFor(`document.querySelectorAll('[data-testid="catalog-item"]').length===3`, 'student catalog');
-  const catalogNotice = await readNotice('catalog');
-  assert.match(catalogNotice, /Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội \(HUST\)\./);
-  assert.match(catalogNotice, /Dự án phi lợi nhuận: không quảng cáo, không thu phí\./);
-  assert.match(catalogNotice, /Nguồn nội dung: Câu hỏi tổng hợp do dự án tự biên soạn để diễn tập/);
-  assert.match(catalogNotice, /DIỄN TẬP · NỘI DUNG TỔNG HỢP/);
-  await capture('01-student-catalog-notices');
-  report.checks.push('React student app catalog shows three section profiles and the unofficial/not-affiliated, non-profit and content-source notices with the rehearsal label');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="start-"]')].map(e=>e.dataset.testid)`),
+    ['start-MATH', 'start-READING', 'start-SCIENCE'], 'the home offers the three section tests beside the full test');
+  assert.equal(await guestPrincipal(), null, 'opening the home starts no guest');
+  // The local home shows "Quản trị" as an outlined button with a key icon in the site header.
+  const adminButton = await evaluate(`(()=>{const a=${query('admin-link')};if(!a)return null;const r=a.getBoundingClientRect();const s=getComputedStyle(a);
+    return{href:a.getAttribute('href'),text:a.innerText.trim(),icon:Boolean(a.querySelector('svg')),border:parseFloat(s.borderTopWidth),height:r.height,inHeader:Boolean(a.closest('header')),visible:r.width>0&&r.height>0}})()`);
+  assert.ok(adminButton, 'the local home shows the admin button');
+  assert.equal(adminButton.href, '/student/?page=admin');
+  assert.equal(adminButton.text, 'Quản trị');
+  assert.ok(adminButton.visible && adminButton.icon && adminButton.border >= 1 && adminButton.height >= 44 && adminButton.inHeader,
+    `"Quản trị" is an outlined button with an icon in the site header: ${JSON.stringify(adminButton)}`);
+  const homeNotice = await readNotice('home');
+  assert.match(homeNotice, /Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội \(HUST\)\./);
+  assert.match(homeNotice, /Dự án phi lợi nhuận: không quảng cáo, không thu phí\./);
+  assert.match(homeNotice, /Nguồn nội dung: Câu hỏi tổng hợp do dự án tự biên soạn để diễn tập/);
+  assert.match(homeNotice, /DIỄN TẬP · NỘI DUNG TỔNG HỢP/);
+  await capture('01-student-home-notices');
+  report.checks.push('React student home shows the three section cards and the full-test card, the "Quản trị" button and the unofficial/not-affiliated, non-profit and content-source notices with the rehearsal label');
 
-  // 3. Section practice (topic practice is paused), answered correctly, to a released result.
+  // 3. Section practice (topic practice is paused) from its card, answered correctly, to a released result.
   await click('start-MATH');
   await waitFor(`Boolean(${query('attempt-workspace')})&&Boolean(document.querySelector('#question-title'))`, 'practice attempt started');
+  assert.ok(await guestPrincipal(), 'the Math card started this browser\'s guest');
+  assert.equal(await evaluate(`Boolean(${query('admin-link')})||Boolean(${query('mode-practice')})`), false, 'a section test in progress has no site header');
   const practiceAttempt = await activeAttempt('v4');
   for (const [position] of practiceAttempt.slots.entries()) {
     if (position) await click('question-next');
@@ -234,6 +329,8 @@ try {
   await click('simulation-create');
   await click('demo-start');
   await waitFor(`Boolean(${query('section-math')})&&Boolean(document.querySelector('#question-title'))`, 'mathematics opened');
+  await waitFor(`!${query('admin-link')}&&!${query('mode-practice')}&&!document.querySelector('header a[href="/student/"]')`,
+    'a full test in progress has no site header (no brand, mode links or "Quản trị")', 3_000);
   const plan = [['math', 3, 40], ['reading', 2, 20], ['science', 1, 40]];
   let simulationId;
   for (const [sectionId, answers, total] of plan) {
@@ -272,10 +369,14 @@ try {
   for (const [sectionId, answers, total] of plan) {
     assert.match(await evaluate(`${query(`result-${sectionId}`)}.innerText`), new RegExp(`${answers}/${total}$`));
   }
+  // The result stays past the 2 s grading poll: a re-render once read the full-test home again and replaced the result.
+  await delay(4_000);
+  assert.deepEqual(await evaluate(`['result','result-score','simulation-home','simulation-create'].map(id=>Boolean(document.querySelector('[data-testid="'+id+'"]')))`),
+    [true, true, false, false], 'the full-test result is still shown 4 s later, not the full-test home');
   await readNotice('simulation result');
   await capture('06-full-simulation-result');
   report.simulationAttemptId = simulationId;
-  report.checks.push('Full simulation: 100 questions, three section clocks, return to Mathematics, result 6/100 with Mathematics 3/40, Reading 2/20, Science 1/40; notices visible');
+  report.checks.push('Full simulation: 100 questions, three section clocks, return to Mathematics, result 6/100 with Mathematics 3/40, Reading 2/20, Science 1/40, still shown 4 s later; notices visible');
 
   await click('simulation-home-button');
   await click('simulation-create');
@@ -286,10 +387,16 @@ try {
   assert.equal(fresh.answers.length, 0);
   report.checks.push('A second attempt in the same guest session opened at Math question 1 with zero answers');
 
-  // 5. Admin page: the whole Bank, including the unpublished versions students never see.
+  // 5. Admin page: the whole Bank, including the unpublished versions students never see. The full test in progress
+  // has no site header, so the student signs out from the home, which shows the cards with the sign-out button.
+  assert.equal(await evaluate(`Boolean(${query('logout')})`), false, 'the full test in progress hides the sign-out button with the site header');
+  await navigate(ready.urls.student, `Boolean(${query('logout')})&&document.querySelectorAll('[data-testid="catalog-item"]').length===3&&Boolean(${query('full-test-card')})`,
+    'the returning student\'s home with its four cards while the full test is open');
   await click('logout');
-  await waitFor(`Boolean(${query('guest-start')})`, 'student signed out');
-  assert.equal(await evaluate(`Boolean(${query('admin-link')})`), true, 'the local start screen links to the admin page');
+  await waitFor(`/Đã đăng xuất\./.test(${query('home-message')}?.innerText??'')&&document.querySelectorAll('[data-testid="catalog-item"]').length===3&&!${query('logout')}`, 'student signed out to the home cards');
+  assert.equal(await guestPrincipal(), null, 'signing out ends the guest session');
+  assert.equal(await evaluate(`Boolean(${query('admin-link')})`), true, 'the local home links to the admin page');
+  report.checks.push('The returning student\'s home shows the three section cards, the full-test card and the sign-out button; signing out ends the guest session');
   await navigate(ready.urls.admin, `Boolean(${query('admin-login')})`, 'admin sign-in');
   await typeInto('admin-username', 'AdminBao');
   await typeInto('admin-password', 'not-the-password');
@@ -305,14 +412,178 @@ try {
   await click('admin-question-item');
   await waitFor(`Boolean(${query('admin-answer')}?.querySelector('[data-correct="true"]'))`, 'question with its marked answer key');
   assert.equal(await evaluate(`${query('admin-detail-id')}?.innerText??''`), listedId, 'the open question shows the same id');
+  const detailBadge = await evaluate(`(()=>{const b=${query('admin-detail-difficulty')}?.querySelector('[data-testid="admin-difficulty"][data-level]');return b?[b.dataset.level,getComputedStyle(b).color]:null})()`);
+  assert.ok(detailBadge && detailBadge[1] === LEVEL_COLOURS[detailBadge[0]], `the open question shows its difficulty badge in its level's colour: ${JSON.stringify(detailBadge)}`);
   await typeInto('admin-search', listedId);
   await waitFor(`${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]').length>=1`, 'search by question id');
   await capture('07-admin-unpublished-question');
-  await click('admin-tab-inbox');
-  await waitFor(`Boolean(${query('admin-no-bank')})`, 'rehearsal has no real Bank to import into');
+
+  // Tabs: All questions, Coverage and AI studio; Live site only where the live publish exists (never in a rehearsal).
+  // The Import & publish tab is gone; a rehearsal has no Bank to change, so no question offers an action.
+  const overview = await evaluate("fetch('/local/admin/overview',{cache:'no-store'}).then(r=>r.json())");
+  assert.equal(overview.livePublish, false, 'a rehearsal has no live publish');
+  assert.equal(overview.jobs.available, false, 'a rehearsal has no real Bank to import into or change');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
+    ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai'], 'admin tabs: All questions, Coverage, AI studio (no Import & publish, no Live site)');
+  assert.equal(await evaluate(`Boolean(${query('admin-question-actions')})`), false, 'the rehearsal offers no action that changes the Bank');
+
+  // Difficulty: a coloured badge on every row, the server's level; the filter narrows the list to one level.
+  await click('admin-clear-filters');
+  await waitFor(`!${query('admin-clear-filters')}`, 'filters cleared');
+  const summaries = (await evaluate("fetch('/local/admin/questions',{cache:'no-store'}).then(r=>r.json())")).items;
+  const total = summaries.length;
+  const levelOf = (item) => { const level = String(item.difficulty?.level ?? '').toUpperCase(); return ['EASY', 'MEDIUM', 'HARD'].includes(level) ? level : 'UNRATED'; };
+  assert.ok(summaries.every((item) => item.difficulty && 'level' in item.difficulty && 'source' in item.difficulty), 'every summary carries its difficulty');
+  const levelById = new Map(summaries.map((item) => [item.displayId, levelOf(item)]));
+  await waitFor(`${query('admin-result-count')}?.innerText==='${total} of ${total} versions'`, 'the whole list again');
+  const rows = await evaluate(`[...${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"]')].map(item=>[item.querySelector('[data-testid="admin-question-id"]')?.innerText,item.querySelector('[data-testid="admin-difficulty"]')?.dataset.level??null])`);
+  assert.ok(rows.length > 0 && rows.every(([id, level]) => level !== null && level === levelById.get(id)),
+    `every listed question shows its own difficulty badge: ${JSON.stringify(rows.slice(0, 3))}`);
+  const perLevel = {};
+  for (const level of ['HARD', 'MEDIUM', 'UNRATED', 'EASY']) {
+    perLevel[level] = summaries.filter((item) => levelOf(item) === level).length;
+    await chooseOption('admin-filter-difficulty', level);
+    await waitFor(`${query('admin-result-count')}?.innerText==='${perLevel[level]} of ${total} versions'`, `difficulty filter ${level}: ${perLevel[level]} of ${total}`);
+    const shown = await evaluate(`[...${query('admin-question-list')}.querySelectorAll('[data-testid="admin-question-item"] [data-testid="admin-difficulty"]')].map(b=>[b.dataset.level,getComputedStyle(b).color])`);
+    assert.equal(shown.length, Math.min(perLevel[level], 50), `${level}: the first page lists that level's questions`);
+    assert.ok(shown.every(([value]) => value === level), `${level}: every listed question has that level`);
+    assert.ok(shown.every(([, colour]) => colour === LEVEL_COLOURS[level]), `${level}: every listed badge is in ${LEVEL_COLOURS[level]}: ${JSON.stringify(shown.slice(0, 3))}`);
+  }
+  assert.ok(Object.values(perLevel).some((count) => count < total) && perLevel.EASY > 0, `the difficulty filter narrows the list: ${JSON.stringify(perLevel)} of ${total}`);
+  await chooseOption('admin-filter-difficulty', '');
+  await waitFor(`${query('admin-result-count')}?.innerText==='${total} of ${total} versions'`, 'all levels again');
+
+  // Numbered pages: Last, a jump by the Go button and by Enter, First, and the page size.
+  const pageSize = total > 50 ? 50 : 25;
+  if (pageSize !== 50) await chooseOption('admin-page-size', String(pageSize));
+  const pages = Math.ceil(total / pageSize);
+  assert.ok(pages > 1, `the rehearsal Bank fills more than one page (${total} versions)`);
+  const range = (first, last) => `Showing ${first.toLocaleString('en-US')}–${last.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`;
+  const onPage = (number) => `${query('admin-page-range')}?.innerText===${JSON.stringify(range((number - 1) * pageSize + 1, Math.min(total, number * pageSize)))}`
+    + `&&${query(`admin-page-${number}`)}?.getAttribute('aria-current')==='page'`;
+  await waitFor(onPage(1), 'first page');
+  await click('admin-last-page');
+  await waitFor(onPage(pages), `last page ${pages}`);
+  assert.equal(await evaluate(`${query('admin-next-page')}.disabled&&${query('admin-last-page')}.disabled&&!${query('admin-first-page')}.disabled`), true,
+    'Next and Last stop at the last page');
+  await capture('08-admin-last-page');
+  await typeInto('admin-page-jump', '2');
+  await click('admin-page-go');
+  await waitFor(onPage(2), 'Go to page 2');
+  await typeInto('admin-page-jump', String(pages));
+  await evaluate(`${query('admin-page-jump')}.focus()`);
+  await command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await waitFor(onPage(pages), `Enter in Go to page opens page ${pages}`);
+  await click('admin-first-page');
+  await waitFor(onPage(1), 'First goes back to page 1');
+  assert.equal(await evaluate(`${query('admin-first-page')}.disabled&&${query('admin-prev-page')}.disabled`), true, 'First and Previous stop at the first page');
+  await chooseOption('admin-page-size', '25');
+  await waitFor(`${query('admin-page-range')}?.innerText===${JSON.stringify(range(1, Math.min(total, 25)))}`, '25 per page');
+  await chooseOption('admin-page-size', String(pageSize));
+  await waitFor(onPage(1), `${pageSize} per page again`);
+  report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work`);
+
+  // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
+  await click('admin-tab-coverage');
+  await waitFor(`Boolean(${query('admin-coverage')})`, 'coverage tab');
+  const coverageColours = await evaluate(`(()=>{const c=${query('admin-coverage')};return{
+    heads:[...c.querySelectorAll('thead [data-level]')].map(b=>[b.dataset.level,getComputedStyle(b).color]),
+    cells:[...c.querySelectorAll('[data-testid^="coverage-cell-"]')].map(td=>[td.dataset.testid.split('-').at(-1),getComputedStyle(td).color])}})()`);
+  assert.deepEqual(coverageColours.heads, [1, 2, 3].flatMap(() => ['EASY', 'MEDIUM', 'HARD'].map((level) => [level, LEVEL_COLOURS[level]])),
+    'each of the three coverage tables heads its EASY, MEDIUM and HARD columns with a badge in that level\'s colour');
+  assert.ok(coverageColours.cells.length > 0 && coverageColours.cells.every(([level, colour]) => colour === LEVEL_COLOURS[level]),
+    `every coverage cell is written in its level's colour: ${JSON.stringify(coverageColours.cells.filter(([level, colour]) => colour !== LEVEL_COLOURS[level]).slice(0, 3))}`);
+  await capture('09-admin-coverage');
   await click('admin-tab-ai');
-  await waitFor(`Boolean(${query('admin-ai-steps')})||Boolean(${query('admin-ai')})`, 'AI questions tab');
-  report.checks.push('Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; rehearsal blocks imports');
+  // The studio appears once it has listed the agent CLIs on this computer, which may take a while. It must read the
+  // disposable folder, which holds only the saved chat, before anything here can write a chat.
+  await waitFor(`Boolean(${query('admin-ai')})&&Boolean(${query('studio-chat-header')})&&Boolean(${query('studio-chat-section')})`, 'AI studio', 90_000);
+  const studioChats = () => evaluate("fetch('/local/admin/ai/sessions',{cache:'no-store'}).then(r=>r.json())");
+  assert.deepEqual((await studioChats()).map((chat) => chat.id), [studioChat.id], 'the studio reads the disposable folder, never the owner\'s .local/ai-studio');
+  assert.match(await evaluate(`${query('admin-ai')}.innerText`), /Rehearsal mode: .*saving them needs the real Bank/, 'the studio says a rehearsal cannot save into the Bank');
+  assert.equal(overview.jev?.configured, process.env.OPENROUTER_API_KEY ? true : false, 'the overview reports whether Jev can rate');
+
+  // The saved chat opens with its batch: Jev's level and confidence on the questions it rated, the levels line, Jev's
+  // note, each decided level in its colour and the writer's other label struck through beside it.
+  await waitFor(`Boolean(${query('studio-batch')})&&${query('studio-chat-section')}.dataset.section===${JSON.stringify(STUDIO_SECTION)}`, 'the saved Science chat with its batch');
+  const savedBatch = await evaluate(`(()=>{const b=${query('studio-batch')};const text=(e)=>e?e.textContent.replace(/\\s+/g,' ').trim():null;
+    return{status:b.dataset.status,jev:[...b.querySelectorAll('[data-testid="studio-jev"]')].map(text),levels:text(b.querySelector('[data-testid="studio-levels"]')),
+      note:text(b.querySelector('[data-testid="studio-jev-note"]')),badges:[...b.querySelectorAll('[data-testid="studio-level"]')].map(e=>[e.dataset.level,getComputedStyle(e).color]),
+      struck:[...b.querySelectorAll('*')].filter(e=>getComputedStyle(e).textDecorationLine.includes('line-through'))
+        .map(e=>[text(e),e.parentElement.querySelector('[data-testid="studio-level"]')?.dataset.level??null])}})()`);
+  assert.equal(savedBatch.status, 'READY');
+  assert.deepEqual(savedBatch.jev, ['Jev MEDIUM 81%', 'Jev EASY 74%'], 'Jev\'s level and confidence show on the two questions it rated');
+  assert.match(savedBatch.levels ?? '', /^Levels: EASY 1 · MEDIUM 1 · HARD 1\b.*rated 3 of 3/, `the levels line counts the decided levels: ${savedBatch.levels}`);
+  assert.equal(savedBatch.note, STUDIO_JEV_NOTE, 'the batch says Jev did not rate one question');
+  assert.deepEqual(savedBatch.badges, ['MEDIUM', 'EASY', 'HARD'].map((level) => [level, LEVEL_COLOURS[level]]), 'each question shows its decided level in that level\'s colour');
+  assert.deepEqual(savedBatch.struck, [['HARD', 'MEDIUM']], 'the writer\'s HARD is struck through beside the MEDIUM the raters decided, and only there');
+  await clickElement(`${query('studio-batch')}.querySelector('button[aria-expanded]')`, 'the first question of the saved batch');
+  await waitFor(`Boolean(${query('studio-raters')})`, 'the raters of the first question');
+  const raterRows = await evaluate(`[...${query('studio-raters')}.querySelectorAll('li')].map(li=>({role:li.firstElementChild.textContent.trim(),
+    level:li.querySelector('[data-level]')?.dataset.level??null,text:li.textContent.replace(/\\s+/g,' ')}))`);
+  assert.deepEqual(raterRows.map(({ role, level }) => [role, level]), [['A', 'MEDIUM'], ['B', 'HARD'], ['J', 'MEDIUM']], 'the raters A and B, and Jev as J, each with its level');
+  assert.match(raterRows[2].text, /Jev · typesafe\/jev-1\.14.*81%/, 'Jev\'s row names its model and its confidence');
+  await capture('10-admin-ai-studio-batch');
+
+  // A new chat is only saved settings (no AI call) and keeps the open chat's section. The server refuses one when no
+  // agent CLI is installed here; the layout is then checked on the saved chat alone.
+  const agentHere = await evaluate("fetch('/local/admin/ai/catalog',{cache:'no-store'}).then(r=>r.json()).then(list=>list.some(p=>p.available))");
+  if (agentHere) {
+    await click('studio-new-chat');
+    await waitFor(`Boolean(${query('studio-empty')})&&${query('studio-chats')}?.querySelectorAll('li').length===2`, 'a new empty chat beside the saved one');
+    const chats = await studioChats();
+    assert.deepEqual(chats.map((chat) => [chat.title, chat.section]), [['New chat', STUDIO_SECTION], [studioChat.title, STUDIO_SECTION]],
+      'the new chat, saved in the disposable folder, keeps the open chat\'s section');
+  }
+  const studioColumns = `(()=>{const studio=${query('admin-ai')};
+    const boxes=[studio.querySelector('aside[aria-label="Chats"]'),studio.querySelector('aside[aria-label="Chat settings"]'),studio.lastElementChild];
+    const rects=boxes.map(box=>box.getBoundingClientRect());
+    // Content inside a scrolling or clipping element cannot paint past it; that element is checked itself.
+    const clipped=(e,box)=>{for(let a=e.parentElement;a&&a!==box;a=a.parentElement)if(getComputedStyle(a).overflowX!=='visible')return true;return false;};
+    const overflow=boxes.flatMap((box,i)=>[...box.querySelectorAll('*')].filter(e=>e.getClientRects().length&&!clipped(e,box)&&e.getBoundingClientRect().right>rects[i].right+1)
+      .slice(0,3).map(e=>e.tagName.toLowerCase()+'.'+String(e.className).slice(0,50)));
+    const overlaps=[];
+    for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];
+      if(a.top<b.bottom-1&&b.top<a.bottom-1&&a.left<b.right-1&&b.left<a.right-1)overlaps.push([i,j]);}
+    const settings=boxes[1].querySelector('[data-testid="studio-settings"]');
+    return{overflow,overlaps,settings:Boolean(settings),selects:settings?settings.querySelectorAll('select').length:0,
+      chip:${query('studio-chat-section')}?.dataset.section??null,subject:${query('studio-section')}?.value??null,page:document.documentElement.scrollWidth-innerWidth}})()`;
+  for (const width of [1280, 1920]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitFor(`innerWidth===${width}`, `studio at ${width}px`);
+    await evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const layout = await evaluate(studioColumns);
+    assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page) }, { overlaps: [], overflow: [], page: 0 },
+      `the AI studio's columns fit side by side at ${width}px`);
+    // Subject, question types and the writer's and the reviewer's agent are always there; a model and an effort may follow.
+    assert.ok(layout.settings && layout.selects >= 4, `the chat settings with their selects show at ${width}px: ${JSON.stringify(layout)}`);
+    assert.deepEqual([layout.chip, layout.subject], [STUDIO_SECTION, STUDIO_SECTION], `the chat header and the settings show the chat's section at ${width}px`);
+    await capture(`10-admin-ai-studio-${width}`);
+  }
+  await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  report.checks.push('Admin coverage tab heads every level column with its coloured badge and writes every cell in its level\'s colour; the AI studio reads a disposable folder '
+    + 'whose saved Science chat shows Jev\'s level and confidence (Jev MEDIUM 81%, J among the raters), the levels line, Jev\'s note and the writer\'s HARD struck through beside the decided MEDIUM; '
+    + `${agentHere ? 'a new chat opens empty with the same section; ' : 'no agent CLI here, so no new chat was opened; '}`
+    + 'at 1280 and 1920 px the chat settings with their selects show, the chat header and the settings name the chat\'s section, and no column overlaps or overflows another');
+
+  // Live site: a rehearsal has no live publish, so the browser holds the overview and every live-publish request and
+  // the suite answers them (answerHeld): the tab appears and opens on a canned status; nothing reaches a server.
+  await command('Fetch.enable', { patterns: [{ urlPattern: '*/local/admin/overview*', requestStage: 'Response' }, { urlPattern: '*/api/admin/live/*', requestStage: 'Request' }] });
+  try {
+    await navigate(ready.urls.admin, `Boolean(${query('admin-tab-live')})`, 'admin page with the Live site tab');
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
+      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-live'], 'with a live publish the admin tabs end with Live site');
+    await click('admin-tab-live');
+    await waitFor(`(${query('admin-live')}?.innerText??'').includes(${JSON.stringify(LIVE_STATUS.live.release)})`, 'the Live site panel with the canned live release');
+    assert.ok(liveAnswered.includes('GET /api/admin/live/status?refresh=1'), `the panel read the live status, answered in the browser: ${JSON.stringify(liveAnswered)}`);
+    assert.ok(liveAnswered.every((entry) => entry.startsWith('GET ')), `opening the tab starts no publish: ${JSON.stringify(liveAnswered)}`);
+    await capture('11-admin-live-site');
+  } finally {
+    await command('Fetch.disable');
+  }
+  assert.deepEqual(heldProblems, [], 'every held request was answered');
+  report.checks.push('With a live publish (the overview\'s flag set and every live-publish request answered in the browser) the admin tabs end with Live site, which opens on the canned live release');
   await click('admin-logout');
   await waitFor(`Boolean(${query('admin-login')})`, 'admin signed out');
 } catch (error) {
@@ -329,6 +600,8 @@ try {
     if (!exited) { await stop(launcher, 'SIGKILL'); process.exitCode = 1; process.stderr.write('Launcher ignored Ctrl+C\n'); }
   }
   report.launcherExitCode = launcher?.exitCode ?? null;
+  // The studio's disposable folder goes once the server that wrote it has stopped.
+  if (studioDirectory) await rm(studioDirectory, { recursive: true, force: true }).catch(() => {});
   const orphans = [...ownedProcesses()].filter(([pid]) => !baselineProcesses.has(pid)).map(([, line]) => line);
   const leftovers = [...await demoDirectories()].filter((name) => !baselineDirectories.has(name));
   const listening = await fetch(`http://127.0.0.1:${port}/local/demo-notice`, { signal: AbortSignal.timeout(2_000) }).then(() => true, () => false);

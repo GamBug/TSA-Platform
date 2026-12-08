@@ -1,6 +1,6 @@
 # Project state
 
-Snapshot of verified facts, rebaselined on 2026-11-29 and re-measured on 2026-12-07. Replace a line when a fact
+Snapshot of verified facts, rebaselined on 2026-11-29 and re-measured on 2026-12-08. Replace a line when a fact
 changes; do not append history here. Dated history before 2026-11-29 is at the Git tag `archive/pre-cleanup-261207`
 ([file](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/archive/2026-11-29/PROJECT_STATE.md)).
 
@@ -10,7 +10,9 @@ An unofficial, non-profit practice site for the HUST TSA test, built as a univer
 Students practise three real-length section tests (Math 40 questions / 60 min, Reading 20 / 30, Science 40 / 60) and a
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
 section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
-numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
+numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. Since 2026-12-08 (WEB-106,
+not yet live) the student app opens on four cards (Math, Reading, Science, full test), hides the site header during
+tests and lets the student hide the question board. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 
@@ -73,32 +75,42 @@ written on 2026-12-07 at 15:55.
 - AI studio VERIFIED on 2026-12-06 on copies (AI-103, AI-104): each batch is planned from the Bank's coverage gaps; a
   thinking-demand lint, a paragraph audit and two difficulty raters (Claude Sonnet and Gemini 4 Hydrogen in
   Antigravity; Codex is not used, owner decision of 2026-12-06) run in the write loop
-  ([report](../../plans/reports/thinking-quality-261206-1955-real-batches.md)).
+  ([report](../../plans/reports/thinking-quality-261206-1955-real-batches.md)). Since 2026-12-08 (AI-105, owner's
+  answer "Rates all, breaks ties") Jev also rates every new studio question when the demo starts with
+  `OPENROUTER_API_KEY`: it decides one-level splits and decides alone when the raters cannot run; EASY against HARD stays
+  with the owner. A framed request for another section switches the chat before the writer starts. VERIFIED with fake
+  agents and a fake Jev in `tests/integration/local/ai-studio.test.mjs`.
 - 4 served Math questions with a doubtful key were withheld on the owner's decision of 2026-12-06
   ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
   833 served questions have no explanation (counted 2026-12-06). Corpus rights are owner-attested (2026-11-11).
 
 ## Verified baseline
 
-Commands run on 2026-12-07 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6), each alone, on `docs/science-campaign-261207` at `1719bb3` (identical to `main` `1df415e` on all code, contracts, migrations and UI).
+Commands run on 2026-12-08 between 20:25 and 21:00 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6), each
+alone, on the final tree of branch `feat/ui-upgrade-261208` (WEB-106, AI-105) before it was committed.
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job) | PASS (`18.9s`; `docs:check` 0 errors) |
-| `npm run verify:student` (the `student-web` CI job) | PASS (`5.4s`: typecheck, build, 8 tests) |
-| `npm run verify:db` (28 PostgreSQL suites) | PASS (`9m 31s`: 829 tests, 0 failures) |
-| `npm run test:admin` | PASS (`18.3s`: 24 tests, 0 failures) |
-| `npm run test:demo:public` | PASS (`29.9s`: 15 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
-| `npm run test:demo:uni:browser` | PASS (`67.3s`: typed, fill-in and dragged answers; reload returns to Reading question 7; fresh guest at 1280 and 360 px sends no exam request and logs no console error; no process left) |
-| `npm run test:student-web:browser` | PASS (`78.4s`: desktop/mobile/360px layout, numeric/cloze/dragged answers, simulation reload/clocks) |
-| Copy rehearsal (`serve.mjs`, `mode: PUBLISHED`, port `4467`) | PASS on a `cp -a` copy of `.local/track-b` (`570/240/245`, capacity `6`): 1280 and 360 px section tests (Math/Reading/Science), 5 consecutive full tests (500 unique slots/questions), numeric/cloze/dragged answers, Reading Q7 & Math Q1 reload, Vietnamese credit, 0 leaks/errors, 84/84 image assets readable; server stopped and copies deleted |
-| GitHub CI | PASS on `main` at `1df415e` and on `docs/science-campaign-261207` at `1719bb3` (both jobs) |
+| `npm run verify` (identical to the `verify` CI job) | PASS (`20.4s`: 239, 112 and 191 tests and the rest, 0 failures; `docs:check` 0 errors) |
+| `npm run verify:student` (the `student-web` CI job) | PASS (`5.8s`: typecheck, build, 15 tests; main bundle 686 kB, an advisory warning) |
+| `npm run verify:db` (28 PostgreSQL suites) | PASS (`9m 42s`: 861 tests, 0 failures) |
+| `npm run test:admin` | PASS (`19.3s`: 40 tests, 0 failures) |
+| `npm run test:demo:uni` | PASS (`32.5s`: 21 tests, 0 failures) |
+| `npm run test:demo:public` | PASS (`32.7s`: 15 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
+| `npm run test:demo:uni:browser` | PASS (`80.5s`: cards, guest start, typed, fill-in and dragged answers, full test 6/100 still shown 4 s later; admin tabs, level colours, filter and numbered pages; the AI studio on a throwaway folder with Jev's level and confidence and the struck writer label; the Live site tab with every live request answered in the browser; no process left) |
+| `npm run test:student-web:browser` | PASS (`103.9s`: desktop and phone journeys, board hidden and shown, no site header during tests, returning signed-in guest's cards, 44 px targets on the signed-in full-test home, result still shown 4 s later) |
+| `npm run test:student-web:public` | PASS (`85.9s`: public build at 1280, 768 and 360 px: 40/40 section tests, full test 6/100, returning guest's home, view-only admin) |
+| GitHub CI | PASS on `main` at `1df415e` and on `docs/science-campaign-261207` at `1719bb3` (both jobs); the UI upgrade's pull request runs both jobs before it merges |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
-`test:corpus:private`. The live site was checked from outside only (see Deployed).
+`test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The copy rehearsal of the
+retained Bank was last run on 2026-12-07. The live site was checked from outside only (see Deployed).
 
 ## Known gaps
 
+- The student and admin UI upgrade (WEB-106) and Jev in the AI studio (AI-105) are on `main` only: the live site keeps
+  `demo-261208-rc2` until the owner runs `npm run publish:live`. Jev rating a real studio batch is REQUIRES_VERIFICATION
+  (no paid call has been made from the studio).
 - A full test takes about 15 seconds to start (owner's check, 2026-12-08). Release `demo-261208-rc2` shows a waiting
   message but does not shorten it. The new layout and formulas are not yet confirmed by the owner on the live site.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions

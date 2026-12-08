@@ -28,15 +28,22 @@ export function useFlags(attemptId: string) {
   return { flags, toggle }
 }
 
-/** Whether the question grid beside a test is shown. Hiding it gives the question the whole width; remembered per browser. */
+const PANEL_KEY = 'tsa-student-web:question-panel'
+
+function rememberPanel(open: boolean) {
+  try { localStorage.setItem(PANEL_KEY, open ? 'shown' : 'hidden') } catch { /* the choice stays in memory */ }
+}
+
+/**
+ * Whether the question board of a test is shown, remembered per browser. Hidden, the question takes the whole width
+ * and the board shrinks to a tab (wide screens) or one row (phones). The top-bar toggle and the board's own hide and
+ * show buttons all change this one choice.
+ */
 export function useQuestionPanel() {
-  const key = 'tsa-student-web:question-panel'
   const [open, setOpen] = useState<boolean>(() => {
-    try { return localStorage.getItem(key) !== 'hidden' } catch { return true }
+    try { return localStorage.getItem(PANEL_KEY) !== 'hidden' } catch { return true }
   })
-  const toggle = () => setOpen((current) => {
-    try { localStorage.setItem(key, current ? 'hidden' : 'shown') } catch { /* the choice stays in memory */ }
-    return !current
-  })
-  return { open, toggle }
+  const set = (next: boolean) => { rememberPanel(next); setOpen(next) }
+  const toggle = () => setOpen((current) => { rememberPanel(!current); return !current })
+  return { open, toggle, show: () => set(true), hide: () => set(false) }
 }

@@ -1,27 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { apiFor, MODES, readMode } from '@/api/mode'
-import type { ApiError, Attempt, CatalogProfile } from '@/api/types'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { apiFor, MODES, modeHref, readMode } from '@/api/mode'
+import type { ApiError, Attempt, CatalogProfile, Domain } from '@/api/types'
 import { LoginScreen } from '@/screens/LoginScreen'
+import { HomeScreen } from '@/screens/HomeScreen'
 import { CatalogScreen } from '@/screens/CatalogScreen'
 import { AttemptScreen } from '@/screens/AttemptScreen'
-import { SimulationScreen } from '@/screens/SimulationScreen'
+import { FullTestGate, SimulationScreen } from '@/screens/SimulationScreen'
 import { AboutScreen } from '@/screens/AboutScreen'
 import { AdminScreen } from '@/screens/AdminScreen'
-import { loadPublicDemo, startGuest, type PublicDemo } from '@/api/public'
+import { guestPathOf, loadPublicDemo, startGuest, type PublicDemo } from '@/api/public'
+import { simulationApi } from '@/api/simulation'
+import { sectionProfile, type DeckMessage } from '@/components/MagicCards'
 import { Masthead, PageFooter } from '@/ui/Shell'
 
 type View =
   | { name: 'loading' }
+  // The synthetic A/B sign-in, only on servers without one-click guests.
   | { name: 'login'; message: string | null }
-  | { name: 'catalog'; message: string | null }
+  // The page's cards: the home (four), "Thi từng phần" (three) or, on the full-test page, its gate.
+  | { name: 'cards'; message: DeckMessage | null }
   | { name: 'attempt'; attempt: Attempt }
   | { name: 'simulation' }
 
-const mode = readMode()
-const page = new URLSearchParams(window.location.search).get('page')
-const aboutPage = page === 'about'
-const adminPage = page === 'admin'
-const api = apiFor(mode)
+const page = readMode()
+const query = new URLSearchParams(window.location.search).get('page')
+const aboutPage = query === 'about'
+const adminPage = query === 'admin'
+const api = apiFor(page)
+const OPEN_STATES = ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED']
+const CLOSED_SECTION = 'Phần thi này chưa mở.'
+const CLOSED_FULL_TEST = 'Bài thi thử đầy đủ chưa mở. Bạn vẫn có thể thi riêng từng phần.'
+const OTHER_TEST_OPEN = 'Bạn đang có một bài thi khác chưa nộp (ví dụ bài thi thử đầy đủ). Hãy mở lại bài đó để làm tiếp hoặc nộp bài, rồi quay lại đây.'
 
 function messageOf(error: unknown): string {
   return (error as ApiError)?.message || 'Yêu cầu chưa hoàn tất. Hãy thử lại.'
@@ -32,55 +41,105 @@ function isAuthError(error: unknown): boolean {
   return code === 'UNAUTHENTICATED' || code === 'FORBIDDEN'
 }
 
+const failure = (error: unknown): DeckMessage => ({ tone: 'error', text: messageOf(error) })
+const notice = (text: string): DeckMessage => ({ tone: 'info', text })
+
 export default function App() {
   const [view, setView] = useState<View>({ name: 'loading' })
   const [profiles, setProfiles] = useState<CatalogProfile[] | null>(null)
+  const [signedIn, setSignedIn] = useState(false)
   const [actor, setActor] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  // The card whose test is being opened: a domain, or FULL for the full test.
+  const [opening, setOpening] = useState<string | null>(null)
+  // A sign-out request is running: the cards wait, and nothing says a test is opening.
+  const [signingOut, setSigningOut] = useState(false)
+  // Whether the server offers a full test; unknown until a signed-in visitor's home has read the full-test catalog.
+  const [fullTestOffered, setFullTestOffered] = useState<boolean | null>(null)
+  // A full test in progress hides the site header and footer, as a section test does.
+  const [examFocus, setExamFocus] = useState(false)
   const [publicDemo, setPublicDemo] = useState<PublicDemo | null>(null)
+  const demo = useRef<PublicDemo | null>(null)
 
   useEffect(() => {
     document.documentElement.lang = 'vi'
   }, [])
 
-  const showCatalog = useCallback(async (message: string | null = null) => {
-    setView({ name: 'catalog', message })
+  // Without a session the cards stay: a click starts this browser's guest. Servers without guests keep the A/B sign-in.
+  const toEntry = useCallback((message: DeckMessage | null) => {
+    setSignedIn(false)
     setProfiles(null)
+    setFullTestOffered(null)
+    setView(guestPathOf(demo.current) ? { name: 'cards', message } : { name: 'login', message: message?.text ?? null })
+  }, [])
+
+  // One function for the life of the page: a test screen's effects never restart because App rendered again.
+  const sessionLost = useCallback((message: string) => toEntry(notice(message)), [toEntry])
+
+  // The cards of a signed-in visitor show the catalog's own counts and which sections are open.
+  const showCards = useCallback(async (message: DeckMessage | null = null) => {
+    setView({ name: 'cards', message })
     try {
       const { domains } = await api.loadCatalog()
       setProfiles(domains)
     } catch (error) {
-      if (isAuthError(error)) setView({ name: 'login', message: messageOf(error) })
-      else { setProfiles([]); setView({ name: 'catalog', message: messageOf(error) }) }
+      if (isAuthError(error)) toEntry(notice(messageOf(error)))
+      // A card click may have opened a test meanwhile; the message belongs on the cards only.
+      else { setProfiles(null); setView((current) => current.name === 'cards' ? { name: 'cards', message: failure(error) } : current) }
     }
-  }, [])
+  }, [toEntry])
 
-  // Resume an open attempt first; otherwise land on the catalog. Never auto-select an account.
+  // Resume an open attempt first; otherwise show the page's cards. A page load never starts a guest or picks an account.
   const restore = useCallback(async () => {
     try {
-      if (mode === 'simulation') {
+      if (page === 'simulation') {
         await api.requireCandidateSession()
+        setSignedIn(true)
         setView({ name: 'simulation' })
         return
       }
       const { attempt } = await api.openDemoSession()
-      if (attempt && ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(attempt.state)) {
-        setView({ name: 'attempt', attempt })
-      } else await showCatalog()
+      setSignedIn(true)
+      if (attempt && OPEN_STATES.includes(attempt.state)) setView({ name: 'attempt', attempt })
+      else await showCards()
     } catch (error) {
-      if (isAuthError(error)) setView({ name: 'login', message: null })
-      else setView({ name: 'login', message: messageOf(error) })
+      toEntry(isAuthError(error) ? null : failure(error))
     }
-  }, [showCatalog])
+  }, [showCards, toEntry])
 
-  // Learn whether this server is the public demo before deciding which sign-in to offer.
+  // Learn whether this server starts guests (and where its admin page is) before choosing what to show.
   useEffect(() => {
-    if (adminPage) return
-    if (aboutPage) { void loadPublicDemo().then(setPublicDemo); return }
     let alive = true
-    void loadPublicDemo().then((value) => { if (alive) { setPublicDemo(value); void restore() } })
+    void loadPublicDemo().then((value) => {
+      if (!alive) return
+      demo.current = value
+      setPublicDemo(value)
+      if (!adminPage && !aboutPage) void restore()
+    })
     return () => { alive = false }
   }, [restore])
+
+  // The home's full-test card closes when the server offers no full test. The full-test catalog needs a session, so it
+  // is read only once the home shows a signed-in visitor's cards and no card is opening a test; a failed read leaves the
+  // card open, and the full-test page explains a missing test itself.
+  const readsFullTestOffer = page === 'home' && view.name === 'cards' && signedIn && opening === null && fullTestOffered === null
+  useEffect(() => {
+    if (!readsFullTestOffer) return
+    let alive = true
+    simulationApi.catalog().then((offers) => { if (alive) setFullTestOffered(offers.length > 0) }, () => {})
+    return () => { alive = false }
+  }, [readsFullTestOffer])
+
+  // A page restored from the back/forward cache comes back as it was left, with the full-test card still opening.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setBusy(false)
+      setOpening(null)
+    }
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
 
   const login = async (actorKey: 'studentA' | 'studentB') => {
     setBusy(true)
@@ -93,28 +152,24 @@ export default function App() {
     } finally { setBusy(false) }
   }
 
-  const guestPath = publicDemo?.enabled ? publicDemo.guestPath : publicDemo?.localGuestPath
-  const guest = async () => {
-    if (!guestPath) return
-    setBusy(true)
-    try {
-      await startGuest(guestPath)
-      await restore()
-    } catch (error) {
-      setView({ name: 'login', message: messageOf(error) })
-    } finally { setBusy(false) }
+  const guestPath = guestPathOf(publicDemo)
+  // A card click signs a new visitor in as this browser's guest (the server resumes one this browser already has).
+  const ensureSession = async () => {
+    if (signedIn || !guestPath) return
+    await startGuest(guestPath)
+    setSignedIn(true)
   }
 
   const logout = async () => {
-    setBusy(true)
+    setSigningOut(true)
     try { await api.logout() } catch { /* the session is cleared locally either way */ }
     setActor(undefined)
-    setBusy(false)
-    setView({ name: 'login', message: 'Đã đăng xuất.' })
+    setSigningOut(false)
+    toEntry(notice('Đã đăng xuất.'))
   }
 
+  // Reserve the section test and open it; an open attempt of this visitor is resumed instead.
   const start = async (profile: CatalogProfile) => {
-    setBusy(true)
     try {
       const { attempt } = await api.startDemo(profile.domain, profile.blueprintVersionId)
       setView({ name: 'attempt', attempt })
@@ -127,20 +182,83 @@ export default function App() {
           setView({ name: 'attempt', attempt: resumed })
         } catch (inner) {
           // The open attempt belongs to another mode (for example the full test), which this screen cannot show.
-          setView({ name: 'catalog', message: isAuthError(inner) ? messageOf(inner)
-            : 'Bạn đang có một bài thi khác chưa nộp (ví dụ bài thi thử đầy đủ). Hãy mở lại bài đó để làm tiếp hoặc nộp bài, rồi quay lại đây.' })
+          if (isAuthError(inner)) toEntry(notice(messageOf(inner)))
+          else setView({ name: 'cards', message: { tone: 'error', text: OTHER_TEST_OPEN } })
         }
-      } else if (isAuthError(error)) setView({ name: 'login', message: messageOf(error) })
-      else setView({ name: 'catalog', message: messageOf(error) })
+      } else if (isAuthError(error)) toEntry(notice(messageOf(error)))
+      else setView({ name: 'cards', message: failure(error) })
+    }
+  }
+
+  // A section card: sign in when needed, read the catalog, then open that section's test.
+  const openSection = async (domain: Domain) => {
+    if (busy) return
+    setBusy(true)
+    setOpening(domain)
+    setView({ name: 'cards', message: null })
+    try {
+      await ensureSession()
+      const { domains } = await api.loadCatalog()
+      setProfiles(domains)
+      const profile = sectionProfile(domains, domain)
+      if (profile?.available) await start(profile)
+      else setView({ name: 'cards', message: { tone: 'error', text: CLOSED_SECTION } })
+    } catch (error) {
+      if (isAuthError(error)) toEntry(notice(messageOf(error)))
+      else setView({ name: 'cards', message: failure(error) })
+    } finally {
+      setBusy(false)
+      setOpening(null)
+    }
+  }
+
+  // The home's full-test card links to the full test. For a new visitor the click starts the guest first, then opens the
+  // full test only when the server offers one.
+  const openFullTest = async (event: React.MouseEvent<HTMLElement>) => {
+    const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+    if (signedIn || !guestPath || newTab) return
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setOpening('FULL')
+    setView({ name: 'cards', message: null })
+    try {
+      await ensureSession()
+      const offered = (await simulationApi.catalog()).length > 0
+      setFullTestOffered(offered)
+      if (offered) {
+        // This page stays until the full test's page loads: the card keeps opening and the other cards stay disabled.
+        window.location.assign(modeHref('simulation'))
+        return
+      }
+      setView({ name: 'cards', message: notice(CLOSED_FULL_TEST) })
+    } catch (error) {
+      if (isAuthError(error)) toEntry(notice(messageOf(error)))
+      else setView({ name: 'cards', message: failure(error) })
+    }
+    setBusy(false)
+    setOpening(null)
+  }
+
+  // The full-test gate: start the guest, then show the full test in place.
+  const enterFullTest = async () => {
+    if (busy) return
+    setBusy(true)
+    setView({ name: 'cards', message: null })
+    try {
+      await ensureSession()
+      setView({ name: 'simulation' })
+    } catch (error) {
+      setView({ name: 'cards', message: failure(error) })
     } finally { setBusy(false) }
   }
 
   const isPublic = publicDemo?.enabled === true
-  const signedIn = view.name === 'catalog' || view.name === 'attempt' || view.name === 'simulation'
+  const adminPath = publicDemo?.adminPath
   if (adminPage) {
     return (
       <div className="min-h-dvh flex flex-col bg-paper text-ink">
-        <Masthead mode={mode} sticky={false} />
+        <Masthead mode={page} sticky={false} adminPath={adminPath} adminCurrent />
         <AdminScreen />
       </div>
     )
@@ -148,30 +266,40 @@ export default function App() {
   if (aboutPage) {
     return (
       <div className="min-h-dvh flex flex-col bg-paper text-ink">
-        <Masthead mode={mode} />
+        <Masthead mode={page} adminPath={adminPath} />
         <AboutScreen />
         <PageFooter />
       </div>
     )
   }
+  // During a test the test is the whole screen: no site header, no footer.
+  const focused = view.name === 'attempt' || (view.name === 'simulation' && examFocus)
   return (
     <div className="min-h-dvh flex flex-col bg-paper text-ink">
-      {view.name !== 'attempt' && <Masthead mode={mode} actorLabel={actor} onLogout={signedIn && !isPublic ? logout : undefined} sticky={view.name !== 'simulation'} />}
+      {!focused && <Masthead mode={page} actorLabel={actor} onLogout={signedIn && !isPublic ? logout : undefined} adminPath={adminPath}
+        sticky={view.name !== 'simulation'} />}
       {view.name === 'loading' && <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang mở phiên luyện tập…</main>}
-      {view.name === 'login' && <LoginScreen busy={busy} message={view.message} publicDemo={isPublic} guestStart={Boolean(guestPath)}
-        adminPath={publicDemo?.adminPath} onLogin={login} onGuest={guest} />}
-      {view.name === 'catalog' && <CatalogScreen mode={mode} profiles={profiles} busy={busy} message={view.message} onStart={start} />}
+      {view.name === 'login' && <LoginScreen busy={busy} message={view.message} onLogin={login} />}
+      {view.name === 'cards' && page === 'home' && (
+        <HomeScreen profiles={profiles} busy={busy || signingOut} opening={opening} fullTestClosed={fullTestOffered === false}
+          message={view.message} intro={isPublic ? 'public' : guestPath ? 'guest' : 'accounts'} onOpenSection={openSection}
+          onOpenFullTest={openFullTest} />
+      )}
+      {view.name === 'cards' && page === 'practice' && (
+        <CatalogScreen profiles={profiles} busy={busy || signingOut} opening={opening} message={view.message} onOpenSection={openSection} />
+      )}
+      {view.name === 'cards' && page === 'simulation' && <FullTestGate busy={busy} message={view.message} onEnter={enterFullTest} />}
       {view.name === 'attempt' && (
         <AttemptScreen
           api={api}
-          apiVersion={MODES[mode].apiVersion}
+          apiVersion={MODES.practice.apiVersion}
           initial={view.attempt}
-          onExit={(message) => void showCatalog(message ?? null)}
-          onSessionLost={(message) => setView({ name: 'login', message })}
+          onExit={(message) => void showCards(message ? notice(message) : null)}
+          onSessionLost={sessionLost}
         />
       )}
-      {view.name === 'simulation' && <SimulationScreen onSessionLost={(message) => setView({ name: 'login', message })} />}
-      {view.name !== 'attempt' && view.name !== 'simulation' && <PageFooter />}
+      {view.name === 'simulation' && <SimulationScreen onSessionLost={sessionLost} onFocusChange={setExamFocus} />}
+      {!focused && <PageFooter />}
     </div>
   )
 }

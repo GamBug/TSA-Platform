@@ -1,9 +1,15 @@
-// Guest start: the demo notice says where a visitor's synthetic guest starts. The public demo sends
-// publicDemo.guestPath; the local demo sends localGuests.guestPath and the admin page path.
+// Guest start: the demo notice says where a visitor's synthetic guest starts and where the admin page is. The public
+// demo sends publicDemo.guestPath and publicDemo.adminPath; the local demo sends localGuests.guestPath and adminPath.
 export interface PublicDemo { enabled: boolean; guestPath: string; localGuestPath?: string; adminPath?: string }
 
 const LOCAL: PublicDemo = { enabled: false, guestPath: '' }
 let cached: Promise<PublicDemo> | null = null
+
+/** The admin page path, accepted only inside the student app. */
+function adminPathOf(source: { adminPath?: unknown } | null | undefined): { adminPath?: string } {
+  const value = source?.adminPath
+  return typeof value === 'string' && value.startsWith('/student/') ? { adminPath: value } : {}
+}
 
 export function loadPublicDemo(): Promise<PublicDemo> {
   cached ??= (async () => {
@@ -13,17 +19,22 @@ export function loadPublicDemo(): Promise<PublicDemo> {
       const notice = await response.json()
       const flag = notice?.publicDemo
       if (flag?.enabled === true && typeof flag.guestPath === 'string' && flag.guestPath.startsWith('/local-auth/')) {
-        return { enabled: true, guestPath: flag.guestPath }
+        return { enabled: true, guestPath: flag.guestPath, ...adminPathOf(flag) }
       }
       const local = notice?.localGuests
       if (typeof local?.guestPath === 'string' && local.guestPath.startsWith('/local-auth/')) {
-        return { ...LOCAL, localGuestPath: local.guestPath,
-          ...(typeof local.adminPath === 'string' && local.adminPath.startsWith('/student/') ? { adminPath: local.adminPath } : {}) }
+        return { ...LOCAL, localGuestPath: local.guestPath, ...adminPathOf(local) }
       }
     } catch { /* an unreachable notice means local mode */ }
     return LOCAL
   })()
   return cached
+}
+
+/** Where this server starts a one-click guest: the public demo's path, the local demo's, or none (A/B sign-in only). */
+export function guestPathOf(demo: PublicDemo | null): string | undefined {
+  if (!demo) return undefined
+  return demo.enabled ? demo.guestPath : demo.localGuestPath
 }
 
 export class GuestError extends Error {

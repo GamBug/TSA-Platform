@@ -116,7 +116,8 @@ async function journey(browser, viewport, label) {
   const snap = async (name) => page.screenshot({ path: path.join(artifacts, `${label}-${name}.png`) });
 
   await page.goto(`${origin}/student/`);
-  await byId('guest-start').click();
+  await byId('home').waitFor();
+  // The home's full-test card starts this browser's guest and opens the full test.
   await byId('full-test-card').waitFor();
   await byId('full-test-start').click();
   await byId('simulation-home').waitFor();

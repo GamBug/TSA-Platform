@@ -16,6 +16,9 @@ const SHA = /^[0-9a-f]{40}$/;
 export const PUBLISH_CONFIRMATION = 'PUBLISH TO LIVE';
 export const PUBLISH_WARNING = 'Publishing restarts the public demo and clears all guest attempts in progress.';
 
+/** `run` with the caller's `env` for every command that names none, so no command falls back to this process's environment. */
+const withCallerEnv = (run, env) => (file, args, options = {}) => run(file, args, { env, ...options });
+
 export async function runPublishCommand(file, args, { env = process.env } = {}) {
   try {
     const { stdout } = await exec(file, args, { cwd: ROOT, env, maxBuffer: 1024 * 1024 });
@@ -80,8 +83,10 @@ async function recordPublish(entry) {
   await appendFile(LOG, JSON.stringify(entry) + '\n', { mode: 0o600 });
 }
 
-export async function livePublishStatus({ env = process.env, run = runPublishCommand } = {}) {
-  const log = await readFile(LOG, 'utf8').catch((error) => {
+/** The live release and the last publish. `readLog` reads .local/publish-log.jsonl; it is injectable for tests. */
+export async function livePublishStatus({ env = process.env, run = runPublishCommand, readLog = () => readFile(LOG, 'utf8') } = {}) {
+  run = withCallerEnv(run, env);
+  const log = await readLog().catch((error) => {
     if (error.code === 'ENOENT') return '';
     throw error;
   });
@@ -133,6 +138,7 @@ export async function publishLive({
   snapshot = async (options) => (await import('./live-publish-snapshot.mjs')).snapshotBank(options),
   lock = acquireLock, record = recordPublish, report = () => {},
 } = {}) {
+  run = withCallerEnv(run, env);
   if (dryRun && rollback) throw new Error('--rollback requires a confirmed publish.');
   const ssh = sshFor(run, env);
   const unlock = await lock();

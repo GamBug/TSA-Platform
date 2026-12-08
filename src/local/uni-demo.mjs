@@ -17,6 +17,7 @@ import { readBankSnapshot } from './admin/admin-bank.mjs';
 import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
+import { withoutJevEnv } from './admin/jev-rater.mjs';
 import { ADMIN_POST_BODY_LIMITS, ADMIN_ROUTE_PREFIX, createAdminRoutes } from './admin/admin-routes.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH, createLivePublishJob } from './admin/admin-publish.mjs';
 
@@ -128,6 +129,30 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
 }
 
 /**
+ * The loopback admin page: the admin jobs on the retained Bank (null in rehearsal), the AI studio, the live publish
+ * (with the retained Bank and an image store) and the routes. Only the studio calls Jev, so only it gets Jev's
+ * variables: the routes start agent CLIs (generate) and the live publish starts git, ssh and the release scripts. The
+ * studio's folder is `aiStudioDirectory`, else TSA_AI_STUDIO_DIRECTORY (a browser suite gives the rehearsal a
+ * disposable one), else .local/ai-studio for the owner's inbox, else beside a custom inbox, so a test never writes the
+ * owner's .local folder. `createRoutes` is injectable for tests.
+ */
+export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
+  inboxDirectory, aiStudioDirectory = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
+  const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
+    ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
+  const ownerInbox = path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)));
+  const studioDirectory = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY
+    || (ownerInbox ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio')));
+  const studio = createAiStudio({ rootDirectory: studioDirectory, inboxDirectory, jobs, getSnapshot, env: adminEnv });
+  const withoutJev = withoutJevEnv(adminEnv);
+  const livePublish = imageStore && retained ? createLivePublishJob({ ...adminPublishOptions,
+    env: { ...withoutJev, TRACK_B_DATA_DIRECTORY: retained, TSA_IMAGE_STORE_DIRECTORY: path.resolve(imageStoreDirectory),
+      ...(pgBin ? { PG_BIN: pgBin } : {}) } }) : null;
+  return createRoutes({ auth: createAdminAuth({ trustedOrigin: origin, env: adminEnv }), jobs, studio, livePublish,
+    getSnapshot, refreshSnapshot, imageStore, contentMode: mode, inboxDirectory, env: withoutJev });
+}
+
+/**
  * Build a disposable demo database from a source Bank and serve the staff and
  * student sites from it. PUBLISHED reads the private retained Bank; REHEARSAL
  * takes an archive of an explicitly synthetic Bank and labels every page.
@@ -148,9 +173,10 @@ export async function startUniDemo({
   imageStoreDirectory = mode === 'PUBLISHED'
     ? process.env.TSA_IMAGE_STORE_DIRECTORY ?? fileURLToPath(new URL('../../.local/track-b-images', import.meta.url)) : null,
   // Local admin page (loopback only): the question inbox it imports from, and the environment that may hold
-  // DEMO_ADMIN_PASSWORD, OPENAI_API_KEY and OPENAI_MODEL.
+  // DEMO_ADMIN_PASSWORD, OPENAI_API_KEY, OPENAI_MODEL, and OPENROUTER_API_KEY and JEV_BUDGET_USD for Jev.
   inboxDirectory = fileURLToPath(new URL('../../question-inbox', import.meta.url)),
-  // AI studio chats; beside a custom inbox (tests) so a test never writes the owner's .local folder.
+  // AI studio chats: this folder, else TSA_AI_STUDIO_DIRECTORY, else beside a custom inbox (tests) so a test never writes
+  // the owner's .local folder.
   aiStudioDirectory = null,
   // Difficulty ratings folder: while its gold set is not fully labelled, the admin page hides those questions' ratings.
   difficultyDirectory = process.env.TSA_DIFFICULTY_DIRECTORY ?? fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
@@ -212,9 +238,10 @@ export async function startUniDemo({
         return report;
       },
       localRoutes: { ...liveRoutes, '/local/demo-notice': (request) => request.method === 'GET'
-        // The student app reads where guests start: publicDemo.guestPath (public) or localGuests.guestPath (loopback).
+        // The student app reads where guests start (publicDemo.guestPath on the public site, localGuests.guestPath on the
+        // loopback demo) and where the admin page is (the public one is view-only).
         ? Response.json(local ? { ...notice, localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
-          : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
+          : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
         : Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 }),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },
     });
@@ -225,16 +252,8 @@ export async function startUniDemo({
         const database = await startPersistentPostgres(retained, { pgBin });
         try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
-      const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
-        ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
-      const studioDirectory = aiStudioDirectory ?? (path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)))
-        ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio'));
-      const studio = createAiStudio({ rootDirectory: studioDirectory, inboxDirectory, jobs, getSnapshot: () => snapshot, env: adminEnv });
-      const livePublish = imageStore && retained ? createLivePublishJob({ ...adminPublishOptions,
-        env: { ...adminEnv, TRACK_B_DATA_DIRECTORY: retained, TSA_IMAGE_STORE_DIRECTORY: path.resolve(imageStoreDirectory),
-          ...(pgBin ? { PG_BIN: pgBin } : {}) } }) : null;
-      adminHandler = createAdminRoutes({ auth: createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv }), jobs, studio, livePublish,
-        getSnapshot: () => snapshot, refreshSnapshot, imageStore, contentMode: mode, inboxDirectory, env: adminEnv });
+      adminHandler = createLocalAdmin({ origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
+        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, adminEnv, adminRunCommand, adminPublishOptions });
     } else {
       // Public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
       adminHandler = createAdminRoutes({ auth: createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true }),

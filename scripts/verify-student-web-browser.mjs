@@ -25,6 +25,14 @@ async function stop(child) {
   if (!done) { child.kill('SIGKILL'); await once(child, 'close'); }
 }
 
+/** Lets finite animations and transitions end (cards rise in, buttons fade) so a screenshot shows the settled page. */
+const settle = (page) => page.evaluate(() => Promise.race([
+  Promise.all(document.getAnimations()
+    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+    .map((animation) => animation.finished.then(() => null, () => null))),
+  new Promise((resolve) => setTimeout(resolve, 3_000)),
+]).then(() => true));
+
 async function journeyPage(browser, viewport, base = origin) {
   const page = await browser.newPage({ viewport });
   const problems = [];
@@ -39,6 +47,7 @@ async function journeyPage(browser, viewport, base = origin) {
   const byId = (id) => page.locator(`[data-testid="${id}"]`).first();
   const snap = async (name) => {
     const target = path.join(artifacts, `${name}.png`);
+    await settle(page);
     await page.screenshot({ path: target });
     report.screenshots.push(target);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -111,9 +120,33 @@ async function toChoiceQuestion(page, byId) {
   throw new Error('no choice question in this section');
 }
 
-// The local demo starts one-click guests like the public one; each journey page is its own browser context.
-async function login(byId) {
-  await byId('guest-start').click();
+// The local demo starts one-click guests like the public one: a card click starts this browser's guest (each journey
+// page is its own browser context). The session endpoint answers a principal only once a guest exists.
+const guestOf = (page) => page.evaluate(async () =>
+  (await (await fetch('/local-auth/session', { credentials: 'same-origin', cache: 'no-store' })).json()).principal?.userId ?? null);
+
+// The site header (brand, the two mode links, the "Quản trị" button) and the footer. A test in progress hides them all.
+const CHROME_SHOWN = { brand: 1, modes: 2, admin: 1, footer: 1 };
+const CHROME_HIDDEN = { brand: 0, modes: 0, admin: 0, footer: 0 };
+async function expectChrome(page, expected, message) {
+  const read = () => page.evaluate(() => ({
+    brand: document.querySelectorAll('header a[href="/student/"]').length,
+    modes: document.querySelectorAll('[data-testid^="mode-"]').length,
+    admin: document.querySelectorAll('[data-testid="admin-link"]').length,
+    footer: document.querySelectorAll('[data-testid="about-link"]').length,
+  }));
+  // The header follows the test's state in the next render; give it two seconds, then compare.
+  for (let waited = 0; waited < 2_000 && JSON.stringify(await read()) !== JSON.stringify(expected); waited += 50) await delay(50);
+  assert.deepEqual(await read(), expected, message);
+}
+
+/** The deck of a card page: its section card buttons and whether it has the full-test card. */
+async function deckOf(page) {
+  return {
+    sections: await page.locator('[data-testid="catalog-item"]').count(),
+    starts: await page.locator('[data-testid^="start-"]').evaluateAll((items) => items.map((item) => item.dataset.testid)),
+    fullTest: await page.locator('[data-testid="full-test-card"]').count(),
+  };
 }
 
 async function assertSubmitFits(button) {
@@ -126,6 +159,8 @@ async function assertSubmitFits(button) {
 }
 
 async function assertTapTargets(page) {
+  // Measured once the cards have risen in: mid-animation, their fractional offsets read 44 px as 43.99997 px.
+  await settle(page);
   const undersized = await page.locator('button:visible, header a:visible').evaluateAll((elements) =>
     elements.flatMap((element) => {
       const { width, height } = element.getBoundingClientRect();
@@ -134,25 +169,44 @@ async function assertTapTargets(page) {
   assert.deepEqual(undersized, [], 'visible buttons and header links have 44 × 44 px targets');
 }
 
-async function sectionPractice(browser, viewport, label, layoutOnly = false) {
+/**
+ * A section test from its card. Both card pages are checked: the home (four cards: Math, Reading, Science and the full
+ * test) and "Thi từng phần" (the three section cards only). The Math card of `entry` starts the test. With `returning`,
+ * the guest comes back to the home after the finished test and clicks its cards while signed in.
+ */
+async function sectionPractice(browser, viewport, label, layoutOnly = false, entry = 'home', returning = false) {
   const { page, problems, byId, snap } = await journeyPage(browser, viewport);
-  await page.goto(`${origin}/student/`);
-  await byId('guest-start').waitFor();
-  await login(byId);
-  await page.locator('[data-testid="catalog-item"]').first().waitFor();
-  assert.match(await byId('demo-notice').innerText(), /không liên kết với Đại học Bách khoa Hà Nội \(HUST\)/);
-  assert.match(await byId('demo-notice').innerText(), /DIỄN TẬP · NỘI DUNG TỔNG HỢP/);
-  await assertTapTargets(page);
-  await snap(`${label}-catalog`);
-  assert.deepEqual(await page.locator('[data-testid^="start-"]').evaluateAll((items) => items.map((item) => item.dataset.testid)),
-    ['start-MATH', 'start-READING', 'start-SCIENCE'], 'the catalog offers exactly the three section tests');
+  const SECTION_STARTS = ['start-MATH', 'start-READING', 'start-SCIENCE'];
+  for (const name of entry === 'home' ? ['practice', 'home'] : ['home', 'practice']) {
+    await page.goto(name === 'home' ? `${origin}/student/` : `${origin}/student/?mode=practice`);
+    await byId(name === 'home' ? 'home' : 'catalog').waitFor();
+    await page.locator('[data-testid="catalog-item"]').first().waitFor();
+    assert.deepEqual(await deckOf(page), { sections: 3, starts: SECTION_STARTS, fullTest: name === 'home' ? 1 : 0 },
+      name === 'home' ? 'the home shows the three section cards and the full-test card'
+        : '"Thi từng phần" shows exactly the three section cards and no full-test card');
+    if (name === 'home') {
+      assert.equal(await byId('full-test-start').getAttribute('href'), '/student/?mode=simulation', 'the full-test card opens the full test');
+      assert.equal(await byId('mode-practice').getAttribute('aria-current'), null, 'the home is not "Thi từng phần"');
+    } else {
+      assert.equal(await byId('mode-practice').getAttribute('aria-current'), 'page', '"Thi từng phần" is marked current');
+    }
+    await expectChrome(page, CHROME_SHOWN, `the ${name} page has the site header (with "Quản trị") and footer`);
+    assert.match(await byId('demo-notice').innerText(), /không liên kết với Đại học Bách khoa Hà Nội \(HUST\)/);
+    assert.match(await byId('demo-notice').innerText(), /DIỄN TẬP · NỘI DUNG TỔNG HỢP/);
+    await assertTapTargets(page);
+    await snap(`${label}-${name === 'home' ? 'home' : 'practice-page'}`);
+  }
   assert.equal(await page.locator('[data-testid^="mode-"]').count(), 2, 'only section tests and the full test are offered');
+  assert.equal(await guestOf(page), null, 'opening the card pages starts no guest');
   if (viewport.width < 640) {
     await byId('start-MATH').evaluate((button) => button.scrollIntoView({ block: 'center' }));
-    assert.ok(await page.evaluate(() => window.scrollY > 0), 'the phone catalog scrolls to its Math card');
+    assert.ok(await page.evaluate(() => window.scrollY > 0), 'the phone card page scrolls to its Math card');
   }
   await byId('start-MATH').click();
   await byId('attempt-workspace').waitFor();
+  const guest = await guestOf(page);
+  assert.ok(guest, 'the Math card started this browser\'s guest and opened the test');
+  await expectChrome(page, CHROME_HIDDEN, 'a section test in progress has no site header or footer');
   await assertSubmitFits(byId('submit-open'));
   await assertTapTargets(page);
   if (viewport.width < 640) {
@@ -169,6 +223,26 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false) {
   const savedOption = await answerByNote(page, byId, true);
   assert.ok(await savedOption.evaluate((option) => option === document.activeElement),
     'the practice answer keeps keyboard focus after saving');
+  if (viewport.width < 1024) {
+    // Under 1024 px the board sits below the question; hidden, it shrinks to one row with a "Hiện" button.
+    await byId('panel-hide').click();
+    await byId('panel-hidden').waitFor();
+    assert.equal(await byId('question-grid').count(), 0, 'the hidden board shows no question grid');
+    assert.match(await byId('panel-hidden').innerText(), /Bảng câu hỏi · Đã làm 1\/40[\s\S]*Hiện/,
+      'the hidden board keeps one row with the answered count and a show button');
+    await snap(`${label}-practice-board-hidden`);
+    // The choice is remembered by this browser: the test resumes after a reload with the board still hidden.
+    await page.reload();
+    await byId('panel-hidden').waitFor();
+    assert.equal(await byId('question-grid').count(), 0, 'the board stays hidden after a reload');
+    await byId('panel-show').click();
+    await byId('question-grid').waitFor();
+    assert.equal(await byId('panel-hidden').count(), 0, '"Hiện" brings the board back');
+    // A reload opens the test at its first question; return to the one answered with the keyboard.
+    await byId(`question-jump-${skipped + 1}`).click();
+    assert.ok(await byId(`question-jump-${skipped + 1}`).evaluate((button) => button.getAttribute('aria-current') === 'step'),
+      'the board jumps back to the answered question');
+  }
   if (layoutOnly) {
     assert.deepEqual(problems, []);
     await page.close();
@@ -185,6 +259,18 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false) {
     assert.ok((await area.boundingBox()).width > before + 200, 'the question area takes the freed width');
     await byId('panel-toggle').click();
     assert.equal(await grid.isVisible(), true, 'the grid comes back');
+    // The board's own "Ẩn" button hides it; a slim tab on the right edge brings it back. All three controls share one choice.
+    await byId('panel-hide').click();
+    assert.equal(await grid.isVisible(), false, 'the board hides from its own button');
+    assert.ok((await area.boundingBox()).width > before + 200, 'the question takes the board\'s width');
+    assert.match(await byId('panel-toggle').innerText(), /Hiện bảng câu hỏi/, 'the top-bar toggle follows the board\'s button');
+    const tab = await byId('panel-show').boundingBox();
+    assert.ok(tab && tab.width <= 48 && tab.x + tab.width >= viewport.width - 1, 'the show tab is a slim tab on the right edge');
+    await snap(`${label}-practice-board-hidden`);
+    await byId('panel-show').click();
+    assert.equal(await grid.isVisible(), true, 'the tab brings the board back');
+    assert.ok(Math.abs((await area.boundingBox()).width - before) <= 1, 'the question returns to its width beside the board');
+    assert.match(await byId('panel-toggle').innerText(), /Ẩn bảng câu hỏi/, 'the top-bar toggle shows the board as open');
   }
   for (let position = skipped + 1; position < count; position += 1) {
     await byId('question-next').click();
@@ -205,19 +291,53 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false) {
   await byId('review').waitFor();
   await assertTapTargets(page);
   await snap(`${label}-review`);
+  if (returning) {
+    // The signed-in home of a returning guest: the same four cards. The full-test card is then a plain link, and the
+    // Reading card opens its test for this guest. The full test comes first: an open Reading test would resume instead.
+    await page.goto(`${origin}/student/`);
+    await byId('logout').waitFor();
+    await page.locator('[data-testid="catalog-item"]').first().waitFor();
+    assert.deepEqual(await deckOf(page), { sections: 3, starts: SECTION_STARTS, fullTest: 1 },
+      'a returning guest\'s home shows the three section cards and the full-test card');
+    await byId('full-test-start').click();
+    await byId('simulation-home').waitFor();
+    assert.equal(await guestOf(page), guest, 'the full-test card of a signed-in home opens the full test for the same guest');
+    await page.goto(`${origin}/student/`);
+    await byId('logout').waitFor();
+    await byId('start-READING').click();
+    await byId('attempt-workspace').waitFor();
+    assert.match(await page.locator('[data-testid="attempt-workspace"] header').first().innerText(), /Đọc hiểu[\s\S]*20 câu/,
+      'the Reading card of a signed-in home opens the 20-question Reading test');
+    assert.equal(await guestOf(page), guest, 'the Reading card keeps the same guest');
+  }
   assert.deepEqual(problems, []);
-  report.checks.push(`${label}: section practice answered ${count}/${count} correct, released review shown`);
+  report.checks.push(`${label}: section practice from the ${entry === 'home' ? 'home' : '"Thi từng phần"'} Math card (guest created by the click; no site header during the test; board hidden and shown) answered ${count}/${count} correct, released review shown`
+    + (returning ? '; back on the home the signed-in guest sees the four cards, and the full-test card (full-test home) and the Reading card (the 20-question Reading test) keep the same guest' : ''));
   await page.close();
 }
 
 async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   const { page, problems, byId, snap } = await journeyPage(browser, viewport);
   await page.goto(`${origin}/student/?mode=simulation`);
-  await login(byId);
+  // A new visitor gets the full-test gate: its card starts this browser's guest and opens the full test.
+  await byId('simulation-gate').waitFor();
+  await expectChrome(page, CHROME_SHOWN, 'the full-test gate has the site header and footer');
+  assert.equal(await guestOf(page), null, 'opening the full-test page starts no guest');
+  await assertTapTargets(page);
+  await snap(`${label}-simulation-gate`);
+  await byId('full-test-start').click();
   await byId('simulation-home').waitFor();
+  assert.ok(await guestOf(page), 'the full-test card started this browser\'s guest');
+  await expectChrome(page, CHROME_SHOWN, 'the full-test home has the site header and footer');
+  // The fullest site header: brand, both mode links, "Quản trị" and "Đăng xuất" (signed in), at every width.
+  await assertTapTargets(page);
+  await snap(`${label}-simulation-home`);
   await byId('simulation-create').click();
+  await byId('demo-start').waitFor();
+  await expectChrome(page, CHROME_SHOWN, 'the reserved full test still shows the site header');
   await byId('demo-start').click();
   await page.locator('#question-title').waitFor();
+  await expectChrome(page, CHROME_HIDDEN, 'a full test in progress has no site header (no brand, mode links or "Quản trị") and no footer');
   await assertSubmitFits(byId('submit-open'));
   await assertTapTargets(page);
   for (const [section, name, status] of [
@@ -235,12 +355,18 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   const savedOption = await answerByNote(page, byId, true);
   assert.ok(await savedOption.evaluate((option) => option === document.activeElement),
     'the simulation answer keeps keyboard focus after saving');
-  await page.keyboard.press('Tab');
-  // Focus moves on into the question grid: its current step, or its first button when typed questions were skipped.
-  const nextStop = skippedTyped ? 'aside button' : 'aside button[aria-current="step"]';
-  const focused = await page.evaluate((selector) => ({ matches: Boolean(document.activeElement?.matches(selector)),
-    element: `${document.activeElement?.tagName}[${document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label') ?? ''}]` }), nextStop);
-  assert.ok(focused.matches, `Tab continues from the saved answer to the next control (focus on ${focused.element}, skipped ${skippedTyped})`);
+  // Focus moves on to the question board: first its "Ẩn" button, then its current step (or its first question button
+  // when typed questions were skipped).
+  const focusAfterTab = async (selector) => {
+    await page.keyboard.press('Tab');
+    return page.evaluate((wanted) => ({ matches: Boolean(document.activeElement?.matches(wanted)),
+      element: `${document.activeElement?.tagName}[${document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label') ?? ''}]` }), selector);
+  };
+  const toHide = await focusAfterTab('aside [data-testid="panel-hide"]');
+  assert.ok(toHide.matches, `Tab continues from the saved answer to the board's hide button (focus on ${toHide.element})`);
+  const nextStop = skippedTyped ? 'aside ol li:first-child > button' : 'aside ol button[aria-current="step"]';
+  const focused = await focusAfterTab(nextStop);
+  assert.ok(focused.matches, `Tab continues from the hide button into the question grid (focus on ${focused.element}, skipped ${skippedTyped})`);
   if (layoutOnly) {
     await byId('section-reading').click();
     await page.waitForFunction(() => /Đang tính giờ/.test(document.querySelector('[data-testid="section-reading"]')?.textContent ?? ''));
@@ -264,6 +390,18 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   await byId('section-math').click();
   await page.waitForFunction(() => /Đang tính giờ/.test(document.querySelector('[data-testid="section-math"]')?.textContent ?? ''));
   await snap(`${label}-simulation`);
+  if (viewport.width >= 1024) {
+    // The full test's board has the same controls as a section test's: "Ẩn" on the board, the tab on the right edge.
+    const board = page.locator('aside[aria-label="Bảng câu hỏi của phần"]');
+    const area = page.locator('main.question-oly-surface');
+    const before = (await area.boundingBox()).width;
+    await byId('panel-hide').click();
+    assert.equal(await board.isVisible(), false, 'the full test\'s board hides from its own button');
+    assert.ok((await area.boundingBox()).width > before + 200, 'the full test\'s question takes the board\'s width');
+    await snap(`${label}-simulation-board-hidden`);
+    await byId('panel-show').click();
+    assert.equal(await board.isVisible(), true, 'the tab brings the full test\'s board back');
+  }
   await byId('submit-open').click();
   await byId('submit-confirm').click();
   await byId('result').waitFor({ timeout: 30_000 });
@@ -271,9 +409,18 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   for (const [section, answers, total] of plan) {
     assert.match(await byId(`result-${section}`).innerText(), new RegExp(`${answers}/${total}$`));
   }
+  // The result stays past the 2 s grading poll: a re-render once read the full-test home again and replaced the result.
+  await delay(4_000);
+  const shownLater = await page.evaluate(() => ['result', 'result-score', 'simulation-home', 'simulation-create']
+    .map((id) => document.querySelector(`[data-testid="${id}"]`) !== null));
+  assert.deepEqual(shownLater, [true, true, false, false], 'the full-test result is still shown 4 s later, not the full-test home');
+  await expectChrome(page, CHROME_SHOWN, 'the full-test result has the site header and footer again');
   await snap(`${label}-simulation-result`);
+  await byId('simulation-home-button').click();
+  await byId('simulation-home').waitFor();
+  await expectChrome(page, CHROME_SHOWN, 'the site header is back on the full-test home after the test');
   assert.deepEqual(problems, []);
-  report.checks.push(`${label}: full simulation returned to Mathematics with time left; 6/100 with 3/40, 2/20, 1/40`);
+  report.checks.push(`${label}: full simulation from the gate card (guest created by the click; the signed-in full-test home has 44 px targets and no horizontal scroll; no site header while in progress) returned to Mathematics with time left; 6/100 with 3/40, 2/20, 1/40, the result still shown 4 s later`);
   await page.close();
 }
 
@@ -298,9 +445,10 @@ try {
   const mobile = { width: 390, height: 844 };
   const phone = { width: 360, height: 800 };
   const layoutOnly = process.env.STUDENT_WEB_LAYOUT_ONLY === 'true';
-  await sectionPractice(browser, phone, 'phone-360', true);
+  // The phone starts its section test from "Thi từng phần"; the other journeys start from the home.
+  await sectionPractice(browser, phone, 'phone-360', true, 'practice');
   await fullSimulation(browser, phone, 'phone-360', true);
-  await sectionPractice(browser, desktop, 'desktop', layoutOnly);
+  await sectionPractice(browser, desktop, 'desktop', layoutOnly, 'home', true);
   await fullSimulation(browser, desktop, 'desktop', layoutOnly);
   await sectionPractice(browser, mobile, 'mobile', layoutOnly);
   await fullSimulation(browser, mobile, 'mobile', layoutOnly);

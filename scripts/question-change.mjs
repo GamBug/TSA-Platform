@@ -45,7 +45,7 @@ export function questionChangeProblem(action, version, section = null) {
   if (version.version_no !== version.latest_version_no) return 'This is an older version; change the latest version of the question';
   if (action === 'PUBLISH') {
     if (!['DRAFT', 'IN_REVIEW'].includes(version.state)) return `Only a DRAFT or IN_REVIEW version can be published; this one is ${version.state}`;
-    if (version.stimulus_version_id) return 'A question with a shared passage is published with its passage: use Publish on the Import & publish tab';
+    if (version.stimulus_version_id) return 'A question with a shared passage is published with its passage: use Review drafts in the AI studio, or npm run bank:owner-publish';
   }
   if (action === 'WITHHOLD' && !ACTIVE.includes(version.state)) return `Only a DRAFT, IN_REVIEW or APPROVED version can be withheld; this one is ${version.state}`;
   if (action === 'RESTORE' && version.state !== 'QUARANTINED') return `Only a withheld (QUARANTINED) version can be restored; this one is ${version.state}`;

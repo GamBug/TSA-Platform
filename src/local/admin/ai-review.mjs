@@ -9,9 +9,15 @@ import { extractJson } from '../../../scripts/questions-inbox.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const VERDICTS = new Set(['PASS', 'FIX', 'REJECT']);
 
-/** A stable fingerprint of one question with its passage: a review is reused while neither changes. Pure. */
+/**
+ * A stable fingerprint of one question's content with its passage: a review or a rating is reused while neither changes.
+ * The time stamps the platform sets at every normalisation (metadata.created_at and updated_at) are left out, so a
+ * writer round that keeps a question byte for byte keeps its fingerprint. Pure.
+ */
 export function questionHash(question, passage) {
-  return createHash('sha256').update(JSON.stringify([question ?? null, passage ?? null])).digest('hex').slice(0, 24);
+  const metadata = question?.metadata;
+  const content = metadata && typeof metadata === 'object' ? { ...question, metadata: { ...metadata, created_at: undefined, updated_at: undefined } } : question;
+  return createHash('sha256').update(JSON.stringify([content ?? null, passage ?? null])).digest('hex').slice(0, 24);
 }
 
 /** The questions (with only their passages) to review, as a smaller question set. Pure. */

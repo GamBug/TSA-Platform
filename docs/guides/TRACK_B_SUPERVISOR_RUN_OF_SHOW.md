@@ -82,15 +82,14 @@ Use a fresh private browser window. Students need no account; only the [admin pa
 
 | Step | Browser action | Point to make |
 |---|---|---|
-| 1 | Open the student URL and choose **Bắt đầu luyện tập** (each browser gets its own guest). | The notice block: unofficial practice, not affiliated with HUST, non-profit, content source. |
-| 2 | In **Mục lục bài luyện tập**, choose **Bắt đầu** on a section. | Practice draws only published, unseen questions; the clock is the server's. |
+| 1 | Open the student URL: four cards, Toán học, Đọc hiểu, Khoa học and Thi thử đầy đủ (the first click gives each browser its own guest). | The notice block: unofficial practice, not affiliated with HUST, non-profit, content source. |
+| 2 | Choose **Bắt đầu** on a section card: the test opens with its clock running. During the test the site header is hidden; **Ẩn** hides the question board. | Practice draws only published, unseen questions; the clock is the server's. |
 | 3 | Answer (options save at once and show **Đã lưu**), flag one with **Đánh dấu**, then **Nộp bài** and confirm. | Server-graded correct count; **Xem lại đáp án và lời giải** opens the released review; notices repeat on the result page. |
-| 4 | Choose **Thi thử đầy đủ** in the top bar, then **Giữ chỗ bài thi thử** and **Bắt đầu bài thi thử**. | 100 questions, Mathematics 40/60 min, Reading 20/30, Science 40/60. Only the open section's clock runs. |
+| 4 | Choose **Thi thử đầy đủ** in the top bar (or its card on the home), then **Giữ chỗ bài thi thử (100 câu)** and **Bắt đầu bài thi thử**. | 100 questions, Mathematics 40/60 min, Reading 20/30, Science 40/60. Only the open section's clock runs. |
 | 5 | Answer a few questions, switch to Reading, then go back to Mathematics. | Returning resumes that section's remaining time; an expired section is read-only. |
 | 6 | **Nộp cả bài** and confirm. | Correct answers per section and out of 100, labelled unofficial practice. |
-| 6a | Optional: **Điền đáp án số** in the top bar. | Short answers typed as decimals, saved with **Lưu câu trả lời**. |
-| 6b | Optional: **Điền khuyết & ghép nối** in the top bar. | Cloze answers are typed; matching cards can be dragged, tapped or chosen from a list. Each question scores only when every field or row is correct. |
-| 7 | Choose **Đăng xuất**, then **Quản trị (Admin)**, and sign in as `AdminBao`. Filter **All states** to `DRAFT`. | The admin sees the whole Bank with answer keys, including unpublished questions students never see. |
+| 6a | Optional: open a typed-number, fill-in or drag-and-drop question in either test. | Numbers are typed as decimals and saved with **Lưu câu trả lời**; fill-in answers are typed; matching cards can be dragged, tapped or chosen from a list. Each question scores only when every field or row is correct. |
+| 7 | Choose **Đăng xuất**, then **Quản trị** in the header, and sign in as `AdminBao`. Filter **All states** to `DRAFT`. | The admin sees the whole Bank with answer keys, including unpublished questions students never see. |
 
 If the simulation is not offered, say so and show section practice instead. The
 terminal summary states the exact shortage.

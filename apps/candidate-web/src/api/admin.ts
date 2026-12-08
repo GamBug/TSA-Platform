@@ -13,13 +13,18 @@ export interface QuestionSummary {
   hasPassage: boolean; hasKey: boolean; preview: string; createdAt: string
   /** The AI reviewer's verdict on this version, when the AI studio reviewed it. */
   aiReview?: 'PASS' | 'FIX' | 'REJECT'
+  /** The effective difficulty (absent from servers that do not send it yet). */
+  difficulty?: EffectiveDifficulty
 }
+
+/** The rating's level, else the author's target, else unrated; `source` says which. */
+export interface EffectiveDifficulty { level: string | null; source: 'AI' | 'OWNER' | 'AUTHOR' | null; confidence: string | null }
 
 /** The owner's three states; the Bank's IN_REVIEW shows as DRAFT, REJECTED and RETIRED as QUARANTINED. */
 export type AdminState = 'DRAFT' | 'APPROVED' | 'QUARANTINED'
 export const ADMIN_STATES: AdminState[] = ['DRAFT', 'APPROVED', 'QUARANTINED']
 
-export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'hasKey' | 'preview' | 'imageCodes'> {
+export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'hasKey' | 'preview' | 'imageCodes' | 'difficulty'> {
   /** The Bank's own workflow state behind `state`. */
   workflowState: string
   /** Readable library code of every image the version shows, by asset version id. */
@@ -32,7 +37,24 @@ export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'ha
   /** The latest AI difficulty rating (or the owner's decision); null when unrated or hidden while the gold set is labelled. */
   rating: DifficultyRating | null
   /** The rating's level, else the author's target, else unrated. */
-  effectiveDifficulty: { level: string | null; source: 'AI' | 'OWNER' | 'AUTHOR' | null; confidence: string | null }
+  effectiveDifficulty: EffectiveDifficulty
+  /** The level the AI studio's raters decided when it saved this version (absent from older servers). */
+  studioRating?: StudioRating | null
+}
+
+/** One difficulty rater of the AI studio: A and B the raters of record, C the third rater, J Jev. */
+export interface StudioRater { rater: string; level: Level; reason: string; role?: 'A' | 'B' | 'C' | 'J'; confidence?: number | null }
+export interface StudioRating {
+  level: Level; decidedBy: 'ensemble' | 'jev'; raters: StudioRater[]; at: string; batchId: string
+  confidence?: string | null; jev?: JevRating | null
+}
+/** Jev's own answer: the most probable level, its probability and the probability of each level. */
+export interface JevRating { level: Level; confidence: number; probabilities: Partial<Record<Level, number>> | null }
+/** Jev (OpenRouter) on the local demo: whether a key is set and what it has spent of its budget. */
+export interface JevStatus {
+  configured: boolean; spentUsd: number; budgetUsd: number; model: string
+  /** Why Jev refuses to rate for a configuration reason (an invalid JEV_BUDGET_USD, an unreadable spending ledger), else null. */
+  problem?: string | null
 }
 
 export interface DifficultyRating {
@@ -40,11 +62,14 @@ export interface DifficultyRating {
   raters: { role: string; rater: string; level: string; reason?: string }[]
 }
 
-/** "Target MEDIUM · AI-rated HARD, high confidence" for the question panel. */
-export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rating'>): string {
+/**
+ * "Target MEDIUM · AI-rated HARD, high confidence" for the question panel. A version the AI studio rated has no Bank
+ * rating of its own (the studio keeps its rating apart): it reads "rated in the AI studio", not "not rated".
+ */
+export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rating' | 'studioRating'>): string {
   const target = detail.difficulty?.target ? `Target ${detail.difficulty.target}` : 'No target'
   const rating = detail.rating
-  if (!rating) return `${target} · not rated`
+  if (!rating) return `${target} · ${detail.studioRating?.level ? 'rated in the AI studio' : 'not rated'}`
   if (rating.decidedBy === 'owner') return `${target} · owner-set ${rating.level}`
   if (rating.decidedBy === 'adjudicator') return `${target} · AI-adjudicated ${rating.level}`
   return `${target} · AI-rated ${rating.level}, ${rating.confidence.toLowerCase()} confidence`
@@ -61,6 +86,8 @@ export interface Overview {
   generation: { configured: boolean; model: string | null; providers: GenerationProvider[] }
   /** The public site: the Bank can be viewed, nothing can be changed. */
   readOnly: boolean
+  /** Jev's status on the local demo; never sent by the public site. */
+  jev?: JevStatus
 }
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
@@ -80,15 +107,7 @@ export const loadLivePublish = (refresh = false) => call<LivePublishStatus>('/ap
 export const startLivePublish = (mode: 'check' | 'publish', confirm?: string) =>
   call<{ started: true }>('/api/admin/live/publish', { method: 'POST', body: { mode, confirm } })
 
-/** `figures`: the figure file names the answer's image requests need, for pending and rejected answers. */
-export interface InboxFile { name: string; bytes: number; modifiedAt: string; errors?: string | null; figures?: string[] }
-export type InboxListing = Record<Section, Record<'pending' | 'figures' | 'imported' | 'rejected', { count: number; items: InboxFile[] }>>
 export type QuestionAction = 'PUBLISH' | 'WITHHOLD' | 'RESTORE' | 'MOVE'
-
-export interface GenerateResult {
-  ok: boolean; code?: string; message?: string; status?: number; file?: string; batchId?: string; model?: string
-  questions?: number; problems?: string[]; report?: string; provider?: string
-}
 
 export class AdminError extends Error {
   constructor(message: string, public code: string, public status: number) { super(message) }
@@ -108,7 +127,7 @@ async function call<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unk
     throw new AdminError('The demo server is not reachable.', 'NETWORK', 0)
   }
   const data = await response.json().catch(() => null) as any
-  if (!response.ok && !(path === 'generate' && data && typeof data.ok === 'boolean')) {
+  if (!response.ok) {
     const code = typeof data?.error === 'string' ? data.error : 'REQUEST_FAILED'
     const message = typeof data?.message === 'string' ? data.message
       : response.status === 404 ? 'The admin page exists only on the local demo (npm start on this computer).'
@@ -137,26 +156,9 @@ export const loadOverview = () => call<Overview>('overview')
 export const loadQuestions = () => call<{ readAt: string; items: QuestionSummary[] }>('questions')
 export const loadQuestion = (id: string) => call<QuestionDetail>(`question?id=${encodeURIComponent(id)}`)
 export const adminImageUrl = (assetVersionId: string) => `/local/admin/image?id=${encodeURIComponent(assetVersionId)}`
-export const loadInbox = () => call<InboxListing>('inbox')
-export const saveInboxFile = (section: Section, fileName: string, text: string) =>
-  call<{ ok: true; name: string }>('inbox/file', { method: 'POST', body: { section, fileName, text } })
-/** A figure file for an image_request block, named <question or passage id>_<request id>.png (or .jpg, .webp). */
-export const saveFigure = (section: Section, fileName: string, base64: string) =>
-  call<{ ok: true; name: string }>('inbox/figure', { method: 'POST', body: { section, fileName, base64 } })
-/** A ZIP from ChatGPT holding the answer file(s) and figures; the subject is read from the answer itself. */
-export const saveArchive = (section: Section, base64: string) =>
-  call<{ ok: true; section: Section; answers: string[]; figures: string[]; ignored: string[] }>('inbox/archive', { method: 'POST', body: { section, base64 } })
-export const retryRejected = (section: Section, name: string) =>
-  call<{ ok: true; name: string }>('inbox/retry', { method: 'POST', body: { section, name } })
 export const changeQuestion = (options: { versionId: string; action: QuestionAction; section?: Section; reason?: string; confirm?: string }) =>
   call<JobResult>('question/change', { method: 'POST', body: options })
-export const runInbox = (confirm?: string) => call<JobResult>('inbox/run', { method: 'POST', body: confirm ? { confirm } : {} })
-export const setupPool = (confirm?: string) => call<JobResult>('pool/setup', { method: 'POST', body: confirm ? { confirm } : {} })
-export const runPublish = (options: { section: Section | null; keepOneOfTwins: boolean; confirm?: string }) =>
-  call<JobResult>('publish', { method: 'POST', body: { ...options, ...(options.section ? {} : { section: undefined }) } })
 export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
-export const generate = (section: Section, topic: string, count: number, provider: string) =>
-  call<GenerateResult>('generate', { method: 'POST', body: { section, topic, count, provider } })
 
 
 // ---------------------------------------------------------------- AI studio
@@ -178,11 +180,16 @@ export interface StudioSettings {
 export interface Review { verdict: 'PASS' | 'FIX' | 'REJECT'; myAnswer: string | null; issues: string[]; reviewer?: string }
 export interface QuestionRating {
   status: 'DECIDED' | 'NEEDS_OWNER' | 'NEEDS_THIRD' | 'PENDING'; level: Level | null; confidence: string | null
-  raters: { rater: string; level: Level; reason: string }[]
+  /** Who decided the level: the raters (with Jev as the tie-breaker) or Jev alone. */
+  decidedBy?: 'ensemble' | 'jev'
+  raters: StudioRater[]
+  jev?: JevRating | null
 }
 export interface BatchQuestion {
   id: string; type: string; difficulty: string | null; topic: string | null; passageRef: string | null; preview: string; review: Review | null
   rating?: QuestionRating | null; skill?: string | null
+  /** The writer's own label, kept when a decided level replaced `difficulty`; null or absent where none was kept. */
+  writerLevel?: string | null
 }
 export interface StudioBatch {
   messageId: string; batchId: string; kind: 'CREATE' | 'TRANSCRIBE'; section: Section; status: 'READY' | 'SAVED' | 'PUBLISHED' | 'REPLACED'
@@ -193,6 +200,8 @@ export interface StudioBatch {
   plan?: BatchPlan | null; planActual?: { types: Record<string, number>; levels: Record<string, number> } | null
   /** Thinking demand: assigned passage blueprints, lint problems left after the fix round, first-sentence paragraphs per passage. */
   blueprints?: string[]; lint?: { questionId: string | null; code: string; message: string }[]; paragraphAudit?: Record<string, number> | null; ratingNote?: string | null
+  /** Why Jev did not rate this batch (off, budget reached, key refused, failures); null when it rated. */
+  jevNote?: string | null
 }
 export type Level = 'EASY' | 'MEDIUM' | 'HARD'
 export interface BatchPlan {

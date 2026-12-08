@@ -5,13 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { PUBLISH_CONFIRMATION, publishLive, runPublishCommand } from '../../src/local/live-publish.mjs';
+import { livePublishStatus, PUBLISH_CONFIRMATION, publishLive, runPublishCommand } from '../../src/local/live-publish.mjs';
 
 const commit = 'a'.repeat(40);
 const oldCommit = 'b'.repeat(40);
 const previous = 'demo-261125-rc1';
 
-function setup({ sameRelease = false, fail = '', target = 'vps' } = {}) {
+function setup({ sameRelease = false, fail = '', target = 'vps', commitFile = true } = {}) {
   const calls = [], output = [], records = [];
   const run = async (file, args, options = {}) => {
     assert(Array.isArray(args) && args.every((arg) => typeof arg === 'string'));
@@ -19,7 +19,7 @@ function setup({ sameRelease = false, fail = '', target = 'vps' } = {}) {
     if (args.includes(fail) || (fail === 'verify' && args.includes('--skip-load'))) throw new Error('injected failure');
     if (args[0] === 'rev-parse') return commit;
     if (args.includes('readlink /opt/tsa-platform/current')) return '/opt/tsa-platform/releases/' + previous;
-    if (args.includes('cat /opt/tsa-platform/current/.tsa-release-commit 2>/dev/null || true')) return sameRelease ? commit : oldCommit;
+    if (args.includes('cat /opt/tsa-platform/current/.tsa-release-commit 2>/dev/null || true')) return !commitFile ? '' : sameRelease ? commit : oldCommit;
     if (file === 'curl') return '{"ok":true}';
     return '';
   };
@@ -38,7 +38,7 @@ function setup({ sameRelease = false, fail = '', target = 'vps' } = {}) {
     confirm: async () => PUBLISH_CONFIRMATION,
     ...flags,
   });
-  return { calls, output, records, execute };
+  return { calls, output, records, execute, run };
 }
 
 test('checks, snapshots, confirms, releases, uploads, verifies and records in order', async () => {
@@ -51,6 +51,31 @@ test('checks, snapshots, confirms, releases, uploads, verifies and records in or
   assert.equal(mutations[4].options.env.BANK_IMAGE_SOURCE, '/tmp/copied Images');
   assert.equal(s.records[0].result, 'published');
   assert.deepEqual(s.records[0].counts, { MATH: 560, READING: 230, SCIENCE: 195 });
+});
+
+test('every command runs with the caller\'s environment, so none inherits Jev\'s key from the demo process', async () => {
+  // The demo gives the live publish an environment without Jev's variables. A command that names no environment would
+  // fall back to this process's, which holds OPENROUTER_API_KEY whenever Jev is on.
+  const commandsOf = (calls) => calls.filter(({ args }) => args);
+  const assertCallerEnv = (calls, label) => {
+    assert(commandsOf(calls).some(({ file }) => file === 'git'), `${label}: the git commands are covered`);
+    for (const { file, args, options } of commandsOf(calls)) {
+      assert.equal(options.env?.SSH_AUTH_SOCK, '/agent/socket', `${label}: ${file} ${args[0]} runs with the caller's environment`);
+      for (const name of ['OPENROUTER_API_KEY', 'JEV_BUDGET_USD']) assert.equal(name in options.env, false, `${label}: ${file} ${args[0]} gets no ${name}`);
+    }
+  };
+  const dry = setup();
+  await dry.execute({ dryRun: true });
+  assertCallerEnv(dry.calls, 'dry run');
+  const full = setup();
+  await full.execute();
+  assert(commandsOf(full.calls).some(({ file, args }) => file === 'git' && args[0] === 'tag' && args[1] !== '--list'), 'the release tag is covered');
+  assertCallerEnv(full.calls, 'publish');
+  // The status of an older release without a commit file asks git for the commit of its tag.
+  const status = setup({ commitFile: false });
+  assert.deepEqual(await livePublishStatus({ run: status.run, env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' }, readLog: async () => '' }),
+    { live: { release: previous, commit }, lastPublish: null, statusError: null });
+  assertCallerEnv(status.calls, 'status');
 });
 
 test('dry run snapshots and prints the plan without tagging or contacting live write steps', async () => {

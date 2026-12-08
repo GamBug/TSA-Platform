@@ -280,3 +280,47 @@ export function IconLayers({ size = 15, className = '', ...props }: IconProps) {
     </svg>
   )
 }
+
+export function IconKey({ size = 15, className = '', ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx="5" cy="8" r="2.9" />
+      <path d="M7.9 8H14.2" />
+      <path d="M12.4 8V10.8" />
+      <path d="M10.2 8V10" />
+    </svg>
+  )
+}
+
+/** Points right; rotate it with a class for the other directions. */
+export function IconChevronRight({ size = 14, className = '', ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M6 3.5L10.5 8L6 12.5" />
+    </svg>
+  )
+}

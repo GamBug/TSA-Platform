@@ -1,35 +1,39 @@
 # Admin page
 
 The local demo (`npm start` or `npm run demo:uni`) has one account that signs in: **`AdminBao`**, with the password the
-owner chose on 2026-11-22. Students need no account: the start screen gives every browser its own guest with
-**Bắt đầu luyện tập**, as on the public site. The synthetic Student A/B buttons and the old staff workspace are no longer
-shown; the bare address `http://127.0.0.1:4180/` opens the student app. Decision:
+owner chose on 2026-11-22. Students need no account: a click on one of the home's four cards gives the browser its own
+guest, as on the public site. The synthetic Student A/B buttons and the old staff workspace are no longer shown; the
+bare address `http://127.0.0.1:4180/` opens the student app. Decision:
 [OPEN_DECISIONS 2026-11-22](../decisions/OPEN_DECISIONS.md#admin-account-and-local-admin-page--2026-11-22).
 
-Open `http://127.0.0.1:4180/student/?page=admin` (the terminal prints it; the student start screen links to it as
-**Quản trị (Admin)**).
+Open `http://127.0.0.1:4180/student/?page=admin`: the terminal prints it, and every student page outside a test has
+a **Quản trị** button in its header.
 
-On the public site the same page is **view only**: `https://tsa.smartnovi.tech/student/?page=admin` signs AdminBao in
-(same password) and shows every question of the Bank the server serves, with keys and explanations, but has only the
-**All questions** tab and no change box. Every route that imports, publishes, changes or generates answers 404 there.
+On the public site the same page is **view only**: the header's **Quản trị** button (or
+`https://tsa.smartnovi.tech/student/?page=admin`) signs AdminBao in (same password) and shows every question of the
+Bank the server serves, with keys and explanations, but has only the **All questions** tab and no change box. Every
+route that imports, publishes, changes or generates answers 404 there.
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24).
 
 ## What the admin can do
 
 | Tab | What it does |
 |---|---|
-| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`). Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state and type; search text, question id, image code or taxonomy. On the local real Bank, **Change status or section** changes the open question (below). |
-| **Import & publish** | 1. Upload what ChatGPT gave you with **Upload ZIP or files**: the one ZIP it offers (answer plus figures), or the answer file (`.json`, `.txt`, `.md`) and figure images together; or paste an answer. Everything is saved to `question-inbox/<subject>/`, sorted by the subject written in the answer. A figure can also be added with **add image** next to each figure a waiting or rejected answer needs; **Back to the inbox** returns a rejected answer for the next check. 2. **Check the inbox** (writes nothing), then **Import** with the phrase the check printed: good files become DRAFTs in the test pool (the pool the section tests and the full test draw from), rejected files move aside with a message to paste back into ChatGPT. 3. **Check what would be published**, then **Publish** with the printed phrase: approves and publishes the test pool's eligible drafts. |
-| **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
+| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type and difficulty; search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
+| **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
+| **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
+| **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
 
-Figure uploads accept PNG, JPEG and WebP files up to 2 MiB each. A ZIP holds up to 100 files and 24 MiB; figures in it must be named like `MATH-S261122A-000031_NEW-IMG-001.png` (any folder), and other files are ignored and listed. A ZIP with a bad figure, or with answers of different subjects, is refused whole.
+The **Import & publish** tab is gone (owner decision of 2026-12-08: the AI studio replaces the ChatGPT inbox). Files
+from the ChatGPT Projects still import from the terminal with `npm run questions:inbox`
+([guide](CHATGPT_QUESTION_INBOX.md)); its routes stay on the server for that path and for the tests.
 
 ## Publish to the public demo
 
 Start the local demo from a terminal with the owner's deploy key loaded into its SSH agent (`ssh-add`).
-In **Import & publish**, open **Publish to the public demo**. **Check** verifies the live release, local offerings and
-Bank snapshot and prints the planned changes. **Publish to live** asks you to type `PUBLISH TO LIVE` and shows progress
-through release, Bank upload and public verification. Publishing clears guest attempts in progress. Use the
+Open the **Live site** tab. **Check** verifies the live release, local offerings and Bank snapshot and prints the
+planned changes. **Publish to live** asks you to type `PUBLISH TO LIVE` and shows progress through release, Bank upload
+and public verification. Publishing clears guest attempts in progress. Use the
 [public demo runbook](PUBLIC_DEMO_RUNBOOK.md#publish-a-release-and-bank) for the CLI and rollback.
 
 ## AI studio
@@ -40,11 +44,12 @@ It runs only on the owner's computer (`npm start`), with the agents signed in th
 Codex (`codex`), Antigravity (`agy`), or OpenAI with `OPENAI_API_KEY`. The subscriptions pay; there is no API cost
 for the three agents.
 
-1. **New chat**, then the chat settings: subject; **Writer** and **Reviewer** (agent, model and effort, read from each
-   agent's own model list; the reviewer is a different agent by default); **Web research**; **Question types**;
-   **Learn from the Bank**
-   (matching real questions of the subject, whole passages for Reading and Science, go into the writer's prompt);
-   **Auto-publish** (off by default).
+1. **New chat**, then the chat settings, in groups: **Chat** (subject, **Question types**); **Agents** (**Writer** and
+   **Reviewer**: agent, model and effort, read from each agent's own model list; the reviewer is a different agent by
+   default); **Quality** (**Rate the difficulty**, **Fill the Bank's gaps**); **Sources** (**Web research**, **Learn
+   from the Bank**: matching real questions of the subject, whole passages for Reading and Science, go into the
+   writer's prompt); **Publishing** (**Auto-publish**, off by default). The conversation's header names the chat's
+   subject in its colour.
 2. Type the request in your own words ("1 bài đọc 900 từ về năng lượng tái tạo, 10 câu hỏi"), or attach exam pages,
    photos, a PDF or text (up to 10 files, 24 MB per message) to have them copied as questions with their key. A
    question that is not a request ("which topics are missing?") gets a plain answer.
@@ -104,10 +109,17 @@ its provider at high effort) reads the thinking-demand rules; a Reading passage 
 deterministic lint refuses stems that name a paragraph (more than 2 per passage, or any MEDIUM or HARD one), a Reading
 skill mix heavy on detail, HARD questions whose explanation names fewer than two paragraphs and passages outside
 800-1,000 words; the reviewer reports where each paragraph's main idea sits, and a passage with more than 2
-first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and Gemini 4 Hydrogen in Antigravity,
-a third on a one-level split) rate each new question; a question rated below its slot gets one "make it harder" round,
+first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and
+Gemini 4 Hydrogen in Antigravity) rate each new question, and Jev rates it too when the demo was started with
+`OPENROUTER_API_KEY` (owner decision of 2026-12-08, [details](DIFFICULTY_RATINGS.md#jev-in-the-ai-studio)): Jev's
+vote decides a one-level split (without Jev, Claude Opus is the third rater), and Jev's level stands alone when the two
+raters cannot run; EASY against HARD stays with you. A question rated below its slot gets one "make it harder" round,
 then keeps the rated level, which is the level saved in the Bank. Each of these is asked once; what remains is shown on
-the batch card.
+the batch card, with every rater's level in colour, Jev's confidence and, under **Rate the difficulty**, Jev's state
+and spending. When the decided level differs from the writer's label, the label is shown struck through beside it.
+After a writer round only the questions whose content changed are rated and reviewed again. Jev's line reads "Jev:
+off — <reason>" when its budget setting or spending ledger cannot be used, "budget is $0" for a zero budget and
+"budget reached" once the spending reaches the budget.
 
 **Fill the biggest gap** opens a new chat for the section with the planned request written in, to edit and send.
 **Fill N batches** runs N planned batches one after another in a new chat, re-planning before each; it stops at
@@ -121,9 +133,17 @@ whole passages included, each question worth 1 point (a fill-in or drag-and-drop
 right). **Test-ready** now only means "choice types only". The full test draws from one taxonomy, the combined
 simulation taxonomy, so a typed question reaches the full test only when it is filed there.
 
-**Sections.** The subject of a chat decides where a batch is saved. When the material belongs to another subject (the
-writer says so, or a Math batch carries a text of 300 words or more), the chat stops and asks you to change the subject
-and press **Try again**; nothing is saved.
+**Sections.** The subject of a chat decides where a batch is saved, and the chat corrects a wrong subject itself (owner
+request of 2026-12-08). When your message plainly asks for another subject's questions ("Viết 10 câu Toán về hàm
+số" in a Reading chat), the chat switches to that subject before the writer starts and says so in a notice. Only the
+head of the message counts: its first line up to the first colon, so pasted material never moves the chat. The head
+asks for a subject when it frames it as a request: the full TSA name ("tư duy toán học"), a question word right before
+it ("câu Toán", "môn Khoa học", "phần Đọc hiểu"), an English noun right after it ("Math questions"), "bài đọc" for
+Reading, or the subject alone or first before a comma, dash or colon ("Toán, 10 câu hàm số"). "Bài toán", "tính
+toán" and "thanh toán" ask for nothing, and a head that names two subjects asks for neither. When the
+writer's batch still belongs to another subject (the writer says so, or a Math batch carries a text of 300 words or
+more), the chat switches once and the writer writes again for that subject. A second mismatch, or one in a gap-filling
+batch, stops with a message and saves nothing. To undo a switch, change the subject in the chat settings.
 
 Claude Code draws figures only inside its own sandbox, which needs `bubblewrap` and `socat`
 (`sudo apt install bubblewrap socat`); until then Codex or Antigravity draws them. The writer and reviewer
@@ -139,7 +159,7 @@ as publication:
 
 | Action | From | Result |
 |---|---|---|
-| **Publish** | DRAFT | Approved and served, with the same rights, checks and approval as **Publish** (a question with a shared passage is published with its passage, on the Import & publish tab). |
+| **Publish** | DRAFT | Approved and served, with the same rights, checks and approval as the owner's publication (a question with a shared passage is published with its passage: use **Review drafts** in the AI studio or `npm run bank:owner-publish`). |
 | **Withhold** (with a reason) | DRAFT, APPROVED | QUARANTINED: no longer served; tests already built with it are held. |
 | **Back to draft** | QUARANTINED | DRAFT again, still not served. Check it, then press **Publish**: a withheld question never goes straight back to APPROVED. |
 | **Move** to another section | DRAFT, APPROVED | A new version in that section; the old version stays as history. A published question is replaced at once; a draft stays a draft for **Publish**. |
@@ -163,28 +183,33 @@ no test pool exists). Served questions move there from the terminal as new versi
 and after; the command refuses to commit if that stock would change. Moved questions keep their difficulty ratings;
 `npm run bank:question -- --carry-ratings` repairs versions moved before ratings were carried.
 
-Import and publication run the same owner commands as the terminal (`npm run questions:inbox` and
+Saving and publication from the page run the same owner commands as the terminal (`npm run questions:inbox` and
 `npm run bank:owner-publish -- --taxonomy-version <test pool>`), one at a time, on the owner's retained Bank
 (`.local/track-b`). Each command backs up the Bank before it writes. Nothing is approved without the admin pressing
-**Publish** with the confirmation phrase, and AI-written questions are never published automatically.
+**Publish** (with the confirmation phrase where one is asked), except the batches of a chat whose **Auto-publish**
+switch the owner turned on.
 
 The running demo serves the copy it made at start, so students see newly published questions **after the demo
 restarts** (or after `bash infra/server/upload-bank.sh` and a server restart, for the public site). The **All
-questions** tab re-reads the retained Bank after each import or publication, so the admin sees new drafts at once.
+questions** tab re-reads the retained Bank after each saving or publication, so the admin sees new drafts at once.
 
-In rehearsal mode (`npm run demo:uni:rehearsal`) the admin can browse the synthetic Bank, but imports, publication and
-AI questions are disabled: there is no real Bank to write.
+In rehearsal mode (`npm run demo:uni:rehearsal`) the admin can browse the synthetic Bank, but saving and publication
+are disabled (the studio says so: its batches need the real Bank to be saved).
 
 ## Settings
 
 | Variable | Effect |
 |---|---|
 | `DEMO_ADMIN_PASSWORD` | Replaces the admin password for this run (the automated checks use it). |
-| `OPENAI_API_KEY` | Adds OpenAI as an **AI questions** writer. Paid by the owner's OpenAI account; the key is never sent to the student pages or to the import commands. Codex, Claude Code and Antigravity need no setting: the page finds them on `PATH` (restart the demo after installing one). |
+| `OPENAI_API_KEY` | Adds OpenAI as an AI studio writer. Paid by the owner's OpenAI account; the key is never sent to the student pages or to the import commands. Codex, Claude Code and Antigravity need no setting: the page finds them on `PATH` (restart the demo after installing one). |
 | `OPENAI_MODEL` | The OpenAI model; default `gpt-5-mini` (REQUIRES_VERIFICATION: it must exist for the owner's account). |
+| `OPENROUTER_API_KEY` | Turns on Jev as the studio's difficulty rater (the owner's OpenRouter key with its $1 limit; [details](DIFFICULTY_RATINGS.md#jev-in-the-ai-studio)). Never sent to the pages, the agents or any other command. |
+| `JEV_BUDGET_USD` | The most Jev may spend, a plain dollar amount with a dot (`0.25`), counted across restarts in `.local/ai-studio/jev-usage.json`; default 0.90. Any other value sets the budget to $0: Jev stays off and the studio says why. |
+| `TSA_AI_STUDIO_DIRECTORY` | The AI studio's folder (chats, `reviews.json`, `jev-usage.json`); default `.local/ai-studio`. The browser checks point it at a throwaway folder. |
 
 ```bash
 OPENAI_API_KEY=sk-... OPENAI_MODEL=<model> npm start
+OPENROUTER_API_KEY=<the owner's key> npm start    # Jev rates the studio's new questions
 ```
 
 ## Security
@@ -195,7 +220,10 @@ OPENAI_API_KEY=sk-... OPENAI_MODEL=<model> npm start
 - The session cookie is `HttpOnly`, `SameSite=Strict` and limited to `/local/admin/` (and `Secure` on the public
   site). Every change also needs the page's CSRF token and the loopback `Origin`.
 - An AI agent runs as a separate process without a shell, in its own temporary directory that holds only the prompt,
-  the attachments and a figures folder, with the demo's password and API key removed from its environment. Codex runs
+  the attachments and a figures folder, with the demo's password, the OpenAI key and the OpenRouter key removed from its
+  environment. Jev's variables are also removed from the PostgreSQL programs, the import commands and every command of
+  the live publish, Git included, so only the studio's Jev requests use the OpenRouter key; the PostgreSQL programs and
+  the import commands also run without the demo's password and the OpenAI key. Codex runs
   in its read-only sandbox (workspace-write when it draws figures), Antigravity in its sandbox, Claude Code with only
   read and web tools (Bash and Write only when its sandbox is available). Its reply is data: it is validated, checked
   against the Bank and reviewed before anything is saved, and nothing is published without Publish or the chat's
@@ -207,9 +235,13 @@ OPENAI_API_KEY=sk-... OPENAI_MODEL=<model> npm start
 ## Checks
 
 ```bash
-npm run test:admin                      # account, jobs, ZIP upload, AI generation and the AI studio (fake agents), rehearsal demo
+node --test tests/ai/jev-rater.test.mjs tests/ai/studio-section.test.mjs   # Jev requests, budget and ledger; the subject a message asks for
+node --test tests/ai/child-environment.test.mjs tests/ai/question-change-message.test.mjs   # keys kept from child processes; the Publish refusal
+npm --prefix apps/candidate-web test    # page numbers, the difficulty filter, amber text, Jev's line (no build; part of verify:student)
+npm run test:admin                      # account, jobs, ZIP upload, AI generation and the AI studio (fake agents, fake Jev), rehearsal demo
 npm run test:question-change            # publish, withhold, back to draft, publish again and move on a disposable Bank
 node --test tests/integration/local/uni-demo-public.test.mjs   # public mode, including the view-only admin
 npm run test:question-inbox             # inbox import, including figure files registered and attached
-npm run test:demo:uni:browser           # Chromium: guest start, practice, full test, admin sign-in and question view
+npm run test:demo:uni:browser           # Chromium: cards, guest start, practice, full test, admin sign-in, tabs, filters, pages, level colours,
+                                        # the studio on a throwaway folder (Jev, struck writer label, layout) and the Live site tab (answered in the browser)
 ```

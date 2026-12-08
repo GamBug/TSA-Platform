@@ -26,3 +26,31 @@ a new version and starts unrated until the next `export`, `rate` and `apply`.
 **A self-hosted model** plugs in as the rater `endpoint`: set `AI_ENDPOINT_URL` (an OpenAI-compatible URL such as
 `http://127.0.0.1:11434/v1`), `AI_ENDPOINT_MODEL` and, if the server needs one, `AI_ENDPOINT_KEY`, then rate the gold set
 into a separate folder (`--out-dir`) with `--raters endpoint,codex::medium` and compare its agreement before trusting it.
+
+## Jev in the AI studio
+
+Owner decision of 2026-12-08 ("rates all, breaks ties",
+[record](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08)),
+which amends ADR-010 part A for the studio's new questions only:
+
+- When the demo is started with `OPENROUTER_API_KEY` set in the shell, Jev 1.14 (TypeSafe, `typesafe/jev-1.14` through
+  OpenRouter's Decisions API with zero data retention) rates every new question of a chat whose **Rate the difficulty**
+  is on, beside Claude Sonnet and Gemini 4 Hydrogen. Its three criteria are the rubric's levels
+  (`src/local/admin/jev-rater.mjs`).
+- The two raters still decide when they agree. On a one-level split Jev's vote decides and Claude Opus is not called;
+  when fewer than two raters answer, Jev's level stands alone. EASY against HARD stays with the owner. Without Jev the
+  studio works as before (Claude Opus is the third rater).
+- Measured on 2026-12-06 ([benchmark](../../plans/reports/jev-difficulty-rater-261206-2155.md)): quadratic-weighted
+  kappa 0.78 against the two-rater decisions and 0.70 against the 45 gold labels, about $0.00004 per question.
+- Spending is counted across restarts in `.local/ai-studio/jev-usage.json`. Jev stops at `JEV_BUDGET_USD` (default
+  0.90: the key's total limit is $1 and the benchmark spent $0.05), a plain amount with a dot such as `0.25`; any other
+  value sets the budget to $0. Only a missing ledger starts from $0: a ledger that cannot be read stops Jev and is never
+  overwritten. A refused key or a reached limit (HTTP 401, 402 or 403) stops Jev for that turn; the batch card and the
+  chat settings say why Jev did not rate.
+- Only questions whose content changed are rated again after a writer round, so Jev is not paid twice for one question.
+- The batch card shows each rater's level in colour and Jev's confidence; the chat settings show whether Jev is on and
+  what it has spent; once a batch is published, the question's detail in **All questions** shows the studio rating.
+- The key is never written to a file or a log, never sent to the pages, and removed from the environment of the agent
+  CLIs, the owner commands and the live publish. `npm run bank:rate-difficulty` does not use Jev.
+- The decided level is saved with the question as its level when the studio saves the batch, as before; the raters'
+  evidence, Jev's included, stays with the chat in `.local/ai-studio/` and is not a `DIFFICULTY_RATING` record.

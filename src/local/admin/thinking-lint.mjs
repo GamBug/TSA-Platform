@@ -144,7 +144,7 @@ export const blueprintInstructions = (names) => names.map((name, index) =>
 
 /** The "raise the reasoning demand" message for questions the raters put below their slot. Pure. */
 export function harderMessage(entries) {
-  return ['FIX · HARDER: two independent difficulty raters rated these questions below the level of their slot. Raise the',
+  return ['FIX · HARDER: the difficulty raters rated these questions below the level of their slot. Raise the',
     'reasoning demand of each one to its slot (THINKING_DEMAND.md archetypes): more steps, two or more places combined, an',
     'inference or an evaluation instead of a lookup, a less routine task. Never raise it with outside knowledge, length or',
     'tricky wording, and keep exactly one defensible answer. Keep its id, type and passage; keep every other question byte',

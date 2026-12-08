@@ -104,7 +104,7 @@ function SaveBar({ dirty, disabled, invalid, onSave, label = 'Lưu câu trả l�
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" disabled={disabled || !dirty || Boolean(invalid)} onClick={onSave} data-testid="answer-save" className={buttonClass.ink}>{label}</button>
-      {dirty && !invalid && <span className="text-xs font-semibold text-ochre" data-testid="answer-unsaved">Chưa lưu thay đổi</span>}
+      {dirty && !invalid && <span className="text-xs font-semibold text-ochre-text" data-testid="answer-unsaved">Chưa lưu thay đổi</span>}
       {invalid && <span role="status" className="text-xs font-semibold text-pen-red" data-testid="answer-invalid">{invalid}</span>}
     </div>
   )
