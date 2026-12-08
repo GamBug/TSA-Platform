@@ -93,7 +93,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-104 One-action publish to live
 
-- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; only the owner's dry run is pending, planned for Monday 2026-12-07 in the evening, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
+- Status: IN_PROGRESS (pull request 15 merged as `1fc8849` on 2026-12-06; phase 5 section B release gate and section C copy rehearsal passed on 2026-12-07 at `1719bb3`; only the owner's dry run is pending: not run by 2026-12-08 at 11:59 (no `.local/publish-log.jsonl`), re-timed to Tuesday 12:30-13:00, [phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) · Priority: P1 · Source: owner request and decision D6 of 2026-12-06 (ADR-010 part E) · GitHub issue 6
 - Evidence: the open and closed Bank snapshot paths matched 560 Math, 230 Reading and 195 Science questions on a
   disposable copy. The public smoke check passed against that snapshot with a loopback HTTPS proxy.
 - Problem: publishing needs two shell scripts and a closed local Bank; there is no check, no single entry and no
@@ -209,7 +209,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## CONTENT-103 Fill the test pool to six full tests
 
-- Status: IN_PROGRESS (Must target of 6 full tests met on 2026-12-07; 70 questions across 7 batches promoted to the retained Bank; optional Reading/Math batches, freeze report and browser smoke check pending before Tuesday 2026-12-08 10:00 freeze) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
+- Status: IN_PROGRESS (Must target of 6 full tests met on 2026-12-07; 70 questions across 7 batches promoted to the retained Bank; the content freeze passed on 2026-12-08 at 10:00 with no further batch; the copy rehearsal of 2026-12-07 17:07-17:47 ran on the frozen Bank; the freeze report is pending, task 4 of the plan's Tuesday schedule) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
 - Progress 2026-12-07:
   - 10:49: promoted the first three gap-planned batches (`GPT-MATH-261207-A` EASY 1 / MEDIUM 7 / HARD 2,
     `GPT-READING-261207-A` 1 / 4 / 5, `GPT-SCIENCE-261207-A` 2 / 2 / 6; 30 questions, Claude Opus writer, Gemini 4
