@@ -1,49 +1,56 @@
-# Handoff — live checks and content freeze record
+# Handoff — run of show for the lecturer pitch
 
-- Date/time and agent identity/role: 2026-12-08, 13:15-13:30 Asia/Bangkok. Claude Code, model Sonnet 5.5, medium
-  effort; task 4 of the plan's Tuesday schedule. Main session only, no subagent.
-- Task ID / status / accountable implementer: `OPS-102`, `OPS-104` and `CONTENT-103` DONE; `OPS-105` READY.
-- Scope and exclusions: live checks from outside, capacity and counts at the freeze, freeze report, records, GitHub
-  issues 2 and 9, pull requests. Excluded: writes to `.local/track-b`, every server and SSH command, runtime code.
-- Starting repository state: `main` at `d67b63d`, clean; pull request 21 open and green.
-- Current Git reference: pull request 21 merged as `81a814e`; this record is on branch
-  `docs/pitch-day-freeze-record-261208`, merged by pull request when both CI jobs are green.
-- Files changed: `plans/reports/content-campaign-261208-1318-at-freeze.md` (new), `docs/agents/PROJECT_STATE.md`,
-  `docs/tasks/TASK_BACKLOG.md`, the plan's `plan.md`, phase 3 and phase 5 files, this handoff.
-- Decisions: none new.
+- Date/time and agent identity/role: 2026-12-08, 15:37-16:00 Asia/Bangkok. Claude Code, model Opus 5.5; task 8 of the
+  plan's Tuesday schedule, in the session after task 7. Main session only, no subagent.
+- Task ID / status / accountable implementer: `OPS-105` IN_PROGRESS (evidence page and run of show written; review,
+  recording, rehearsals, Wednesday check and records after the pitch remain).
+- Scope and exclusions: `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md` and its README link, as phase 6 step 2 says.
+  Excluded: writes to `.local/track-b`, every server and SSH command, runtime code, the evidence page itself.
+- Starting repository state: `main` at `ad1141f` with the untracked `plans/reports/lecturer-qa-drill-261208-1358.md`
+  (task 5, Antigravity); branch `docs/pitch-pack-261208` at `be94328` (evidence page) in the worktree
+  `../TSA-Platform-pitch-pack-261208`, with no pull request yet.
+- Current Git reference: `origin/main` merged into `docs/pitch-pack-261208` (`74f509c`), then one documentation
+  commit; one pull request for the pitch pack (evidence page and run of show), not merged: it waits for the
+  independent review (task 10).
+- Files changed: `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md` (new), `README.md` (link under "Start here"),
+  `docs/tasks/TASK_BACKLOG.md` (OPS-105 status), phase 6 todo, this handoff.
+- Decisions: none new. The owner named the batch shown on the admin page in this session: `GPT-SCIENCE-261207-A`.
 - Implementation or documentation outcome:
-  - The owner ran the publish with `--rollback`. That flag publishes and rolls back only when the final checks fail.
-    The log says `published`, so `demo-261208-rc1` is live and nothing was rolled back. To restore the previous release
-    use the manual commands of the [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md#rollback), not this flag.
-  - Six full tests on the frozen Bank; numbers in the freeze report.
+  - The run of show gives the ten minutes minute by minute (claim, guest full test on the phone with typed, fill-in and
+    drag-and-drop answers, Coverage tab and the batch card of `GPT-SCIENCE-261207-A` with its review and ratings,
+    the evidence page, the ask), each with what is on screen, the Vietnamese sentence and what to do on failure; the
+    morning check 08:00-08:30, the warm start, the tabs and `npm run demo:uni`; 15 expected questions with
+    Vietnamese answers built from the Q&A drill and checked against the evidence page; the laptop-only branch with
+    `serve.mjs` on a Bank copy and the recording.
+  - Corrections to the drill: the formula fix is live as `demo-261208-rc2`; the 70 campaign questions all carry an
+    explanation; no unmeasured batch time is said.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `curl -s https://tsa.smartnovi.tech/healthz` | 2026-12-08 13:16 | 200 `{"ok":true}` | |
-| `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` | 2026-12-08 13:16 | exit 0, 17 checks PASS, p95 8203 ms | no load test; no submission of a full test |
-| Last line of `.local/publish-log.jsonl` | 2026-12-08 | `demo-261208-rc1`, commit `d67b63d`, counts 570/240/245, `published` | release not re-read from the server |
-| `curl` of `/local/demo-notice` | 2026-12-08 | `contentMode` `PUBLISHED`, Vietnamese credit | |
-| `node scripts/verify-simulation-capacity.mjs .local/track-b .local/pitch-261207/capacity-at-freeze` | Node.js 24.18.0, PostgreSQL 18, 2026-12-08, Bank closed | exit 0: upper bound 6, 6 forms, 600 unique questions and versions, 68 bundles, 68 passages | run on the script's own copy |
-| Counts on one `cp -a` copy (snapshot reader and latest ratings) | 2026-12-08 | numbers in the freeze report; copy deleted; `.local/track-b/postmaster.pid` absent | the counting script was temporary |
-| `npm run verify` | Node.js 24.18.0, 2026-12-08, on this branch | exit 0 before the commit | offline, contract and documentation suites only |
+| Batch card data of `GPT-SCIENCE-261207-A` read from `.local/ai-studio/sessions/ec281c24…/session.json` (read only) | 2026-12-08 | PUBLISHED, 10/10 review PASS (reviewer Antigravity gemini-4-hydrogen-high), lint 0, 1 fix round, rated EASY 2 / MEDIUM 2 / HARD 6 against plan 4 / 1 / 5, six types | studio files, not the Bank |
+| Explanations of the 70 campaign questions, counted in the seven batch files under `.local/ai-studio` (read only) | 2026-12-08 | 70 of 70 non-empty | not counted in the Bank |
+| Student app code: section test result offers "Xem lại đáp án và lời giải"; the full-test result shows counts only | 2026-12-08, `apps/candidate-web/src/screens` | as read | not run in a browser in this session; the run of show asks the owner to check it at the rehearsal |
+| `npm run verify` | Node.js 24.18.0, 2026-12-08, on `docs/pitch-pack-261208` | see the pull request body | offline, contract and documentation suites only |
 
-Tests not executed: database and browser suites (documentation only; the release gate passed at `1719bb3`).
-Independent review: NOT PERFORMED.
+Tests not executed: database and browser suites (documentation only). The laptop-only branch's admin page on port 4467
+was not started in this session; the run of show asks the owner to start it once on Tuesday evening.
+Independent review: NOT PERFORMED (task 10, Antigravity, Gemini 4 Hydrogen, High, read-only).
 
 ## Continuation
 
-- Known issues / blockers: `demo-261208-rc2` (commit `6068b19`) is live; at 14:34 `/healthz` answered 200 and
-  `verify-public-live.mjs --skip-load` passed all 17 checks. The owner has not yet reported a look at the new layout on
-  a phone and a laptop. A full test still takes about 15 seconds to start: create it before presenting and leave the
-  start screen open. Rolling back would restore `demo-261208-rc1`.
-- Remaining work: schedule tasks 5 to 18. `plans/reports/lecturer-qa-drill-261208-1358.md` is untracked, written by
-  another session; this session did not read or change it.
-- Recommended next action: task 7 (evidence page). Recommended agent: Claude Code, Opus 5.5, high effort, because every
-  number on the page must trace to a command. Fallback: Antigravity, Gemini 4 Hydrogen, XHigh. Reviewer (proposed,
-  task 10): Antigravity, Gemini 4 Hydrogen, High, read-only.
+- Known issues / blockers: the evidence page still names `demo-261208-rc1` as the release and says the owner's phone and
+  laptop check was "not yet reported"; both changed later on 2026-12-08 (project state). The ask of the lecturers names
+  one request from the plan (review the levels of the 45-question sample) and one proposal (read one batch of 10) that
+  the owner keeps or cuts at rehearsal 1. The drill file stays untracked in the main checkout.
+- Remaining work: tasks 9 to 18 of the Tuesday schedule.
+- Recommended next action: task 10, the independent review of the pitch pack pull request. Recommended agent:
+  Antigravity, Gemini 4 Hydrogen, High, read-only, because it is a different model family from the writer and checks
+  every Vietnamese sentence and number against the evidence page. Fallback: Claude Code, Sonnet 5.5, high, in a new
+  session. Then task 11 (apply the review and merge): Claude Code, Opus 5.5, medium.
 - Ownership transfer: nothing reserved. The admin page may be opened.
-- State updates: project state, backlog, plan phases 3 and 5, issues 2 (closed) and 9 (checkpoint), by this session.
-- Recovery notes: `.local/pitch-261207/capacity-at-freeze` keeps the capacity witness and its private Bank copy. The
-  laptop fallback `.local/pitch-261207/lecturer-rehearsal/serve.mjs` is unchanged.
+- State updates: backlog (OPS-105), phase 6 todo, this handoff, by this session. Project state unchanged.
+- Recovery notes: the worktree `../TSA-Platform-pitch-pack-261208` holds the branch; remove it after the merge. The
+  laptop fallback `.local/pitch-261207/lecturer-rehearsal/serve.mjs` is unchanged; its `bank`, `images`,
+  `ai-studio` and `inbox` copies do not exist yet.

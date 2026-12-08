@@ -239,7 +239,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## OPS-105 Pitch pack, rehearsals and the Wednesday check
 
 - Status: IN_PROGRESS (Claude Code, Opus 5.5, from `92df8be`; evidence page
-  [written](../../plans/reports/pitch-evidence-261208-1340.md) 2026-12-08) · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
+  [written](../../plans/reports/pitch-evidence-261208-1340.md) and
+  [run of show](../guides/LECTURER_PITCH_RUN_OF_SHOW.md) written 2026-12-08; independent review, recording and
+  rehearsals pending) · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
 - Problem: the pitch is on Wednesday 2026-12-09 in the morning; there is no run of show, no page of measured numbers
   and no fallback when the live site or the network fails.
 - Scope: [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md): `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, an
