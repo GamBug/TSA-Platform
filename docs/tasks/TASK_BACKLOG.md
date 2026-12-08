@@ -178,6 +178,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   and the drop-down still answer the question.
 - Verify: `npm run verify:student`, `npm run test:student-web:browser`, and a count of served questions with TeX in
   their labels before and after.
+- Prompt: [Antigravity prompt for WEB-104 and WEB-107](../../plans/261208-2110-readable-formulas/agy-prompt.md)
 
 ## WEB-104 Readable maths in the admin question list
 
@@ -187,6 +188,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: previews render formulas or show readable text without `$` and backslash commands; the list stays fast with
   the full Bank loaded.
 - Verify: `npm run verify:student`, `npm run test:admin` (PG), `npm run test:demo:uni:browser`.
+- Prompt: [Antigravity prompt for WEB-104 and WEB-107](../../plans/261208-2110-readable-formulas/agy-prompt.md)
 
 ## AI-101 Check topic codes and the transcription rights rule in question intake
 

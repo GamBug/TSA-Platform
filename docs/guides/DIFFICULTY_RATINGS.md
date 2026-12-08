@@ -50,7 +50,8 @@ which amends ADR-010 part A for the studio's new questions only:
 - Only questions whose content changed are rated again after a writer round, so Jev is not paid twice for one question.
 - The batch card shows each rater's level in colour and Jev's confidence; the chat settings show whether Jev is on and
   what it has spent; once a batch is published, the question's detail in **All questions** shows the studio rating.
-- The key is never written to a file or a log, never sent to the pages, and removed from the environment of the agent
+- The owner keeps the key in the shell or in the git-ignored `.env` that `npm start` reads; the program never writes
+  it to a file or a log, never sends it to the pages, and removes it from the environment of the agent
   CLIs, the owner commands and the live publish. `npm run bank:rate-difficulty` does not use Jev.
 - The decided level is saved with the question as its level when the studio saves the batch, as before; the raters'
   evidence, Jev's included, stays with the chat in `.local/ai-studio/` and is not a `DIFFICULTY_RATING` record.
