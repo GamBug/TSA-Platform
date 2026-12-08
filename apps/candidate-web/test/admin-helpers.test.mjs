@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { after, before, describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+// Helpers of the admin page and of the student app's addresses, loaded from their sources through Vite (no build): the
+// page numbers, the question list's difficulty filter, the student page an address opens, the darker amber of MEDIUM
+// and DRAFT texts, Jev's settings line and the question panel's difficulty line.
+describe('admin helpers', () => {
+  let server, pageItems, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
+  before(async () => {
+    server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
+      server: { middlewareMode: true }, logLevel: 'silent' })
+    ;({ pageItems } = await server.ssrLoadModule('/src/admin/Pagination.tsx'))
+    ;({ filterQuestions } = await server.ssrLoadModule('/src/admin/question-filters.ts'))
+    ;({ readMode, modeHref } = await server.ssrLoadModule('/src/api/mode.ts'))
+    ;({ LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord } = await server.ssrLoadModule('/src/admin/DifficultyBadge.tsx'))
+    ;({ StateBadge } = await server.ssrLoadModule('/src/admin/StateBadge.tsx'))
+    ;({ JevLine } = await server.ssrLoadModule('/src/admin/JevLine.tsx'))
+    ;({ difficultyLine } = await server.ssrLoadModule('/src/api/admin.ts'))
+  })
+  after(() => server?.close())
+
+  const render = (component, props) => renderToStaticMarkup(React.createElement(component, props))
+  const classesOf = (html) => [...html.matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/))
+  const textOf = (html) => html.replace(/<[^>]*>/g, '')
+
+  it('numbers the pages around the current one, with an ellipsis for a longer gap', () => {
+    assert.deepEqual(pageItems(1, 1), [1], 'one page')
+    assert.deepEqual(pageItems(1, 2), [1, 2], 'two pages, on the first')
+    assert.deepEqual(pageItems(2, 2), [1, 2], 'two pages, on the second')
+    assert.deepEqual(pageItems(3, 5), [1, 2, 3, 4, 5], 'a few pages need no ellipsis')
+    assert.deepEqual(pageItems(1, 31), [1, 2, 3, null, 31], 'the first page')
+    assert.deepEqual(pageItems(31, 31), [1, null, 29, 30, 31], 'the last page')
+    assert.deepEqual(pageItems(6, 31), [1, null, 4, 5, 6, 7, 8, null, 31], 'a middle page has an ellipsis on each side')
+    assert.deepEqual(pageItems(5, 31), [1, 2, 3, 4, 5, 6, 7, null, 31], 'a gap of a single page shows that page')
+    assert.deepEqual(pageItems(27, 31), [1, null, 25, 26, 27, 28, 29, 30, 31], 'and so does one before the last page')
+    assert.deepEqual(pageItems(6, 31, 1), [1, null, 5, 6, 7, null, 31], 'a narrower window')
+  })
+
+  it('filters the question list by EASY, MEDIUM, HARD or UNRATED, in any case and together with the other filters', () => {
+    const version = (id, difficulty, extra = {}) => ({
+      versionId: `version-${id}`, questionId: `question-${id}`, versionNo: 1, section: 'MATH', state: 'APPROVED', eligible: true,
+      displayId: id, imageCodes: [], interactionType: 'SINGLE_CHOICE', domainId: 'MATH', taxonomy: 'sim', taxonomyName: 'Simulation',
+      exchangeId: null, hasPassage: false, hasKey: true, preview: `Câu ${id}`, createdAt: '2026-12-08T00:00:00.000Z',
+      ...(difficulty === undefined ? {} : { difficulty }), ...extra,
+    })
+    const rated = (level) => ({ level, source: 'AI', confidence: 'HIGH' })
+    const items = [
+      version('E', rated('EASY')), version('M', rated('MEDIUM')), version('H', rated('HARD')), version('m', { level: 'medium', source: 'AUTHOR', confidence: null }),
+      version('N', { level: null, source: null, confidence: null }), version('X', rated('VERY_HARD')), version('U', undefined),
+      version('R', rated('MEDIUM'), { section: 'READING' }),
+    ]
+    const shown = (level, filters = {}) => filterQuestions(items, { section: '', stateName: '', level, type: '', search: '', ...filters }).map((item) => item.displayId)
+    assert.deepEqual(shown(''), ['E', 'M', 'H', 'm', 'N', 'X', 'U', 'R'], 'no level filter keeps every version')
+    assert.deepEqual(shown('EASY'), ['E'])
+    assert.deepEqual(shown('MEDIUM'), ['M', 'm', 'R'], 'a lower-case level counts')
+    assert.deepEqual(shown('HARD'), ['H'])
+    assert.deepEqual(shown('UNRATED'), ['N', 'X', 'U'], 'no level, an unknown level and no difficulty at all are unrated')
+    assert.deepEqual(shown('MEDIUM', { section: 'READING' }), ['R'], 'the level filter combines with the section filter')
+  })
+
+  it('opens the home, the section tests or the full test from the address', () => {
+    assert.equal(readMode(''), 'home')
+    assert.equal(readMode('?mode='), 'home')
+    assert.equal(readMode('?page=about'), 'home')
+    assert.equal(readMode('?mode=practice'), 'practice')
+    assert.equal(readMode('?mode=simulation'), 'simulation')
+    assert.equal(readMode('?mode=numeric'), 'practice', 'a retired mode link opens the section tests')
+    assert.equal(readMode('?mode=cloze'), 'practice')
+    assert.equal(modeHref('practice'), '/student/?mode=practice')
+    assert.equal(modeHref('simulation'), '/student/?mode=simulation')
+    for (const mode of ['practice', 'simulation']) assert.equal(readMode(new URL(modeHref(mode), 'http://127.0.0.1').search), mode)
+  })
+
+  it('writes MEDIUM and DRAFT texts in the darker amber, keeping the lighter one for borders and washes', async () => {
+    for (const classes of [LEVEL_CHIP.MEDIUM, LEVEL_TEXT.MEDIUM]) {
+      assert.ok(classes.split(/\s+/).includes('text-ochre-text'), classes)
+      assert.ok(!classes.split(/\s+/).includes('text-ochre'), classes)
+    }
+    assert.ok(LEVEL_CHIP.MEDIUM.split(/\s+/).includes('border-ochre'), 'the chip keeps the amber border')
+    const shown = { badge: render(LevelBadge, { level: 'MEDIUM' }), word: render(LevelWord, { level: 'medium' }), draft: render(StateBadge, { state: 'DRAFT', count: 5 }) }
+    for (const [name, html] of Object.entries(shown)) {
+      assert.ok(classesOf(html).includes('text-ochre-text'), `${name}: ${html}`)
+      assert.ok(!classesOf(html).includes('text-ochre'), `${name}: ${html}`)
+    }
+    const css = await readFile(new URL('../src/index.css', import.meta.url), 'utf8')
+    assert.match(css, /--ink-ochre-text:\s*#8A5A12;/i, 'the darker amber token')
+    assert.match(css, /--color-ochre-text:\s*var\(--ink-ochre-text\);/, 'Tailwind makes text-ochre-text from it')
+  })
+
+  it("states Jev's budget the way the rater applies it", () => {
+    const line = (jev) => textOf(render(JevLine, { jev: { model: 'jev', ...jev } }))
+    assert.equal(line({ configured: true, spentUsd: 0.0012, budgetUsd: 0.9 }), 'Jev: on · $0.0012 of $0.90 spent')
+    assert.equal(line({ configured: true, spentUsd: 0.9, budgetUsd: 0.9 }), 'Jev: on · $0.9000 of $0.90 spent — budget reached')
+    assert.equal(line({ configured: true, spentUsd: 0.002, budgetUsd: 0.0015 }), 'Jev: on · $0.0020 of $0.0015 spent — budget reached',
+      'a budget below one cent keeps four decimals')
+    assert.equal(line({ configured: true, spentUsd: 0, budgetUsd: 0 }), 'Jev: off — budget is $0', 'a budget of $0 rates nothing')
+    assert.equal(line({ configured: true, spentUsd: 0, budgetUsd: 0.9, problem: 'JEV_BUDGET_USD is not a number.' }),
+      'Jev: off — JEV_BUDGET_USD is not a number.', 'a configuration problem turns Jev off')
+    assert.equal(line({ configured: false, spentUsd: 0, budgetUsd: 0.9, problem: null }), 'Jev: off — start the demo with OPENROUTER_API_KEY set')
+    assert.equal(line({ configured: true, spentUsd: 0.5 }), 'Jev: on · $0.5000 spent', 'a status without a budget shows the spending alone')
+  })
+
+  it('says a version the AI studio rated is rated there, not unrated', () => {
+    const studioRating = { level: 'HARD', decidedBy: 'ensemble', raters: [], at: '2026-12-08T00:00:00.000Z', batchId: 'B1' }
+    assert.equal(difficultyLine({ difficulty: { target: 'HARD' }, rating: null, studioRating }), 'Target HARD · rated in the AI studio')
+    assert.equal(difficultyLine({ difficulty: { target: 'HARD' }, rating: null, studioRating: null }), 'Target HARD · not rated')
+    assert.equal(difficultyLine({ difficulty: null, rating: null }), 'No target · not rated')
+    const rating = { level: 'HARD', confidence: 'HIGH', decidedBy: 'ensemble', rubricVersion: 'difficulty/1', at: '2026-12-08T00:00:00.000Z', raters: [] }
+    assert.equal(difficultyLine({ difficulty: { target: 'MEDIUM' }, rating, studioRating }), 'Target MEDIUM · AI-rated HARD, high confidence',
+      "the Bank's own rating comes first")
+  })
+})
