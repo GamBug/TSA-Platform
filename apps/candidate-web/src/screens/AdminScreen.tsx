@@ -5,7 +5,7 @@ import {
   type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction, type QuestionDetail, type QuestionSummary, type Section,
   type StudioRating,
 } from '@/api/admin'
-import { ContentBlocks } from '@/content/ContentBlocks'
+import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
 import { PublishLivePanel } from './PublishLivePanel'
@@ -204,6 +204,32 @@ function SectionStats({ overview }: { overview: Overview }) {
 
 // ---------------------------------------------------------------- All questions
 
+const QuestionListRow = React.memo(function QuestionListRow({ item, selected, onSelect }: {
+  item: QuestionSummary; selected: boolean; onSelect: (versionId: string) => void
+}) {
+  return (
+    <li>
+      <button type="button" onClick={() => onSelect(item.versionId)} aria-current={selected ? 'true' : undefined}
+        data-testid="admin-question-item"
+        className={`w-full text-left px-3 py-2.5 border-l-[3px] cursor-pointer transition-colors ${selected ? 'bg-ochre-wash border-l-pen-red' : 'border-l-transparent hover:bg-paper'}`}>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-ink-secondary">
+          <span className="font-mono text-[12px] text-ink" data-testid="admin-question-id">{item.displayId}</span>
+          <StateBadge state={item.state} eligible={item.eligible} />
+          <DifficultyBadge difficulty={item.difficulty} />
+          <span>{SECTION_NAMES[item.section]}</span>
+          <span>{item.interactionType}</span><span>v{item.versionNo}</span>
+          {item.imageCodes.length > 0 && <span className="font-mono">{item.imageCodes.join(' ')}</span>}
+          {!item.hasKey && <span className="text-pen-red">no key</span>}
+          {item.aiReview && <span className={item.aiReview === 'PASS' ? 'text-ink-green' : 'text-pen-red'} data-testid="admin-ai-review">{item.aiReview === 'PASS' ? 'AI-checked ✓' : `AI: ${item.aiReview}`}</span>}
+        </span>
+        <span lang={item.preview ? 'vi' : undefined} data-testid="admin-question-preview" className="mt-1 text-sm leading-[1.5] text-ink line-clamp-2">
+          {item.preview ? <TextWithMath text={item.preview} /> : '(no text)'}
+        </span>
+      </button>
+    </li>
+  )
+})
+
 function QuestionsTab({ bankVersion, canChange, onError, onBankChanged }: {
   bankVersion: number; canChange: boolean; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
@@ -263,25 +289,7 @@ function QuestionsTab({ bankVersion, canChange, onError, onBankChanged }: {
           {filtering && <button type="button" className="text-xs font-semibold text-ink underline underline-offset-2 cursor-pointer" onClick={clearFilters} data-testid="admin-clear-filters">Clear filters</button>}
         </div>
         <ul ref={listRef} className="mt-2 scroll-mt-4 divide-y divide-rule border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden" data-testid="admin-question-list">
-          {shown.map((item) => (
-            <li key={item.versionId}>
-              <button type="button" onClick={() => setSelected(item.versionId)} aria-current={selected === item.versionId ? 'true' : undefined}
-                data-testid="admin-question-item"
-                className={`w-full text-left px-3 py-2.5 border-l-[3px] cursor-pointer transition-colors ${selected === item.versionId ? 'bg-ochre-wash border-l-pen-red' : 'border-l-transparent hover:bg-paper'}`}>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-ink-secondary">
-                  <span className="font-mono text-[12px] text-ink" data-testid="admin-question-id">{item.displayId}</span>
-                  <StateBadge state={item.state} eligible={item.eligible} />
-                  <DifficultyBadge difficulty={item.difficulty} />
-                  <span>{SECTION_NAMES[item.section]}</span>
-                  <span>{item.interactionType}</span><span>v{item.versionNo}</span>
-                  {item.imageCodes.length > 0 && <span className="font-mono">{item.imageCodes.join(' ')}</span>}
-                  {!item.hasKey && <span className="text-pen-red">no key</span>}
-                  {item.aiReview && <span className={item.aiReview === 'PASS' ? 'text-ink-green' : 'text-pen-red'} data-testid="admin-ai-review">{item.aiReview === 'PASS' ? 'AI-checked ✓' : `AI: ${item.aiReview}`}</span>}
-                </span>
-                <span lang={item.preview ? 'vi' : undefined} className="mt-1 text-sm text-ink line-clamp-2">{item.preview || '(no text)'}</span>
-              </button>
-            </li>
-          ))}
+          {shown.map((item) => <QuestionListRow key={item.versionId} item={item} selected={selected === item.versionId} onSelect={setSelected} />)}
           {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-secondary">No question matches these filters.</li>}
         </ul>
         <Pagination page={current} pageSize={pageSize} total={filtered.length} onPage={goToPage} onPageSize={changePageSize} />
@@ -473,7 +481,7 @@ function AnswerView({ detail }: { detail: QuestionDetail }) {
             return (
               <li key={statement.id} lang="vi" className="flex gap-3 border border-rule rounded-[3px] px-3 py-2">
                 <span className="font-semibold">{statement.label ?? statement.id}</span>
-                <div className="min-w-0 flex-1 text-sm">{statement.content ? blocks(statement.content) : statement.text}</div>
+                <div className="min-w-0 flex-1 text-sm">{statement.content ? blocks(statement.content) : statement.text ? <TextWithMath text={statement.text} /> : null}</div>
                 <span className={`font-semibold ${value === true ? 'text-ink-green' : value === false ? 'text-pen-red' : ''}`}>{value === true ? 'Đúng' : value === false ? 'Sai' : '?'}</span>
               </li>
             )

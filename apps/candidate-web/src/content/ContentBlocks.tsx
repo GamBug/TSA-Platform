@@ -3,6 +3,9 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import type { ContentBlock } from '@/api/types'
 import { IconExpand } from '@/components/Icons'
+import { plainMathText, texToPlainText } from './plain-math'
+
+export { plainMathText, texToPlainText }
 
 // Question text is never parsed as HTML. Formulas are explicit math blocks or $...$ spans and render with KaTeX in
 // strict mode: KaTeX's own HTML and fonts for the eye, so primes, hats, arrows and angle marks look the same on every
@@ -51,8 +54,8 @@ function MathSpan({ tex, display = false, inline = false, accessibleText }: { te
   )
 }
 
-/** A caption as plain words for an accessible name: no dollar signs, and \text{...} reduced to its text. */
-const plainCaption = (text: string) => text.replace(/\\text\{([^}]*)\}/g, '$1').replace(/[$\\{}]/g, '')
+/** A caption as plain words for an accessible name: no dollar signs or backslash commands. */
+const plainCaption = (text: string) => plainMathText(text)
 
 // Some stored Reading credits use a balanced legacy italic marker in an otherwise plain text block.
 const INLINE_MARKUP = /\$(?=\S)([^$]+?)(?<=\S)\$|\\italic\{([^{}]+)\}/gu
@@ -162,5 +165,11 @@ export function ContentBlocks({ blocks, attemptId, apiVersion, purpose = 'questi
 }
 
 export function plainText(blocks: ContentBlock[] | undefined): string {
-  return (blocks ?? []).map((block) => block.type === 'text' ? block.text : block.type === 'math' ? (block.accessibleText || block.tex) : '').join(' ').trim()
+  return (blocks ?? []).map((block) => {
+    if (block.type === 'text') return plainMathText(block.text ?? '')
+    if (block.type === 'math') return block.accessibleText || texToPlainText(block.tex ?? '')
+    if (block.type === 'table') return [block.caption, ...(block.headers ?? []), ...(block.rows ?? []).flat()].filter((value): value is string => Boolean(value)).map(plainMathText).join(' ')
+    if (block.type === 'image') return block.alt ?? ''
+    return ''
+  }).filter(Boolean).join(' ').trim()
 }

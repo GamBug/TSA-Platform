@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { ADMIN_USERNAME, createAdminAuth, hashPassword, verifyPassword } from '../../../src/local/admin/admin-auth.mjs';
-import { blocksText } from '../../../src/local/admin/admin-bank.mjs';
+import { blocksText, questionPreview } from '../../../src/local/admin/admin-bank.mjs';
 import { confirmationFromOutput, createAdminJobs, inboxFileName, runNodeScript } from '../../../src/local/admin/admin-jobs.mjs';
 import { createAdminRoutes } from '../../../src/local/admin/admin-routes.mjs';
 import { batchDate, createMessage, generateQuestions, generationStatus, nextBatchLetter } from '../../../src/local/admin/admin-generate.mjs';
@@ -72,6 +72,15 @@ test('job helpers read the printed confirmation and keep inbox file names safe',
   assert.equal(inboxFileName('GPT Math (1).md', 'S'), 'S-GPT-Math-1-.md');
   assert.equal(inboxFileName('', 'S'), 'S-pasted.json');
   assert.equal(blocksText([{ type: 'text', text: 'Cho' }, { type: 'math', tex: 'x^2' }, { type: 'table', headers: ['a'], rows: [['1']] }]), 'Cho x^2 a 1');
+  assert.equal(questionPreview([{ type: 'text', text: 'Cho' }, { type: 'math', tex: 'x^2' }, { type: 'table', headers: ['a'], rows: [['1']] }]), 'Cho $x^2$ a 1');
+  assert.equal(questionPreview([{ type: 'math', tex: 'x^2', accessibleText: 'x bình phương' }]), '$x^2$');
+  assert.equal(questionPreview([{ type: 'math', tex: '', accessibleText: 'x bình phương' }]), 'x bình phương');
+  const prefix = 'a'.repeat(215);
+  assert.equal(questionPreview([{ type: 'text', text: `${prefix} $\\vec u=(2;-2;1)$` }]), `${prefix}…`);
+  const italicPrefix = 'a'.repeat(214);
+  assert.equal(questionPreview([{ type: 'text', text: `${italicPrefix} \\italic{Nguồn dài}` }]), `${italicPrefix}…`);
+  const longStart = `$${'x'.repeat(230)}$`;
+  assert.equal(questionPreview([{ type: 'text', text: `${longStart} sau` }]), longStart);
 
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-jobs-'));
   try {

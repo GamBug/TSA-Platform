@@ -21,7 +21,16 @@ export const REHEARSAL_DEFAULT_QUEUE = Object.freeze({ inReview: 3, draft: 2 });
 export const REHEARSAL_DEFAULT_NUMERIC = 5;
 // Published Math cloze and matching items (question/3), this many of each, so the mixed tests draw drag-and-drop too.
 export const REHEARSAL_DEFAULT_INTERACTIONS = 15;
-const MATCH_TARGETS = Object.freeze([{ id: 'm1', label: 'Mục 1', maxUses: 1 }, { id: 'm2', label: 'Mục 2', maxUses: 1 }]);
+const MATCH_VARIANTS = Object.freeze([
+  {
+    rows: [{ id: 'a', label: '$y=\\sin x+\\sqrt3\\cos x$' }, { id: 'b', label: '$y=\\sqrt3\\sin x+\\cos x$' }],
+    targets: [{ id: 'm1', label: 'Đồ thị $C_1$', maxUses: 1 }, { id: 'm2', label: '$-\\frac12$', maxUses: 1 }],
+  },
+  {
+    rows: [{ id: 'a', label: 'Vectơ $\\vec u=(2;-2;1)$' }, { id: 'b', label: 'Thể tích $V$' }],
+    targets: [{ id: 'm1', label: '$2\\sqrt3$', maxUses: 1 }, { id: 'm2', label: '$45\\pi\\mathrm{m}^3$', maxUses: 1 }],
+  },
+]);
 const CLOZE_WORDS = Object.freeze(['sông', 'núi', 'biển', 'rừng', 'đồng']);
 const DOMAINS = Object.freeze([
   { section: 'MATH', label: 'Toán học', skills: [['MATH_ALGEBRA', 'Đại số'], ['MATH_GEOMETRY', 'Hình học']] },
@@ -72,14 +81,15 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
     });
 
     const template = createPrivateTemplate(fixture.source);
-    const createDraft = async (domain, index, lead) => {
+    const createDraft = async (domain, index, lead, contentOverride = null) => {
       const key = ['a', 'b', 'c'][index % 3], label = key.toUpperCase();
+      const formula = domain.section === 'MATH' && index % 5 === 0 ? ' với vectơ $\\vec u=(2;-2;1)$' : '';
       const response = await bankRequest(fixture.harness, fixture.browsers.author, '/api/v1/questions', {
         method: 'POST', key: randomUUID(), body: {
           schemaVersion: 'question/1', language: 'vi-VN', section: domain.section, taxonomyVersionId,
           domainId: domain.domainId, skillIds: [domain.skills[index % domain.skills.length].id], subskillIds: [],
           cognitiveLevel: null, targetDifficulty: 'EASY',
-          content: text(`${lead} ${domain.label} số ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú tự viết nêu nhãn ${label}. Hãy chọn nhãn được nêu trong ghi chú.`),
+          content: contentOverride ?? text(`${lead} ${domain.label} số ${index + 1}${formula} (nội dung tổng hợp, không phải đề mẫu). Ghi chú tự viết nêu nhãn ${label}. Hãy chọn nhãn được nêu trong ghi chú.`),
           interaction: { type: 'SINGLE_CHOICE', options: ['a', 'b', 'c'].map((id) => ({ id, content: text(`Nhãn ${id.toUpperCase()}`) })) },
           answerKey: { type: 'SINGLE_CHOICE', optionId: key },
           explanation: text(`Ghi chú nêu nhãn ${label}. Câu hỏi tổng hợp chỉ dùng để diễn tập kỹ thuật.`),
@@ -116,7 +126,7 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
           schemaVersion: 'question/2', language: 'vi-VN', section: 'MATH', taxonomyVersionId, domainId: mathDomain.domainId,
           skillIds: [mathDomain.skills[index % mathDomain.skills.length].id], subskillIds: [], cognitiveLevel: null, targetDifficulty: 'EASY',
           content: text(`Câu diễn tập trả lời số ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú tự viết nêu số ${value}. Hãy nhập số được nêu trong ghi chú.`),
-          interaction: { type: 'NUMERIC_RESPONSE', label: 'Nhập đáp án bằng số thập phân', format: 'DECIMAL' },
+          interaction: { type: 'NUMERIC_RESPONSE', label: index % 2 === 0 ? 'Nhập giá trị $x$ bằng số thập phân' : 'Nhập đáp án bằng số thập phân', format: 'DECIMAL' },
           answerKey: { type: 'NUMERIC_RESPONSE', value },
           explanation: text(`Ghi chú nêu số ${value}. Câu hỏi tổng hợp chỉ dùng để diễn tập kỹ thuật.`),
           stimulusVersionId: null, evidenceRefs: template.evidenceRefs, origin: 'MANUAL', provenance: template.provenance,
@@ -139,14 +149,15 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
       const mathDomain = domains[0];
       const items = Array.from({ length: interactions }, (_, index) => index).flatMap((index) => {
         const word = CLOZE_WORDS[index % CLOZE_WORDS.length], swapped = index % 2 === 0;
+        const variant = MATCH_VARIANTS[index % MATCH_VARIANTS.length];
         return [{
           content: text(`Câu diễn tập điền khuyết ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú nêu từ cần điền: «${word}».`),
-          interaction: { type: 'CLOZE', fields: [{ id: 'tu', label: 'Từ cần điền' }], maxLength: 40,
+          interaction: { type: 'CLOZE', fields: [{ id: 'tu', label: index % 2 === 0 ? 'Từ cần điền cho $f(x)$' : 'Từ cần điền' }], maxLength: 40,
             normalization: { unicode: 'NFC', trim: 'OUTER', caseSensitive: true, diacritics: 'PRESERVE' } },
           answerKey: { type: 'CLOZE', acceptedValues: { tu: [word] } },
         }, {
           content: text(`Câu diễn tập ghép nối ${index + 1} (nội dung tổng hợp, không phải đề mẫu). Ghi chú nêu cách ghép: A với ${swapped ? 'Mục 2' : 'Mục 1'}, B với ${swapped ? 'Mục 1' : 'Mục 2'}.`),
-          interaction: { type: 'MATCHING', rows: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], targets: MATCH_TARGETS.map((target) => ({ ...target })) },
+          interaction: { type: 'MATCHING', rows: variant.rows.map((row) => ({ ...row })), targets: variant.targets.map((target) => ({ ...target })) },
           answerKey: { type: 'MATCHING', answers: swapped ? { a: 'm2', b: 'm1' } : { a: 'm1', b: 'm2' } },
         }];
       });
@@ -174,8 +185,21 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
       const draft = await createDraft(math, 1_000 + index, 'Bản chờ rà soát');
       await fixture.workflow.submitReview(fixture.principals.author, draft.versionId, randomUUID(), { expectedRevision: 1 });
     });
-    await inBatches(Array.from({ length: queue.draft }, (_, index) => index),
-      (index) => createDraft(math, 2_000 + index, 'Bản nháp'));
+    await inBatches(Array.from({ length: queue.draft }, (_, index) => index), (index) => {
+      if (index === 0) {
+        return createDraft(math, 2_000 + index, 'Bản nháp', text(
+          `Bản nháp Toán học số 2001 với $\\vec u=(2;-2;1)$ ${'đều '.repeat(41)}tốc độ $4{,}5\\text{ m/s}$ (nội dung tổng hợp). Ghi chú tự viết nêu nhãn A.`,
+        ));
+      }
+      if (index === 1) {
+        return createDraft(math, 2_000 + index, 'Bản nháp', [
+          { type: 'text', text: 'Bản nháp Toán học số 2002 cho đường tròn' },
+          { type: 'math', tex: 'x^2+y^2+x-4y+\\frac14=0', display: false, accessibleText: 'phương trình đường tròn' },
+          { type: 'text', text: '(nội dung tổng hợp). Ghi chú tự viết nêu nhãn B.' },
+        ]);
+      }
+      return createDraft(math, 2_000 + index, 'Bản nháp');
+    });
 
     const backup = await backupLocalDatabase({ connectionConfig: fixture.harness.database.connectionConfig,
       directory: path.join(directory, 'archive') });

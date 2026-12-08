@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { AnswerValue, Interaction, Slot } from '@/api/types'
-import { ContentBlocks, plainText } from '@/content/ContentBlocks'
+import { ContentBlocks, plainText, TextWithMath } from '@/content/ContentBlocks'
+import { plainMathText } from '@/content/plain-math'
 import { buttonClass } from '@/ui/Shell'
 
 export interface ControlProps {
@@ -73,29 +74,32 @@ export function TrueFalseControl({ slot, saved, disabled, pending, attemptId, ap
   }
   return (
     <div className="grid gap-2.5" data-testid="true-false-group">
-      {slot.interaction.statements.map((statement, index) => (
-        <fieldset key={statement.id} className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-3 border border-rule-strong bg-paper-sheet px-4 py-3 rounded-[3px] min-w-0"
-          data-testid={`tf-statement-${statement.id}`}>
-          <legend className="sr-only">Mệnh đề {index + 1}</legend>
-          <div className="min-w-0">
-            <span className="tabular-figures text-xs font-bold text-ink-secondary">Mệnh đề {index + 1}</span>
-            <ContentBlocks blocks={statement.content ?? (statement.text ? [{ type: 'text', text: statement.text }] : [])} attemptId={attemptId} apiVersion={apiVersion} className="text-[15px]" />
-          </div>
-          <div role="radiogroup" aria-label={`Mệnh đề ${index + 1}: ${plainText(statement.content)}`} className="flex gap-1.5">
-            {([[true, 'Đúng'], [false, 'Sai']] as const).map(([value, label]) => {
-              const checked = values.get(statement.id) === value
-              return (
-                <label key={label} className={`relative inline-flex items-center justify-center w-[72px] min-h-[44px] text-sm font-semibold border rounded-[3px] cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
-                  checked ? 'bg-pen-red border-pen-red text-paper-sheet' : 'bg-paper-sheet border-rule-strong text-ink hover:border-ink'}`}>
-                  <input type="radio" name={`answer-${slot.slotId}-${statement.id}`} checked={checked} disabled={disabled} aria-disabled={pending || undefined}
-                    data-testid={`tf-${statement.id}-${value}`} onChange={() => choose(statement.id, value)} className="absolute opacity-0 w-px h-px" />
-                  {label}
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
-      ))}
+      {slot.interaction.statements.map((statement, index) => {
+        const statementBlocks = statement.content ?? (statement.text ? [{ type: 'text' as const, text: statement.text }] : [])
+        return (
+          <fieldset key={statement.id} className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-3 border border-rule-strong bg-paper-sheet px-4 py-3 rounded-[3px] min-w-0"
+            data-testid={`tf-statement-${statement.id}`}>
+            <legend className="sr-only">Mệnh đề {index + 1}</legend>
+            <div className="min-w-0">
+              <span className="tabular-figures text-xs font-bold text-ink-secondary">Mệnh đề {index + 1}</span>
+              <ContentBlocks blocks={statementBlocks} attemptId={attemptId} apiVersion={apiVersion} className="text-[15px]" />
+            </div>
+            <div role="radiogroup" aria-label={`Mệnh đề ${index + 1}: ${plainText(statementBlocks)}`} className="flex gap-1.5">
+              {([[true, 'Đúng'], [false, 'Sai']] as const).map(([value, label]) => {
+                const checked = values.get(statement.id) === value
+                return (
+                  <label key={label} className={`relative inline-flex items-center justify-center w-[72px] min-h-[44px] text-sm font-semibold border rounded-[3px] cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
+                    checked ? 'bg-pen-red border-pen-red text-paper-sheet' : 'bg-paper-sheet border-rule-strong text-ink hover:border-ink'}`}>
+                    <input type="radio" name={`answer-${slot.slotId}-${statement.id}`} checked={checked} disabled={disabled} aria-disabled={pending || undefined}
+                      data-testid={`tf-${statement.id}-${value}`} onChange={() => choose(statement.id, value)} className="absolute opacity-0 w-px h-px" />
+                    {label}
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+        )
+      })}
     </div>
   )
 }
@@ -118,10 +122,12 @@ export function NumericControl({ slot, saved, disabled, onSave, onDirtyChange }:
   useReportDirty(draft.trim() !== savedValue.trim(), onDirtyChange)
   const rawLabel = (slot.interaction as { label?: unknown }).label
   const label = typeof rawLabel === 'string' ? rawLabel : 'Đáp án'
+  const plainLabel = plainMathText(label)
   return (
     <div className="grid gap-3 max-w-[560px]">
-      <label htmlFor={`numeric-${slot.slotId}`} className="text-sm font-semibold">{label}</label>
+      <label htmlFor={`numeric-${slot.slotId}`} className="text-sm font-semibold"><TextWithMath text={label} /></label>
       <input id={`numeric-${slot.slotId}`} type="text" inputMode="decimal" maxLength={64} autoComplete="off" spellCheck={false}
+        aria-label={plainLabel !== label ? plainLabel : undefined}
         value={draft} disabled={disabled} data-testid="numeric-answer-input" onChange={(event) => setDraft(event.target.value)}
         className="tabular-figures w-full sm:w-[360px] min-h-[52px] px-4 text-lg bg-paper-sheet border border-rule-strong focus:border-ink rounded-[3px]" />
       <p className="text-xs text-ink-secondary">Có thể có dấu + hoặc −; dấu phẩy là dấu thập phân. Ví dụ: <span className="tabular-figures">-12,5</span></p>
@@ -143,15 +149,19 @@ export function ClozeControl({ slot, saved, disabled, onSave, onDirtyChange }: C
   return (
     <div className="grid gap-4" data-testid="cloze-response-control">
       <p className="text-xs text-ink-secondary">Tối đa {interaction.maxLength} ký tự mỗi ô. Phân biệt chữ hoa, chữ thường và dấu tiếng Việt.</p>
-      {interaction.fields.map((field, index) => (
-        <label key={field.id} className="grid gap-1.5 min-w-0">
-          <span className="text-sm font-semibold"><span className="tabular-figures text-pen-red mr-2">({index + 1})</span>{field.label}</span>
-          <input type="text" autoComplete="off" spellCheck={false} maxLength={interaction.maxLength} disabled={disabled}
-            value={draft[field.id] ?? ''} data-testid={`cloze-answer-${field.id}`}
-            onChange={(event) => setDraft((current) => ({ ...current, [field.id]: event.target.value }))}
-            className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-ink/40 focus:border-pen-red text-[15px]" />
-        </label>
-      ))}
+      {interaction.fields.map((field, index) => {
+        const plainLabel = plainMathText(field.label)
+        return (
+          <label key={field.id} className="grid gap-1.5 min-w-0">
+            <span className="text-sm font-semibold"><span className="tabular-figures text-pen-red mr-2">({index + 1})</span><TextWithMath text={field.label} /></span>
+            <input type="text" autoComplete="off" spellCheck={false} maxLength={interaction.maxLength} disabled={disabled}
+              aria-label={plainLabel !== field.label ? `(${index + 1}) ${plainLabel}` : undefined}
+              value={draft[field.id] ?? ''} data-testid={`cloze-answer-${field.id}`}
+              onChange={(event) => setDraft((current) => ({ ...current, [field.id]: event.target.value }))}
+              className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-ink/40 focus:border-pen-red text-[15px]" />
+          </label>
+        )
+      })}
       <SaveBar dirty={dirty} disabled={disabled}
         onSave={() => void onSave({ type: 'CLOZE', values: Object.fromEntries(interaction.fields.map(({ id }) => [id, draft[id]?.length ? draft[id] : null])) })} />
     </div>
@@ -175,6 +185,7 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
     return counts
   }, [draft])
   const targetLabel = new Map(targets.map((target) => [target.id, target.label]))
+  const plainTarget = new Map(targets.map((target) => [target.id, plainMathText(target.label)]))
   const remaining = (targetId: string) => (targets.find((target) => target.id === targetId)?.maxUses ?? 0) - (uses.get(targetId) ?? 0)
 
   const assign = (rowId: string, targetId: string | null) => {
@@ -206,22 +217,22 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
                 className={`grid grid-cols-1 sm:grid-cols-[1fr_minmax(160px,42%)] gap-2 items-center border px-3 py-3 rounded-[3px] transition-colors ${
                   overRow === row.id ? 'border-pen-red bg-pen-red-wash' : 'border-rule-strong bg-paper-sheet'}`}
                 data-testid={`matching-row-${row.id}`}>
-                <span className="text-sm font-semibold min-w-0"><span className="tabular-figures text-pen-red mr-2">{index + 1}.</span>{row.label}</span>
+                <span className="text-sm font-semibold min-w-0"><span className="tabular-figures text-pen-red mr-2">{index + 1}.</span><TextWithMath text={row.label} /></span>
                 <div className="flex items-center gap-2 min-w-0">
                   <button type="button" disabled={disabled || (!picked && !value)}
                     onClick={() => picked ? assign(row.id, picked) : assign(row.id, null)}
-                    aria-label={picked ? `Ghép “${targetLabel.get(picked)}” vào dòng ${index + 1}` : value ? `Bỏ ghép dòng ${index + 1}` : `Dòng ${index + 1} chưa ghép`}
+                    aria-label={picked ? `Ghép “${plainTarget.get(picked) ?? picked}” vào dòng ${index + 1}` : value ? `Bỏ ghép “${plainTarget.get(value) ?? value}” khỏi dòng ${index + 1}` : `Dòng ${index + 1} chưa ghép`}
                     data-testid={`matching-drop-${row.id}`}
-                    className={`flex-1 min-w-0 min-h-[44px] px-3 text-left text-sm border border-dashed rounded-[3px] ${
+                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-1.5 text-left text-sm border border-dashed rounded-[3px] ${
                       value ? 'border-ink bg-paper font-semibold text-ink' : picked ? 'border-pen-red text-pen-red' : 'border-rule-strong text-ink-muted'}`}>
-                    {value ? targetLabel.get(value) : picked ? 'Chạm để ghép vào đây' : 'Thả thẻ vào đây'}
+                    {value ? <TextWithMath text={targetLabel.get(value) ?? value} /> : picked ? 'Chạm để ghép vào đây' : 'Thả thẻ vào đây'}
                   </button>
-                  <select aria-label={`Chọn mục ghép cho dòng ${index + 1}: ${row.label}`} disabled={disabled} value={value ?? ''}
+                  <select aria-label={`Chọn mục ghép cho dòng ${index + 1}: ${plainMathText(row.label)}`} disabled={disabled} value={value ?? ''}
                     data-testid={`matching-answer-${row.id}`} onChange={(event) => assign(row.id, event.target.value || null)}
                     className="w-11 sm:w-auto sm:max-w-[120px] min-h-[44px] px-1 text-xs bg-paper-sheet border border-rule-strong rounded-[3px]">
                     <option value="">—</option>
                     {targets.map((target) => (
-                      <option key={target.id} value={target.id} disabled={target.id !== value && remaining(target.id) <= 0}>{target.label}</option>
+                      <option key={target.id} value={target.id} disabled={target.id !== value && remaining(target.id) <= 0}>{plainTarget.get(target.id) ?? target.label}</option>
                     ))}
                   </select>
                 </div>
@@ -232,14 +243,15 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
         <div className="grid gap-2 lg:sticky lg:top-4" aria-label="Thẻ để ghép">
           {targets.map((target) => {
             const left = remaining(target.id)
+            const readable = plainTarget.get(target.id) ?? target.label
             return (
               <button key={target.id} type="button" draggable={!disabled && left > 0} disabled={disabled || left <= 0}
-                aria-pressed={picked === target.id} data-testid={`matching-card-${target.id}`}
+                aria-pressed={picked === target.id} aria-label={`${readable}, còn ${Math.max(0, left)}`} data-testid={`matching-card-${target.id}`}
                 onDragStart={(event) => { event.dataTransfer.setData('text/plain', target.id); event.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => setPicked((current) => current === target.id ? null : target.id)}
-                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 text-left text-sm font-semibold border rounded-[3px] cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 text-left text-sm font-semibold border rounded-[3px] cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 ${
                   picked === target.id ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-ink bg-paper-sheet text-ink'}`}>
-                <span className="min-w-0">{target.label}</span>
+                <span className="min-w-0"><TextWithMath text={target.label} /></span>
                 <span className="tabular-figures text-[11px] font-medium text-ink-secondary shrink-0">còn {Math.max(0, left)}</span>
               </button>
             )
