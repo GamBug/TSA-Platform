@@ -34,13 +34,15 @@ Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: the owner's phone and laptop check (task 3) is not yet reported; its box in phase 5 is open.
-  A rollback condition of phase 5 section F (a guest cannot submit a full test) is covered only by that check.
-- Remaining work: schedule tasks 3 and 5 to 18 in the
-  [plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md). No code or Bank change after Tuesday 18:00.
-- Recommended next action: the owner does task 3, then task 7 (evidence page) in a new session. Recommended agent:
-  Claude Code, Opus 5.5, high effort, because every number on the page must trace to a command. Fallback: Antigravity,
-  Gemini 4 Hydrogen, XHigh. Reviewer (proposed, task 10): Antigravity, Gemini 4 Hydrogen, High, read-only.
+- Known issues / blockers: `demo-261208-rc2` (commit `6068b19`) is live; at 14:34 `/healthz` answered 200 and
+  `verify-public-live.mjs --skip-load` passed all 17 checks. The owner has not yet reported a look at the new layout on
+  a phone and a laptop. A full test still takes about 15 seconds to start: create it before presenting and leave the
+  start screen open. Rolling back would restore `demo-261208-rc1`.
+- Remaining work: schedule tasks 5 to 18. `plans/reports/lecturer-qa-drill-261208-1358.md` is untracked, written by
+  another session; this session did not read or change it.
+- Recommended next action: task 7 (evidence page). Recommended agent: Claude Code, Opus 5.5, high effort, because every
+  number on the page must trace to a command. Fallback: Antigravity, Gemini 4 Hydrogen, XHigh. Reviewer (proposed,
+  task 10): Antigravity, Gemini 4 Hydrogen, High, read-only.
 - Ownership transfer: nothing reserved. The admin page may be opened.
 - State updates: project state, backlog, plan phases 3 and 5, issues 2 (closed) and 9 (checkpoint), by this session.
 - Recovery notes: `.local/pitch-261207/capacity-at-freeze` keeps the capacity witness and its private Bank copy. The

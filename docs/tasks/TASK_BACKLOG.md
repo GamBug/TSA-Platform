@@ -293,7 +293,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-102 Put the re-filed Bank on the live site
 
-- Status: DONE 2026-12-08 (owner published `demo-261208-rc1`, commit `d67b63d`, at 12:54 with Math 570, Reading 240, Science 245; at 13:16 `/healthz` 200, `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed, live credit line Vietnamese; the owner's phone and laptop check is not yet reported) · Priority: P1 · GitHub issue 7
+- Status: DONE 2026-12-08 (owner published `demo-261208-rc1`, commit `d67b63d`, at 12:54 with Math 570, Reading 240, Science 245; at 13:16 `/healthz` 200, `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed, live credit line Vietnamese; the owner's phone and laptop check passed; slow start and cramped layout noted; display fix released as `demo-261208-rc2` at 14:29, live checks passed) · Priority: P1 · GitHub issue 7
 - Context: the 2026-11-29 re-filing of 20 Reading questions and the 51 withheld copies are only in the local Bank; the
   server's `DEMO_UNI_SOURCE_CREDIT` should change to the Vietnamese line at the same time. Upload steps are in the
   [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md).

@@ -115,7 +115,7 @@ the new commit; a failure that cannot be fixed by 12:30 moves the release to the
 - [x] Rehearsal on a copy passed at 1280 px and 360 px; server stopped, copies deleted
 - [x] Credit line set on the server
 - [x] Live publish done by the owner, or rolled back (`demo-261208-rc1`, 2026-12-08 12:54; automatic checks passed 13:16)
-- [ ] Live verification passed on phone and laptop
+- [x] Live verification passed on phone and laptop (owner, 2026-12-08; slow start and cramped layout noted)
 - [x] Project state, backlog and issue 9 updated
 
 ## Success Criteria
