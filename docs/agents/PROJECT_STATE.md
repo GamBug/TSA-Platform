@@ -21,17 +21,19 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261125-rc1` (choice-only tests; the mixed tests, the reload fix and the new questions are local until the next release) | VERIFIED 2026-12-08, 11:59: `/healthz` answers 200 `{"ok":true}`, `/student/` answers 200 | the release name was recorded on 2026-11-25 and is not re-read from the server |
-| Live Bank lacks the 2026-11-29 section re-filing and duplicate removal; live credit line still English | RECORDED 2026-11-29, not re-checked | the release is planned for Tuesday 2026-12-08, 13:00-16:00 ([phase 5](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-05-release-gate-and-live-release.md)) |
+| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261208-rc1` (commit `d67b63d`): mixed question types, the reload fix, the campaign questions; published by the owner on 2026-12-08 at 12:54 | VERIFIED 2026-12-08, 13:16: `/healthz` 200 `{"ok":true}`; `verify-public-live.mjs --skip-load` 17 checks passed (a guest full test starts with 40 slots, no key field, staff paths 404; p95 8.2 s) | `.local/publish-log.jsonl` last line: `published`, counts Math 570, Reading 240, Science 245; Git tag `demo-261208-rc1`. The release name is not re-read from the server |
+| The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | the owner's phone and laptop check is not yet reported |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 One-action publish (OPS-104) VERIFIED locally on 2026-12-06: `npm run publish:live` checks a Bank snapshot before it
 publishes; an open and a closed copy each matched the served stock and the mixed-simulation smoke check passed over
-local HTTPS. The owner's dry run against the server has never been run.
+local HTTPS. The owner's dry run against the server passed on 2026-12-08 (GitHub issue 8) and the real publish
+followed. The `--rollback` flag publishes and rolls back only if the final checks fail; it is not a restore command.
 
 ## Content (retained local Bank, `.local/track-b`)
 
-Measured on 2026-12-07 on `cp -a` copies; the retained Bank was last written on 2026-12-07 at 15:55 and is closed.
+Measured again on 2026-12-08 at the content freeze on a `cp -a` copy ([report](../../plans/reports/content-campaign-261208-1318-at-freeze.md)); the retained Bank was last
+written on 2026-12-07 at 15:55.
 
 | | Math | Reading | Science | Total |
 |---|---|---|---|---|
@@ -42,7 +44,7 @@ Measured on 2026-12-07 on `cp -a` copies; the retained Bank was last written on 
 | Pool, typed, fill-in or drag-and-drop questions | 143 | 4 | 30 | 177 |
 | Full tests of stock (40 / 20 / 40 per test) | 9 | 7 | 6 | 6 |
 
-- Full tests without a repeated question VERIFIED 2026-12-07: `scripts/verify-simulation-capacity.mjs` committed 6
+- Full tests without a repeated question VERIFIED 2026-12-07 and again 2026-12-08: `scripts/verify-simulation-capacity.mjs` committed 6
   full tests for one guest on a `cp -a` copy (`deliverable` Math 392, Reading 140, Science 245; `upperBound` 6;
   600 distinct questions, 600 unique versions, 68 whole bundles, 68 unique passages; CONTENT-103 target met).
 - The 178 Math questions outside the pool are 170 corpus copies of pool questions and 8 questions held back on
@@ -93,7 +95,7 @@ Commands run on 2026-12-07 on the owner's machine (Node.js 24.18.0, PostgreSQL 1
 | GitHub CI | PASS on `main` at `1df415e` and on `docs/science-campaign-261207` at `1719bb3` (both jobs) |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
-`test:corpus:private`, and every server-side check.
+`test:corpus:private`. The live site was checked from outside only (see Deployed).
 
 ## Known gaps
 
@@ -102,7 +104,6 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
   (CONTENT-103). The content freeze passed on 2026-12-08 at 10:00 with no further batch; the retained Bank was last
   written on 2026-12-07 at 15:55.
 - Tests are random draws, not shaped 4:3:3 by level; shaping needs a migration and its own ADR (EXAM-102).
-- The live site is one release behind the repository (OPS-102).
 - CI has no PostgreSQL or browser job; those suites run only locally (TEST-101).
 - The old student and staff screens in `apps/practice-prototype` remain only as the harness of legacy browser suites
   (WEB-105). The legacy guides and the documents that the documentation check pins are listed in

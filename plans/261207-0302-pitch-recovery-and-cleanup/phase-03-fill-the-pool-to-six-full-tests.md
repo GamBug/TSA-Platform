@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Fill the pool to six full tests"
-status: todo
+status: done
 priority: P1
 effort: "6-8h of unattended model time, 2h agent attention"
 dependencies: [2]
@@ -86,14 +86,14 @@ largest deficits; the operator does not hand-pick types.
 ## Todo
 
 - [ ] Campaign copies refreshed
-- [ ] Science batch 2 promoted
-- [ ] Science batch 3 promoted
-- [ ] Science batch 4 promoted
-- [ ] Science batch 5 promoted
-- [ ] Reading batch 2 promoted
-- [ ] Math EASY batch promoted or finding recorded
-- [ ] Monday 18:00 checkpoint posted
-- [ ] Capacity measured at the freeze and report written
+- [x] Science batch 2 promoted
+- [x] Science batch 3 promoted
+- [x] Science batch 4 promoted
+- [x] Science batch 5 promoted
+- [ ] Reading batch 2 promoted (not run before the freeze)
+- [ ] Math EASY batch promoted or finding recorded (second batch not run before the freeze)
+- [x] Monday 18:00 checkpoint posted (issue 9, 16:04)
+- [x] Capacity measured at the freeze and report written ([report](../reports/content-campaign-261208-1318-at-freeze.md))
 
 ## Success Criteria
 
