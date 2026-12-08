@@ -21,7 +21,7 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261208-rc1` (commit `d67b63d`): mixed question types, the reload fix, the campaign questions; published by the owner on 2026-12-08 at 12:54 | VERIFIED 2026-12-08, 13:16: `/healthz` 200 `{"ok":true}`; `verify-public-live.mjs --skip-load` 17 checks passed (a guest full test starts with 40 slots, no key field, staff paths 404; p95 8.2 s) | `.local/publish-log.jsonl` last line: `published`, counts Math 570, Reading 240, Science 245; Git tag `demo-261208-rc1`. The release name is not re-read from the server |
+| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261208-rc2` (commit `6068b19`: rc1 plus the compact full-test header, the waiting message and the formula display fix); published by the owner on 2026-12-08 at 14:29 | VERIFIED 2026-12-08, 14:34: `/healthz` 200; `verify-public-live.mjs --skip-load` 17 checks passed (p95 9.7 s, the test creation); the served script holds the new waiting message | `.local/publish-log.jsonl` last line: `published`, counts Math 570, Reading 240, Science 245; Git tag `demo-261208-rc2`. Rollback target is `demo-261208-rc1` |
 | The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | owner's phone and laptop check passed on 2026-12-08: typed-number question seen, fill-in and drag-and-drop saved, reload kept the answer, submission showed the correct count and the credit line |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
@@ -99,11 +99,8 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
 
 ## Known gaps
 
-- Seen on the live site on 2026-12-08 (owner's check): a full test takes about 15 seconds to start, and the pinned bars
-  leave little room for the question. 15 served Science questions show some formulas as TeX source (Vietnamese words
-  inside a formula; found on a Bank copy). The layout, a waiting message and the formulas are fixed in pull request 23
-  (all seven gate commands passed at `3abd936`), approved by the owner for a second publish before 16:00 and not yet
-  published. The start time is unchanged.
+- A full test takes about 15 seconds to start (owner's check, 2026-12-08). Release `demo-261208-rc2` shows a waiting
+  message but does not shorten it. The new layout and formulas are not yet confirmed by the owner on the live site.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The content freeze passed on 2026-12-08 at 10:00 with no further batch; the retained Bank was last
