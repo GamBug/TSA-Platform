@@ -1,47 +1,57 @@
-# Handoff — WEB-109 Distinct plum/amethyst palette for Science card and admin indicators
+# Handoff — OPS-107 Live visual progress board via GitHub Actions and Pages
 
-- Date/time and agent identity/role: 2026-12-08 23:53 – 2026-12-09 00:05 Asia/Bangkok (UTC+7). Antigravity, Gemini 4
-  Hydrogen, implementer.
-- Task ID / status / accountable implementer: `WEB-109` DONE on `main` (owner request with screenshot on 2026-12-08;
-  owner selected Plum/Amethyst).
-- Scope and exclusions: `apps/candidate-web` (`src/index.css`, `src/admin/SectionChip.tsx`, `src/screens/AdminScreen.tsx`,
-  `test/admin-helpers.test.mjs`), plus backlog and handoff records. Excluded: contracts, migrations, server routes,
-  `.local/track-b`, live server deployment, pushing.
-- Starting repository state: `main` at `b8dc11f` (clean working tree; pre-existing owner process on `127.0.0.1:4180` /
-  `127.0.0.1:5435` left untouched).
-- Current Git reference: `main` at commit `e5df1d2` (Science palette update and unit test), followed by the docs commit
-  recording this handoff and backlog entry.
+- Date/time and agent identity/role: 2026-12-09 16:12 Asia/Bangkok (UTC+7). Antigravity, Gemini 4 Hydrogen,
+  implementer.
+- Task ID / status / accountable implementer: `OPS-107` DONE on branch `feat/progress-board` (owner request of
+  2026-12-09 after inspecting `ktin06.github.io/it3180_nhom6_gym_management`).
+- Scope and exclusions: `tools/progress-board/` (`board.config.json`, `lib.mjs`, `build.mjs`, `template.html`,
+  `README.md`), `.github/workflows/progress-board.yml`, `.github/workflows/progress-board-trigger.yml`,
+  `tests/quality/progress-board.test.mjs`, `package.json`, `.gitignore`, plus `docs/tasks/TASK_BACKLOG.md` and
+  `docs/agents/LAST_HANDOFF.md`. Excluded: runtime student/admin apps, `packages/contracts`, `db/migrations`,
+  `.local/track-b`, pushing, merging, or enabling GitHub Pages in repo settings.
+- Starting repository state: checked out `fix/accept-postgres-18-minor` (`b7ee92c`, clean); switched to `main`
+  (`5605170`) and created branch `feat/progress-board`.
+- Current Git reference: `feat/progress-board` at commit `eb46800` (implementation), followed by the documentation commit
+  recording `OPS-107` and this handoff.
 - Files changed:
-  - Student card and admin section palette: `apps/candidate-web/src/index.css`,
-    `apps/candidate-web/src/admin/SectionChip.tsx`, `apps/candidate-web/src/screens/AdminScreen.tsx`.
-  - Regression test: `apps/candidate-web/test/admin-helpers.test.mjs`.
+  - Progress board generator & UI: `tools/progress-board/board.config.json`, `tools/progress-board/lib.mjs`,
+    `tools/progress-board/build.mjs`, `tools/progress-board/template.html`, `tools/progress-board/README.md`.
+  - GitHub Actions Pages workflows: `.github/workflows/progress-board.yml`,
+    `.github/workflows/progress-board-trigger.yml`.
+  - Tests & config: `tests/quality/progress-board.test.mjs`, `package.json`, `.gitignore`.
   - Tracking: `docs/tasks/TASK_BACKLOG.md`, `docs/agents/LAST_HANDOFF.md`.
-- Decisions: owner chose Plum/Amethyst (`#6B3A6E` ink / `#522A55` strong / `#F1E8F2` wash) over Warm Amber/Ochre and
-  Burgundy/Mulberry on 2026-12-08.
-- Implementation or documentation outcome: replaced Science teal (`#1E6B73` on `#E2F0F1`) with Plum/Amethyst across
-  `.magic-card--science` and admin section indicators (`SECTION_CHIP`, `SECTION_ACCENT`, and centralized `SECTION_DOT`),
-  eliminating visual overlap with Reading (`#2F6B4F` on `#E6F0EB`) while preserving WCAG AA contrast.
+- Decisions: owner approved (1) integrating under `tools/progress-board/` + GitHub Actions, (2) combining
+  `docs/tasks/TASK_BACKLOG.md` + GitHub Issues/PRs as the data source, and (3) branching from `main` with a Vietnamese
+  UI and English code/docs/commits per `AGENTS.md`.
+- Implementation or documentation outcome: built a zero-dependency static dashboard generator that parses all 27
+  cards from `docs/tasks/TASK_BACKLOG.md`, merges dependency edges from `board.config.json`, enriches statuses with
+  live `gh issue list` / `gh pr list` snapshots (supporting `--no-gh` offline fallback), and embeds JSON into a
+  single-file HTML/CSS/SVG Vietnamese dashboard featuring area filters, action panels, dependency chains, interactive
+  SVG area swimlanes, a chronological timeline view, and a sticky detail pane.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `npm run verify:student` | Node.js 24.18.0, 2026-12-08 | PASS: typecheck, build, 22/22 unit tests | Unit/SSR tests; run after final code edit |
-| `npm run verify` | Node.js 24.18.0, 2026-12-08/09 | PASS: typecheck, build, built/consumer/contract/offline/docs checks | No PostgreSQL or browser; re-run after docs edit |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:browser` | Chromium, PostgreSQL 18.6, 2026-12-08 | PASS (`status: "PASS"`; desktop, mobile, 360 px screenshots inspected) | Rehearsal Bank |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium, PostgreSQL 18.6, 2026-12-08 | PASS (`status: "PASS"`; admin stock strip and AI studio screenshots inspected; clean teardown) | Rehearsal Bank + canned live publish |
+| `npm run test:progress-board` | Node.js 24.18.0, 2026-12-09 | PASS: 4/4 unit and VM render tests | Uses synthetic GitHub fixtures for PR matching |
+| `npm run progress:build` | Node.js 24.18.0 + `gh` CLI, 2026-12-09 | PASS: 27 cards, 1 open PR (#26), 3 open issues, SVG rendered | Writes gitignored `tools/progress-board/index.html` |
+| `/snap/bin/chromium --headless --disable-gpu --dump-dom file://.../tools/progress-board/index.html` | Chromium headless, 2026-12-09 | PASS: DOM length 126023, `<svg` present, `OPS-105` rendered | Offline `file://` inspection |
+| `npm run verify` | Node.js 24.18.0, 2026-12-09 | PASS: typecheck, build, contracts, offline, docs, progress-board | Re-run after final documentation edit |
+| `git diff --check` | Git, 2026-12-09 | PASS: no whitespace errors | None |
 
-Tests not executed: `npm run test:student-web:public`, `npm run test:admin`, `npm run test:demo:uni`,
-`npm run test:demo:public`, Firefox suites, `npm run verify:db` (no server/DB/API code changed; browser suites covered
-both student home/practice cards and admin views).
-Independent review: NOT PERFORMED (single implementer session; Chromium screenshots visually inspected).
+Tests not executed: PostgreSQL and browser suites (`npm run verify:db`, `npm run verify:student`, `test:demo:*`) — no
+runtime app, contract, database, or Bank code was modified; GitHub Actions deployment to `github-pages` — requires
+pushing to `main` and setting Repository Settings -> Pages -> Source: GitHub Actions by the owner.
+Independent review: NOT PERFORMED (single implementer session).
 
 ## Continuation
 
-- Known issues / blockers: none.
-- Remaining work: local commits remain unpushed on `main`; push/deploy/publish (`npm run publish:live`) or restart local
-  demo server stays with the owner.
-- Recommended next action: restart local demo if previewing locally, and push / publish when ready.
+- Known issues / blockers: GitHub Pages workflow `.github/workflows/progress-board.yml` activates only after merging
+  `feat/progress-board` into `main` and enabling **Settings -> Pages -> Source: GitHub Actions** on `GamBug/TSA-Platform`.
+- Remaining work: owner review/merge of `feat/progress-board` to `main` and enabling GitHub Pages source.
+- Recommended next action: open `tools/progress-board/index.html` locally to preview, then merge `feat/progress-board`
+  to `main` and enable GitHub Pages -> GitHub Actions.
 - Ownership transfer: all files released.
-- State updates: added `WEB-109` (`DONE`) to `docs/tasks/TASK_BACKLOG.md` and replaced `docs/agents/LAST_HANDOFF.md`.
-- Recovery notes: local commit `e5df1d2` and the docs commit can be reverted cleanly with `git revert`.
+- State updates: added `OPS-107` (`DONE`) to `docs/tasks/TASK_BACKLOG.md` and replaced `docs/agents/LAST_HANDOFF.md`.
+- Recovery notes: branch `feat/progress-board` can be discarded or reverted cleanly without affecting `main` or
+  `fix/accept-postgres-18-minor`.

@@ -314,6 +314,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Done
 
+## OPS-107 Live visual progress board via GitHub Actions and Pages
+
+- Status: DONE 2026-12-09 (Antigravity, Gemini 4 Hydrogen; commit `eb46800` on branch `feat/progress-board`; `npm run test:progress-board`, `npm run progress:build`, headless Chromium DOM check, and `npm run verify` PASS) · Priority: P2 · Source: owner request of 2026-12-09
+- Done 2026-12-09: added `tools/progress-board/` (`board.config.json`, `lib.mjs`, `build.mjs`, `template.html`, `README.md`), `tests/quality/progress-board.test.mjs`, `progress:build` / `test:progress-board` npm scripts (wired into `verify`), gitignore entries for `_site/` and `tools/progress-board/index.html`, and `.github/workflows/progress-board.yml` + `progress-board-trigger.yml` to rebuild and publish a single-file Vietnamese progress dashboard from `docs/tasks/TASK_BACKLOG.md` and GitHub Issues/PRs.
+- Problem: project progress lived across Markdown backlogs, GitHub Issues, and open PRs with no visual dependency map or live GitHub Pages summary.
+- Scope: `tools/progress-board/`, `.github/workflows/progress-board*.yml`, `tests/quality/progress-board.test.mjs`, `package.json`, `.gitignore`. No change to app runtime, contracts, migrations, or retained Bank.
+- Acceptance: `npm run progress:build` renders a valid self-contained HTML dashboard with SVG dependency graph, action panels, timeline, and detail pane; `npm run verify` passes.
+- Verify: `npm run test:progress-board`, `npm run progress:build`, `npm run verify`.
+
 ## WEB-109 Distinct plum/amethyst palette for Science card and admin indicators
 
 - Status: DONE 2026-12-09 (Antigravity, Gemini 4 Hydrogen; commit `e5df1d2`; `npm run verify:student`, `npm run verify`,
