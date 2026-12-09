@@ -13,7 +13,7 @@ npm ci                  # root dependencies; Node.js 24.18.0, npm 11.16.0
 npm run setup:student   # React student app dependencies
 ```
 
-PostgreSQL 18.6 binaries are needed for the database suites and the demo (`PG_BIN=/usr/lib/postgresql/18/bin` on the
+PostgreSQL 18.6 (or later 18.x) binaries are needed for the database suites and the demo (`PG_BIN=/usr/lib/postgresql/18/bin` on the
 owner's machine). Browser suites need headless Chromium (`STUDENT_BROWSER`, default `/snap/bin/chromium`) and, for
 the Firefox suites, Firefox.
 

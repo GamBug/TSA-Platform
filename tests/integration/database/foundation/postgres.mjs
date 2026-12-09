@@ -60,7 +60,7 @@ async function resolveBinaries(requestedBinDir) {
     try { await access(binary, fsConstants.X_OK); }
     catch { throw new Error(`Required PostgreSQL executable ${name} is missing in ${binDir}; set PG_BIN to the PostgreSQL 18.6 bin directory`); }
     const version = await run(binary, ['--version']);
-    if (version.code !== 0 || !/PostgreSQL\) 18\.6(?:\s|$)/.test(version.stdout)) {
+    if (version.code !== 0 || !/PostgreSQL\) 18\.(?:[6-9]|[1-9]\d+)(?:\s|$)/.test(version.stdout)) {
       throw new Error(`${name} must be PostgreSQL 18.6; got ${version.stdout.trim() || version.stderr.trim()}`);
     }
   }
@@ -151,7 +151,7 @@ export async function startDisposablePostgres({ timeoutMs = DEFAULT_TIMEOUT_MS, 
       try {
         const result = await pool.query('SHOW server_version');
         const version = result.rows[0]?.server_version;
-        if (!/^18\.6(?:\b|$)/.test(version ?? '')) throw new Error(`Expected PostgreSQL 18.6, got ${version}`);
+        if (!/^18\.(?:[6-9]|[1-9]\d+)(?:\b|$)/.test(version ?? '')) throw new Error(`Expected PostgreSQL 18.6, got ${version}`);
         ready = true;
       } catch (error) {
         if (performance.now() >= deadline) throw error;

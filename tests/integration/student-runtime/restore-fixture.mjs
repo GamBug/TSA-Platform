@@ -35,7 +35,7 @@ export async function restoreSyntheticFixture(source, { syntheticOnly = false, b
   if (!scope.rowCount) throw new Error('An active disposable source scope is required');
   const binDir = path.resolve(process.env.PG_BIN ?? await run('pg_config', ['--bindir']));
   const binaries = Object.fromEntries(['pg_dump', 'pg_dumpall', 'pg_restore', 'psql'].map((name) => [name, path.join(binDir, name)]));
-  for (const [name, binary] of Object.entries(binaries)) if (!/\(PostgreSQL\) 18\.6(?:\s|$)/.test(await run(binary, ['--version']))) {
+  for (const [name, binary] of Object.entries(binaries)) if (!/\(PostgreSQL\) 18\.(?:[6-9]|[1-9]\d+)(?:\s|$)/.test(await run(binary, ['--version']))) {
     throw new Error(`${name} must be PostgreSQL18.6`);
   }
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-private-restore-'));

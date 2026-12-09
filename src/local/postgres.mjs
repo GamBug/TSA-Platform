@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createDatabasePool } from '../modules/database/pool.mjs';
 
-const EXPECTED_VERSION = '18.6';
+/** 18.6 or any later 18.x: minor releases share one on-disk format, and the OS updates them on its own. */
+const SUPPORTED_VERSION = /^18\.(?:[6-9]|[1-9]\d+)(?:\s|$)/;
 const OWNER_ROLE = 'tsa_local_owner';
 const OWNER_MARKER = '.tsa-track-b-cluster';
 const OWNER_MARKER_CONTENT = 'track-b-local-cluster/1\n';
@@ -63,8 +64,8 @@ async function resolveBinaries(requestedDirectory) {
     try { await access(binary, fsConstants.X_OK); }
     catch { throw new Error(`Required PostgreSQL executable ${name} is missing in ${directory}; set PG_BIN to PostgreSQL 18.6`); }
     const version = await run(binary, ['--version']);
-    if (version.code !== 0 || !new RegExp(`PostgreSQL\\) ${EXPECTED_VERSION}(?:\\s|$)`).test(version.stdout)) {
-      throw new Error(`${name} must be PostgreSQL ${EXPECTED_VERSION}; got ${version.stdout.trim() || version.stderr.trim()}`);
+    if (version.code !== 0 || !SUPPORTED_VERSION.test(version.stdout.split('PostgreSQL) ')[1] ?? '')) {
+      throw new Error(`${name} must be PostgreSQL 18.6 or a later 18.x; got ${version.stdout.trim() || version.stderr.trim()}`);
     }
   }
   return binaries;
@@ -138,7 +139,7 @@ async function inspectCluster(dataDirectory) {
   }
   if (marker !== OWNER_MARKER_CONTENT) throw new Error('Track B data directory has an unrecognized ownership marker');
   const version = await readFile(path.join(dataDirectory, 'PG_VERSION'), 'utf8').catch(() => '');
-  if (version.trim() !== EXPECTED_VERSION.slice(0, 2)) throw new Error('Owned Track B cluster is not PostgreSQL 18');
+  if (version.trim() !== '18') throw new Error('Owned Track B cluster is not PostgreSQL 18');
   try { await access(path.join(dataDirectory, 'postmaster.pid')); throw new Error('Track B cluster already has a postmaster.pid; refusing to start a second server'); }
   catch (error) { if (error?.code !== 'ENOENT') throw error; }
   if ((info.mode & 0o077) !== 0) await chmod(dataDirectory, 0o700);
@@ -243,14 +244,16 @@ export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
     ownerPool = createDatabasePool(connectionConfig, { max: 6, connectionTimeoutMillis: 1_000, applicationName: 'tsa-track-b-owner' });
     const deadline = performance.now() + 15_000;
     let ready = false;
+    let serverVersion;
     while (!ready && performance.now() < deadline) {
       if (spawnError) throw new Error(`Could not start the owned PostgreSQL process: ${spawnError.message}`);
       if (server.exitCode !== null || server.signalCode !== null) throw new Error(`Owned PostgreSQL exited during startup: ${serverLog.toString('utf8').trim()}`);
       try {
         const result = await ownerPool.query('SHOW server_version');
-        if (!/^18\.6(?:\b|$)/.test(result.rows[0]?.server_version ?? '')) {
-          throw new Error(`Track B requires PostgreSQL 18.6; got ${result.rows[0]?.server_version}`);
+        if (!SUPPORTED_VERSION.test(result.rows[0]?.server_version ?? '')) {
+          throw new Error(`Track B requires PostgreSQL 18.6 or a later 18.x; got ${result.rows[0]?.server_version}`);
         }
+        serverVersion = result.rows[0].server_version;
         ready = true;
       } catch (error) {
         if (performance.now() >= deadline) throw error;
@@ -270,7 +273,7 @@ export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
       await cleanup();
       stopped = true;
     };
-    return { connectionConfig, ownerPool, closeOwnerPool, dataDirectory: absoluteDataDirectory, version: EXPECTED_VERSION, stop };
+    return { connectionConfig, ownerPool, closeOwnerPool, dataDirectory: absoluteDataDirectory, version: serverVersion, stop };
   } catch (error) {
     try { await cleanup({ preserveOwnedData: !createdFreshDirectory || clusterInitialized }); }
     catch (cleanupError) { error.cleanupError = cleanupError; }

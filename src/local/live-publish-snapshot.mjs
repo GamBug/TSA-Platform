@@ -18,7 +18,7 @@ async function inspectBank(pool, directory) {
     await client.query("SET LOCAL statement_timeout = '60s'");
     const { rows: [settings] } = await client.query(
       "SELECT current_setting('data_directory') AS directory, current_setting('server_version') AS version");
-    if (await realpath(settings.directory) !== directory || !/^18\.6\b/.test(settings.version)) {
+    if (await realpath(settings.directory) !== directory || !/^18\.(?:[6-9]|[1-9]\d+)\b/.test(settings.version)) {
       throw new Error('The Bank socket does not belong to the requested PostgreSQL 18.6 cluster.');
     }
     const external = await client.query("SELECT 1 FROM pg_tablespace WHERE pg_tablespace_location(oid) <> ''");

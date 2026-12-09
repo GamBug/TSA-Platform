@@ -45,3 +45,9 @@ Independent review: NOT PERFORMED (single implementer session; Chromium screensh
 - Ownership transfer: all files released.
 - State updates: added `WEB-109` (`DONE`) to `docs/tasks/TASK_BACKLOG.md` and replaced `docs/agents/LAST_HANDOFF.md`.
 - Recovery notes: local commit `e5df1d2` and the docs commit can be reverted cleanly with `git revert`.
+
+## Addendum 2026-12-09: PostgreSQL 18.7
+
+Ubuntu updated the owner's machine to PostgreSQL 18.7 and `npm start` refused to run. The launcher, live-publish
+snapshot and database suites now accept 18.6 or a later 18.x. `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db`
+on 18.7: all 28 suites PASS. Publishing from this machine to the server (still 18.6) was not run.

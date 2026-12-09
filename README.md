@@ -20,7 +20,7 @@ npm start
 Running `npm run demo:uni` directly still requires that variable.
 
 Open `http://127.0.0.1:4180/student/`; the terminal summary prints every other link, including the
-staff workspace. It needs installed PostgreSQL 18.6 binaries (`PG_BIN` can select their directory) and
+staff workspace. It needs installed PostgreSQL 18.6+ (18.x) binaries (`PG_BIN` can select their directory) and
 keeps its data in the ignored `.local/track-b` folder. Ctrl+C stops it. `npm start` serves published
 Bank items only; use `npm run demo:uni:rehearsal` for the labelled synthetic rehearsal inventory.
 

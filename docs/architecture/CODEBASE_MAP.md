@@ -71,4 +71,4 @@ the owner's machine) and create their own disposable clusters.
 | Documentation | `npm run docs:check` (part of `verify`) |
 
 `npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite. Suites in `verify`
-must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only 18.6.
+must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only PostgreSQL 18.6 or a later 18.x.

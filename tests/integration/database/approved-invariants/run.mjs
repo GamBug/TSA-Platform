@@ -217,7 +217,7 @@ async function resolvePostgresBinaries() {
     }
     const version = await spawnBuffered(binary, ['--version'], { timeoutMs: 3_000 });
     assert.equal(version.code, 0, `${name} --version failed: ${version.stderr}`);
-    assert.match(version.stdout, /PostgreSQL\) 18\.6(?:\s|$)/, `${name} must be PostgreSQL 18.6; got ${version.stdout.trim()}`);
+    assert.match(version.stdout, /PostgreSQL\) 18\.(?:[6-9]|[1-9]\d+)(?:\s|$)/, `${name} must be PostgreSQL 18.6; got ${version.stdout.trim()}`);
   }
   return binaries;
 }
@@ -234,7 +234,7 @@ async function waitForServer() {
     }
     try {
       const version = await queryScalar('SHOW server_version;', { applicationName: 'probe-startup', timeoutMs: 1_000 });
-      assert.match(version, /^18\.6(?:\b|$)/, `Unexpected PostgreSQL server version: ${version}`);
+      assert.match(version, /^18\.(?:[6-9]|[1-9]\d+)(?:\b|$)/, `Unexpected PostgreSQL server version: ${version}`);
       return version;
     } catch (error) {
       lastError = error.message;
