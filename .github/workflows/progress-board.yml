@@ -1,0 +1,64 @@
+name: Progress board
+
+# Rebuild the live progress dashboard from docs/tasks/TASK_BACKLOG.md and GitHub Issues/PRs,
+# then deploy the static page to GitHub Pages.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  issues:
+    types: [opened, closed, reopened, edited, labeled, unlabeled, milestoned, demilestoned]
+  push:
+    branches: [main]
+    paths:
+      - 'docs/tasks/TASK_BACKLOG.md'
+      - 'tools/progress-board/**'
+      - '.github/workflows/progress-board.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: progress-board-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build and deploy progress board
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.18.0
+
+      - name: Build static progress dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/progress-board/build.mjs . _site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

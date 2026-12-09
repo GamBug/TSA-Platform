@@ -1,0 +1,31 @@
+{
+  "repo": "GamBug/TSA-Platform",
+  "title": "Tiến độ TSA-Platform",
+  "subtitle": "Theo dõi backlog, GitHub Issues/PRs và chuỗi phụ thuộc từ docs/tasks/TASK_BACKLOG.md",
+  "milestoneName": "Lecturer pitch 2026-12-09",
+  "milestoneDate": "2026-12-09",
+  "areas": {
+    "WEB": { "label": "Giao diện", "short": "Giao diện", "role": "Học sinh & Admin", "order": 1 },
+    "AI": { "label": "AI & Độ khó", "short": "AI & Độ khó", "role": "Sinh đề & Chấm độ khó", "order": 2 },
+    "CONTENT": { "label": "Ngân hàng đề", "short": "Ngân hàng đề", "role": "Nội dung & Pool", "order": 3 },
+    "EXAM": { "label": "Đề thi", "short": "Đề thi", "role": "Phân bổ & Kỳ thi", "order": 4 },
+    "OPS": { "label": "Vận hành & Tài liệu", "short": "Vận hành", "role": "Phát hành & Tài liệu", "order": 5 },
+    "TEST": { "label": "Kiểm thử", "short": "Kiểm thử", "role": "CI & DB suites", "order": 6 }
+  },
+  "dependencies": {
+    "AI-103": ["AI-102"],
+    "AI-104": ["AI-103"],
+    "AI-105": ["AI-102", "AI-104"],
+    "CONTENT-102": ["EXAM-101"],
+    "CONTENT-103": ["AI-102", "AI-103", "AI-104", "CONTENT-102"],
+    "EXAM-102": ["CONTENT-103"],
+    "OPS-102": ["CONTENT-101"],
+    "OPS-105": ["OPS-104", "OPS-102", "CONTENT-103"],
+    "OPS-106": ["OPS-103"],
+    "WEB-105": ["WEB-106"],
+    "WEB-107": ["EXAM-101"],
+    "WEB-108": ["WEB-106"],
+    "WEB-109": ["WEB-106"]
+  },
+  "notes": {}
+}

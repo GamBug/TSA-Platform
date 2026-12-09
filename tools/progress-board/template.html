@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiến độ TSA-Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f4f5f2; --surface:#ffffff; --ink:#1c2321; --muted:#5d6a66; --line:#d9ded9; --grid:#e8ebe7;
+  --crit:#5b3fd0; --crit-soft:#ece7ff;
+  --done:#2f7d4f; --done-soft:#dcefe2;
+  --review:#2563a8; --review-soft:#dde9f7;
+  --approved:#166534; --approved-soft:#d1fae5;
+  --changes:#a86a05; --changes-soft:#fbecd0;
+  --ready:#0f766e; --ready-soft:#ddf3ef;
+  --blocked:#c0362c; --blocked-soft:#fbe1de;
+  --todo:#7b8682; --todo-soft:#eef0ed;
+  --font-ui:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1c2220; --ink:#e6ebe8; --muted:#9aa8a3; --line:#323b38; --grid:#262e2b;
+  --crit:#a996ff; --crit-soft:#2c2550;
+  --done:#6cc48d; --done-soft:#1d3527;
+  --review:#7fb3ee; --review-soft:#1c2c40;
+  --approved:#6ee7b7; --approved-soft:#143326;
+  --changes:#e7b04f; --changes-soft:#3a2d12;
+  --ready:#5eead4; --ready-soft:#163330;
+  --blocked:#f2766b; --blocked-soft:#43201d;
+  --todo:#94a19c; --todo-soft:#252c29; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1c2220; --ink:#e6ebe8; --muted:#9aa8a3; --line:#323b38; --grid:#262e2b;
+  --crit:#a996ff; --crit-soft:#2c2550;
+  --done:#6cc48d; --done-soft:#1d3527;
+  --review:#7fb3ee; --review-soft:#1c2c40;
+  --approved:#6ee7b7; --approved-soft:#143326;
+  --changes:#e7b04f; --changes-soft:#3a2d12;
+  --ready:#5eead4; --ready-soft:#163330;
+  --blocked:#f2766b; --blocked-soft:#43201d;
+  --todo:#94a19c; --todo-soft:#252c29; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px;display:grid;gap:28px}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:700;letter-spacing:-.01em}
+h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
+p{margin:0}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+a{color:var(--review)}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--crit);outline-offset:2px}
+header{display:grid;gap:12px}
+.head-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px}
+.meta b{color:var(--ink);font-weight:600}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
+.stat .n{font-family:var(--font-mono);font-weight:600;font-size:20px}
+.stat.s-done .n{color:var(--done)} .stat.s-review .n{color:var(--review)} .stat.s-ready .n{color:var(--ready)}
+.stat.s-blocked .n{color:var(--blocked)} .stat.s-crit .n{color:var(--crit)} .stat.s-changes .n{color:var(--changes)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.chip-group{display:flex;flex-wrap:wrap;gap:6px}
+.chip-btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{display:grid;gap:12px}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px}
+.sec-head-text{display:grid;gap:4px}
+.sec-head p{color:var(--muted);max-width:78ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;min-width:0;align-content:start}
+.panel h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.count{font-family:var(--font-mono);font-size:12px;padding:1px 7px;border-radius:999px;background:var(--todo-soft);color:var(--muted)}
+.list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 10px;border-radius:8px;background:var(--bg);cursor:pointer;border:1px solid transparent;text-align:left;font:inherit;color:inherit;width:100%}
+.item:hover{border-color:var(--line)}
+.item .code{font-family:var(--font-mono);font-weight:600;font-size:13px;white-space:nowrap}
+.item .t{min-width:0}
+.item .sub{grid-column:2;color:var(--muted);font-size:12.5px}
+.empty{color:var(--muted);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.p-done{background:var(--done-soft);color:var(--done)}
+.p-review{background:var(--review-soft);color:var(--review)}
+.p-approved{background:var(--approved-soft);color:var(--approved)}
+.p-changes{background:var(--changes-soft);color:var(--changes)}
+.p-progress{background:var(--review-soft);color:var(--review)}
+.p-ready{background:var(--ready-soft);color:var(--ready)}
+.p-blocked{background:var(--blocked-soft);color:var(--blocked)}
+.p-prio{background:var(--todo-soft);color:var(--ink);font-family:var(--font-mono)}
+.p-crit{background:var(--crit-soft);color:var(--crit)}
+.chains{display:grid;gap:10px}
+.chain{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px;min-width:0}
+.chain-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.node{font:inherit;display:grid;gap:1px;text-align:left;padding:6px 10px;border-radius:8px;border:1.5px solid var(--crit);background:var(--crit-soft);color:var(--ink);cursor:pointer;min-width:0}
+.node .code{font-family:var(--font-mono);font-weight:600;font-size:12.5px}
+.node .who{font-size:12px;color:var(--muted)}
+.node.st-done{border-color:var(--done);background:var(--done-soft)}
+.node.st-blocked{border-color:var(--blocked);background:var(--blocked-soft)}
+.node.st-ready{border-color:var(--ready);background:var(--ready-soft)}
+.node.st-review,.node.st-approved,.node.st-progress{border-color:var(--review);background:var(--review-soft)}
+.node.st-changes{border-color:var(--changes);background:var(--changes-soft)}
+.arrow{color:var(--muted);font-family:var(--font-mono)}
+.graph-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+svg text{font-family:var(--font-ui)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);align-items:center}
+.sw{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.detail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0;font-size:13px}
+.detail dt{color:var(--muted);white-space:nowrap}
+.detail dd{margin:0;min-width:0;word-break:break-word}
+.dep{display:flex;flex-wrap:wrap;gap:6px}
+.dep button{font:inherit;font-size:12px;font-family:var(--font-mono);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:2px 8px;cursor:pointer}
+.note{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg)}
+.note.crit{background:var(--crit-soft)} .note.blocked{background:var(--blocked-soft)} .note.done{background:var(--done-soft)}
+.verify-cmd{font-family:var(--font-mono);font-size:12px;background:var(--bg);padding:6px 8px;border-radius:6px;border:1px solid var(--line);display:block;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-family:var(--font-mono);text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--bg)}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.timeline{padding:14px;display:grid;gap:12px}
+.tl-day{display:grid;gap:6px;border-left:2px solid var(--line);padding-left:12px}
+.tl-date{font-family:var(--font-mono);font-weight:600;font-size:13px;color:var(--muted)}
+footer{color:var(--muted);font-size:12.5px;display:grid;gap:4px}
+@media (prefers-reduced-motion:no-preference){.bar rect{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="head-top">
+      <div>
+        <h1 id="page-title">Tiến độ TSA-Platform</h1>
+        <p class="muted" id="page-sub"></p>
+      </div>
+      <button type="button" class="chip-btn" id="theme-btn" aria-label="Đổi giao diện sáng tối">Giao diện: Tự động</button>
+    </div>
+    <div class="meta" id="meta"></div>
+    <div class="stats" id="stats"></div>
+    <div class="controls">
+      <div class="chip-group" id="areas" role="group" aria-label="Lọc theo mảng"></div>
+      <div class="chip-group" id="scopes" role="group" aria-label="Lọc theo trạng thái"></div>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <div class="sec-head-text">
+        <h2>Cần xử lý</h2>
+        <p>Thẻ đang mở PR, thẻ sẵn sàng thực hiện ngay và các việc đang bị chặn hoặc hẹn sau buổi pitch. Số trong ngoặc là tổng số việc phía sau đang chờ.</p>
+      </div>
+    </div>
+    <div class="cols" id="action"></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="sec-head-text">
+        <h2>Chuỗi phụ thuộc &amp; Đường găng</h2>
+        <p>Các chuỗi công việc nối tiếp nhau từ nền tảng đến tính năng kế tiếp. Nếu một việc trong chuỗi bị chặn hoặc chậm, toàn bộ phần sau sẽ đứng theo.</p>
+      </div>
+    </div>
+    <div class="chains" id="chains"></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="sec-head-text">
+        <h2>Bản đồ theo mảng &amp; Đồ thị phụ thuộc</h2>
+        <p>Mỗi hàng là một mảng, cột sắp theo thứ tự phụ thuộc từ trái sang phải. Bấm vào một thẻ để làm nổi bật các mũi tên chờ và xem chi tiết.</p>
+      </div>
+      <div class="chip-group" id="view-tabs" role="group" aria-label="Chế độ xem bản đồ">
+        <button type="button" class="chip-btn" data-view="graph" aria-pressed="true">Đồ thị theo mảng</button>
+        <button type="button" class="chip-btn" data-view="timeline" aria-pressed="false">Dòng thời gian</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="layout">
+      <div class="graph-box" id="board"></div>
+      <aside class="panel detail" id="detail" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="sec-head-text">
+        <h2>Việc chưa xong &amp; GitHub đang mở</h2>
+        <p>Xếp hạng theo số việc đang chờ phía sau và độ ưu tiên, kèm danh sách Issue / Pull Request đang mở trên GitHub.</p>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="tbl"><table id="blockers"></table></div>
+      <div class="tbl"><table id="gh-open"></table></div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function(){
+const D = JSON.parse(document.getElementById('data').textContent);
+const REPO = 'https://github.com/' + D.repo;
+const AREAS = D.areas || {};
+const T = D.tasks || [];
+const by = Object.fromEntries(T.map(t => [t.code, t]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function vnTodayStr(){
+  try{
+    const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const g = k => parts.find(x => x.type === k).value;
+    return `${g('year')}-${g('month')}-${g('day')}`;
+  }catch(e){ return D.snapDate || ''; }
+}
+const TODAY_STR = vnTodayStr();
+const fmtDate = iso => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+};
+
+for (const t of T){
+  t.preds = (t.waits || []).filter(c => by[c]);
+  t.succs = [];
+}
+for (const t of T) for (const c of t.preds) by[c].succs.push(t.code);
+
+const isDone = t => t.status === 'done';
+const isOpenPr = t => t.status === 'review' || t.status === 'approved' || t.status === 'changes';
+
+// Topological depth & descendants
+const depth = {};
+{
+  const indeg = Object.fromEntries(T.map(t => [t.code, t.preds.length]));
+  const q = T.filter(t => !t.preds.length);
+  for (const t of q) depth[t.code] = 0;
+  while (q.length){
+    const t = q.shift();
+    for (const sc of t.succs){
+      depth[sc] = Math.max(depth[sc] || 0, (depth[t.code] || 0) + 1);
+      if (--indeg[sc] === 0) q.push(by[sc]);
+    }
+  }
+  for (const t of T) if (depth[t.code] == null) depth[t.code] = 0;
+}
+function descendants(t){
+  const seen = new Set();
+  const st = [...t.succs];
+  while (st.length){
+    const c = st.pop();
+    if (seen.has(c)) continue;
+    seen.add(c);
+    if (by[c]) st.push(...by[c].succs);
+  }
+  return [...seen];
+}
+for (const t of T) t.desc = descendants(t);
+for (const t of T) t.openDesc = t.desc.filter(c => by[c] && !isDone(by[c]));
+
+const STATUS = {
+  done:     { label:'Đã xong',        cls:'p-done',     fill:'--done-soft',     stroke:'--done' },
+  approved: { label:'PR đã duyệt',    cls:'p-approved', fill:'--approved-soft', stroke:'--approved' },
+  review:   { label:'PR chờ duyệt',   cls:'p-review',   fill:'--review-soft',   stroke:'--review' },
+  changes:  { label:'PR cần sửa',     cls:'p-changes',  fill:'--changes-soft',  stroke:'--changes' },
+  progress: { label:'Đang làm',       cls:'p-progress', fill:'--review-soft',   stroke:'--review' },
+  ready:    { label:'Sẵn sàng',       cls:'p-ready',    fill:'--ready-soft',    stroke:'--ready' },
+  blocked:  { label:'Bị chặn',        cls:'p-blocked',  fill:'--blocked-soft',  stroke:'--blocked' },
+};
+
+const pill = t => {
+  const st = STATUS[t.status] || STATUS.ready;
+  let h = `<span class="pill ${st.cls}">${st.label}</span>`;
+  if (t.afterPitch && !isDone(t)) h += ` <span class="pill p-prio">Sau pitch</span>`;
+  return h;
+};
+const areaShort = k => AREAS[k]?.short || k;
+const areaRole = k => AREAS[k]?.role || '';
+
+let AREA_FILTER = null;
+let SCOPE_FILTER = 'all'; // all | open | now | after
+let VIEW_MODE = 'graph';  // graph | timeline
+let SEL = null;
+let LAYOUT = {};
+
+const visible = t => {
+  if (AREA_FILTER && t.area !== AREA_FILTER) return false;
+  if (SCOPE_FILTER === 'open' && isDone(t)) return false;
+  if (SCOPE_FILTER === 'now' && (isDone(t) || t.afterPitch)) return false;
+  if (SCOPE_FILTER === 'after' && (isDone(t) || !t.afterPitch)) return false;
+  return true;
+};
+
+// Theme toggle
+let THEME = 'auto';
+const themeBtn = document.getElementById('theme-btn');
+themeBtn.addEventListener('click', () => {
+  THEME = THEME === 'auto' ? 'dark' : THEME === 'dark' ? 'light' : 'auto';
+  if (THEME === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', THEME);
+  themeBtn.textContent = `Giao diện: ${THEME === 'auto' ? 'Tự động' : THEME === 'dark' ? 'Tối' : 'Sáng'}`;
+});
+
+function renderHead(){
+  document.getElementById('page-title').textContent = D.title || 'Tiến độ TSA-Platform';
+  document.getElementById('page-sub').textContent = D.subtitle || '';
+  const ghText = D.ghAvailable ? `GitHub chụp lúc <b class="mono">${esc(D.snapshot)}</b>` : `Chế độ offline (chưa kết nối GitHub CLI) · dựng lúc <b class="mono">${esc(D.snapshot)}</b>`;
+  const msText = D.milestoneName ? `<span>Mốc hiện tại: <b>${esc(D.milestoneName)}</b>${D.milestoneDate ? ` (<span class="mono">${fmtDate(D.milestoneDate)}</span>)` : ''}</span>` : '';
+  document.getElementById('meta').innerHTML =
+    `<span>Hôm nay <b class="mono">${fmtDate(TODAY_STR)}</b> (giờ Việt Nam)</span>` +
+    msText +
+    `<span>${ghText}</span>` +
+    `<span>Repo: <a class="mono" href="${REPO}" target="_blank" rel="noopener">${esc(D.repo)}</a></span>`;
+
+  const S = T.filter(t => !AREA_FILTER || t.area === AREA_FILTER);
+  const n = f => S.filter(f).length;
+  const openPrCount = D.github?.openPrs?.length || 0;
+  const stats = [
+    ['s-done', n(isDone), `đã xong / ${S.length}`],
+    ['s-review', n(isOpenPr) || openPrCount, n(isOpenPr) ? 'thẻ có PR mở' : 'PR đang mở'],
+    ['s-ready', n(t => t.status === 'ready' && !t.afterPitch), 'sẵn sàng ngay'],
+    ['s-changes', n(t => t.status === 'ready' && t.afterPitch), 'dự kiến sau pitch'],
+    ['s-blocked', n(t => t.status === 'blocked'), 'đang bị chặn'],
+    ['s-crit', n(t => !isDone(t) && t.openDesc.length > 0), 'đang chặn việc khác'],
+  ];
+  document.getElementById('stats').innerHTML = stats.map(([c, v, l]) =>
+    `<div class="stat ${c}"><span class="n">${v}</span><span>${esc(l)}</span></div>`).join('');
+
+  const presentAreas = [...new Set(T.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
+  const areaBtns = [['', 'Cả dự án'], ...presentAreas.map(k => [k, `${k} · ${areaShort(k)}`])];
+  document.getElementById('areas').innerHTML = areaBtns.map(([k, l]) =>
+    `<button type="button" class="chip-btn" data-area="${k}" aria-pressed="${(AREA_FILTER || '') === k}">${esc(l)}</button>`).join('');
+
+  const scopeBtns = [
+    ['all', 'Tất cả thẻ'],
+    ['open', 'Chưa xong'],
+    ['now', 'Hiện tại'],
+    ['after', 'Sau pitch'],
+  ];
+  document.getElementById('scopes').innerHTML = scopeBtns.map(([k, l]) =>
+    `<button type="button" class="chip-btn" data-scope="${k}" aria-pressed="${SCOPE_FILTER === k}">${esc(l)}</button>`).join('');
+}
+
+document.getElementById('areas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  AREA_FILTER = b.dataset.area || null;
+  renderAll();
+});
+document.getElementById('scopes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  SCOPE_FILTER = b.dataset.scope || 'all';
+  renderAll();
+});
+document.getElementById('view-tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  VIEW_MODE = b.dataset.view || 'graph';
+  for (const btn of document.querySelectorAll('#view-tabs button')){
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === VIEW_MODE));
+  }
+  renderBoard();
+});
+
+function itemHtml(t){
+  const waitBadge = t.openDesc.length ? ` · <b>${t.openDesc.length}</b> việc chờ` : '';
+  const prBadge = t.pr && t.pr.state === 'OPEN' ? ` · PR #${t.pr.number}` : '';
+  return `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span>` +
+    `<span class="t">${esc(t.title)}</span>` +
+    `<span class="sub"><span class="pill p-prio">${t.priority}</span> ${pill(t)}${prBadge}${waitBadge}</span></button></li>`;
+}
+
+function renderAction(){
+  const S = T.filter(t => (!AREA_FILTER || t.area === AREA_FILTER) && !isDone(t));
+  const sortFn = (a, b) => a.priorityRank - b.priorityRank || b.openDesc.length - a.openDesc.length || a.code.localeCompare(b.code);
+  const inFlight = S.filter(t => isOpenPr(t) || t.status === 'progress').sort(sortFn);
+  const readyNow = S.filter(t => t.status === 'ready' && !t.afterPitch).sort(sortFn);
+  const laterOrBlocked = S.filter(t => t.status === 'blocked' || (t.status === 'ready' && t.afterPitch)).sort(sortFn);
+
+  const openPrs = (D.github?.openPrs || []).filter(p => !p.matchedCodes.length);
+  const openPrExtra = openPrs.length
+    ? openPrs.map(p => `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub">${esc(p.headRefName)} · ${p.isDraft ? 'Bản nháp' : 'Đang mở'}</span></a></li>`).join('')
+    : '';
+
+  const panels = [
+    ['Đang thực hiện & PR mở', inFlight, openPrExtra],
+    ['Sẵn sàng làm ngay', readyNow, ''],
+    ['Bị chặn & Sau buổi pitch', laterOrBlocked, ''],
+  ];
+
+  document.getElementById('action').innerHTML = panels.map(([h, arr, extra]) => {
+    const count = arr.length + (extra ? openPrs.length : 0);
+    const body = (arr.length || extra)
+      ? `<ul class="list">${arr.map(itemHtml).join('')}${extra}</ul>`
+      : `<p class="empty">Không có thẻ nào.</p>`;
+    return `<div class="panel"><h3>${h} <span class="count">${count}</span></h3>${body}</div>`;
+  }).join('');
+}
+
+function buildChains(){
+  const starts = T.filter(t => t.succs.length && !t.preds.length);
+  const out = [];
+  const walk = (t, path) => {
+    if (path.includes(t.code)) return;
+    const nextPath = [...path, t];
+    if (!t.succs.length){
+      if (nextPath.length > 1) out.push(nextPath);
+      return;
+    }
+    for (const sc of t.succs) walk(by[sc], nextPath);
+  };
+  for (const s of starts) walk(s, []);
+  return out.sort((a, b) => b.length - a.length || a[0].code.localeCompare(b[0].code));
+}
+
+function renderChains(){
+  const cs = buildChains().filter(c => c.some(visible));
+  let h = cs.map(c => {
+    const hasBlocked = c.some(t => t.status === 'blocked');
+    return `<div class="chain"><div class="chain-row">` +
+      c.map(t => `<button type="button" class="node st-${t.status}" data-code="${t.code}"><span class="code">${t.code} · ${t.priority}</span><span class="who">${esc(STATUS[t.status]?.label || t.status)}</span></button>`)
+        .join('<span class="arrow" aria-hidden="true">→</span>') +
+      `</div><p class="muted">${esc(c[0].title)} … ${esc(c[c.length - 1].title)}${hasBlocked ? ` · <span class="pill p-blocked">Có điểm bị chặn</span>` : ''}</p></div>`;
+  }).join('');
+  if (!cs.length) h = `<p class="empty">Không có chuỗi phụ thuộc nào khớp bộ lọc hiện tại.</p>`;
+  document.getElementById('chains').innerHTML = h;
+}
+
+function renderGraph(){
+  const list = T.filter(visible);
+  const presentAreas = [...new Set(list.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
+  const maxDepth = Math.max(0, ...list.map(t => depth[t.code] || 0));
+  const LABW = 164, COLW = 188, CARDW = 166, CARDH = 42, ROWH = 54, HEADH = 40, LANEPAD = 12;
+
+  LAYOUT = {};
+  const lanes = [];
+  let y = HEADH;
+
+  for (const area of presentAreas){
+    const areaTasks = list.filter(t => t.area === area).sort((a, b) => (depth[a.code] - depth[b.code]) || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
+    const colCounts = {};
+    let maxRows = 1;
+    for (const t of areaTasks){
+      const col = depth[t.code] || 0;
+      const row = colCounts[col] || 0;
+      colCounts[col] = row + 1;
+      maxRows = Math.max(maxRows, row + 1);
+      t._col = col;
+      t._row = row;
+    }
+    const laneH = maxRows * ROWH + LANEPAD;
+    lanes.push({ area, y, h: laneH });
+    for (const t of areaTasks){
+      const x1 = LABW + t._col * COLW + 10;
+      const y1 = y + LANEPAD / 2 + t._row * ROWH + (ROWH - CARDH) / 2;
+      LAYOUT[t.code] = { x1, x2: x1 + CARDW, y: y1, w: CARDW, h: CARDH };
+    }
+    y += laneH;
+  }
+
+  if (!presentAreas.length){
+    document.getElementById('board').innerHTML = `<div style="padding:18px" class="empty">Không có thẻ nào khớp bộ lọc.</div>`;
+    return;
+  }
+
+  const cols = maxDepth + 1;
+  const W = LABW + cols * COLW + 20;
+  const H = y + 10;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bản đồ thẻ theo mảng và mũi tên phụ thuộc">`;
+  s += `<defs>` +
+    `<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>` +
+    `<marker id="ahs" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--crit)"/></marker>` +
+    `</defs>`;
+
+  for (let c = 0; c < cols; c++){
+    const x = LABW + c * COLW;
+    s += `<line x1="${x}" y1="${HEADH - 8}" x2="${x}" y2="${H}" stroke="var(--grid)"/>`;
+    const colLabel = c === 0 ? 'Bước 1 · Nền tảng / Độc lập' : `Bước ${c + 1} · Phụ thuộc`;
+    s += `<text x="${x + COLW / 2}" y="24" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)">${colLabel}</text>`;
+  }
+
+  for (const lane of lanes){
+    s += `<line x1="0" y1="${lane.y}" x2="${W}" y2="${lane.y}" stroke="var(--line)"/>`;
+    s += `<text x="12" y="${lane.y + 22}" font-size="13" font-weight="700" fill="var(--ink)">${esc(lane.area)} · ${esc(areaShort(lane.area))}</text>`;
+    s += `<text x="12" y="${lane.y + 38}" font-size="11.5" fill="var(--muted)">${esc(areaRole(lane.area))}</text>`;
+  }
+
+  const selSet = SEL && by[SEL] ? new Set([SEL, ...by[SEL].preds, ...by[SEL].succs]) : null;
+  let edges = '';
+  for (const t of list){
+    const b = LAYOUT[t.code]; if (!b) continue;
+    for (const predCode of t.preds){
+      const a = LAYOUT[predCode]; if (!a) continue;
+      const on = SEL && (SEL === t.code || SEL === predCode);
+      if (SEL && !on) continue;
+      const x1 = a.x2, y1 = a.y + a.h / 2;
+      const x2 = b.x1, y2 = b.y + b.h / 2;
+      const dx = Math.max(24, Math.abs(x2 - x1) * 0.45);
+      const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      edges += `<path d="${d}" fill="none" stroke="${on ? 'var(--crit)' : 'var(--muted)'}" stroke-width="${on ? 2 : 1.1}" opacity="${on ? 1 : 0.3}" marker-end="url(#${on ? 'ahs' : 'ah'})"/>`;
+    }
+  }
+  s += `<g>${edges}</g>`;
+
+  for (const t of list){
+    const b = LAYOUT[t.code]; if (!b) continue;
+    const st = STATUS[t.status] || STATUS.ready;
+    const crit = !isDone(t) && t.openDesc.length > 0;
+    const dim = selSet && !selSet.has(t.code);
+    const stroke = SEL === t.code || crit ? 'var(--crit)' : `var(${st.stroke})`;
+    const sw = SEL === t.code ? 2.4 : crit ? 2 : 1.2;
+    const shortTitle = t.title.length > 21 ? t.title.slice(0, 20) + '…' : t.title;
+    s += `<g class="bar" tabindex="0" role="button" data-code="${t.code}" aria-label="${t.code} ${esc(t.title)}, ${st.label}" style="cursor:pointer" opacity="${dim ? 0.28 : 1}">` +
+      `<title>${t.code} (${t.priority}) — ${esc(t.title)}\nTrạng thái: ${st.label}</title>` +
+      `<rect x="${b.x1}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="var(${st.fill})" stroke="${stroke}" stroke-width="${sw}"${t.status === 'ready' ? ' stroke-dasharray="4 2"' : ''}/>` +
+      `<text x="${b.x1 + 9}" y="${b.y + 17}" font-size="12" font-weight="600" fill="var(--ink)" style="font-family:var(--font-mono)">${t.code} · ${t.priority}</text>` +
+      `<text x="${b.x1 + 9}" y="${b.y + 33}" font-size="11" fill="var(--muted)">${esc(shortTitle)}</text></g>`;
+  }
+  s += `</svg>`;
+  document.getElementById('board').innerHTML = s;
+}
+
+function renderTimeline(){
+  const byDay = new Map();
+  const pushItem = (day, html) => {
+    const key = day || 'Chưa có ngày';
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(html);
+  };
+  for (const t of T.filter(visible)){
+    if (t.doneDate){
+      pushItem(t.doneDate, `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span><span class="t">${esc(t.title)}</span><span class="sub">${pill(t)} · ${esc(areaShort(t.area))}</span></button></li>`);
+    }
+  }
+  for (const p of (D.github?.recentMergedPrs || [])){
+    if (p.mergedDate){
+      pushItem(p.mergedDate, `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub"><span class="pill p-done">Đã gộp</span>${p.matchedCodes.length ? ` · ${esc(p.matchedCodes.join(', '))}` : ''}</span></a></li>`);
+    }
+  }
+  const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+  if (!days.length){
+    document.getElementById('board').innerHTML = `<div style="padding:18px" class="empty">Chưa có mốc ngày hoàn thành nào khớp bộ lọc.</div>`;
+    return;
+  }
+  document.getElementById('board').innerHTML = `<div class="timeline">` +
+    days.map(d => `<div class="tl-day"><div class="tl-date">${fmtDate(d)}</div><ul class="list">${byDay.get(d).join('')}</ul></div>`).join('') +
+    `</div>`;
+}
+
+function renderBoard(){
+  if (VIEW_MODE === 'timeline') renderTimeline();
+  else renderGraph();
+
+  document.getElementById('legend').innerHTML =
+    `<span><i class="sw" style="background:var(--done-soft);border:1px solid var(--done)"></i>Đã xong</span>` +
+    `<span><i class="sw" style="background:var(--review-soft);border:1px solid var(--review)"></i>PR chờ duyệt / Đang làm</span>` +
+    `<span><i class="sw" style="background:var(--approved-soft);border:1px solid var(--approved)"></i>PR đã duyệt</span>` +
+    `<span><i class="sw" style="background:var(--changes-soft);border:1px solid var(--changes)"></i>PR cần sửa</span>` +
+    `<span><i class="sw" style="background:var(--ready-soft);border:1px dashed var(--ready)"></i>Sẵn sàng (READY)</span>` +
+    `<span><i class="sw" style="background:var(--blocked-soft);border:1px solid var(--blocked)"></i>Bị chặn (BLOCKED)</span>` +
+    `<span><i class="sw" style="background:transparent;border:2px solid var(--crit)"></i>Đang có việc sau chờ</span>`;
+}
+
+function depBtns(codes){
+  if (!codes.length) return '<span class="muted">không</span>';
+  return `<div class="dep">${codes.map(c => {
+    const t = by[c];
+    if (!t) return `<span class="muted">${esc(c)}</span>`;
+    return `<button type="button" data-code="${c}" title="${esc(t.title)}">${c} · ${esc((STATUS[t.status]?.label || '').toLowerCase())}</button>`;
+  }).join('')}</div>`;
+}
+
+function renderDetail(){
+  const el = document.getElementById('detail');
+  if (!SEL || !by[SEL]){
+    el.innerHTML = `<h3>Chưa chọn thẻ</h3><p class="muted">Bấm vào một thẻ trên bản đồ, chuỗi phụ thuộc hoặc danh sách để xem vấn đề, phạm vi, tiêu chí nghiệm thu, lệnh kiểm thử và các thẻ liên quan.</p>`;
+    return;
+  }
+  const t = by[SEL];
+  let note;
+  if (isDone(t)) note = `<p class="note done">Đã hoàn thành${t.doneDate ? ` (${fmtDate(t.doneDate)})` : ''}.</p>`;
+  else if (t.status === 'blocked') note = `<p class="note blocked"><b>Đang bị chặn:</b> ${esc(t.statusText)}</p>`;
+  else if (t.openDesc.length) note = `<p class="note crit"><b>Mở khóa chuỗi sau:</b> có ${t.openDesc.length} thẻ đang chờ thẻ này.</p>`;
+  else note = `<p class="note">${esc(t.statusText)}</p>`;
+
+  const issueHtml = t.issues?.length
+    ? t.issues.map(i => `<a href="${esc(i.url)}" target="_blank" rel="noopener">#${i.number}</a> (${i.state === 'CLOSED' ? 'đã đóng' : 'đang mở'})`).join(', ')
+    : t.issueNums?.length
+      ? t.issueNums.map(n => `<a href="${REPO}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`).join(', ')
+      : '<span class="muted">chưa gắn issue</span>';
+
+  const prHtml = t.pr
+    ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a> (${t.pr.state === 'MERGED' ? 'đã gộp' : t.pr.review === 'CHANGES_REQUESTED' ? 'cần sửa' : t.pr.review === 'APPROVED' ? 'đã duyệt, chờ gộp' : t.pr.isDraft ? 'bản nháp' : 'đang mở'})`
+    : '<span class="muted">chưa có PR</span>';
+
+  el.innerHTML =
+    `<h3><span class="mono">${t.code}</span> <span class="pill p-prio">${t.priority}</span> ${pill(t)}</h3>` +
+    `<p><b>${esc(t.title)}</b></p>` +
+    note +
+    `<dl>` +
+      `<dt>Mảng</dt><dd>${esc(t.area)} · ${esc(areaShort(t.area))}</dd>` +
+      `<dt>Issue</dt><dd>${issueHtml}</dd>` +
+      `<dt>PR</dt><dd>${prHtml}</dd>` +
+      `<dt>Chờ</dt><dd>${depBtns(t.preds)}</dd>` +
+      `<dt>Ai chờ</dt><dd>${depBtns(t.succs)}${t.desc.length > t.succs.length ? `<p class="muted" style="margin-top:4px">Tính cả gián tiếp: ${t.desc.length} việc</p>` : ''}</dd>` +
+      (t.problem ? `<dt>Vấn đề</dt><dd>${esc(t.problem)}</dd>` : '') +
+      (t.outcome ? `<dt>Kết quả</dt><dd>${esc(t.outcome)}</dd>` : '') +
+      (t.scope ? `<dt>Phạm vi</dt><dd>${esc(t.scope)}</dd>` : '') +
+      (t.acceptance ? `<dt>Tiêu chí</dt><dd>${esc(t.acceptance)}</dd>` : '') +
+      (t.nextStep ? `<dt>Bước tiếp</dt><dd>${esc(t.nextStep)}</dd>` : '') +
+      (t.verify ? `<dt>Kiểm thử</dt><dd><code class="verify-cmd">${esc(t.verify)}</code></dd>` : '') +
+    `</dl>`;
+}
+
+function renderTables(){
+  const openTasks = T.filter(t => !isDone(t) && (!AREA_FILTER || t.area === AREA_FILTER))
+    .sort((a, b) => b.openDesc.length - a.openDesc.length || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
+  document.getElementById('blockers').innerHTML =
+    `<thead><tr><th>Thẻ chưa xong</th><th>Ưu tiên</th><th>Trạng thái</th><th style="text-align:right">Việc chờ</th></tr></thead><tbody>` +
+    (openTasks.length
+      ? openTasks.map(t => `<tr class="click" data-code="${t.code}" tabindex="0"><td><span class="mono"><b>${t.code}</b></span><br>${esc(t.title)}</td><td><span class="pill p-prio">${t.priority}</span></td><td>${pill(t)}</td><td class="num">${t.openDesc.length}</td></tr>`).join('')
+      : `<tr><td colspan="4" class="muted">Mọi thẻ trong phạm vi lọc đã hoàn thành.</td></tr>`) +
+    `</tbody>`;
+
+  const ghRows = [
+    ...(D.github?.openPrs || []).map(p => ({
+      kind: 'PR',
+      num: p.number,
+      title: p.title,
+      meta: `${p.isDraft ? 'Bản nháp' : p.review === 'CHANGES_REQUESTED' ? 'Cần sửa' : p.review === 'APPROVED' ? 'Đã duyệt' : 'Đang mở'} · ${p.headRefName}`,
+      codes: p.matchedCodes,
+      url: p.url,
+    })),
+    ...(D.github?.openIssues || []).map(i => ({
+      kind: 'Issue',
+      num: i.number,
+      title: i.title,
+      meta: i.milestone ? `Mốc: ${i.milestone}` : 'Đang mở',
+      codes: i.matchedCodes,
+      url: i.url,
+    })),
+  ];
+
+  document.getElementById('gh-open').innerHTML =
+    `<thead><tr><th>GitHub đang mở</th><th>Trạng thái</th><th>Thẻ liên kết</th></tr></thead><tbody>` +
+    (ghRows.length
+      ? ghRows.map(r => `<tr><td><a class="mono" href="${esc(r.url)}" target="_blank" rel="noopener"><b>${r.kind} #${r.num}</b></a><br>${esc(r.title)}</td><td>${esc(r.meta)}</td><td class="mono">${r.codes.length ? r.codes.map(c => `<button type="button" class="chip-btn" style="padding:1px 8px;font-size:12px" data-code="${c}">${c}</button>`).join(' ') : '—'}</td></tr>`).join('')
+      : `<tr><td colspan="3" class="muted">${D.ghAvailable ? 'Không có Issue hay PR nào đang mở.' : 'Chế độ offline: chưa tải danh sách từ GitHub.'}</td></tr>`) +
+    `</tbody>`;
+}
+
+function renderAll(){
+  renderHead();
+  renderAction();
+  renderChains();
+  renderBoard();
+  renderDetail();
+  renderTables();
+  document.getElementById('foot').innerHTML =
+    `<p>Nguồn dữ liệu: <a href="${REPO}/blob/main/docs/tasks/TASK_BACKLOG.md" target="_blank" rel="noopener">docs/tasks/TASK_BACKLOG.md</a>, <a href="${REPO}/blob/main/tools/progress-board/board.config.json" target="_blank" rel="noopener">board.config.json</a> và GitHub Issues/PRs.</p>` +
+    `<p>Trang tự động dựng lại khi Issue/PR thay đổi, khi CI chạy xong, khi gộp vào <span class="mono">main</span> hoặc định kỳ mỗi 30 phút qua GitHub Actions.</p>`;
+}
+
+function select(code){
+  if (!by[code]) return;
+  SEL = SEL === code ? null : code;
+  renderBoard();
+  renderDetail();
+  if (SEL && window.matchMedia('(max-width:980px)').matches){
+    document.getElementById('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-code]');
+  if (!el) return;
+  const inBoardOrDetail = el.closest('#board') || el.closest('#detail');
+  select(el.dataset.code);
+  if (!inBoardOrDetail && VIEW_MODE === 'graph'){
+    const g = document.getElementById('board');
+    const b = LAYOUT[el.dataset.code];
+    if (b) g.scrollTo({ left: Math.max(0, b.x1 - 180), behavior: 'smooth' });
+    g.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest && e.target.closest('g[data-code], tr[data-code]');
+  if (el){
+    e.preventDefault();
+    select(el.dataset.code);
+  }
+});
+
+renderAll();
+})();
+</script>
+</body>
+</html>
