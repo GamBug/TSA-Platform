@@ -1,5 +1,60 @@
 # Architectural decisions and open questions
 
+## ADR-011 — Live-web AdminBao parity, configurable SUB_ADMIN RBAC, OpenRouter Free provider, in-exam feedback and Waiting Room (APPROVED, 2026-12-10)
+
+Status: APPROVED by the human project owner across the post-pitch intake rounds (`A1–A7`, `Q1–Q3`, 2026-12-09) and
+Phase 1 Gate 0 sign-off in an Antigravity conversation (2026-12-10, Asia/Bangkok).
+
+**Context.** Following the lecturer pitch of 2026-12-09, the owner directed seven P1 post-pitch workstreams
+([post-pitch plan](../../plans/261209-1005-post-pitch-improvements/plan.md)) while keeping student exam protocols
+(`/api/v1`–`/api/v5`), `packages/contracts`, and `db/migrations` untouched across Phases 1–7. Previously, live public
+admin (`DEMO_PUBLIC=true`) was read-only with a single `AdminBao` password defaulting to a git-committed hash, AI Studio
+only supported local CLI subscriptions and paid Jev, full-simulation results omitted the 100-question review breakdown,
+students had no choice-first feedback mechanism during exams, and peak-load handling lacked a device cap or lightweight
+waiting room.
+
+**Decision.**
+
+- **A. Live-web `AdminBao` parity & live reload (`A1`, `WEB-110`).** When `DEMO_LIVE_ADMIN_ENABLED=true`, authenticated
+  `OWNER` (`AdminBao`) sessions manage the live Bank on `/var/lib/tsa/track-b` with rolling backup retention, a
+  one-click live exam reload ("Update live exams"), a `bank:pull-live` live-vs-local Bank fingerprint sync guard so
+  local uploads never silently overwrite newer live web edits, and pre-body cookie+CSRF validation before reading large
+  POST payloads.
+- **B. Multi-account `OWNER`/`SUB_ADMIN` RBAC, answer-key redaction, roster & TOTP 2FA (`A2`, `A3`, `Q1`, `AUTH-101`).**
+  Admin authentication uses a file-backed `0600` scrypt account roster (`.local/admin-accounts.json` locally;
+  `/var/lib/tsa/admin-accounts.json` on the server) with fail-closed `OWNER` vs `SUB_ADMIN` RBAC, bounded per-IP and
+  per-username lockouts, active-session revocation ("Sign out all devices"), an append-only admin audit log, optional
+  RFC 6238 TOTP 2FA, mandatory non-default `AdminBao` password in live writable mode, and centralized child-process
+  secret scrubbing (`src/local/secret-env.mjs`). `AdminBao` toggles per-account permissions (`canUseAiStudio`,
+  `canCreateManual`, `canViewBank`, `canViewAnswerKeys` default `false`, `canViewHiddenQuestions` default `false`,
+  `canViewFeedback` default `false`, `dailyAiLimit`), while a hard `OWNER`-only ceiling blocks `SUB_ADMIN` (`403`)
+  from `publish`, `withhold`, `restore`, `move`, `bulk-change`, `live-apply`, `/api/admin/live/*`, `ai/session/publish`,
+  `/local/admin/accounts/*`, CLIs, and paid APIs. Sub-admin drafts save only as `GPT-` `DRAFT` items (`SRC-` rejected).
+- **C. Fail-closed OpenRouter `:free` provider & live quality warning (`A4`, `AI-106`).** Live-web and `SUB_ADMIN` AI
+  Studio runs use a dedicated `OPENROUTER_FREE_API_KEY` client restricted to `openrouter/free` and live `$0`-verified
+  models across every pricing field, enforcing `allowedCostTiers: ['free']` across every `ai-studio.mjs` path with a
+  synchronous pre-request daily/per-user quota, a persisted cost circuit breaker, zero host CLI (`claude`/`codex`/`agy`)
+  or paid Jev escalation (`disableJev: true` on public VPS), and a persistent UI banner warning that Free-API question
+  quality must be verified carefully.
+- **D. Vietnamese-first non-technical Admin UI & choice-first in-exam student feedback (`A6`, `Q2`, `Q3`, `WEB-110`,
+  `WEB-111`).** Admin UI defaults to plain Vietnamese with an English toggle (`admin-i18n.ts`), adds an inline `READY`
+  batch editor and 6-type manual composer, renders all 100 `/api/v5` full-simulation answers and explanations post-grade
+  (with zero pre-grade leakage), adds browser-local history and a `@media print` red-pen sheet, and adds a rate-limited
+  `/local/feedback` + sanitized JSONL store for 2-tap Vietnamese choice-first feedback inside active exams, on review
+  screens, and site-wide, routed to an Admin Feedback Inbox.
+- **E. Capacity benchmark, active-device limiter & static Waiting Room (`A5`, `A7`, `OPS-108`).** Measure concurrent
+  `/api/v4` and `/api/v5` device capacity (`scripts/benchmark-capacity.mjs`), enforce a safe active-device gate
+  (`src/http/capacity-gate.mjs`) that never interrupts in-progress exams or admins, serve a `<4 KB` static Vietnamese
+  `infra/server/waiting-room.html` at 0 DB cost when full or reloading, split the student Vite bundle below 280 kB
+  initial JS, speed up PG startup, and retire legacy screens/docs/backups (`OPS-106`, `WEB-105`).
+
+**Contracts and migrations.** Zero changes to `packages/contracts`, `db/migrations`, or student `/api/v1`–`/api/v5`
+routes across Phases 1–7 (`EXAM-102` 4:3:3 difficulty shaping remains in Phase 8 awaiting its own migration ADR).
+
+**Impact and rollback.** All changes are additive HTTP handlers, React UI updates, environment flags, and file-backed
+JSON/JSONL state under `.local/` or `/var/lib/tsa/`. Disabling `DEMO_LIVE_ADMIN_ENABLED` or `OPENROUTER_FREE_API_KEY`
+or reverting the capacity gate restores prior read-only/local behavior without database rollback.
+
 ## Owner decisions: student and admin UI upgrade, and Jev in the AI studio — 2026-12-08
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-08, between 16:32 and

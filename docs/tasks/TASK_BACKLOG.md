@@ -33,7 +33,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AUTH-101 Multi-account OWNER and SUB_ADMIN RBAC, TOTP 2FA and audit trail
 
-- Status: READY (Gate 0: record approved ADR-011 in `OPEN_DECISIONS.md` before implementation) · Priority: P1 · Source: owner post-pitch direction A2–A3 and Q1/Q3 of 2026-12-09 ([phase 2](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md))
+- Status: READY (ADR-011 approved 2026-12-10) · Priority: P1 · Source: owner post-pitch direction A2–A3 and Q1/Q3 of 2026-12-09 ([phase 2](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md))
 - Problem: admin authentication supports only a single `AdminBao` password using a git-committed default hash, has no contributor role or per-sub-admin permissions, lacks live-session revocation and audit logging, and applies a global lockout key across all accounts.
 - Scope: file-backed `0600` scrypt account roster (`.local/admin-accounts.json` / `/var/lib/tsa/admin-accounts.json`), fail-closed `OWNER` vs `SUB_ADMIN` RBAC across `/local/admin/*` and `/api/admin/live/*`, `AdminBao`-controlled per-account permission toggles, optional RFC 6238 TOTP 2FA, bounded per-IP/per-user lockouts, append-only audit log, and centralized secret scrubbing (`src/local/secret-env.mjs`). Zero contract or DB migration changes.
 - Acceptance: writable live admin refuses default password; `SUB_ADMIN` receives `403 ROLE_FORBIDDEN` on publish/withhold/move/live-apply/accounts and respects `AdminBao`'s permission flags; TOTP 2FA and active-session revocation work; `npm run test:admin` and `npm run verify` pass.
@@ -41,7 +41,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-106 Fail-closed OpenRouter free provider and live quality warning
 
-- Status: READY (Gate 0: record approved ADR-011 before implementation) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
+- Status: READY (ADR-011 approved 2026-12-10) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
 - Problem: AI Studio relies on local CLI subscriptions (`claude`, `codex`, `agy`) and paid Jev on `OPENROUTER_API_KEY`; there is no zero-cost OpenRouter `:free` provider or strict guard blocking CLI/paid-API escalation on live web or for `SUB_ADMIN`.
 - Scope: dedicated `OPENROUTER_FREE_API_KEY` client (`openrouter/free` auto-router + live `$0`-verified model catalog across all pricing fields), fail-closed `allowedCostTiers: ['free']` enforcement across every `ai-studio.mjs` path, synchronous daily/per-user quota + persisted cost circuit breaker, and a persistent live Free-API quality warning contract. Zero paid API calls.
 - Acceptance: `SUB_ADMIN` and public live-web studios can never spawn CLIs or call paid Jev; non-zero pricing models fail closed; quota/circuit-breaker unit and integration tests pass using fake `fetch`.

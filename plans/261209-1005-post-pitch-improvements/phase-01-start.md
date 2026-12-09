@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Baseline Stabilization, Branch Merges & Release Parity"
-status: todo
+status: in-progress
 priority: P1
 effort: "2.5h"
 dependencies: []
@@ -37,12 +37,12 @@ Clean up branch divergence and post-pitch loose ends before layering sub-admin a
 
 ## Requirements
 
-- [ ] Merge `fix/accept-postgres-18-minor` (`b7ee92c`) into `main` cleanly with zero regressions in `npm run verify` and `npm run test:db:foundation`.
-- [ ] Merge `feat/progress-board` (`OPS-107`) into `main`, resolving the `docs/agents/LAST_HANDOFF.md` merge conflict cleanly, and confirm `npm run progress:build` succeeds.
+- [x] Merge `fix/accept-postgres-18-minor` (`b7ee92c`) into `main` cleanly with zero regressions in `npm run verify` and `npm run test:db:foundation`.
+- [x] Merge `feat/progress-board` (`OPS-107`) into `main`, resolving the `docs/agents/LAST_HANDOFF.md` merge conflict cleanly, and confirm `npm run progress:build` succeeds.
 - [x] Refactor `tests/quality/progress-board.test.mjs` so card-status/filter/`afterPitch` assertions run on a frozen Markdown fixture while live `docs/tasks/TASK_BACKLOG.md` tests check structural invariants only (non-empty parse, unique IDs, valid HTML/SVG output).
-- [ ] Reconcile PR `#26` (`docs/pitch-pack-261208`) and update `OPS-105` status in `docs/tasks/TASK_BACKLOG.md` (with owner go-ahead before closing GitHub issues `#7`, `#8`, `#9` or merging/closing remote PRs).
-- [ ] Update `docs/agents/PROJECT_STATE.md` verified baseline and record approved ADR-011 in `docs/decisions/OPEN_DECISIONS.md` (as `Status: APPROVED`, never adding a `PROPOSED` status line that breaks `docs:check`).
-- [ ] Prepare an optional owner-run `npm run publish:live -- --dry-run` check so the owner can push `main` to `tsa.smartnovi.tech` right away if desired.
+- [x] Reconcile PR `#26` (`docs/pitch-pack-261208`) and update `OPS-105` status in `docs/tasks/TASK_BACKLOG.md` (with owner go-ahead before closing GitHub issues `#7`, `#8`, `#9` or merging/closing remote PRs).
+- [x] Update `docs/agents/PROJECT_STATE.md` verified baseline and record approved ADR-011 in `docs/decisions/OPEN_DECISIONS.md` (as `Status: APPROVED`, never adding a `PROPOSED` status line that breaks `docs:check`).
+- [x] Prepare an optional owner-run `npm run publish:live -- --dry-run` check so the owner can push `main` to `tsa.smartnovi.tech` right away if desired.
 
 ## Related Code Files
 
@@ -67,12 +67,12 @@ Clean up branch divergence and post-pitch loose ends before layering sub-admin a
 
 ## Todo
 
-- [ ] Switch to `main` and merge `fix/accept-postgres-18-minor` (`b7ee92c`)
-- [ ] Merge `feat/progress-board` (`OPS-107`), resolving `docs/agents/LAST_HANDOFF.md`
+- [x] Switch to `main` and merge `fix/accept-postgres-18-minor` (`b7ee92c`)
+- [x] Merge `feat/progress-board` (`OPS-107`), resolving `docs/agents/LAST_HANDOFF.md`
 - [x] Refactor `tests/quality/progress-board.test.mjs` to decouple status assertions from live backlog transitions
-- [ ] Reconcile PR `#26` and close out `OPS-105` / pitch milestone items with owner confirmation
-- [ ] Record approved ADR-011 in `OPEN_DECISIONS.md` (new backlog cards `AUTH-101`, `AI-106`, `WEB-110`, `WEB-111`, `OPS-108`, `CONTENT-105` already registered in `TASK_BACKLOG.md`)
-- [ ] Verify `npm run verify`, `npm run verify:student`, and `npm run test:db:foundation` pass cleanly on `main`
+- [x] Reconcile PR `#26` and close out `OPS-105` / pitch milestone items with owner confirmation
+- [x] Record approved ADR-011 in `OPEN_DECISIONS.md` (new backlog cards `AUTH-101`, `AI-106`, `WEB-110`, `WEB-111`, `OPS-108`, `CONTENT-105` already registered in `TASK_BACKLOG.md`)
+- [x] Verify `npm run verify`, `npm run verify:student`, and `npm run test:db:foundation` pass cleanly on `main`
 - [ ] Owner pushes `main` (and optionally runs `npm run publish:live`)
 
 ## Verification & Success Criteria

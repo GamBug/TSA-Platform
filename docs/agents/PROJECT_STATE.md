@@ -86,20 +86,23 @@ written on 2026-12-07 at 15:55.
 
 ## Verified baseline
 
-Commands run on 2026-12-08 between 20:25 and 21:00 on the owner's machine (Node.js 24.18.0, PostgreSQL 18.6), each
-alone, on the final tree of branch `feat/ui-upgrade-261208` (WEB-106, AI-105) before it was committed.
+Commands run on 2026-12-10 on local `main` (`0995b44`, after merging `fix/accept-postgres-18-minor` `b7ee92c` and
+`feat/progress-board` `21bed4f`; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`), plus the
+2026-12-08 pre-commit full baseline on `feat/ui-upgrade-261208` (commit `8b8e13d`, merged as `b8ebad4`).
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job) | PASS (`20.4s`: 239, 112 and 191 tests and the rest, 0 failures; `docs:check` 0 errors) |
-| `npm run verify:student` (the `student-web` CI job) | PASS (`5.8s`: typecheck, build, 15 tests; main bundle 686 kB, an advisory warning) |
-| `npm run verify:db` (28 PostgreSQL suites) | PASS (`9m 42s`: 861 tests, 0 failures) |
-| `npm run test:admin` | PASS (`19.3s`: 40 tests, 0 failures) |
-| `npm run test:demo:uni` | PASS (`32.5s`: 21 tests, 0 failures) |
-| `npm run test:demo:public` | PASS (`32.7s`: 15 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
-| `npm run test:demo:uni:browser` | PASS (`80.5s`: cards, guest start, typed, fill-in and dragged answers, full test 6/100 still shown 4 s later; admin tabs, level colours, filter and numbered pages; the AI studio on a throwaway folder with Jev's level and confidence and the struck writer label; the Live site tab with every live request answered in the browser; no process left) |
-| `npm run test:student-web:browser` | PASS (`103.9s`: desktop and phone journeys, board hidden and shown, no site header during tests, returning signed-in guest's cards, 44 px targets on the signed-in full-test home, result still shown 4 s later) |
-| `npm run test:student-web:public` | PASS (`85.9s`: public build at 1280, 768 and 360 px: 40/40 section tests, full test 6/100, returning guest's home, view-only admin) |
+| `npm run verify` (identical to the `verify` CI job; run 2026-12-10 on `main`) | PASS (`npm test`, `test:built`, `test:consumers`, `test:b0`, `test:offline`, `test:docs`, `test:progress-board`, `contracts:check`, `contracts:consumer-check`, `docs:check` 0 errors) |
+| `npm run verify:student` (run 2026-12-10 on `main`) | PASS (typecheck, build, 22/22 unit tests; main bundle 686 kB, an advisory warning) |
+| `npm run test:db:foundation` (run 2026-12-10 on `main`, PG 18.7) | PASS (37/37 tests, 0 failures) |
+| `npm run progress:build` (run 2026-12-10 on `main`) | PASS (`tools/progress-board/index.html` built cleanly, SVG rendered) |
+| `npm run verify:db` (28 PostgreSQL suites; last full run 2026-12-08 on PG 18.6; 18.7 verified on `b7ee92c` 2026-12-09) | PASS (`9m 42s`: 861 tests, 0 failures on 2026-12-08; 28/28 suites on PG 18.7 on 2026-12-09) |
+| `npm run test:admin` (last run 2026-12-08) | PASS (`19.3s`: 40 tests, 0 failures) |
+| `npm run test:demo:uni` (last run 2026-12-08) | PASS (`32.5s`: 21 tests, 0 failures) |
+| `npm run test:demo:public` (last run 2026-12-08) | PASS (`32.7s`: 15 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
+| `npm run test:demo:uni:browser` (last run 2026-12-08) | PASS (`80.5s`: cards, guest start, typed, fill-in and dragged answers, full test 6/100 still shown 4 s later; admin tabs, level colours, filter and numbered pages; the AI studio on a throwaway folder with Jev's level and confidence and the struck writer label; the Live site tab with every live request answered in the browser; no process left) |
+| `npm run test:student-web:browser` (last run 2026-12-08) | PASS (`103.9s`: desktop and phone journeys, board hidden and shown, no site header during tests, returning signed-in guest's cards, 44 px targets on the signed-in full-test home, result still shown 4 s later) |
+| `npm run test:student-web:public` (last run 2026-12-08) | PASS (`85.9s`: public build at 1280, 768 and 360 px: 40/40 section tests, full test 6/100, returning guest's home, view-only admin) |
 | GitHub CI | PASS on pull request 27 at `8b8e13d` (runs 48075897862 and 48075951425, both jobs), merged into `main` as `b8ebad4` on 2026-12-08 |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
@@ -108,9 +111,10 @@ retained Bank was last run on 2026-12-07. The live site was checked from outside
 
 ## Known gaps
 
-- The student and admin UI upgrade (WEB-106) and Jev in the AI studio (AI-105) are on `main` only: the live site keeps
-  `demo-261208-rc2` until the owner runs `npm run publish:live`. Jev rating a real studio batch is REQUIRES_VERIFICATION
-  (no paid call has been made from the studio).
+- Local `main` is ahead of `origin/main` and the live site (`demo-261208-rc2`), awaiting the owner's `git push` and
+  optional `npm run publish:live`: `WEB-106`, `WEB-107`, `WEB-108`, `WEB-109`, `AI-105`, `OPS-107`, the PG 18.7 fix, and
+  the reconciled `OPS-105` pitch pack are on local `main` only. Jev rating a real studio batch is
+  REQUIRES_VERIFICATION (no paid call has been made from the studio).
 - A full test takes about 15 seconds to start (owner's check, 2026-12-08). Release `demo-261208-rc2` shows a waiting
   message but does not shorten it. The new layout and formulas are not yet confirmed by the owner on the live site.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
@@ -126,24 +130,19 @@ retained Bank was last run on 2026-12-07. The live site was checked from outside
 
 ## Open owner decisions
 
-None on 2026-12-07, 10:46. A decision that comes up is asked, never assumed.
+None on 2026-12-10. A decision that comes up is asked, never assumed.
 
-Closed that day by the owner: the 170 corpus Math copies of pool questions stay served and are not withheld; an
-outside difficulty rater needs no cloud GPU, because the Jev decision model on OpenRouter is bought for it
-([record](../decisions/OPEN_DECISIONS.md#owner-decision-jev-on-openrouter-with-a-1-limit--2026-12-06), limit $1); and
-for the later Science batches "Gemini 4 Neon writes, Claude Opus reviews"
-([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)).
+Approved on 2026-12-09/10 ([ADR-011](../decisions/OPEN_DECISIONS.md#adr-011--live-web-adminbao-parity-configurable-sub_admin-rbac-openrouter-free-provider-in-exam-feedback-and-waiting-room-approved-2026-12-10)):
+post-pitch directions `A1–A7`, validation choices `Q1–Q3`, `ADR-011`, and reconciliation/closure of `OPS-105` (PR `#26`,
+issues `#7`, `#8`, `#9` closed on 2026-12-10). The active post-pitch plan is
+[post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md) (Phases 1–8), tracked alongside
+`docs/tasks/TASK_BACKLOG.md` and GitHub PRs in the visual [progress board](../../tools/progress-board/README.md)
+(`npm run progress:build` writes gitignored `tools/progress-board/index.html`). Issue `#2` (`AI-102` historical) remains
+open on GitHub; pitch issues `#7`, `#8`, `#9` and PR `#26` are closed.
 
-Decided on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): Claude Code sessions may publish reviewed campaign batches to the retained
-Bank and apply the AI adjudications, each after a matching rehearsal on a copy and a backup, and may merge verified
-pull requests; the live publish stays the owner's own command; Codex is not used before the pitch and the follow-up
-fixes wait until after it; after the pitch the legacy screens, guides and pinned history are retired, the old Bank
-backups pruned and the 8 held Math questions withheld.
-
-In force as before: decisions D1-D7 and ADR-010 of 2026-12-06
-([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)) and the campaign
-authority of 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)). The
-live operation is approved for Tuesday 2026-12-08, 13:00-16:00. Work is tracked on GitHub: milestone "Lecturer pitch 2026-12-09", tracking issue 9, open issues 2, 7 and 8; the active
-post-pitch plan is [post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md) (Phases 1–8),
-tracked alongside `docs/tasks/TASK_BACKLOG.md` and GitHub PRs in the visual [progress board](../../tools/progress-board/README.md)
-(`npm run progress:build` writes gitignored `tools/progress-board/index.html`).
+In force from before: decisions D1-D7 and ADR-010 of 2026-12-06
+([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)), the pitch recovery
+decisions of 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07))
+(retiring legacy screens/guides/old backups and withholding the 8 held Math questions after the pitch), and the UI
+upgrade / Jev rules of 2026-12-08
+([record](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08)).

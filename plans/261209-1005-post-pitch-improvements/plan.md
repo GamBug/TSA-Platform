@@ -1,10 +1,10 @@
 ---
 title: "Post-Pitch Improvements: Live Admin Parity, Sub-Admin (OpenRouter Free), Non-Tech UX, Feedback, Waiting Room & Optimization"
 description: "Deliver full live-web AdminBao parity and role-restricted sub-admin authoring on OpenRouter free models, non-technical admin UX, choice-first in-exam student feedback, load-tested device caps with a static waiting room, speed/footprint optimizations, and verified bug fixes."
-status: pending
+status: in-progress
 priority: P1
 effort: "63h (Phases 1-7 core) + modular Phase 8 next-wave"
-branch: "feat/progress-board"
+branch: "main"
 tags: [feature, bugfix, auth, api, frontend, backend, infra, performance]
 blockedBy: []
 blocks: []
@@ -56,7 +56,7 @@ Confirmed across two intake rounds on 2026-12-09:
 
 | # | Phase | Priority | Effort | Dependencies | Status |
 |---|---|---|---|---|---|
-| 1 | [Baseline Stabilization, Branch Merges & Release Parity](./phase-01-start.md) | P1 | 2.5h | None | Pending |
+| 1 | [Baseline Stabilization, Branch Merges & Release Parity](./phase-01-start.md) | P1 | 2.5h | None | In Progress (owner push pending) |
 | 2 | [Multi-Account RBAC, Security Hardening, TOTP 2FA & Audit Trail](./phase-02-subadmin-auth-and-roster.md) | P1 | 10.5h | Phase 1 | Pending |
 | 3 | [OpenRouter Free API Provider (`:free`-Only Guard & Live Warning)](./phase-03-openrouter-free-provider.md) | P1 | 6.5h | Phase 1 | Pending |
 | 4 | [Live-Parity Non-Technical Admin & Sub-Admin Workbench](./phase-04-subadmin-workbench-and-staging.md) | P1 | 12h | Phases 2, 3 | Pending |
@@ -134,7 +134,7 @@ Small, single-concern PRs with explicit branch names, file boundaries, dependenc
 
 ## Success Criteria
 
-- [ ] Phase 1 merges clean `main` with PG 18.6+ support, progress board, fixture-based `progress-board.test.mjs`, and approved `ADR-011`.
+- [x] Phase 1 merges clean `main` with PG 18.6+ support, progress board, fixture-based `progress-board.test.mjs`, and approved `ADR-011`.
 - [ ] `AdminBao` has full parity on both local and live web (plain non-technical UI, rolling backups, one-click apply-to-live-students, live-vs-local sync guard, persistent Free-API quality warning), protected by mandatory strong password, active-session revocation, and audit log.
 - [ ] `SUB_ADMIN` creates `DRAFT` questions strictly via OpenRouter `:free` / manual composer / inline editor with zero CLI/Jev/publish/live-apply access.
 - [ ] Students can review all 100 full-simulation answers & explanations, see flag dots & shortcuts, and submit 2-tap choice-first feedback per question DURING active tests or site-wide into the Admin Feedback Inbox.
