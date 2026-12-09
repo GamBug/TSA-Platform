@@ -13,20 +13,71 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Done 2026-12-08:** the owner's UI upgrade: magic-card home, exam focus, a clearer admin page (WEB-106) and Jev in
-  the AI studio with section correction (AI-105). The live site changes only when the owner runs `npm run publish:live`.
-- **Now:** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md) for the lecturer pitch of Wednesday 2026-12-09. It replaces the
-  plan of 2026-12-06, whose build work is merged; decisions D1-D7 and ADR-010 stay in force
-  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)). AI-102, CONTENT-103, OPS-104 and OPS-102 are DONE (live release on
-  2026-12-08). Next: OPS-105 (pitch pack and rehearsals,
-  [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md)).
-- **After the pitch:** AI-101, TEST-101 ([phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)),
-  then OPS-103, OPS-106, WEB-105, CONTENT-104, EXAM-102 ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)).
-- The owner answered the plan's decisions on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): Claude Code sessions may write reviewed
-  campaign results to the retained Bank after a matching rehearsal on a copy and a backup, and merge verified pull
-  requests; the live publish stays the owner's command; Codex is not used before the pitch.
+- **Now (Post-pitch wave):** the [post-pitch improvements plan](../../plans/261209-1005-post-pitch-improvements/plan.md)
+  (Phases 1–8) from the lecturer pitch feedback of 2026-12-09: live-web `AdminBao` parity and configurable `SUB_ADMIN`
+  authoring on OpenRouter Free (`AUTH-101`, `AI-106`, `WEB-110`), Vietnamese-first non-technical Admin UI, student
+  100-question review and 2-tap in-exam feedback (`WEB-111`), remaining backlog bugs (`AI-101`, `TEST-101`,
+  `CONTENT-104`, `OPS-103`), capacity benchmarking + static Vietnamese Waiting Room + speed/bundle optimization
+  (`OPS-108`, `OPS-106`, `WEB-105`), and next-wave tracks (`CONTENT-105`, `EXAM-102`). Track live visually via
+  [progress board](../../tools/progress-board/README.md) (`npm run progress:build` -> `tools/progress-board/index.html`).
+- **Done 2026-12-08/09:** the owner's UI upgrade (`WEB-106`, `AI-105`, `WEB-107`, `WEB-104`, `WEB-108`, `WEB-109`), the
+  live progress dashboard (`OPS-107`), and the six-test live release (`AI-102`, `CONTENT-103`, `OPS-104`, `OPS-102`).
+  The live site changes only when the owner runs `npm run publish:live`.
+- **Previous pitch plan (reconciling):** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md)
+  for the lecturer pitch of Wednesday 2026-12-09. Decisions D1-D7, ADR-010
+  ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)) and the 2026-12-07
+  decisions ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) stay in
+  force. Open pitch-pack PR #26 (`OPS-105`) reconciles in Phase 1.
 
 ## Ready
+
+## AUTH-101 Multi-account OWNER and SUB_ADMIN RBAC, TOTP 2FA and audit trail
+
+- Status: READY (Gate 0: record approved ADR-011 in `OPEN_DECISIONS.md` before implementation) · Priority: P1 · Source: owner post-pitch direction A2–A3 and Q1/Q3 of 2026-12-09 ([phase 2](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md))
+- Problem: admin authentication supports only a single `AdminBao` password using a git-committed default hash, has no contributor role or per-sub-admin permissions, lacks live-session revocation and audit logging, and applies a global lockout key across all accounts.
+- Scope: file-backed `0600` scrypt account roster (`.local/admin-accounts.json` / `/var/lib/tsa/admin-accounts.json`), fail-closed `OWNER` vs `SUB_ADMIN` RBAC across `/local/admin/*` and `/api/admin/live/*`, `AdminBao`-controlled per-account permission toggles, optional RFC 6238 TOTP 2FA, bounded per-IP/per-user lockouts, append-only audit log, and centralized secret scrubbing (`src/local/secret-env.mjs`). Zero contract or DB migration changes.
+- Acceptance: writable live admin refuses default password; `SUB_ADMIN` receives `403 ROLE_FORBIDDEN` on publish/withhold/move/live-apply/accounts and respects `AdminBao`'s permission flags; TOTP 2FA and active-session revocation work; `npm run test:admin` and `npm run verify` pass.
+- Verify: `node --test tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run test:demo:public`, `npm run verify`.
+
+## AI-106 Fail-closed OpenRouter free provider and live quality warning
+
+- Status: READY (Gate 0: record approved ADR-011 before implementation) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
+- Problem: AI Studio relies on local CLI subscriptions (`claude`, `codex`, `agy`) and paid Jev on `OPENROUTER_API_KEY`; there is no zero-cost OpenRouter `:free` provider or strict guard blocking CLI/paid-API escalation on live web or for `SUB_ADMIN`.
+- Scope: dedicated `OPENROUTER_FREE_API_KEY` client (`openrouter/free` auto-router + live `$0`-verified model catalog across all pricing fields), fail-closed `allowedCostTiers: ['free']` enforcement across every `ai-studio.mjs` path, synchronous daily/per-user quota + persisted cost circuit breaker, and a persistent live Free-API quality warning contract. Zero paid API calls.
+- Acceptance: `SUB_ADMIN` and public live-web studios can never spawn CLIs or call paid Jev; non-zero pricing models fail closed; quota/circuit-breaker unit and integration tests pass using fake `fetch`.
+- Verify: `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run verify`.
+
+## WEB-110 Live-parity non-technical AdminBao and Sub-Admin workbench
+
+- Status: READY (after AUTH-101 and AI-106) · Priority: P1 · Source: owner post-pitch direction A1, A3, A6 and Q2 of 2026-12-09 ([phase 4](../../plans/261209-1005-post-pitch-improvements/phase-04-subadmin-workbench-and-staging.md))
+- Problem: live admin is read-only (`DEMO_PUBLIC=true`), Admin UI exposes technical terms/UUIDs/typed confirmation phrases in English only, and contributors have no inline batch editor, 6-type manual question composer, or staging queue.
+- Scope: writable live `AdminBao` parity on `/var/lib/tsa/track-b` with rolling backup retention, 1-click "Update live exams" reload, and live-vs-local Bank sync guard (`bank:pull-live`); Vietnamese-default Admin UI with 1-click English toggle (`admin-i18n.ts`); persistent Free-API quality warning banner; inline question editor, 6-type manual composer, dry-run bulk publish/withhold, and pre-body auth gate in `server.mjs`.
+- Acceptance: `AdminBao` manages Bank, accounts, AI Studio (Free API), and live exam updates from live web without CLI jargon; `SUB_ADMIN` drafts save only as `GPT-` `DRAFT` items; live/local Bank sync refuses silent overwrite.
+- Verify: `npm run verify:student`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni:browser`, `npm run verify`.
+
+## WEB-111 Student 100-question review, choice-first in-exam feedback and print sheet
+
+- Status: READY (after AUTH-101) · Priority: P1 · Source: owner post-pitch direction A6 and Q3 of 2026-12-09 ([phase 5](../../plans/261209-1005-post-pitch-improvements/phase-05-ux-convenience-and-review.md))
+- Problem: full-simulation results do not render the 100-question answer/explanation review, the question board lacks flag dots/filters/shortcuts, section tests lose scroll position on reload, and students have no easy in-exam or site-wide feedback flow.
+- Scope: `normalizeSimulationReview` for all 100 `/api/v5` result items (zero backend contract change), flag dots/legend/filters/shortcuts/`onDirtyChange`, section-test reload persistence, 2-tap Vietnamese choice-first feedback during active tests + post-review + site-wide routed to an Admin Feedback Inbox, and browser-local practice history + `@media print` red-pen PDF sheet.
+- Acceptance: all 100 full-simulation answers/explanations render post-grade with zero pre-grade leakage; 2-tap in-exam feedback submits without pausing timers or dropping unsaved answers; Admin Feedback Inbox triages reports and jumps to the question.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`, `npm run verify`.
+
+## OPS-108 Capacity load test, static waiting room and performance optimization
+
+- Status: READY (after WEB-110 and OPS-103) · Priority: P1 · Source: owner post-pitch direction A5 and A7 of 2026-12-09 ([phase 7](../../plans/261209-1005-post-pitch-improvements/phase-07-capacity-waiting-room-and-optimization.md))
+- Problem: concurrent device capacity on `/api/v4` and `/api/v5` is unmeasured, traffic spikes or reload windows can return raw 502/503 errors, the student JS bundle is 686 kB, and full-test creation takes ~15s on live VPS.
+- Scope: `/api/v4` & `/api/v5` capacity benchmark (`scripts/benchmark-capacity.mjs`), active-device gate (`src/http/capacity-gate.mjs`) that never interrupts in-progress exams or admins, static `<4 KB` Vietnamese `infra/server/waiting-room.html` + nginx limits, Vite `React.lazy` split (`686 kB -> <280 kB`), APPROVED-only PG startup speedup, and rolling backup retention.
+- Acceptance: safe device ceiling measured and configured; excess new visitors receive `<4 KB` static Vietnamese Waiting Room at zero DB cost while active exams continue uninterrupted; initial student bundle drops below 280 kB.
+- Verify: `npm run verify:student`, `npm run test:demo:public`, `npm run test:student-web:public`, `npm run verify`.
+
+## CONTENT-105 AI explanation backfill campaign for 833 served questions
+
+- Status: READY (after WEB-111) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
+- Problem: 833 of 1,055 served questions have no step-by-step explanation, limiting the educational value of post-submission review sheets.
+- Scope: resumable batch script (`scripts/backfill-explanations.mjs`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
+- Acceptance: reviewed batches add Vietnamese explanations as new versions without altering any published answer key, verified on a copy before retained Bank application.
+- Verify: `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
 
 ## AI-102 Difficulty decision engine
 
@@ -317,7 +368,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## OPS-107 Live visual progress board via GitHub Actions and Pages
 
 - Status: DONE 2026-12-09 (Antigravity; commits `eb46800`, `af54286`, `62be998` on branch `feat/progress-board`; `npm run test:progress-board`, `npm run progress:build`, headless Chromium screenshot checks at 1400x760 and 1280x720, and `npm run verify` PASS) · Priority: P2 · Source: owner request of 2026-12-09
-- Done 2026-12-09: added `tools/progress-board/` (`board.config.json`, `lib.mjs`, `build.mjs`, `template.html`, `README.md`), `tests/quality/progress-board.test.mjs`, `progress:build` / `test:progress-board` npm scripts (wired into `verify`), gitignore entries for `_site/` and `tools/progress-board/index.html`, and `.github/workflows/progress-board.yml` + `progress-board-trigger.yml` to rebuild and publish a single-file Vietnamese progress dashboard from `docs/tasks/TASK_BACKLOG.md` and GitHub Issues/PRs. Follow-up (`62be998`): redesigned `template.html` into a viewport-locked (`100dvh`) single-screen cockpit with responsive SVG scaling, compact horizontal packing per area, arched multi-column dependency edges, hover tooltips with in-place DOM highlighting, and a right-hand quick-overview inspector; pruned redundant transitive edges in `board.config.json`.
+- Done 2026-12-09: added `tools/progress-board/` (`board.config.json`, `lib.mjs`, `build.mjs`, `template.html`, `README.md`), `tests/quality/progress-board.test.mjs`, `progress:build` / `test:progress-board` npm scripts (wired into `verify`), gitignore entries for `_site/` and `tools/progress-board/index.html`, and `.github/workflows/progress-board.yml` + `progress-board-trigger.yml` to rebuild and publish a single-file Vietnamese progress dashboard from `docs/tasks/TASK_BACKLOG.md` and GitHub Issues/PRs. Follow-up (`62be998`): redesigned `template.html` into a viewport-locked (`100dvh`) single-screen cockpit with responsive SVG scaling, compact horizontal packing per area, arched multi-column dependency edges, hover tooltips with in-place DOM highlighting, and a right-hand quick-overview inspector; pruned redundant transitive edges in `board.config.json`. Follow-up 2 (2026-12-09): added automatic `plans/` multi-phase & checklist parsing (`parsePlans`), a dedicated `Kế hoạch & PR` view (`#plans`) with phase inspector, live Todo checklist, Open/Merged PR panels, and 3-way card<->phase<->PR cross-links; refactored `tests/quality/progress-board.test.mjs` to frozen fixtures; registered the post-pitch plan cards (`AUTH-101`, `AI-106`, `WEB-110`, `WEB-111`, `OPS-108`, `CONTENT-105`); triggered `.github/workflows/progress-board.yml` on `plans/**`; and documented `tools/progress-board/index.html` across `AGENTS.md`, `CLAUDE.md`, `README.md`, `AGENT_ONBOARDING.md`, `CODEBASE_MAP.md`, `HANDOFF_TEMPLATE.md`, and `PROJECT_STATE.md` so every AI agent discovers and rebuilds it.
 - Problem: project progress lived across Markdown backlogs, GitHub Issues, and open PRs with no visual dependency map or live GitHub Pages summary.
 - Scope: `tools/progress-board/`, `.github/workflows/progress-board*.yml`, `tests/quality/progress-board.test.mjs`, `package.json`, `.gitignore`. No change to app runtime, contracts, migrations, or retained Bank.
 - Acceptance: `npm run progress:build` renders a valid self-contained HTML dashboard with SVG dependency graph, action panels, timeline, and detail pane; `npm run verify` passes.

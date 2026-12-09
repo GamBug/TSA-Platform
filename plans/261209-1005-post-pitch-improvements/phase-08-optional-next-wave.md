@@ -1,0 +1,47 @@
+---
+phase: 8
+title: "Phase 8: Next-Wave Proposals (Content Campaign & Migration Tracks)"
+status: todo
+priority: P2
+effort: "Modular (4h-8h per track)"
+dependencies: [1, 2, 3, 4, 5, 6, 7]
+---
+
+# Phase 8: Next-Wave Proposals (Content Campaign & Migration Tracks)
+
+## Context Links
+
+- [Project state](../../docs/agents/PROJECT_STATE.md)
+- [Task backlog](../../docs/tasks/TASK_BACKLOG.md)
+- [Open architectural decisions](../../docs/decisions/OPEN_DECISIONS.md)
+
+## Overview
+
+Backlog cards: `CONTENT-105`, `EXAM-102`.
+
+<!-- Updated: Validation Session 1 — promoted TOTP 2FA (Phase 2), Practice History + PDF Print (Phase 5), and Live Jev Verification (Phase 6) into core P1 phases. -->
+
+All zero-migration product, security, UX, feedback, waiting-room, and optimization work now lives in Phases 1-7. This final next-wave phase holds only the **two larger content/migration tracks** best executed after Phases 1-7 ship so the core 7 phases stay 100% database-migration-free and fast to deliver:
+
+### Track 8A — AI Explanation Backfill Campaign for 833 Served Questions (~4-6h · Content Campaign, No Migration)
+- **Evidence**: `docs/agents/PROJECT_STATE.md:85` confirms **833 of 1,055 served questions have no explanation**. Once Phase 5 unlocks full-simulation 100-question review alongside section-test review, backfilling step-by-step Vietnamese explanations makes the review sheet dramatically more educational.
+- **Approach**: Resumable batch script (`scripts/backfill-explanations.mjs`) generating Vietnamese explanations (using subscriptions or OpenRouter `:free`), blind reviewer verifying consistency with the **unchanged** published answer key, rehearsed on a `cp -a` Bank copy, approved in batches through the upgraded Phase 4 bulk-review workflow.
+
+### Track 8B — Difficulty-Shaped Tests 4:3:3 (`EXAM-102`) & Pool Balance (~6-8h · Requires ADR + DB Migration)
+- **Evidence**: `PROJECT_STATE.md:45,116-120` shows tests are random draws (`quotas: []`) and minor pool skews remain (Math 28 EASY in 392; Reading 11 HARD & 4 non-choice in 140).
+- **Approach**: Fill the small Math EASY / Reading HARD gaps via the new AI Studio, write and approve the `EXAM-102` ADR + append-only migration allowing the allocator to accept a difficulty-narrowed manifest without returning `STALE`, and enable 4:3:3 shaped test assembly with automatic unshaped fallback.
+
+## Requirements
+
+- [ ] Execute Track 8A in reviewed batches after Phase 4 bulk-approval tools are live (never altering any published answer key).
+- [ ] Author and get owner approval on the `EXAM-102` ADR before implementing Track 8B's database migration.
+
+## Todo
+
+- [ ] Run Track 8A explanation backfill campaign (rehearsed on copy, owner-approved per batch)
+- [ ] Balance Math EASY / Reading HARD stock and submit `EXAM-102` ADR for Track 8B
+
+## Verification & Success Criteria
+
+- Track 8A: served question count & answer keys 100% unchanged; explanation coverage reaches 100% on served pool; `npm run verify:db` & `verify-simulation-capacity.mjs` PASS.
+- Track 8B: `EXAM-102` ADR approved, migration passes `npm run test:assembly`, `npm run test:simulation`, `npm run verify:db`, and `npm run verify`.
