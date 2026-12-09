@@ -6,10 +6,10 @@ Static live-progress dashboard for `TSA-Platform`, built from `docs/tasks/TASK_B
 
 | File | Purpose |
 | --- | --- |
-| `board.config.json` | Area metadata, milestone label, active plan slug, and explicit card dependency edges |
-| `lib.mjs` | Backlog parser, `plans/` multi-phase & checklist parser, GitHub Issue/PR matcher, and JSON payload builder |
+| `board.config.json` | Area metadata, chronological `timeSlots`, milestone label, active plan slug, `plannedPrs` blueprint (branch/window/scope/gate per phase), and explicit card dependency edges |
+| `lib.mjs` | Backlog parser, `plans/` multi-phase & checklist parser, time-slot mapper, `plannedPrs` <-> live GitHub PR reconciler, and JSON payload builder |
 | `build.mjs` | CLI entrypoint that generates `index.html` and smoke-tests client rendering in a Node VM |
-| `template.html` | Single-file Vietnamese cockpit UI (`Toàn cảnh` SVG map, `Kế hoạch & PR` phase/PR tracker, `Cần xử lý`, `Dòng thời gian`, and sticky detail inspector) |
+| `template.html` | Single-file Vietnamese cockpit UI (time-axis `Toàn cảnh` SVG map, `Kế hoạch & PR` Phase/PR Gantt + blueprint table, `Cần xử lý`, `Dòng thời gian`, and Card/Phase/Planned-PR detail inspector) |
 
 ## Local usage
 

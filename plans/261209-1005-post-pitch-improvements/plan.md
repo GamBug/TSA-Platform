@@ -73,6 +73,27 @@ Confirmed across two intake rounds on 2026-12-09:
 - **Phase 5** runs its student exam review + in-exam feedback slice in parallel with Phase 4, then connects its Feedback Inbox tab into `AdminScreen.tsx`.
 - **Phase 7** runs capacity load testing, adds the static Waiting Room, applies Vite code-splitting & PG/backup optimizations, and retires legacy code/docs (`OPS-106`, `WEB-105`, requiring `OPS-103` from Phase 6).
 
+## Planned PR Blueprint (Phases 1–8)
+
+Small, single-concern PRs with explicit branch names, file boundaries, dependencies, and merge gates (mirrored in `tools/progress-board/board.config.json` and auto-matched against live GitHub PRs in `tools/progress-board/index.html`):
+
+| PR ID | Phase | Est. Window | Branch (`base: main`) | Cards | Depends On | Merge Gate |
+|---|---|---|---|---|---|---|
+| `PR-P1-1` | 1 | 2026-12-09 – 12-10 | `feat/progress-board` | `OPS-107` | None | `npm run verify && npm run verify:student && npm run test:db:foundation` |
+| `PR-P1-2` | 1 | 2026-12-09 – 12-10 | `docs/pitch-pack-261208` (PR `#26`) | `OPS-105` | `PR-P1-1` | `npm run verify` |
+| `PR-P2-1` | 2 | 2026-12-11 – 12-13 | `feat/multi-account-rbac-2fa` | `AUTH-101` | `PR-P1-1` | `npm run verify && npm run test:admin && npm run test:demo:public` |
+| `PR-P3-1` | 3 | 2026-12-11 – 12-13 | `feat/openrouter-free-provider` | `AI-106` | `PR-P1-1` | `npm run verify && node --test tests/ai/openrouter-free.test.mjs && npm run test:admin` |
+| `PR-P6-1` | 6 | 2026-12-11 – 12-12 | `fix/intake-topics-and-ci-pg` | `AI-101`, `TEST-101` | `PR-P1-1` | `npm run verify && npm run test:question-bank && npm run verify:db` |
+| `PR-P6-2` | 6 | 2026-12-12 – 12-13 | `chore/extract-docs-check-and-fixes` | `OPS-103`, `CONTENT-104` | `PR-P1-1` | `npm run verify && npm run test:docs && npm run test:admin` |
+| `PR-P4-1` | 4 | 2026-12-14 – 12-16 | `feat/live-admin-parity-backend` | `WEB-110` | `PR-P2-1`, `PR-P3-1` | `npm run verify && npm run test:admin && npm run test:demo:public` |
+| `PR-P4-2` | 4 | 2026-12-15 – 12-17 | `feat/admin-vi-non-tech-workbench` | `WEB-110` | `PR-P4-1` | `npm run verify && npm run verify:student && npm run test:demo:uni:browser` |
+| `PR-P5-1` | 5 | 2026-12-14 – 12-16 | `feat/full-sim-review-and-exam-ux` | `WEB-111` | `PR-P1-1` | `npm run verify && npm run verify:student && npm run test:student-web:browser` |
+| `PR-P5-2` | 5 | 2026-12-15 – 12-17 | `feat/in-exam-choice-feedback` | `WEB-111` | `PR-P2-1`, `PR-P5-1` | `npm run verify && npm run verify:student && npm run test:demo:uni:browser` |
+| `PR-P7-1` | 7 | 2026-12-18 – 12-19 | `feat/capacity-gate-waiting-room` | `OPS-108` | `PR-P4-1` | `npm run verify && npm run test:demo:public && npm run test:student-web:public` |
+| `PR-P7-2` | 7 | 2026-12-19 – 12-20 | `perf/bundle-split-and-legacy-retire` | `OPS-108`, `OPS-106`, `WEB-105` | `PR-P4-2`, `PR-P6-2`, `PR-P7-1` | `npm run verify && npm run verify:student && npm run test:student-web:browser` |
+| `PR-P8-1` | 8 | 2026-12-21 – 12-23 | `feat/backfill-833-explanations` | `CONTENT-105` | `PR-P4-2`, `PR-P5-1` | `npm run verify && npm run test:question-change && npm run test:bank` |
+| `PR-P8-2` | 8 | 2026-12-22 – 12-24 | `feat/shaped-tests-433-adr` | `EXAM-102` | `PR-P7-2` | `npm run verify && npm run verify:db` |
+
 ## Cross-Cutting Invariants
 
 - **Frozen contracts & schema**: Phases 1-7 make **zero** changes to `packages/contracts`, `db/migrations`, or student `/api/v1`-`/api/v5` routes.
