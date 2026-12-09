@@ -77,12 +77,12 @@ h1,h2,h3,p{margin:0}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:0 2px}
 .bar-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
-.seg button{font:inherit;font-size:12px;font-weight:500;border:0;background:transparent;color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button{font:inherit;font-size:11.5px;font-weight:500;border:0;background:transparent;color:var(--muted);padding:3.5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.chip{font:inherit;font-size:11.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2.5px 8px;cursor:pointer;white-space:nowrap}
 .chip:hover{border-color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.icon-btn{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:7px;padding:4px 9px;cursor:pointer}
+.icon-btn{font:inherit;font-size:11.5px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:7px;padding:3.5px 8px;cursor:pointer;white-space:nowrap}
 
 /* Main workspace */
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:10px;min-height:0}
@@ -184,6 +184,42 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .tl-day{display:grid;gap:5px;border-left:2px solid var(--line);padding-left:10px}
 .tl-date{font-family:var(--font-mono);font-weight:600;font-size:12px;color:var(--muted)}
 
+/* Plans & PRs view */
+.plan-switcher{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.plan-tab{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.plan-tab:hover{border-color:var(--muted)}
+.plan-tab[aria-pressed="true"]{border-color:var(--crit);background:var(--crit-soft);color:var(--ink);font-weight:600}
+.plan-hero{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:grid;gap:8px}
+.plan-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.plan-hero-top>div{flex:1;min-width:0}
+.plan-hero-top>a{flex-shrink:0}
+.plan-hero h3{font-size:14px;font-weight:700;line-height:1.35}
+.plan-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:12px}
+.phase-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:8px}
+.phase-card{background:var(--surface-2);border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;display:grid;gap:6px;text-align:left;font:inherit;color:inherit;cursor:pointer;align-content:start}
+.phase-card:hover{border-color:var(--muted)}
+.phase-card.sel{border-color:var(--crit);background:var(--surface);box-shadow:0 0 0 1px var(--crit)}
+.phase-card.st-done{border-left:3.5px solid var(--done)}
+.phase-card.st-in-progress{border-left:3.5px solid var(--review)}
+.phase-card.st-blocked{border-left:3.5px solid var(--blocked)}
+.phase-card.st-todo{border-left:3.5px solid var(--ready)}
+.phase-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.phase-title{font-weight:600;font-size:12.5px;line-height:1.35}
+.phase-bar-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.phase-bar-row .area-track{flex:1}
+.phase-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
+.code-tag{font-family:var(--font-mono);font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:4px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.cols-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.todo-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}
+.todo-list li{display:grid;grid-template-columns:15px 1fr;gap:6px;align-items:start;padding:4px 6px;border-radius:6px;background:var(--surface-2)}
+.todo-list li.done{opacity:.78}
+.todo-mark{font-family:var(--font-mono);font-weight:700;text-align:center}
+.todo-list li.done .todo-mark{color:var(--done)}
+.todo-list li:not(.done) .todo-mark{color:var(--muted)}
+.active-plan-box{padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:6px}
+.active-plan-box .jump-btn{justify-self:start;font:inherit;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px;border:1px solid var(--crit);background:var(--crit-soft);color:var(--crit);cursor:pointer}
+.active-plan-box .jump-btn:hover{filter:brightness(.96)}
+
 /* Floating SVG hover tooltip */
 .tooltip{position:fixed;z-index:50;pointer-events:none;max-width:300px;padding:7px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .1s}
 .tooltip.show{opacity:1}
@@ -207,8 +243,9 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
   <nav class="toolbar" aria-label="Bộ lọc và chế độ xem">
     <div class="bar-group">
       <div class="seg" id="view-tabs" role="group" aria-label="Chế độ xem">
-        <button type="button" data-view="graph" aria-pressed="true">Bản đồ toàn cảnh</button>
-        <button type="button" data-view="action" aria-pressed="false">Cần xử lý &amp; Chuỗi</button>
+        <button type="button" data-view="graph" aria-pressed="true">Toàn cảnh</button>
+        <button type="button" data-view="plans" aria-pressed="false">Kế hoạch &amp; PR</button>
+        <button type="button" data-view="action" aria-pressed="false">Cần xử lý</button>
         <button type="button" data-view="timeline" aria-pressed="false">Dòng thời gian</button>
       </div>
       <div class="bar-group" id="areas" role="group" aria-label="Lọc theo mảng"></div>
@@ -238,6 +275,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
   </main>
 
   <div id="action" class="sr-only" aria-hidden="true"></div>
+  <div id="plans-summary" class="sr-only" aria-hidden="true"></div>
 </div>
 <div class="tooltip" id="tooltip" role="tooltip"></div>
 
@@ -248,7 +286,15 @@ const D = JSON.parse(document.getElementById('data').textContent);
 const REPO = 'https://github.com/' + D.repo;
 const AREAS = D.areas || {};
 const T = D.tasks || [];
+const PLANS = D.plans || [];
 const by = Object.fromEntries(T.map(t => [t.code, t]));
+const planBySlug = Object.fromEntries(PLANS.map(p => [p.slug, p]));
+const phaseById = {};
+for (const p of PLANS){
+  for (const ph of (p.phases || [])){
+    phaseById[ph.id] = { plan: p, phase: ph };
+  }
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function vnTodayStr(){
@@ -320,6 +366,23 @@ const STATUS = {
   blocked:  { label:'Bị chặn',      short:'Bị chặn',  cls:'p-blocked',  fill:'--blocked-soft',stroke:'--blocked' },
 };
 
+const PLAN_STATUS = {
+  done:          { label:'Hoàn thành', cls:'p-done' },
+  'in-progress': { label:'Đang làm',   cls:'p-progress' },
+  todo:          { label:'Sẵn sàng',   cls:'p-ready' },
+  pending:       { label:'Chờ triển khai', cls:'p-ready' },
+  blocked:       { label:'Bị chặn',    cls:'p-blocked' },
+};
+
+const prBadgePill = p => {
+  if (!p) return '';
+  if (p.state === 'MERGED') return `<span class="pill p-done">Đã gộp</span>`;
+  if (p.review === 'CHANGES_REQUESTED') return `<span class="pill p-changes">Cần sửa</span>`;
+  if (p.review === 'APPROVED') return `<span class="pill p-approved">Đã duyệt</span>`;
+  if (p.isDraft) return `<span class="pill p-prio">Nháp</span>`;
+  return `<span class="pill p-review">Chờ duyệt</span>`;
+};
+
 const pill = t => {
   const st = STATUS[t.status] || STATUS.ready;
   let h = `<span class="pill ${st.cls}">${st.label}</span>`;
@@ -331,8 +394,10 @@ const areaRole = k => AREAS[k]?.role || '';
 
 let AREA_FILTER = null;
 let SCOPE_FILTER = 'all'; // all | open | now | after | blocked | done
-let VIEW_MODE = 'graph';  // graph | action | timeline
+let VIEW_MODE = 'graph';  // graph | plans | action | timeline
+let ACTIVE_PLAN_SLUG = D.activePlanSlug || PLANS[0]?.slug || null;
 let SEL = null;
+let SEL_PHASE = null;
 let HOVER = null;
 
 const visible = t => {
@@ -396,6 +461,12 @@ function renderHead(){
   ];
   document.getElementById('scopes').innerHTML = scopeBtns.map(([k, l]) =>
     `<button type="button" class="chip" style="border:0;border-radius:6px" data-scope="${k}" aria-pressed="${SCOPE_FILTER === k}">${esc(l)}</button>`).join('');
+
+  const plansTabBtn = document.querySelector && document.querySelector('#view-tabs button[data-view="plans"]');
+  if (plansTabBtn){
+    const openPrNum = (D.github?.openPrs || []).length;
+    plansTabBtn.textContent = openPrNum > 0 ? `Kế hoạch & PR (${openPrNum} PR)` : 'Kế hoạch & PR';
+  }
 }
 
 document.getElementById('stats').addEventListener('click', e => {
@@ -415,12 +486,21 @@ document.getElementById('scopes').addEventListener('click', e => {
 });
 document.getElementById('view-tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  VIEW_MODE = b.dataset.view || 'graph';
+  setView(b.dataset.view || 'graph');
+});
+
+function setView(mode){
+  VIEW_MODE = mode || 'graph';
   for (const btn of document.querySelectorAll('#view-tabs button')){
     btn.setAttribute('aria-pressed', String(btn.dataset.view === VIEW_MODE));
   }
+  try{
+    if (typeof history !== 'undefined' && history.replaceState){
+      history.replaceState(null, '', '#' + VIEW_MODE);
+    }
+  }catch(e){}
   renderStage();
-});
+}
 
 function buildChains(){
   const starts = T.filter(t => t.succs.length && !t.preds.length);
@@ -435,10 +515,10 @@ function buildChains(){
     for (const sc of t.succs) walk(by[sc], nextPath);
   };
   for (const s of starts) walk(s, []);
+  const openCount = arr => arr.filter(t => !isDone(t)).length;
   return out.sort((a, b) => {
-    const aOpen = a.some(t => !isDone(t)) ? 0 : 1;
-    const bOpen = b.some(t => !isDone(t)) ? 0 : 1;
-    return aOpen - bOpen || b.length - a.length || a[0].code.localeCompare(b[0].code);
+    const aOpen = openCount(a), bOpen = openCount(b);
+    return (bOpen > 0 ? 0 : 1) - (aOpen > 0 ? 0 : 1) || bOpen - aOpen || b.length - a.length || a[0].code.localeCompare(b[0].code);
   });
 }
 
@@ -544,7 +624,7 @@ function layoutGraph(list){
   const colIndex = Object.fromEntries(usedCols.map((c, i) => [c, i]));
   const numCols = Math.max(1, usedCols.length);
 
-  const LABW = 104, COLW = 148, CARDW = 132, CARDH = 28, ROWH = 36, HEADH = 30, LANEPAD = 18;
+  const LABW = 104, COLW = 146, CARDW = 130, CARDH = 26, ROWH = 33, HEADH = 28, LANEPAD = 14;
   const pos = {};
   const lanes = [];
   let y = HEADH;
@@ -765,10 +845,137 @@ function renderTimelineView(){
     : `<p class="muted">Chưa có mốc ngày nào khớp bộ lọc.</p>`;
 }
 
+function buildPlansSummaryText(){
+  if (!PLANS.length) return 'Chưa có kế hoạch trong plans/.';
+  const p = planBySlug[ACTIVE_PLAN_SLUG] || PLANS[0];
+  const openPrs = D.github?.openPrs || [];
+  return `${p.title} (${p.donePhaseCount}/${p.phaseCount} giai đoạn, ${p.todoDone}/${p.todoTotal} đầu việc) · PR mở: ${openPrs.length}`;
+}
+
+function renderPlansView(){
+  const el = document.getElementById('board');
+  el.className = 'stage-body';
+  const openPrs = D.github?.openPrs || [];
+  const mergedPrs = D.github?.recentMergedPrs || [];
+
+  const plan = planBySlug[ACTIVE_PLAN_SLUG] || PLANS[0] || null;
+  let planHtml = '';
+
+  if (plan){
+    const switcher = PLANS.length > 1
+      ? `<div class="plan-switcher" role="group" aria-label="Chọn kế hoạch">` +
+          PLANS.map(p => {
+            const pst = PLAN_STATUS[p.status] || PLAN_STATUS.todo;
+            const label = p.slug.replace(/^\d{6}-\d{4}-/, '');
+            return `<button type="button" class="plan-tab" data-plan-slug="${esc(p.slug)}" aria-pressed="${p.slug === plan.slug}">` +
+              `<span class="mono" style="font-size:11px">${esc(p.created ? fmtShortDate(p.created) : '')}</span>` +
+              `<span>${esc(label)}</span>` +
+              `${p.isActive ? `<span class="pill p-crit">Chính</span>` : `<span class="pill ${pst.cls}">${pst.label}</span>`}` +
+              `</button>`;
+          }).join('') +
+        `</div>`
+      : '';
+
+    const pst = PLAN_STATUS[plan.status] || PLAN_STATUS.todo;
+    const phasePct = plan.phaseCount ? Math.round((plan.donePhaseCount / plan.phaseCount) * 100) : 0;
+    const todoPct = plan.todoTotal ? Math.round((plan.todoDone / plan.todoTotal) * 100) : phasePct;
+
+    const hero = `<div class="plan-hero">` +
+      `<div class="plan-hero-top">` +
+        `<div style="display:grid;gap:4px;min-width:0">` +
+          `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">` +
+            `${plan.isActive ? `<span class="pill p-crit">Kế hoạch chính</span>` : ''}` +
+            `<span class="pill ${pst.cls}">${pst.label}</span>` +
+            `<span class="pill p-prio">${esc(plan.priority)}</span>` +
+            `${plan.effort ? `<span class="muted" style="font-size:11.5px">${esc(plan.effort)}</span>` : ''}` +
+          `</div>` +
+          `<h3>${esc(plan.title)}</h3>` +
+          `${plan.description ? `<p class="muted" style="font-size:12px">${esc(plan.description)}</p>` : ''}` +
+        `</div>` +
+        `<a class="chip mono" href="${REPO}/blob/main/${esc(plan.file)}" target="_blank" rel="noopener" style="font-size:11.5px">plan.md ↗</a>` +
+      `</div>` +
+      `<div class="plan-metrics">` +
+        `<div class="prog-wrap"><span class="muted">Giai đoạn:</span><div class="prog-bar" style="width:92px"><div class="prog-fill" style="width:${phasePct}%"></div></div><b class="mono">${plan.donePhaseCount}/${plan.phaseCount}</b></div>` +
+        `<div class="prog-wrap"><span class="muted">Đầu việc:</span><div class="prog-bar" style="width:92px"><div class="prog-fill" style="width:${todoPct}%"></div></div><b class="mono">${plan.todoDone}/${plan.todoTotal}</b></div>` +
+        `${plan.branch ? `<span class="muted">Nhánh: <b class="mono">${esc(plan.branch)}</b></span>` : ''}` +
+        `${plan.issue ? `<span>Issue: <a class="mono" href="${REPO}/issues/${plan.issue}" target="_blank" rel="noopener">#${plan.issue}</a></span>` : ''}` +
+        `<span class="muted">PR gắn kế hoạch: <b class="mono">${plan.openPrCount} mở · ${plan.mergedPrCount} đã gộp</b></span>` +
+      `</div>` +
+    `</div>`;
+
+    const phaseCards = (plan.phases || []).map(ph => {
+      const st = PLAN_STATUS[ph.status] || PLAN_STATUS.todo;
+      const pct = ph.todoTotal ? Math.round((ph.todoDone / ph.todoTotal) * 100) : (ph.status === 'done' ? 100 : 0);
+      const isSel = SEL_PHASE === ph.id;
+      const depsText = ph.dependencies?.length ? `Chờ P${ph.dependencies.join(', P')}` : 'Không phụ thuộc';
+      const codeTags = (ph.codes || []).slice(0, 4).map(c => `<span class="code-tag">${esc(c)}</span>`).join('');
+      const moreCodes = ph.codes && ph.codes.length > 4 ? `<span class="muted">+${ph.codes.length - 4}</span>` : '';
+      const openPhasePr = (ph.prs || []).find(pr => pr.state === 'OPEN');
+      return `<button type="button" class="phase-card st-${esc(ph.status)}${isSel ? ' sel' : ''}" data-phase-id="${esc(ph.id)}">` +
+        `<div class="phase-top">` +
+          `<span class="mono" style="font-weight:700;font-size:12px">Phase ${ph.num}</span>` +
+          `<span style="display:inline-flex;gap:4px;align-items:center"><span class="pill p-prio">${esc(ph.priority)}</span><span class="pill ${st.cls}">${st.label}</span></span>` +
+        `</div>` +
+        `<div class="phase-title">${esc(ph.title)}</div>` +
+        `<div class="phase-bar-row">` +
+          `<span class="area-track"><span class="area-fill" style="width:${pct}%"></span></span>` +
+          `<span class="mono">${ph.todoTotal ? `${ph.todoDone}/${ph.todoTotal}` : (ph.status === 'done' ? 'Xong' : '—')}</span>` +
+          `${ph.effort ? `<span>· ${esc(ph.effort)}</span>` : ''}` +
+        `</div>` +
+        `<div class="phase-meta">` +
+          `<span>${esc(depsText)}</span>` +
+          `${openPhasePr ? `<span class="pill p-review">PR #${openPhasePr.number}</span>` : ''}` +
+        `</div>` +
+        `${codeTags ? `<div class="phase-meta">${codeTags}${moreCodes}</div>` : ''}` +
+      `</button>`;
+    }).join('');
+
+    planHtml = switcher + hero +
+      `<div><div class="sec-label">Lộ trình các giai đoạn <span class="count">${plan.phases.length}</span></div>` +
+      `<div class="phase-grid">${phaseCards || '<p class="muted">Kế hoạch chưa có tệp phase-*.md.</p>'}</div></div>`;
+  } else {
+    planHtml = `<p class="muted">Chưa tìm thấy kế hoạch nào trong thư mục <code>plans/</code>.</p>`;
+  }
+
+  const renderPrItem = (p, isMerged) => {
+    const codeBtns = (p.matchedCodes || []).map(c => `<button type="button" class="code-tag" data-code="${esc(c)}" style="cursor:pointer">${esc(c)}</button>`).join(' ');
+    const metaRight = isMerged
+      ? (p.mergedDate ? `<span>${fmtDate(p.mergedDate)}</span>` : '')
+      : `<span class="mono">${esc(p.headRefName || '')}${p.baseRefName ? ` → ${esc(p.baseRefName)}` : ''}</span>`;
+    return `<li class="item" style="cursor:default;grid-template-columns:1fr">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">` +
+        `<a class="code" href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.number} ↗</a>` +
+        `<span style="display:inline-flex;gap:4px;align-items:center">${prBadgePill(p)}${metaRight}</span>` +
+      `</div>` +
+      `<div class="t" style="margin-top:2px">${esc(p.title)}</div>` +
+      `${codeBtns ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${codeBtns}</div>` : ''}` +
+    `</li>`;
+  };
+
+  const prSection = `<div class="cols-2">` +
+    `<div class="subpanel"><h3>Pull Requests đang mở <span class="count">${openPrs.length}</span></h3>` +
+      (openPrs.length
+        ? `<ul class="list">${openPrs.map(p => renderPrItem(p, false)).join('')}</ul>`
+        : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Không có PR nào đang mở.' : 'Chế độ offline (--no-gh): không tải danh sách PR từ GitHub.'}</p>`) +
+    `</div>` +
+    `<div class="subpanel"><h3>Pull Requests đã gộp gần đây <span class="count">${mergedPrs.length}</span></h3>` +
+      (mergedPrs.length
+        ? `<ul class="list">${mergedPrs.map(p => renderPrItem(p, true)).join('')}</ul>`
+        : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Chưa có PR gộp gần đây.' : 'Chế độ offline (--no-gh).'}</p>`) +
+    `</div>` +
+  `</div>`;
+
+  el.innerHTML = `<div class="view-grid">${planHtml}${prSection}</div>`;
+}
+
 function renderStage(){
   const titleEl = document.getElementById('stage-title');
   const legendEl = document.getElementById('legend');
-  if (VIEW_MODE === 'action'){
+  if (VIEW_MODE === 'plans'){
+    titleEl.textContent = 'Kế hoạch triển khai (plans/) & Pull Requests';
+    legendEl.innerHTML = `<span class="muted">Bấm vào từng Phase để xem checklist đầu việc và thẻ backlog liên kết</span>`;
+    renderPlansView();
+  } else if (VIEW_MODE === 'action'){
     titleEl.textContent = 'Cần xử lý, chuỗi phụ thuộc & bảng ưu tiên';
     legendEl.innerHTML = `<span class="muted">Bấm vào thẻ bất kỳ để mở chi tiết bên phải</span>`;
     renderActionView();
@@ -787,8 +994,9 @@ function renderStage(){
     renderGraph();
   }
 
-  // Keep #action populated for CLI/VM text summary compatibility
+  // Keep #action and #plans-summary populated for CLI/VM text summary compatibility
   document.getElementById('action').innerHTML = buildActionHtml();
+  document.getElementById('plans-summary').textContent = buildPlansSummaryText();
 }
 
 function depBtns(codes){
@@ -804,8 +1012,74 @@ function renderInspector(){
   const headEl = document.getElementById('detail-head');
   const bodyEl = document.getElementById('detail');
 
+  if (SEL_PHASE && phaseById[SEL_PHASE]){
+    const { plan, phase: ph } = phaseById[SEL_PHASE];
+    const st = PLAN_STATUS[ph.status] || PLAN_STATUS.todo;
+    headEl.innerHTML =
+      `<h2><span class="mono">Phase ${ph.num}</span> <span class="pill p-prio">${esc(ph.priority)}</span></h2>` +
+      `<button type="button" class="chip" id="clear-sel" style="padding:2px 8px;font-size:11.5px">← Tổng quan</button>`;
+
+    const depsBtns = ph.dependencies?.length
+      ? `<div class="dep">${ph.dependencies.map(n => {
+          const targetId = `${plan.slug}#p${n}`;
+          const target = phaseById[targetId]?.phase;
+          return target
+            ? `<button type="button" data-phase-id="${esc(targetId)}" title="${esc(target.title)}">Phase ${n} · ${esc((PLAN_STATUS[target.status]?.label || '').toLowerCase())}</button>`
+            : `<span class="muted">Phase ${n}</span>`;
+        }).join('')}</div>`
+      : '<span class="muted">không</span>';
+
+    const succPhases = (plan.phases || []).filter(other => (other.dependencies || []).includes(ph.num));
+    const succBtns = succPhases.length
+      ? `<div class="dep">${succPhases.map(other => `<button type="button" data-phase-id="${esc(other.id)}" title="${esc(other.title)}">Phase ${other.num}</button>`).join('')}</div>`
+      : '<span class="muted">không</span>';
+
+    const prListHtml = ph.prs?.length
+      ? ph.prs.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">#${p.number}</a> ${prBadgePill(p)}`).join(' ')
+      : '<span class="muted">chưa có</span>';
+
+    const todosHtml = ph.todos?.length
+      ? `<div><div class="sec-label">Checklist đầu việc <span class="count">${ph.todoDone}/${ph.todoTotal}</span></div>` +
+        `<ul class="todo-list">${ph.todos.map(item =>
+          `<li class="${item.done ? 'done' : ''}"><span class="todo-mark">${item.done ? '✓' : '○'}</span><span>${esc(item.text)}</span></li>`
+        ).join('')}</ul></div>`
+      : '';
+
+    bodyEl.innerHTML =
+      `<div style="display:grid;gap:6px">` +
+        `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="pill ${st.cls}">${st.label}</span>${ph.effort ? `<span class="pill p-prio">${esc(ph.effort)}</span>` : ''}</div>` +
+        `<p style="font-weight:600;font-size:13px">${esc(ph.title)}</p>` +
+        `${ph.overview ? `<p class="note">${esc(ph.overview)}</p>` : ''}` +
+        `${ph.statusNote && ph.statusNote.toLowerCase() !== st.label.toLowerCase() ? `<p class="note">${esc(ph.statusNote)}</p>` : ''}` +
+      `</div>` +
+      `<dl class="detail-dl">` +
+        `<dt>Kế hoạch</dt><dd>${esc(plan.slug)} · <a href="${REPO}/blob/main/${esc(ph.file)}" target="_blank" rel="noopener">Mở file ↗</a></dd>` +
+        `<dt>Thẻ</dt><dd>${depBtns(ph.codes || [])}</dd>` +
+        `<dt>PR</dt><dd>${prListHtml}</dd>` +
+        `<dt>Chờ</dt><dd>${depsBtns}</dd>` +
+        `<dt>Mở khóa</dt><dd>${succBtns}</dd>` +
+      `</dl>` +
+      todosHtml;
+    return;
+  }
+
   if (!SEL || !by[SEL]){
     headEl.innerHTML = `<h2>Tổng quan nhanh</h2><span class="muted mono" style="font-size:11.5px">${fmtDate(TODAY_STR)}</span>`;
+
+    const activePlan = planBySlug[D.activePlanSlug] || PLANS[0] || null;
+    const activePlanHtml = activePlan
+      ? (() => {
+          const todoPct = activePlan.todoTotal
+            ? Math.round((activePlan.todoDone / activePlan.todoTotal) * 100)
+            : activePlan.phaseCount ? Math.round((activePlan.donePhaseCount / activePlan.phaseCount) * 100) : 0;
+          return `<div class="active-plan-box">` +
+            `<div class="sec-label" style="margin:0">Kế hoạch đang chạy <span class="count">${activePlan.donePhaseCount}/${activePlan.phaseCount} phase</span></div>` +
+            `<div style="font-weight:600;font-size:12.5px;line-height:1.35">${esc(activePlan.title)}</div>` +
+            `<div class="phase-bar-row"><span class="area-track"><span class="area-fill" style="width:${todoPct}%"></span></span><span class="mono">${activePlan.todoDone}/${activePlan.todoTotal} việc</span></div>` +
+            `<button type="button" class="jump-btn" data-jump-plan="${esc(activePlan.slug)}">Mở Kế hoạch &amp; PR →</button>` +
+          `</div>`;
+        })()
+      : '';
 
     const presentAreas = [...new Set(T.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
     const areaBarsHtml = presentAreas.map(k => {
@@ -822,21 +1096,22 @@ function renderInspector(){
       .sort((a, b) => a.priorityRank - b.priorityRank || b.openDesc.length - a.openDesc.length);
 
     const ghOpen = [
-      ...(D.github?.openPrs || []).map(p => ({ kind: 'PR', num: p.number, title: p.title, url: p.url, codes: p.matchedCodes })),
-      ...(D.github?.openIssues || []).map(i => ({ kind: 'Issue', num: i.number, title: i.title, url: i.url, codes: i.matchedCodes })),
+      ...(D.github?.openPrs || []).map(p => ({ kind: 'PR', num: p.number, title: p.title, url: p.url, codes: p.matchedCodes, pr: p })),
+      ...(D.github?.openIssues || []).map(i => ({ kind: 'Issue', num: i.number, title: i.title, url: i.url, codes: i.matchedCodes, pr: null })),
     ];
 
     bodyEl.innerHTML =
+      activePlanHtml +
       `<div><div class="sec-label">Tiến độ theo mảng <span class="muted" style="font-weight:400;text-transform:none">bấm để lọc</span></div><div class="area-bars">${areaBarsHtml}</div></div>` +
       `<div><div class="sec-label">Cần chú ý ngay <span class="count">${urgent.length}</span></div>` +
         (urgent.length ? `<ul class="list">${urgent.map(itemHtml).join('')}</ul>` : `<p class="muted" style="font-size:12px">Không có việc gấp đang mở.</p>`) +
       `</div>` +
       `<div><div class="sec-label">GitHub đang mở <span class="count">${ghOpen.length}</span></div>` +
         (ghOpen.length
-          ? `<ul class="list">${ghOpen.map(g => `<li><a class="item" href="${esc(g.url)}" target="_blank" rel="noopener"><span class="code">${g.kind} #${g.num}</span><span class="t">${esc(g.title)}</span>${g.codes.length ? `<span class="sub mono">${esc(g.codes.join(', '))}</span>` : ''}</a></li>`).join('')}</ul>`
+          ? `<ul class="list">${ghOpen.map(g => `<li><a class="item" href="${esc(g.url)}" target="_blank" rel="noopener"><span class="code">${g.kind} #${g.num}</span><span class="t">${esc(g.title)}</span><span class="sub">${g.pr ? prBadgePill(g.pr) : ''}${g.codes.length ? `<span class="mono">${esc(g.codes.join(', '))}</span>` : ''}</span></a></li>`).join('')}</ul>`
           : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Không có Issue/PR mở.' : 'Chế độ offline.'}</p>`) +
       `</div>` +
-      `<p class="muted" style="font-size:11.5px">Di chuột lên thẻ trên bản đồ để xem nhanh tên, bấm vào thẻ để khóa đường phụ thuộc và xem chi tiết.</p>`;
+      `<p class="muted" style="font-size:11.5px">Di chuột lên thẻ trên bản đồ để xem nhanh tên, bấm vào thẻ hoặc Phase để xem chi tiết.</p>`;
     return;
   }
 
@@ -858,13 +1133,18 @@ function renderInspector(){
       : '<span class="muted">chưa gắn</span>';
 
   const prHtml = t.pr
-    ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a> (${t.pr.state === 'MERGED' ? 'đã gộp' : t.pr.review === 'CHANGES_REQUESTED' ? 'cần sửa' : t.pr.review === 'APPROVED' ? 'đã duyệt' : t.pr.isDraft ? 'nháp' : 'đang mở'})`
+    ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a> ${prBadgePill(t.pr)}`
     : '<span class="muted">chưa có</span>';
+
+  const planRefHtml = t.planRefs?.length
+    ? `<div class="dep">${t.planRefs.slice(0, 3).map(r => `<button type="button" data-phase-id="${esc(r.phaseId)}" title="${esc(r.planTitle + ' — ' + r.phaseTitle)}">P${r.phaseNum}${r.isActive ? ' (Chính)' : ''}</button>`).join('')}</div>`
+    : '<span class="muted">chưa gắn</span>';
 
   bodyEl.innerHTML =
     `<div style="display:grid;gap:6px"><div>${pill(t)}</div><p style="font-weight:600;font-size:13px">${esc(t.title)}</p>${note}</div>` +
     `<dl class="detail-dl">` +
       `<dt>Mảng</dt><dd>${esc(t.area)} · ${esc(areaShort(t.area))}</dd>` +
+      `<dt>Kế hoạch</dt><dd>${planRefHtml}</dd>` +
       `<dt>Issue</dt><dd>${issueHtml}</dd>` +
       `<dt>PR</dt><dd>${prHtml}</dd>` +
       `<dt>Chờ</dt><dd>${depBtns(t.preds)}</dd>` +
@@ -889,7 +1169,7 @@ function renderFoot(){
 
   document.getElementById('foot').innerHTML =
     chainStrip +
-    `<span>Nguồn: <a href="${REPO}/blob/main/docs/tasks/TASK_BACKLOG.md" target="_blank" rel="noopener">TASK_BACKLOG.md</a> &amp; GitHub · Tự cập nhật mỗi 30 phút &amp; theo CI/Issue</span>`;
+    `<span>Nguồn: <a href="${REPO}/blob/main/docs/tasks/TASK_BACKLOG.md" target="_blank" rel="noopener">TASK_BACKLOG.md</a>, <a href="${REPO}/tree/main/plans" target="_blank" rel="noopener">plans/</a> &amp; GitHub · Tự cập nhật mỗi 30 phút &amp; theo CI/Issue</span>`;
 }
 
 function renderAll(){
@@ -901,8 +1181,21 @@ function renderAll(){
 
 function select(code){
   if (!by[code]) return;
+  SEL_PHASE = null;
   SEL = SEL === code ? null : code;
   if (VIEW_MODE === 'graph') renderGraph();
+  else if (VIEW_MODE === 'plans') renderPlansView();
+  renderInspector();
+}
+
+function selectPhase(phaseId){
+  const entry = phaseById[phaseId];
+  if (!entry) return;
+  SEL = null;
+  ACTIVE_PLAN_SLUG = entry.plan.slug;
+  SEL_PHASE = SEL_PHASE === phaseId ? null : phaseId;
+  if (VIEW_MODE !== 'plans') setView('plans');
+  else renderPlansView();
   renderInspector();
 }
 
@@ -947,8 +1240,32 @@ boardEl.addEventListener('pointerout', e => {
 document.addEventListener('click', e => {
   if (e.target.closest('#clear-sel')){
     SEL = null;
+    SEL_PHASE = null;
     if (VIEW_MODE === 'graph') renderGraph();
+    else if (VIEW_MODE === 'plans') renderPlansView();
     renderInspector();
+    return;
+  }
+  const jumpPlan = e.target.closest('[data-jump-plan]');
+  if (jumpPlan){
+    ACTIVE_PLAN_SLUG = jumpPlan.dataset.jumpPlan || ACTIVE_PLAN_SLUG;
+    SEL = null;
+    SEL_PHASE = null;
+    setView('plans');
+    renderInspector();
+    return;
+  }
+  const planTab = e.target.closest('[data-plan-slug]');
+  if (planTab){
+    ACTIVE_PLAN_SLUG = planTab.dataset.planSlug;
+    SEL_PHASE = null;
+    renderPlansView();
+    renderInspector();
+    return;
+  }
+  const phaseEl = e.target.closest('[data-phase-id]');
+  if (phaseEl){
+    selectPhase(phaseEl.dataset.phaseId);
     return;
   }
   const areaJump = e.target.closest('[data-area-jump]');
@@ -965,9 +1282,11 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && SEL){
+  if (e.key === 'Escape' && (SEL || SEL_PHASE)){
     SEL = null;
+    SEL_PHASE = null;
     if (VIEW_MODE === 'graph') renderGraph();
+    else if (VIEW_MODE === 'plans') renderPlansView();
     renderInspector();
     return;
   }
@@ -978,6 +1297,16 @@ document.addEventListener('keydown', e => {
     select(el.dataset.code);
   }
 });
+
+try{
+  const initialHash = typeof location !== 'undefined' ? String(location.hash || '').replace(/^#/, '') : '';
+  if (['graph', 'plans', 'action', 'timeline'].includes(initialHash)){
+    VIEW_MODE = initialHash;
+    for (const btn of document.querySelectorAll('#view-tabs button')){
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === VIEW_MODE));
+    }
+  }
+}catch(e){}
 
 renderAll();
 })();

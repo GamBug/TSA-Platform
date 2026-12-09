@@ -1,6 +1,6 @@
 name: Progress board
 
-# Rebuild the live progress dashboard from docs/tasks/TASK_BACKLOG.md and GitHub Issues/PRs,
+# Rebuild the live progress dashboard from docs/tasks/TASK_BACKLOG.md, plans/, and GitHub Issues/PRs,
 # then deploy the static page to GitHub Pages.
 on:
   schedule:
@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'docs/tasks/TASK_BACKLOG.md'
+      - 'plans/**'
       - 'tools/progress-board/**'
       - '.github/workflows/progress-board.yml'
   workflow_dispatch:

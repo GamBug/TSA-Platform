@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2, P3: 3 };
 
@@ -151,6 +153,282 @@ function uniqueStrings(arr) {
 }
 
 /**
+ * Parse simple YAML frontmatter (scalars and single-line inline arrays).
+ */
+export function parseFrontmatter(markdown) {
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!match) return { meta: {}, body: markdown };
+  const meta = {};
+  for (const rawLine of match[1].split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const kv = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (!kv) continue;
+    const key = kv[1];
+    const val = kv[2].trim();
+    if (val.startsWith('[') && val.endsWith(']')) {
+      const inner = val.slice(1, -1).trim();
+      meta[key] = inner
+        ? inner.split(',').map((item) => stripQuotes(item.trim())).filter((x) => x !== '')
+        : [];
+    } else {
+      meta[key] = stripQuotes(val);
+    }
+  }
+  return { meta, body: markdown.slice(match[0].length) };
+}
+
+function stripQuotes(s) {
+  if (!s) return '';
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1);
+  }
+  return s;
+}
+
+function normalizePlanStatus(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return null;
+  if (/^(done|must done|completed|complete)\b/.test(s)) return 'done';
+  if (/^(in[-_\s]?progress|active|wip)\b/.test(s)) return 'in-progress';
+  if (/^(blocked|hold)\b/.test(s)) return 'blocked';
+  if (/^(todo|pending|planned|open)\b/.test(s)) return 'todo';
+  return null;
+}
+
+function extractChecklist(markdown, { preferTodoSection = true } = {}) {
+  const masked = maskCodeFences(markdown);
+  let target = masked;
+  if (preferTodoSection) {
+    const todoHeading = /^##\s+(?:Todo(?:\s+List)?|Tasks)\b.*$/im.exec(masked);
+    if (todoHeading) {
+      const start = todoHeading.index + todoHeading[0].length;
+      const rest = masked.slice(start);
+      const nextH2 = /^##\s+/m.exec(rest);
+      target = nextH2 ? rest.slice(0, nextH2.index) : rest;
+    }
+  }
+  const items = [];
+  for (const line of target.split(/\r?\n/)) {
+    const m = line.match(/^\s*-\s+\[([ xX])\]\s+(.+)$/);
+    if (!m) continue;
+    items.push({
+      done: m[1].toLowerCase() === 'x',
+      text: stripMarkdownLinks(m[2]),
+    });
+  }
+  const done = items.filter((i) => i.done).length;
+  return { done, total: items.length, items };
+}
+
+function extractOverview(body) {
+  const masked = maskCodeFences(body);
+  let section = masked;
+  const ov = /^##\s+Overview\b.*$/im.exec(masked);
+  if (ov) {
+    const start = ov.index + ov[0].length;
+    const rest = masked.slice(start);
+    const nextH2 = /^##\s+/m.exec(rest);
+    section = nextH2 ? rest.slice(0, nextH2.index) : rest;
+  }
+  const paragraphs = section
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.trim())
+    .filter((p) => {
+      if (!p) return false;
+      if (/^#{1,6}\s/.test(p)) return false;
+      if (/^<!--/.test(p)) return false;
+      if (/^\|/.test(p)) return false;
+      if (/^Backlog cards?:/i.test(p)) return false;
+      if (/^\*\*Recommended agent/i.test(p)) return false;
+      return true;
+    });
+  if (!paragraphs.length) return '';
+  const text = stripMarkdownLinks(paragraphs[0].replace(/\*\*([^*]+)\*\*/g, '$1'));
+  return text.length > 260 ? `${text.slice(0, 257).trimEnd()}…` : text;
+}
+
+function parsePhasesTable(planBody) {
+  const masked = maskCodeFences(planBody);
+  const heading = /^##\s+Phases\b.*$/im.exec(masked);
+  if (!heading) return new Map();
+  const rest = masked.slice(heading.index + heading[0].length);
+  const nextH2 = /^##\s+/m.exec(rest);
+  const section = nextH2 ? rest.slice(0, nextH2.index) : rest;
+
+  const lines = section.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('|'));
+  if (lines.length < 3) return new Map();
+  const headers = lines[0].split('|').slice(1, -1).map((c) => c.trim().toLowerCase());
+  const statusIdx = headers.findIndex((h) => h === 'status');
+  const effortIdx = headers.findIndex((h) => h === 'effort' || h === 'when');
+  const prioIdx = headers.findIndex((h) => h === 'priority');
+
+  const rows = new Map();
+  for (const rowLine of lines.slice(2)) {
+    const cols = rowLine.split('|').slice(1, -1).map((c) => c.trim());
+    if (cols.length < 2) continue;
+    const num = Number(cols[0]);
+    if (!Number.isFinite(num) || num <= 0) continue;
+    const linkMatch = cols[1].match(/\[([^\]]+)\]\(([^)]+)\)/);
+    rows.set(num, {
+      num,
+      title: linkMatch ? stripMarkdownLinks(linkMatch[1]) : stripMarkdownLinks(cols[1]),
+      href: linkMatch ? linkMatch[2].replace(/^\.\//, '') : null,
+      statusRaw: statusIdx >= 0 ? stripMarkdownLinks(cols[statusIdx] || '') : '',
+      status: statusIdx >= 0 ? normalizePlanStatus(cols[statusIdx]) : null,
+      effort: effortIdx >= 0 ? stripMarkdownLinks(cols[effortIdx] || '') : '',
+      priority: prioIdx >= 0 ? stripMarkdownLinks(cols[prioIdx] || '') : '',
+    });
+  }
+  return rows;
+}
+
+function inferCreatedFromSlug(slug) {
+  const m = slug.match(/^(\d{2})(\d{2})(\d{2})-/);
+  if (!m) return null;
+  return `20${m[1]}-${m[2]}-${m[3]}`;
+}
+
+/**
+ * Scan plans/ subdirectories containing plan.md and phase-*.md files.
+ */
+export function parsePlans(plansDir, rootDir = path.resolve(plansDir, '..')) {
+  if (!plansDir || !fs.existsSync(plansDir)) return [];
+  const entries = fs.readdirSync(plansDir, { withFileTypes: true });
+  const plans = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name === 'reports') continue;
+    const planDir = path.join(plansDir, entry.name);
+    const planFile = path.join(planDir, 'plan.md');
+    if (!fs.existsSync(planFile) || fs.lstatSync(planFile).isSymbolicLink()) continue;
+
+    const rawPlan = fs.readFileSync(planFile, 'utf8');
+    const { meta, body } = parseFrontmatter(rawPlan);
+    const tableByNum = parsePhasesTable(body);
+    const planChecklist = extractChecklist(body, { preferTodoSection: false });
+    const planStatusFromMeta = normalizePlanStatus(meta.status);
+
+    const phaseFiles = fs
+      .readdirSync(planDir, { withFileTypes: true })
+      .filter((e) => e.isFile() && !e.isSymbolicLink() && /^phase-\d+.*\.md$/i.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => {
+        const na = Number((a.match(/^phase-(\d+)/i) || [])[1] || 0);
+        const nb = Number((b.match(/^phase-(\d+)/i) || [])[1] || 0);
+        return na - nb || a.localeCompare(b);
+      });
+
+    const phases = phaseFiles.map((fileName) => {
+      const fullPath = path.join(planDir, fileName);
+      const rawPhase = fs.readFileSync(fullPath, 'utf8');
+      const parsed = parseFrontmatter(rawPhase);
+      const pm = parsed.meta;
+      const pb = parsed.body;
+      const numMatch = fileName.match(/^phase-(\d+)/i);
+      const num = Number(pm.phase) || (numMatch ? Number(numMatch[1]) : 0);
+      const tableRow = tableByNum.get(num) || null;
+      const h1Match = pb.match(/^#\s+(.+)$/m);
+      const rawTitle = pm.title || (h1Match ? stripMarkdownLinks(h1Match[1]) : tableRow?.title || fileName);
+      const cleanTitle = rawTitle.replace(/^Phase\s+\d+\s*[:—–-]\s*/i, '').trim() || rawTitle;
+
+      const checklist = extractChecklist(pb, { preferTodoSection: true });
+      const fmStatus = normalizePlanStatus(pm.status);
+      let status;
+      if (planStatusFromMeta === 'done') status = 'done';
+      else if (fmStatus === 'done' || tableRow?.status === 'done') status = 'done';
+      else if (fmStatus === 'blocked' || tableRow?.status === 'blocked') status = 'blocked';
+      else if (
+        fmStatus === 'in-progress' ||
+        tableRow?.status === 'in-progress' ||
+        (checklist.total > 0 && checklist.done > 0 && checklist.done < checklist.total)
+      ) {
+        status = 'in-progress';
+      } else if (checklist.total > 0 && checklist.done === checklist.total) {
+        status = 'done';
+      } else {
+        status = fmStatus || tableRow?.status || 'todo';
+      }
+
+      const deps = Array.isArray(pm.dependencies)
+        ? pm.dependencies.map((d) => Number(String(d).replace(/[^\d]/g, ''))).filter((n) => Number.isFinite(n) && n > 0 && n !== num)
+        : [];
+
+      const maskedPb = maskCodeFences(pb);
+      const explicitBacklogLine = maskedPb.match(/^Backlog cards?:\s*(.+)$/im);
+      const codeSource = explicitBacklogLine ? explicitBacklogLine[1] : maskedPb;
+      const rawCodes = uniqueStrings(
+        [...codeSource.matchAll(/\b([A-Z]+-\d{3})\b/g)].map((m) => m[1].toUpperCase()),
+      );
+
+      const relFile = path.relative(rootDir, fullPath).split(path.sep).join('/');
+      return {
+        id: `${entry.name}#p${num}`,
+        num,
+        slug: fileName.replace(/\.md$/i, ''),
+        file: relFile,
+        title: cleanTitle,
+        status,
+        statusNote: tableRow?.statusRaw || '',
+        priority: String(pm.priority || tableRow?.priority || meta.priority || 'P1').toUpperCase(),
+        effort: pm.effort || tableRow?.effort || '',
+        dependencies: deps,
+        todoDone: checklist.done,
+        todoTotal: checklist.total,
+        todos: checklist.items,
+        codes: rawCodes,
+        overview: extractOverview(pb),
+      };
+    });
+
+    const phaseTodoDone = phases.reduce((acc, p) => acc + p.todoDone, 0);
+    const phaseTodoTotal = phases.reduce((acc, p) => acc + p.todoTotal, 0);
+    const todoDone = phaseTodoTotal > 0 ? phaseTodoDone : planChecklist.done;
+    const todoTotal = phaseTodoTotal > 0 ? phaseTodoTotal : planChecklist.total;
+    const donePhaseCount = phases.filter((p) => p.status === 'done').length;
+
+    let planStatus = planStatusFromMeta;
+    if (!planStatus) {
+      if (phases.length > 0 && donePhaseCount === phases.length) planStatus = 'done';
+      else if (donePhaseCount > 0 || phases.some((p) => p.status === 'in-progress')) planStatus = 'in-progress';
+      else planStatus = 'todo';
+    } else if (planStatus === 'todo' && (donePhaseCount > 0 || phases.some((p) => p.status === 'in-progress'))) {
+      planStatus = 'in-progress';
+    }
+
+    const planCodes = uniqueStrings([
+      ...phases.flatMap((p) => p.codes),
+      ...[...maskCodeFences(body).matchAll(/\b([A-Z]+-\d{3})\b/g)].map((m) => m[1].toUpperCase()),
+    ]);
+
+    const relPlanFile = path.relative(rootDir, planFile).split(path.sep).join('/');
+    const h1 = body.match(/^#\s+(.+)$/m);
+    const issueNum = meta.issue ? Number(meta.issue) : null;
+    plans.push({
+      slug: entry.name,
+      file: relPlanFile,
+      title: meta.title || (h1 ? stripMarkdownLinks(h1[1]) : entry.name),
+      description: meta.description || extractOverview(body),
+      status: planStatus,
+      priority: String(meta.priority || 'P1').toUpperCase(),
+      effort: meta.effort || '',
+      branch: meta.branch || '',
+      issue: Number.isFinite(issueNum) && issueNum > 0 ? issueNum : null,
+      tags: Array.isArray(meta.tags) ? meta.tags : [],
+      created: meta.created || inferCreatedFromSlug(entry.name) || '',
+      phases,
+      phaseCount: phases.length,
+      donePhaseCount,
+      todoDone,
+      todoTotal,
+      codes: planCodes,
+    });
+  }
+
+  return plans.sort((a, b) => (b.created || '').localeCompare(a.created || '') || b.slug.localeCompare(a.slug));
+}
+
+/**
  * Format a Date or ISO string in Asia/Ho_Chi_Minh timezone.
  */
 export function formatVnDateTime(dateInput) {
@@ -214,7 +492,7 @@ export function fetchGitHubSnapshot(cwd) {
       '--limit',
       '100',
       '--json',
-      'number,title,state,body,headRefName,reviewDecision,mergedAt,createdAt,updatedAt,isDraft,url',
+      'number,title,state,body,headRefName,baseRefName,reviewDecision,mergedAt,createdAt,updatedAt,isDraft,url',
     ]);
     return { available: true, issues, prs };
   } catch (err) {
@@ -234,6 +512,7 @@ export function fetchGitHubSnapshot(cwd) {
 export function buildBoardData({
   cards,
   config,
+  plans = [],
   issues = [],
   prs = [],
   ghAvailable = true,
@@ -259,8 +538,84 @@ export function buildBoardData({
         Number(m[1]),
       ),
     );
-    return { ...pr, codes, refs };
+    const matchedPlans = plans
+      .filter((plan) => {
+        if (plan.branch && pr.headRefName && pr.headRefName === plan.branch) return true;
+        if (haystack.includes(plan.slug)) return true;
+        if (plan.issue && refs.includes(plan.issue)) return true;
+        const validPlanCodes = (plan.codes || []).filter((c) => cardCodes.has(c));
+        return codes.some((c) => validPlanCodes.includes(c));
+      })
+      .map((p) => p.slug);
+    return { ...pr, codes, refs, matchedPlans };
   });
+
+  // Choose active plan (explicit config hint -> newest non-done plan -> newest plan)
+  const activeSlug =
+    (config.activePlan && plans.some((p) => p.slug === config.activePlan) && config.activePlan) ||
+    plans.find((p) => p.status !== 'done')?.slug ||
+    plans[0]?.slug ||
+    null;
+
+  const enrichedPlans = plans.map((plan) => {
+    const planValidCodes = (plan.codes || []).filter((c) => cardCodes.has(c));
+    const planPrs = normalizedPrs
+      .filter((pr) => pr.state !== 'CLOSED' && pr.matchedPlans.includes(plan.slug))
+      .map((pr) => ({
+        number: pr.number,
+        title: pr.title,
+        state: pr.state,
+        headRefName: pr.headRefName || '',
+        baseRefName: pr.baseRefName || 'main',
+        isDraft: Boolean(pr.isDraft),
+        review: pr.reviewDecision || '',
+        mergedDate: pr.mergedAt ? toVnIsoDate(pr.mergedAt) : null,
+        createdAt: pr.createdAt ? toVnIsoDate(pr.createdAt) : null,
+        matchedCodes: pr.codes,
+        url: pr.url || `https://github.com/${config.repo}/pull/${pr.number}`,
+      }));
+
+    const phases = (plan.phases || []).map((ph) => {
+      const validCodes = (ph.codes || []).filter((c) => cardCodes.has(c));
+      const phasePrs = planPrs.filter((pr) => pr.matchedCodes.some((c) => validCodes.includes(c)));
+      return {
+        ...ph,
+        codes: validCodes,
+        prs: phasePrs,
+      };
+    });
+
+    return {
+      ...plan,
+      isActive: plan.slug === activeSlug,
+      codes: planValidCodes,
+      phases,
+      openPrCount: planPrs.filter((p) => p.state === 'OPEN').length,
+      mergedPrCount: planPrs.filter((p) => p.state === 'MERGED').length,
+      prs: planPrs,
+    };
+  });
+
+  // Build reverse index: backlog card code -> plan phases (active plan first)
+  const planRefsByCode = new Map();
+  const orderedPlansForRefs = [...enrichedPlans].sort((a, b) => (a.isActive ? 0 : 1) - (b.isActive ? 0 : 1));
+  for (const plan of orderedPlansForRefs) {
+    for (const ph of plan.phases) {
+      for (const code of ph.codes) {
+        if (!planRefsByCode.has(code)) planRefsByCode.set(code, []);
+        planRefsByCode.get(code).push({
+          planSlug: plan.slug,
+          planTitle: plan.title,
+          isActive: plan.isActive,
+          phaseNum: ph.num,
+          phaseId: ph.id,
+          phaseTitle: ph.title,
+          phaseStatus: ph.status,
+          file: ph.file,
+        });
+      }
+    }
+  }
 
   const configDeps = config.dependencies || {};
   const tasks = cards.map((card) => {
@@ -346,6 +701,7 @@ export function buildBoardData({
       verify: card.verify,
       outcome: card.outcome,
       nextStep: card.nextStep,
+      planRefs: planRefsByCode.get(card.code) || [],
     };
   });
 
@@ -354,11 +710,14 @@ export function buildBoardData({
     .map((p) => ({
       number: p.number,
       title: p.title,
-      headRefName: p.headRefName,
+      headRefName: p.headRefName || '',
+      baseRefName: p.baseRefName || 'main',
       isDraft: Boolean(p.isDraft),
       review: p.reviewDecision || '',
       createdAt: p.createdAt ? toVnIsoDate(p.createdAt) : null,
+      updatedAt: p.updatedAt ? toVnIsoDate(p.updatedAt) : null,
       matchedCodes: p.codes,
+      matchedPlans: p.matchedPlans,
       url: p.url || `https://github.com/${config.repo}/pull/${p.number}`,
     }));
 
@@ -376,12 +735,15 @@ export function buildBoardData({
   const recentMergedPrs = normalizedPrs
     .filter((p) => p.state === 'MERGED')
     .sort((a, b) => (b.mergedAt || '').localeCompare(a.mergedAt || ''))
-    .slice(0, 10)
+    .slice(0, 12)
     .map((p) => ({
       number: p.number,
       title: p.title,
+      headRefName: p.headRefName || '',
+      baseRefName: p.baseRefName || 'main',
       mergedDate: p.mergedAt ? toVnIsoDate(p.mergedAt) : null,
       matchedCodes: p.codes,
+      matchedPlans: p.matchedPlans,
       url: p.url || `https://github.com/${config.repo}/pull/${p.number}`,
     }));
 
@@ -391,10 +753,12 @@ export function buildBoardData({
     subtitle: config.subtitle || '',
     milestoneName: config.milestoneName || null,
     milestoneDate: config.milestoneDate || null,
+    activePlanSlug: activeSlug,
     snapshot: formatVnDateTime(now),
     snapDate: toVnIsoDate(now),
     ghAvailable,
     areas: config.areas || {},
+    plans: enrichedPlans,
     tasks,
     github: {
       openPrs,
