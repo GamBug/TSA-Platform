@@ -30,8 +30,10 @@ the Firefox suites, Firefox.
    for server code. Run `npm run verify:db` when shared modules changed.
 6. **Clean up.** Stop every demo, PostgreSQL cluster and browser you started; confirm with `ss -ltnp` and `ps`.
 7. **Commit** in focused conventional commits (no plan IDs or card IDs in messages). Do not push unless asked.
-8. **Record.** Card status DONE with commit hashes and the commands you ran; project state only if a verified fact
-   changed; replace [LAST_HANDOFF](LAST_HANDOFF.md) using the [template](HANDOFF_TEMPLATE.md).
+8. **Record.** Card status DONE with commit hashes and the commands you ran; update `plans/` checkboxes and
+   `tools/progress-board/board.config.json` when adding cards/dependencies, then rebuild `tools/progress-board/index.html`
+   via `npm run progress:build` ([progress board](../../tools/progress-board/README.md)); update project state only if a
+   verified fact changed; replace [LAST_HANDOFF](LAST_HANDOFF.md) using the [template](HANDOFF_TEMPLATE.md).
 
 ## Definition of done
 
@@ -39,7 +41,8 @@ the Firefox suites, Firefox.
 - `npm run verify` passes, plus the area suites for the code touched. Tests that were not run are listed with the reason.
 - No new failures in `npm run verify:db` compared with the baseline in [project state](PROJECT_STATE.md#verified-baseline).
 - No process, port or temporary cluster you started is left running.
-- Backlog, handoff (and project state when needed) are updated in the same commit series.
+- Backlog, plans, handoff (and project state when needed) are updated in the same commit series, and
+  `tools/progress-board/index.html` is rebuilt via `npm run progress:build` when tracking files changed.
 
 ## When to stop and ask the owner
 

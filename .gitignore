@@ -51,3 +51,7 @@ temp/
 
 # CP6 rehearsal screenshots stay local; report.json is the tracked record
 /plans/reports/cp6-uni-demo-evidence/*.png
+
+# Generated local progress board preview and Pages staging folder
+/tools/progress-board/index.html
+/_site/

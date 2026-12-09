@@ -1,0 +1,21 @@
+name: Trigger progress board
+
+# Dispatch the main-branch Progress board workflow whenever the CI workflow completes
+# (PR opened, updated, or merged), without checking out untrusted PR code.
+on:
+  workflow_run:
+    workflows: ["Contract and offline verification"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    name: Dispatch progress board on main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Progress board workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run progress-board.yml --repo "$GITHUB_REPOSITORY" --ref main
