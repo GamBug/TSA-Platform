@@ -11,6 +11,9 @@ student app and a local admin page. The public demo is live at https://tsa.smart
    [codebase map](docs/architecture/CODEBASE_MAP.md) for where code lives and which suite proves it.
 4. Open only the specifications, decisions and guides linked by the card. Do not load `docs/research`, `docs/reviews`
    or `docs/archive` unless the card asks for them.
+5. Visual progress dashboard: `tools/progress-board/index.html` (gitignored; generated from `docs/tasks/TASK_BACKLOG.md`,
+   `plans/`, `tools/progress-board/board.config.json`, and GitHub Issues/PRs via `npm run progress:build`; see
+   [progress board](tools/progress-board/README.md)). Inspect it or rebuild it to see live backlog, plan phases, and PRs.
 
 ## Hard rules
 
@@ -49,6 +52,8 @@ the main session and use subagents only when the owner's prompt starts with `[SU
 
 ## Finish every session
 
-Update the backlog card, the [project state](docs/agents/PROJECT_STATE.md) when a verified fact changed, and replace
+Update the backlog card, `plans/` checkboxes and `tools/progress-board/board.config.json` (when adding cards or
+dependencies), rebuild `tools/progress-board/index.html` with `npm run progress:build`, update the
+[project state](docs/agents/PROJECT_STATE.md) when a verified fact changed, and replace
 [the handoff](docs/agents/LAST_HANDOFF.md) using the [template](docs/agents/HANDOFF_TEMPLATE.md). Knowledge that only
 lives in a chat is lost.

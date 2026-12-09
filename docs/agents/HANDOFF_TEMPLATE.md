@@ -26,5 +26,5 @@ Independent review: <actual reviewer, record, outcome; otherwise NOT PERFORMED>.
 - Remaining work: <acceptance gaps, not speculative features>
 - Recommended next action: <one actionable task and prerequisites>
 - Ownership transfer: <released/reserved files; next agent only if actually assigned>
-- State updates: <backlog/project state/decision records updated and by whom>
+- State updates: <backlog/plans/project state/decision records updated, `tools/progress-board/index.html` rebuilt via `npm run progress:build` when tracking files changed, and by whom>
 - Recovery notes: <how to resume safely after crash or conflict; no destructive shortcuts>

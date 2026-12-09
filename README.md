@@ -39,7 +39,7 @@ Older commands (`dev:b0`, `dev:track-b`, `demo:student:*`, `demo:staff:review`) 
 - Human review: [open decisions and ADRs](docs/decisions/OPEN_DECISIONS.md).
 - Product: [MVP scope](docs/specifications/MVP_SCOPE.md).
 - Design: [system](docs/architecture/SYSTEM_ARCHITECTURE.md), [database](docs/architecture/DATABASE_DESIGN.md), [API](docs/architecture/API_CONTRACTS.md).
-- Delivery: [roadmap](docs/tasks/IMPLEMENTATION_ROADMAP.md), [authoritative backlog](docs/tasks/TASK_BACKLOG.md), [test strategy](docs/quality/TEST_STRATEGY.md).
+- Delivery: [roadmap](docs/tasks/IMPLEMENTATION_ROADMAP.md), [authoritative backlog](docs/tasks/TASK_BACKLOG.md), [visual progress board](tools/progress-board/README.md) (`npm run progress:build` -> `tools/progress-board/index.html`), [test strategy](docs/quality/TEST_STRATEGY.md).
 - Evidence: [research assessment](docs/research/RESEARCH_ASSESSMENT.md); the [original research](docs/research/TSA_DEEP_RESEARCH.md) is preserved as received.
 
 The product goal is a small, legally usable, human-reviewed question bank → assembled practice exam → timed attempt → persisted answers → practice score and explanations. The local PostgreSQL demonstration already implements this journey with original synthetic fixtures; it does not provide lawful accepted inventory. Default assembly is personalized and excludes prior stable identities/equivalents for that student. The [Question Factory](docs/specifications/QUESTION_FACTORY_SPEC.md) remains an independent research and production track, never a live examination dependency; see [reuse policy](docs/specifications/QUESTION_REUSE_POLICY.md).

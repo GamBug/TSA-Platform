@@ -143,5 +143,7 @@ backups pruned and the 8 held Math questions withheld.
 In force as before: decisions D1-D7 and ADR-010 of 2026-12-06
 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)) and the campaign
 authority of 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)). The
-live operation is approved for Tuesday 2026-12-08, 13:00-16:00. Work is tracked on GitHub: milestone "Lecturer pitch
-2026-12-09", tracking issue 9, open issues 2, 7 and 8.
+live operation is approved for Tuesday 2026-12-08, 13:00-16:00. Work is tracked on GitHub: milestone "Lecturer pitch 2026-12-09", tracking issue 9, open issues 2, 7 and 8; the active
+post-pitch plan is [post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md) (Phases 1–8),
+tracked alongside `docs/tasks/TASK_BACKLOG.md` and GitHub PRs in the visual [progress board](../../tools/progress-board/README.md)
+(`npm run progress:build` writes gitignored `tools/progress-board/index.html`).

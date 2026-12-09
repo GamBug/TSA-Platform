@@ -27,6 +27,7 @@ on the public student-only mode used on the server (guests only, admin read-only
 | Database schema | `db/migrations/001…034` | Append-only. Never edit an applied migration. |
 | Server deployment | `infra/server/` | Release bundle, Bank upload, systemd unit, nginx. Runbook: [public demo runbook](../guides/PUBLIC_DEMO_RUNBOOK.md). |
 | Browser journeys | `scripts/verify-*.mjs`, `scripts/*-journey.mjs` | Most drive headless Chromium over DevTools (`STUDENT_BROWSER`, default `/snap/bin/chromium`); `verify-student-web-*` use Playwright from `apps/candidate-web`. Each starts its own disposable demo. |
+| Visual progress board | `tools/progress-board/` ([guide](../../tools/progress-board/README.md)) | Static Vietnamese cockpit generated to gitignored `tools/progress-board/index.html` via `npm run progress:build`; parses `docs/tasks/TASK_BACKLOG.md`, `plans/`, `board.config.json`, and GitHub Issues/PRs. Deployed via `.github/workflows/progress-board*.yml`. |
 
 `apps/staff-web`, `packages/ui` and `packages/scoring-spec` are empty placeholders.
 
@@ -69,6 +70,7 @@ the owner's machine) and create their own disposable clusters.
 | Security and privacy boundaries | `node --test tests/ai/child-environment.test.mjs` (keys kept from child processes; in `verify`), then PG: `test:auth`, `test:critical:privacy`, `test:critical:student` |
 | Corpus import into the Bank | PG: `test:corpus:import` |
 | Documentation | `npm run docs:check` (part of `verify`) |
+| Progress board (`tools/progress-board/`, `plans/`, `docs/tasks/TASK_BACKLOG.md`) | `npm run test:progress-board` (part of `verify`), then `npm run progress:build` to refresh `tools/progress-board/index.html` |
 
 `npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite. Suites in `verify`
 must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only 18.6.
