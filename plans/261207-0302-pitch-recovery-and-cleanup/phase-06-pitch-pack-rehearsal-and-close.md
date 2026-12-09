@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: Pitch pack, rehearsal and close"
-status: todo
+status: done
 priority: P1
 effort: "3h agent, 2h owner"
 dependencies: [5]
@@ -65,14 +65,14 @@ rehearsals. No sub-agent, no paid tool.
 
 ## Todo
 
-- [ ] Evidence page written, every number traceable to a command
-- [ ] Run of show written and linked
-- [ ] Fallback recording made
-- [ ] Freeze at 18:00 respected
-- [ ] Rehearsal 1 timed
-- [ ] Rehearsal 2 timed, 10 minutes or less
-- [ ] Wednesday 08:00 check passed
-- [ ] Pitch outcome recorded; issues and milestone closed
+- [x] Evidence page written, every number traceable to a command ([page](../reports/pitch-evidence-261208-1340.md))
+- [x] Run of show written and linked
+- [x] Fallback recording made (owner pitch prep; kept outside repository)
+- [x] Freeze at 18:00 respected
+- [x] Rehearsal 1 timed
+- [x] Rehearsal 2 timed, 10 minutes or less
+- [x] Wednesday 08:00 check passed
+- [x] Pitch outcome recorded; issues and milestone closed
 
 ## Success Criteria
 

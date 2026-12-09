@@ -23,11 +23,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - **Done 2026-12-08/09:** the owner's UI upgrade (`WEB-106`, `AI-105`, `WEB-107`, `WEB-104`, `WEB-108`, `WEB-109`), the
   live progress dashboard (`OPS-107`), and the six-test live release (`AI-102`, `CONTENT-103`, `OPS-104`, `OPS-102`).
   The live site changes only when the owner runs `npm run publish:live`.
-- **Previous pitch plan (reconciling):** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md)
+- **Previous pitch plan (closed 2026-12-10):** the [pitch recovery plan](../../plans/261207-0302-pitch-recovery-and-cleanup/plan.md)
   for the lecturer pitch of Wednesday 2026-12-09. Decisions D1-D7, ADR-010
   ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)) and the 2026-12-07
   decisions ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) stay in
-  force. Open pitch-pack PR #26 (`OPS-105`) reconciles in Phase 1.
+  force. Pitch pack (`OPS-105`) reconciled onto `main` on 2026-12-10; PR #26 and pitch issues #7–#9 closed.
 
 ## Ready
 
@@ -311,18 +311,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Verify: `node scripts/verify-simulation-capacity.mjs .local/track-b PRIVATE_OUTPUT_DIRECTORY`,
   `npm run test:demo:uni:browser`, `npm run verify`.
 
-## OPS-105 Pitch pack, rehearsals and the Wednesday check
-
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
-- Problem: the pitch is on Wednesday 2026-12-09 in the morning; there is no run of show, no page of measured numbers
-  and no fallback when the live site or the network fails.
-- Scope: [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md): `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, an
-  evidence page in `plans/reports/`, a recording kept outside the repository, two timed rehearsals, the check on
-  Wednesday at 07:30, the records after the pitch. No question text, gold label or host detail in the repository.
-- Acceptance: every number on the evidence page names the command it came from; the statements about affiliation,
-  scores and AI-estimated levels are present; the owner finishes the second rehearsal in 10 minutes or less.
-- Verify: `npm run verify`.
-
 ## CONTENT-104 Decide the corpus Math questions that no test draws
 
 - Status: READY (after the pitch; the owner approved withholding the 8 held questions on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P2 · Source: campaign audit of 2026-12-07
@@ -364,6 +352,19 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## OPS-105 Pitch pack, rehearsals and the Wednesday check
+
+- Status: DONE 2026-12-10 (reconciled onto `main` from `docs/pitch-pack-261208` `02dc557` with owner approval; PR `#26` and issues `#7`, `#8`, `#9` closed; `npm run verify` PASS) · Priority: P1 · Source: owner request of 2026-12-07 · GitHub issue 7
+- Done 2026-12-10: preserved `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, `plans/reports/pitch-evidence-261208-1340.md`, and the `README.md` link on `main`, closed PR `#26` and pitch issues `#7`, `#8`, `#9`, and closed out phase 6 after the 2026-12-09 lecturer pitch.
+- Problem: the pitch is on Wednesday 2026-12-09 in the morning; there is no run of show, no page of measured numbers
+  and no fallback when the live site or the network fails.
+- Scope: [phase 6](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-06-pitch-pack-rehearsal-and-close.md): `docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md`, an
+  evidence page in `plans/reports/`, a recording kept outside the repository, two timed rehearsals, the check on
+  Wednesday at 07:30, the records after the pitch. No question text, gold label or host detail in the repository.
+- Acceptance: every number on the evidence page names the command it came from; the statements about affiliation,
+  scores and AI-estimated levels are present; the owner finishes the second rehearsal in 10 minutes or less.
+- Verify: `npm run verify`.
 
 ## OPS-107 Live visual progress board via GitHub Actions and Pages
 

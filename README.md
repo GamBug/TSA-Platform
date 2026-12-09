@@ -36,6 +36,7 @@ Older commands (`dev:b0`, `dev:track-b`, `demo:student:*`, `demo:staff:review`) 
 
 - New contributors: [AGENTS.md](AGENTS.md), then [agent onboarding](docs/agents/AGENT_ONBOARDING.md) and the [codebase map](docs/architecture/CODEBASE_MAP.md). Before every commit: `npm run verify`.
 - Current position: [project state](docs/agents/PROJECT_STATE.md) and [latest handoff](docs/agents/LAST_HANDOFF.md).
+- Lecturer pitch of 2026-12-09: [run of show](docs/guides/LECTURER_PITCH_RUN_OF_SHOW.md).
 - Human review: [open decisions and ADRs](docs/decisions/OPEN_DECISIONS.md).
 - Product: [MVP scope](docs/specifications/MVP_SCOPE.md).
 - Design: [system](docs/architecture/SYSTEM_ARCHITECTURE.md), [database](docs/architecture/DATABASE_DESIGN.md), [API](docs/architecture/API_CONTRACTS.md).
