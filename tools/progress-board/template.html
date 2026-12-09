@@ -8,79 +8,132 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 :root{
-  --bg:#f4f5f2; --surface:#ffffff; --ink:#1c2321; --muted:#5d6a66; --line:#d9ded9; --grid:#e8ebe7;
-  --crit:#5b3fd0; --crit-soft:#ece7ff;
-  --done:#2f7d4f; --done-soft:#dcefe2;
-  --review:#2563a8; --review-soft:#dde9f7;
+  --bg:#f3f5f2; --surface:#ffffff; --surface-2:#f8faf8; --ink:#171f1d; --muted:#5a6863; --line:#d8ded9; --grid:#e7ebe7;
+  --crit:#5b3fd0; --crit-soft:#ede8ff;
+  --done:#267347; --done-soft:#e1f1e6; --done-muted:#edf5ef;
+  --review:#2563a8; --review-soft:#ddeafc;
   --approved:#166534; --approved-soft:#d1fae5;
   --changes:#a86a05; --changes-soft:#fbecd0;
-  --ready:#0f766e; --ready-soft:#ddf3ef;
-  --blocked:#c0362c; --blocked-soft:#fbe1de;
-  --todo:#7b8682; --todo-soft:#eef0ed;
+  --ready:#0f766e; --ready-soft:#dcf2ee;
+  --blocked:#c0362c; --blocked-soft:#fce2df;
+  --todo:#7b8682; --todo-soft:#edf0ed;
   --font-ui:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#141917; --surface:#1c2220; --ink:#e6ebe8; --muted:#9aa8a3; --line:#323b38; --grid:#262e2b;
-  --crit:#a996ff; --crit-soft:#2c2550;
-  --done:#6cc48d; --done-soft:#1d3527;
-  --review:#7fb3ee; --review-soft:#1c2c40;
+  --bg:#111614; --surface:#181e1c; --surface-2:#1e2623; --ink:#e7ece9; --muted:#93a39d; --line:#2c3632; --grid:#222b28;
+  --crit:#b3a1ff; --crit-soft:#2c254d;
+  --done:#64bf86; --done-soft:#193123; --done-muted:#17261e;
+  --review:#7cb2ef; --review-soft:#192b40;
   --approved:#6ee7b7; --approved-soft:#143326;
-  --changes:#e7b04f; --changes-soft:#3a2d12;
-  --ready:#5eead4; --ready-soft:#163330;
-  --blocked:#f2766b; --blocked-soft:#43201d;
-  --todo:#94a19c; --todo-soft:#252c29; color-scheme:dark;
+  --changes:#eab557; --changes-soft:#382b12;
+  --ready:#5eead4; --ready-soft:#14312e;
+  --blocked:#f2766b; --blocked-soft:#411e1b;
+  --todo:#94a19c; --todo-soft:#232b28; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#141917; --surface:#1c2220; --ink:#e6ebe8; --muted:#9aa8a3; --line:#323b38; --grid:#262e2b;
-  --crit:#a996ff; --crit-soft:#2c2550;
-  --done:#6cc48d; --done-soft:#1d3527;
-  --review:#7fb3ee; --review-soft:#1c2c40;
+  --bg:#111614; --surface:#181e1c; --surface-2:#1e2623; --ink:#e7ece9; --muted:#93a39d; --line:#2c3632; --grid:#222b28;
+  --crit:#b3a1ff; --crit-soft:#2c254d;
+  --done:#64bf86; --done-soft:#193123; --done-muted:#17261e;
+  --review:#7cb2ef; --review-soft:#192b40;
   --approved:#6ee7b7; --approved-soft:#143326;
-  --changes:#e7b04f; --changes-soft:#3a2d12;
-  --ready:#5eead4; --ready-soft:#163330;
-  --blocked:#f2766b; --blocked-soft:#43201d;
-  --todo:#94a19c; --todo-soft:#252c29; color-scheme:dark;
+  --changes:#eab557; --changes-soft:#382b12;
+  --ready:#5eead4; --ready-soft:#14312e;
+  --blocked:#f2766b; --blocked-soft:#411e1b;
+  --todo:#94a19c; --todo-soft:#232b28; color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.5}
-.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px;display:grid;gap:28px}
-h1,h2,h3{text-wrap:balance;margin:0;font-weight:700;letter-spacing:-.01em}
-h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
-p{margin:0}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:13px;line-height:1.45}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
-a{color:var(--review)}
-a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--crit);outline-offset:2px}
-header{display:grid;gap:12px}
-.head-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
-.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px}
-.meta b{color:var(--ink);font-weight:600}
-.stats{display:flex;flex-wrap:wrap;gap:8px}
-.stat{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
-.stat .n{font-family:var(--font-mono);font-weight:600;font-size:20px}
-.stat.s-done .n{color:var(--done)} .stat.s-review .n{color:var(--review)} .stat.s-ready .n{color:var(--ready)}
-.stat.s-blocked .n{color:var(--blocked)} .stat.s-crit .n{color:var(--crit)} .stat.s-changes .n{color:var(--changes)}
-.controls{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-.chip-group{display:flex;flex-wrap:wrap;gap:6px}
-.chip-btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
-.chip-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-section{display:grid;gap:12px}
-.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px}
-.sec-head-text{display:grid;gap:4px}
-.sec-head p{color:var(--muted);max-width:78ch}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;min-width:0;align-content:start}
-.panel h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.count{font-family:var(--font-mono);font-size:12px;padding:1px 7px;border-radius:999px;background:var(--todo-soft);color:var(--muted)}
-.list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-.item{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 10px;border-radius:8px;background:var(--bg);cursor:pointer;border:1px solid transparent;text-align:left;font:inherit;color:inherit;width:100%}
+a{color:var(--review);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--crit);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+
+/* Single-viewport cockpit on desktop */
+.cockpit{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh;max-width:1680px;margin:0 auto;padding:10px 14px 12px;gap:8px}
+@media (max-width:1023px){.cockpit{height:auto;min-height:100dvh;grid-template-rows:auto auto auto}}
+
+/* Top bar */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.brand h1{font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.prog-wrap{display:flex;align-items:center;gap:8px}
+.prog-bar{width:104px;height:7px;background:var(--todo-soft);border-radius:999px;overflow:hidden}
+.prog-fill{height:100%;background:var(--done);border-radius:999px;transition:width .2s}
+.meta-inline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:var(--muted)}
+.meta-inline b{color:var(--ink);font-weight:600}
+.stats-inline{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.kpi{display:inline-flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;cursor:pointer;color:var(--ink);font-family:inherit}
+.kpi:hover{border-color:var(--muted)}
+.kpi[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.kpi[aria-pressed="true"] .n{color:var(--bg)}
+.kpi .n{font-family:var(--font-mono);font-weight:700;font-size:13.5px}
+.kpi.s-done .n{color:var(--done)} .kpi.s-review .n{color:var(--review)} .kpi.s-ready .n{color:var(--ready)}
+.kpi.s-changes .n{color:var(--changes)} .kpi.s-blocked .n{color:var(--blocked)}
+
+/* Filter & view bar */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:0 2px}
+.bar-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.seg button{font:inherit;font-size:12px;font-weight:500;border:0;background:transparent;color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.icon-btn{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:7px;padding:4px 9px;cursor:pointer}
+
+/* Main workspace */
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:10px;min-height:0}
+@media (max-width:1023px){.workspace{grid-template-columns:minmax(0,1fr)}}
+
+/* Left main stage */
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.stage-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.stage-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 12px;border-bottom:1px solid var(--grid);background:var(--surface-2)}
+.stage-title{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted);align-items:center}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.stage-body{flex:1;min-height:0;overflow:auto;padding:8px 10px;display:flex;flex-direction:column}
+.stage-body.fit-graph{align-items:center;justify-content:center;overflow:hidden;padding:6px 8px}
+.stage-body.fit-graph svg{width:100%;height:100%;max-height:100%;display:block}
+@media (max-width:1023px){.stage-body.fit-graph{overflow-x:auto;display:block}.stage-body.fit-graph svg{height:auto;min-width:740px}}
+svg text{font-family:var(--font-ui);user-select:none}
+
+/* Compact footer strip inside left stage */
+.stage-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:6px 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;font-size:11.5px;color:var(--muted)}
+.chain-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mini-chain{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line)}
+.mini-node{font:inherit;font-family:var(--font-mono);font-size:11px;font-weight:600;border:0;background:transparent;color:var(--ink);cursor:pointer;padding:0 2px;border-radius:3px}
+.mini-node:hover{text-decoration:underline}
+.mini-node.st-done{color:var(--done)} .mini-node.st-blocked{color:var(--blocked)}
+.mini-node.st-review,.mini-node.st-approved{color:var(--review)} .mini-node.st-ready{color:var(--ready)}
+
+/* Right inspector panel */
+.inspector{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.insp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--grid);background:var(--surface-2)}
+.insp-head h2{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.insp-body{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:grid;gap:12px;align-content:start}
+
+/* Area mini progress bars in default inspector */
+.area-bars{display:grid;gap:5px}
+.area-row{display:grid;grid-template-columns:82px 1fr auto;align-items:center;gap:8px;padding:4px 6px;border-radius:7px;background:transparent;border:1px solid transparent;cursor:pointer;font:inherit;color:inherit;text-align:left;width:100%}
+.area-row:hover{background:var(--surface-2);border-color:var(--line)}
+.area-row[aria-pressed="true"]{background:var(--surface-2);border-color:var(--ink)}
+.area-track{display:block;height:6px;background:var(--todo-soft);border-radius:999px;overflow:hidden}
+.area-fill{display:block;height:100%;background:var(--done);border-radius:999px;transition:width .2s}
+
+/* Lists, pills, cards */
+.sec-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.count{font-family:var(--font-mono);font-size:11px;padding:0 6px;border-radius:999px;background:var(--todo-soft);color:var(--muted)}
+.list{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.item{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;padding:6px 8px;border-radius:7px;background:var(--surface-2);cursor:pointer;border:1px solid transparent;text-align:left;font:inherit;color:inherit;width:100%}
 .item:hover{border-color:var(--line)}
-.item .code{font-family:var(--font-mono);font-weight:600;font-size:13px;white-space:nowrap}
-.item .t{min-width:0}
-.item .sub{grid-column:2;color:var(--muted);font-size:12.5px}
-.empty{color:var(--muted);font-size:13px}
-.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.item .code{font-family:var(--font-mono);font-weight:600;font-size:12px;white-space:nowrap}
+.item .t{min-width:0;font-size:12.5px}
+.item .sub{grid-column:2;color:var(--muted);font-size:11.5px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;white-space:nowrap}
 .p-done{background:var(--done-soft);color:var(--done)}
 .p-review{background:var(--review-soft);color:var(--review)}
 .p-approved{background:var(--approved-soft);color:var(--approved)}
@@ -90,117 +143,103 @@ section{display:grid;gap:12px}
 .p-blocked{background:var(--blocked-soft);color:var(--blocked)}
 .p-prio{background:var(--todo-soft);color:var(--ink);font-family:var(--font-mono)}
 .p-crit{background:var(--crit-soft);color:var(--crit)}
-.chains{display:grid;gap:10px}
-.chain{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px;min-width:0}
-.chain-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.node{font:inherit;display:grid;gap:1px;text-align:left;padding:6px 10px;border-radius:8px;border:1.5px solid var(--crit);background:var(--crit-soft);color:var(--ink);cursor:pointer;min-width:0}
-.node .code{font-family:var(--font-mono);font-weight:600;font-size:12.5px}
-.node .who{font-size:12px;color:var(--muted)}
-.node.st-done{border-color:var(--done);background:var(--done-soft)}
-.node.st-blocked{border-color:var(--blocked);background:var(--blocked-soft)}
-.node.st-ready{border-color:var(--ready);background:var(--ready-soft)}
-.node.st-review,.node.st-approved,.node.st-progress{border-color:var(--review);background:var(--review-soft)}
-.node.st-changes{border-color:var(--changes);background:var(--changes-soft)}
+
+/* Detail pane typography */
+.note{font-size:12px;padding:7px 9px;border-radius:7px;background:var(--surface-2);border:1px solid var(--grid)}
+.note.crit{background:var(--crit-soft);border-color:transparent}
+.note.blocked{background:var(--blocked-soft);border-color:transparent}
+.note.done{background:var(--done-soft);border-color:transparent}
+.detail-dl{display:grid;grid-template-columns:72px 1fr;gap:6px 8px;margin:0;font-size:12px}
+.detail-dl dt{color:var(--muted)}
+.detail-dl dd{margin:0;min-width:0;word-break:break-word}
+.dep{display:flex;flex-wrap:wrap;gap:4px}
+.dep button{font:inherit;font-size:11.5px;font-family:var(--font-mono);border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:5px;padding:1px 6px;cursor:pointer}
+.dep button:hover{border-color:var(--crit)}
+.verify-cmd{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);padding:5px 7px;border-radius:6px;border:1px solid var(--line);display:block;overflow-x:auto}
+
+/* Action & Chains secondary view */
+.view-grid{display:grid;gap:12px;align-content:start}
+.cols-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.subpanel{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:8px;align-content:start}
+.subpanel h3{font-size:13px;display:flex;align-items:center;gap:6px}
+.chains{display:grid;gap:8px}
+.chain{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:grid;gap:6px}
+.chain-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.cnode{font:inherit;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font-size:12px}
+.cnode .code{font-family:var(--font-mono);font-weight:600}
+.cnode.st-done{border-color:var(--done);background:var(--done-soft)}
+.cnode.st-blocked{border-color:var(--blocked);background:var(--blocked-soft)}
+.cnode.st-ready{border-color:var(--ready);background:var(--ready-soft)}
+.cnode.st-review,.cnode.st-approved,.cnode.st-progress{border-color:var(--review);background:var(--review-soft)}
+.cnode.st-changes{border-color:var(--changes);background:var(--changes-soft)}
 .arrow{color:var(--muted);font-family:var(--font-mono)}
-.graph-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
-svg text{font-family:var(--font-ui)}
-.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);align-items:center}
-.sw{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
-@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
-.detail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
-.detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0;font-size:13px}
-.detail dt{color:var(--muted);white-space:nowrap}
-.detail dd{margin:0;min-width:0;word-break:break-word}
-.dep{display:flex;flex-wrap:wrap;gap:6px}
-.dep button{font:inherit;font-size:12px;font-family:var(--font-mono);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:2px 8px;cursor:pointer}
-.note{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg)}
-.note.crit{background:var(--crit-soft)} .note.blocked{background:var(--blocked-soft)} .note.done{background:var(--done-soft)}
-.verify-cmd{font-family:var(--font-mono);font-size:12px;background:var(--bg);padding:6px 8px;border-radius:6px;border:1px solid var(--line);display:block;overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
-th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+
+/* Tables & Timeline */
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 td.num{font-family:var(--font-mono);text-align:right}
-tr.click{cursor:pointer} tr.click:hover td{background:var(--bg)}
-.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
-.timeline{padding:14px;display:grid;gap:12px}
-.tl-day{display:grid;gap:6px;border-left:2px solid var(--line);padding-left:12px}
-.tl-date{font-family:var(--font-mono);font-weight:600;font-size:13px;color:var(--muted)}
-footer{color:var(--muted);font-size:12.5px;display:grid;gap:4px}
-@media (prefers-reduced-motion:no-preference){.bar rect{transition:opacity .15s}}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
+.timeline{display:grid;gap:10px}
+.tl-day{display:grid;gap:5px;border-left:2px solid var(--line);padding-left:10px}
+.tl-date{font-family:var(--font-mono);font-weight:600;font-size:12px;color:var(--muted)}
+
+/* Floating SVG hover tooltip */
+.tooltip{position:fixed;z-index:50;pointer-events:none;max-width:300px;padding:7px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .1s}
+.tooltip.show{opacity:1}
+.tooltip .tt-code{font-family:var(--font-mono);font-weight:700;font-size:11.5px;opacity:.85}
+.tooltip .tt-title{font-weight:600;margin-top:1px}
+.tooltip .tt-meta{font-size:11px;opacity:.8;margin-top:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="head-top">
-      <div>
-        <h1 id="page-title">Tiến độ TSA-Platform</h1>
-        <p class="muted" id="page-sub"></p>
-      </div>
-      <button type="button" class="chip-btn" id="theme-btn" aria-label="Đổi giao diện sáng tối">Giao diện: Tự động</button>
+<div class="cockpit">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="page-title">Tiến độ TSA-Platform</h1>
+      <div class="prog-wrap" id="prog-wrap"></div>
+      <div class="meta-inline" id="meta"></div>
     </div>
-    <div class="meta" id="meta"></div>
-    <div class="stats" id="stats"></div>
-    <div class="controls">
-      <div class="chip-group" id="areas" role="group" aria-label="Lọc theo mảng"></div>
-      <div class="chip-group" id="scopes" role="group" aria-label="Lọc theo trạng thái"></div>
-    </div>
+    <div class="stats-inline" id="stats"></div>
   </header>
 
-  <section>
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <h2>Cần xử lý</h2>
-        <p>Thẻ đang mở PR, thẻ sẵn sàng thực hiện ngay và các việc đang bị chặn hoặc hẹn sau buổi pitch. Số trong ngoặc là tổng số việc phía sau đang chờ.</p>
+  <nav class="toolbar" aria-label="Bộ lọc và chế độ xem">
+    <div class="bar-group">
+      <div class="seg" id="view-tabs" role="group" aria-label="Chế độ xem">
+        <button type="button" data-view="graph" aria-pressed="true">Bản đồ toàn cảnh</button>
+        <button type="button" data-view="action" aria-pressed="false">Cần xử lý &amp; Chuỗi</button>
+        <button type="button" data-view="timeline" aria-pressed="false">Dòng thời gian</button>
       </div>
+      <div class="bar-group" id="areas" role="group" aria-label="Lọc theo mảng"></div>
     </div>
-    <div class="cols" id="action"></div>
-  </section>
+    <div class="bar-group">
+      <div class="seg" id="scopes" role="group" aria-label="Lọc theo tiến độ"></div>
+      <button type="button" class="icon-btn" id="theme-btn" title="Đổi giao diện sáng tối">◐ Tự động</button>
+    </div>
+  </nav>
 
-  <section>
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <h2>Chuỗi phụ thuộc &amp; Đường găng</h2>
-        <p>Các chuỗi công việc nối tiếp nhau từ nền tảng đến tính năng kế tiếp. Nếu một việc trong chuỗi bị chặn hoặc chậm, toàn bộ phần sau sẽ đứng theo.</p>
-      </div>
+  <main class="workspace">
+    <div class="stage">
+      <section class="stage-card" aria-label="Khu vực hiển thị chính">
+        <div class="stage-head">
+          <div class="stage-title" id="stage-title">Bản đồ tiến độ &amp; phụ thuộc theo mảng</div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="stage-body fit-graph" id="board"></div>
+      </section>
+      <footer class="stage-foot" id="foot"></footer>
     </div>
-    <div class="chains" id="chains"></div>
-  </section>
 
-  <section>
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <h2>Bản đồ theo mảng &amp; Đồ thị phụ thuộc</h2>
-        <p>Mỗi hàng là một mảng, cột sắp theo thứ tự phụ thuộc từ trái sang phải. Bấm vào một thẻ để làm nổi bật các mũi tên chờ và xem chi tiết.</p>
-      </div>
-      <div class="chip-group" id="view-tabs" role="group" aria-label="Chế độ xem bản đồ">
-        <button type="button" class="chip-btn" data-view="graph" aria-pressed="true">Đồ thị theo mảng</button>
-        <button type="button" class="chip-btn" data-view="timeline" aria-pressed="false">Dòng thời gian</button>
-      </div>
-    </div>
-    <div class="legend" id="legend"></div>
-    <div class="layout">
-      <div class="graph-box" id="board"></div>
-      <aside class="panel detail" id="detail" aria-live="polite"></aside>
-    </div>
-  </section>
+    <aside class="inspector" aria-label="Tổng quan và chi tiết thẻ">
+      <div class="insp-head" id="detail-head"></div>
+      <div class="insp-body" id="detail" aria-live="polite"></div>
+    </aside>
+  </main>
 
-  <section>
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <h2>Việc chưa xong &amp; GitHub đang mở</h2>
-        <p>Xếp hạng theo số việc đang chờ phía sau và độ ưu tiên, kèm danh sách Issue / Pull Request đang mở trên GitHub.</p>
-      </div>
-    </div>
-    <div class="cols">
-      <div class="tbl"><table id="blockers"></table></div>
-      <div class="tbl"><table id="gh-open"></table></div>
-    </div>
-  </section>
-
-  <footer id="foot"></footer>
+  <div id="action" class="sr-only" aria-hidden="true"></div>
 </div>
+<div class="tooltip" id="tooltip" role="tooltip"></div>
 
 <script type="application/json" id="data">/*DATA*/</script>
 <script>
@@ -224,6 +263,11 @@ const fmtDate = iso => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
+};
+const fmtShortDate = iso => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
 };
 
 for (const t of T){
@@ -261,17 +305,19 @@ function descendants(t){
   }
   return [...seen];
 }
-for (const t of T) t.desc = descendants(t);
-for (const t of T) t.openDesc = t.desc.filter(c => by[c] && !isDone(by[c]));
+for (const t of T){
+  t.desc = descendants(t);
+  t.openDesc = t.desc.filter(c => by[c] && !isDone(by[c]));
+}
 
 const STATUS = {
-  done:     { label:'Đã xong',        cls:'p-done',     fill:'--done-soft',     stroke:'--done' },
-  approved: { label:'PR đã duyệt',    cls:'p-approved', fill:'--approved-soft', stroke:'--approved' },
-  review:   { label:'PR chờ duyệt',   cls:'p-review',   fill:'--review-soft',   stroke:'--review' },
-  changes:  { label:'PR cần sửa',     cls:'p-changes',  fill:'--changes-soft',  stroke:'--changes' },
-  progress: { label:'Đang làm',       cls:'p-progress', fill:'--review-soft',   stroke:'--review' },
-  ready:    { label:'Sẵn sàng',       cls:'p-ready',    fill:'--ready-soft',    stroke:'--ready' },
-  blocked:  { label:'Bị chặn',        cls:'p-blocked',  fill:'--blocked-soft',  stroke:'--blocked' },
+  done:     { label:'Đã xong',      short:'Xong',     cls:'p-done',     fill:'--done-muted',  stroke:'--done' },
+  approved: { label:'PR đã duyệt',  short:'Đã duyệt', cls:'p-approved', fill:'--approved-soft',stroke:'--approved' },
+  review:   { label:'PR chờ duyệt', short:'PR mở',    cls:'p-review',   fill:'--review-soft', stroke:'--review' },
+  changes:  { label:'PR cần sửa',   short:'Cần sửa',  cls:'p-changes',  fill:'--changes-soft',stroke:'--changes' },
+  progress: { label:'Đang làm',     short:'Đang làm', cls:'p-progress', fill:'--review-soft', stroke:'--review' },
+  ready:    { label:'Sẵn sàng',     short:'Sẵn sàng', cls:'p-ready',    fill:'--ready-soft',  stroke:'--ready' },
+  blocked:  { label:'Bị chặn',      short:'Bị chặn',  cls:'p-blocked',  fill:'--blocked-soft',stroke:'--blocked' },
 };
 
 const pill = t => {
@@ -284,16 +330,18 @@ const areaShort = k => AREAS[k]?.short || k;
 const areaRole = k => AREAS[k]?.role || '';
 
 let AREA_FILTER = null;
-let SCOPE_FILTER = 'all'; // all | open | now | after
-let VIEW_MODE = 'graph';  // graph | timeline
+let SCOPE_FILTER = 'all'; // all | open | now | after | blocked | done
+let VIEW_MODE = 'graph';  // graph | action | timeline
 let SEL = null;
-let LAYOUT = {};
+let HOVER = null;
 
 const visible = t => {
   if (AREA_FILTER && t.area !== AREA_FILTER) return false;
   if (SCOPE_FILTER === 'open' && isDone(t)) return false;
   if (SCOPE_FILTER === 'now' && (isDone(t) || t.afterPitch)) return false;
   if (SCOPE_FILTER === 'after' && (isDone(t) || !t.afterPitch)) return false;
+  if (SCOPE_FILTER === 'blocked' && t.status !== 'blocked') return false;
+  if (SCOPE_FILTER === 'done' && !isDone(t)) return false;
   return true;
 };
 
@@ -304,49 +352,57 @@ themeBtn.addEventListener('click', () => {
   THEME = THEME === 'auto' ? 'dark' : THEME === 'dark' ? 'light' : 'auto';
   if (THEME === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', THEME);
-  themeBtn.textContent = `Giao diện: ${THEME === 'auto' ? 'Tự động' : THEME === 'dark' ? 'Tối' : 'Sáng'}`;
+  themeBtn.textContent = THEME === 'auto' ? '◐ Tự động' : THEME === 'dark' ? '☾ Tối' : '☀ Sáng';
 });
 
 function renderHead(){
   document.getElementById('page-title').textContent = D.title || 'Tiến độ TSA-Platform';
-  document.getElementById('page-sub').textContent = D.subtitle || '';
-  const ghText = D.ghAvailable ? `GitHub chụp lúc <b class="mono">${esc(D.snapshot)}</b>` : `Chế độ offline (chưa kết nối GitHub CLI) · dựng lúc <b class="mono">${esc(D.snapshot)}</b>`;
-  const msText = D.milestoneName ? `<span>Mốc hiện tại: <b>${esc(D.milestoneName)}</b>${D.milestoneDate ? ` (<span class="mono">${fmtDate(D.milestoneDate)}</span>)` : ''}</span>` : '';
-  document.getElementById('meta').innerHTML =
-    `<span>Hôm nay <b class="mono">${fmtDate(TODAY_STR)}</b> (giờ Việt Nam)</span>` +
-    msText +
-    `<span>${ghText}</span>` +
-    `<span>Repo: <a class="mono" href="${REPO}" target="_blank" rel="noopener">${esc(D.repo)}</a></span>`;
-
   const S = T.filter(t => !AREA_FILTER || t.area === AREA_FILTER);
+  const doneCount = S.filter(isDone).length;
+  const pct = S.length ? Math.round((doneCount / S.length) * 100) : 0;
+
+  document.getElementById('prog-wrap').innerHTML =
+    `<div class="prog-bar" aria-label="Tiến độ hoàn thành ${pct}%"><div class="prog-fill" style="width:${pct}%"></div></div>` +
+    `<span class="mono" style="font-weight:700;font-size:12.5px">${doneCount}/${S.length} <span class="muted">(${pct}%)</span></span>`;
+
+  const ghShort = D.ghAvailable ? `Chụp <b class="mono">${esc(D.snapshot)}</b>` : `Offline · <b class="mono">${esc(D.snapshot)}</b>`;
+  const msHtml = D.milestoneName ? `<span>Mốc: <b>${esc(D.milestoneName)}</b>${D.milestoneDate ? ` (${fmtShortDate(D.milestoneDate)})` : ''}</span>` : '';
+  document.getElementById('meta').innerHTML =
+    msHtml +
+    `<span>${ghShort}</span>` +
+    `<a class="mono" href="${REPO}" target="_blank" rel="noopener">GitHub ↗</a>`;
+
   const n = f => S.filter(f).length;
-  const openPrCount = D.github?.openPrs?.length || 0;
-  const stats = [
-    ['s-done', n(isDone), `đã xong / ${S.length}`],
-    ['s-review', n(isOpenPr) || openPrCount, n(isOpenPr) ? 'thẻ có PR mở' : 'PR đang mở'],
-    ['s-ready', n(t => t.status === 'ready' && !t.afterPitch), 'sẵn sàng ngay'],
-    ['s-changes', n(t => t.status === 'ready' && t.afterPitch), 'dự kiến sau pitch'],
-    ['s-blocked', n(t => t.status === 'blocked'), 'đang bị chặn'],
-    ['s-crit', n(t => !isDone(t) && t.openDesc.length > 0), 'đang chặn việc khác'],
+  const openPrCount = n(isOpenPr) || (D.github?.openPrs?.length || 0);
+  const kpis = [
+    ['done',    's-done',    doneCount,                              'đã xong'],
+    ['now',     's-review',  openPrCount + n(t => t.status === 'ready' && !t.afterPitch), 'cần xử lý ngay'],
+    ['after',   's-changes', n(t => t.status === 'ready' && t.afterPitch), 'sau pitch'],
+    ['blocked', 's-blocked', n(t => t.status === 'blocked'),         'bị chặn'],
   ];
-  document.getElementById('stats').innerHTML = stats.map(([c, v, l]) =>
-    `<div class="stat ${c}"><span class="n">${v}</span><span>${esc(l)}</span></div>`).join('');
+  document.getElementById('stats').innerHTML = kpis.map(([scope, cls, val, label]) =>
+    `<button type="button" class="kpi ${cls}" data-kpi="${scope}" aria-pressed="${SCOPE_FILTER === scope}"><span class="n">${val}</span><span>${esc(label)}</span></button>`).join('');
 
   const presentAreas = [...new Set(T.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
-  const areaBtns = [['', 'Cả dự án'], ...presentAreas.map(k => [k, `${k} · ${areaShort(k)}`])];
+  const areaBtns = [['', 'Cả dự án'], ...presentAreas.map(k => [k, k])];
   document.getElementById('areas').innerHTML = areaBtns.map(([k, l]) =>
-    `<button type="button" class="chip-btn" data-area="${k}" aria-pressed="${(AREA_FILTER || '') === k}">${esc(l)}</button>`).join('');
+    `<button type="button" class="chip" data-area="${k}" aria-pressed="${(AREA_FILTER || '') === k}" title="${k ? esc(areaShort(k) + ' · ' + areaRole(k)) : 'Hiện tất cả mảng'}">${esc(l)}</button>`).join('');
 
   const scopeBtns = [
-    ['all', 'Tất cả thẻ'],
+    ['all', 'Tất cả'],
     ['open', 'Chưa xong'],
     ['now', 'Hiện tại'],
     ['after', 'Sau pitch'],
   ];
   document.getElementById('scopes').innerHTML = scopeBtns.map(([k, l]) =>
-    `<button type="button" class="chip-btn" data-scope="${k}" aria-pressed="${SCOPE_FILTER === k}">${esc(l)}</button>`).join('');
+    `<button type="button" class="chip" style="border:0;border-radius:6px" data-scope="${k}" aria-pressed="${SCOPE_FILTER === k}">${esc(l)}</button>`).join('');
 }
 
+document.getElementById('stats').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kpi]'); if (!b) return;
+  SCOPE_FILTER = SCOPE_FILTER === b.dataset.kpi ? 'all' : b.dataset.kpi;
+  renderAll();
+});
 document.getElementById('areas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   AREA_FILTER = b.dataset.area || null;
@@ -363,49 +419,14 @@ document.getElementById('view-tabs').addEventListener('click', e => {
   for (const btn of document.querySelectorAll('#view-tabs button')){
     btn.setAttribute('aria-pressed', String(btn.dataset.view === VIEW_MODE));
   }
-  renderBoard();
+  renderStage();
 });
-
-function itemHtml(t){
-  const waitBadge = t.openDesc.length ? ` · <b>${t.openDesc.length}</b> việc chờ` : '';
-  const prBadge = t.pr && t.pr.state === 'OPEN' ? ` · PR #${t.pr.number}` : '';
-  return `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span>` +
-    `<span class="t">${esc(t.title)}</span>` +
-    `<span class="sub"><span class="pill p-prio">${t.priority}</span> ${pill(t)}${prBadge}${waitBadge}</span></button></li>`;
-}
-
-function renderAction(){
-  const S = T.filter(t => (!AREA_FILTER || t.area === AREA_FILTER) && !isDone(t));
-  const sortFn = (a, b) => a.priorityRank - b.priorityRank || b.openDesc.length - a.openDesc.length || a.code.localeCompare(b.code);
-  const inFlight = S.filter(t => isOpenPr(t) || t.status === 'progress').sort(sortFn);
-  const readyNow = S.filter(t => t.status === 'ready' && !t.afterPitch).sort(sortFn);
-  const laterOrBlocked = S.filter(t => t.status === 'blocked' || (t.status === 'ready' && t.afterPitch)).sort(sortFn);
-
-  const openPrs = (D.github?.openPrs || []).filter(p => !p.matchedCodes.length);
-  const openPrExtra = openPrs.length
-    ? openPrs.map(p => `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub">${esc(p.headRefName)} · ${p.isDraft ? 'Bản nháp' : 'Đang mở'}</span></a></li>`).join('')
-    : '';
-
-  const panels = [
-    ['Đang thực hiện & PR mở', inFlight, openPrExtra],
-    ['Sẵn sàng làm ngay', readyNow, ''],
-    ['Bị chặn & Sau buổi pitch', laterOrBlocked, ''],
-  ];
-
-  document.getElementById('action').innerHTML = panels.map(([h, arr, extra]) => {
-    const count = arr.length + (extra ? openPrs.length : 0);
-    const body = (arr.length || extra)
-      ? `<ul class="list">${arr.map(itemHtml).join('')}${extra}</ul>`
-      : `<p class="empty">Không có thẻ nào.</p>`;
-    return `<div class="panel"><h3>${h} <span class="count">${count}</span></h3>${body}</div>`;
-  }).join('');
-}
 
 function buildChains(){
   const starts = T.filter(t => t.succs.length && !t.preds.length);
   const out = [];
   const walk = (t, path) => {
-    if (path.includes(t.code)) return;
+    if (path.some(x => x.code === t.code)) return;
     const nextPath = [...path, t];
     if (!t.succs.length){
       if (nextPath.length > 1) out.push(nextPath);
@@ -414,155 +435,360 @@ function buildChains(){
     for (const sc of t.succs) walk(by[sc], nextPath);
   };
   for (const s of starts) walk(s, []);
-  return out.sort((a, b) => b.length - a.length || a[0].code.localeCompare(b[0].code));
+  return out.sort((a, b) => {
+    const aOpen = a.some(t => !isDone(t)) ? 0 : 1;
+    const bOpen = b.some(t => !isDone(t)) ? 0 : 1;
+    return aOpen - bOpen || b.length - a.length || a[0].code.localeCompare(b[0].code);
+  });
 }
 
-function renderChains(){
-  const cs = buildChains().filter(c => c.some(visible));
-  let h = cs.map(c => {
-    const hasBlocked = c.some(t => t.status === 'blocked');
-    return `<div class="chain"><div class="chain-row">` +
-      c.map(t => `<button type="button" class="node st-${t.status}" data-code="${t.code}"><span class="code">${t.code} · ${t.priority}</span><span class="who">${esc(STATUS[t.status]?.label || t.status)}</span></button>`)
-        .join('<span class="arrow" aria-hidden="true">→</span>') +
-      `</div><p class="muted">${esc(c[0].title)} … ${esc(c[c.length - 1].title)}${hasBlocked ? ` · <span class="pill p-blocked">Có điểm bị chặn</span>` : ''}</p></div>`;
+function itemHtml(t){
+  const waitBadge = t.openDesc.length ? ` · <b>${t.openDesc.length} chờ</b>` : '';
+  const prBadge = t.pr && t.pr.state === 'OPEN' ? ` · PR #${t.pr.number}` : '';
+  return `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span>` +
+    `<span class="t">${esc(t.title)}</span>` +
+    `<span class="sub"><span class="pill p-prio">${t.priority}</span>${pill(t)}${prBadge}${waitBadge}</span></button></li>`;
+}
+
+function buildActionHtml(){
+  const S = T.filter(t => (!AREA_FILTER || t.area === AREA_FILTER) && !isDone(t));
+  const sortFn = (a, b) => a.priorityRank - b.priorityRank || b.openDesc.length - a.openDesc.length || a.code.localeCompare(b.code);
+  const inFlight = S.filter(t => isOpenPr(t) || t.status === 'progress').sort(sortFn);
+  const readyNow = S.filter(t => t.status === 'ready' && !t.afterPitch).sort(sortFn);
+  const laterOrBlocked = S.filter(t => t.status === 'blocked' || (t.status === 'ready' && t.afterPitch)).sort(sortFn);
+  const openPrs = (D.github?.openPrs || []).filter(p => !p.matchedCodes.length);
+  const openPrExtra = openPrs.length
+    ? openPrs.map(p => `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub">${esc(p.headRefName)}</span></a></li>`).join('')
+    : '';
+
+  const panels = [
+    ['Đang thực hiện & PR mở', inFlight, openPrExtra],
+    ['Sẵn sàng làm ngay', readyNow, ''],
+    ['Bị chặn & Sau buổi pitch', laterOrBlocked, ''],
+  ];
+
+  return panels.map(([h, arr, extra]) => {
+    const count = arr.length + (extra ? openPrs.length : 0);
+    const body = (arr.length || extra)
+      ? `<ul class="list">${arr.map(itemHtml).join('')}${extra}</ul>`
+      : `<p class="muted" style="font-size:12px">Không có thẻ nào.</p>`;
+    return `<div class="subpanel"><h3>${h} <span class="count">${count}</span></h3>${body}</div>`;
   }).join('');
-  if (!cs.length) h = `<p class="empty">Không có chuỗi phụ thuộc nào khớp bộ lọc hiện tại.</p>`;
-  document.getElementById('chains').innerHTML = h;
 }
 
-function renderGraph(){
-  const list = T.filter(visible);
+// Compute compact columns so every arrow goes left->right, active leaves align on the right,
+// and standalone done cards pack horizontally to keep every lane 1-3 rows tall.
+function layoutGraph(list){
+  const visibleCodes = new Set(list.map(t => t.code));
   const presentAreas = [...new Set(list.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
-  const maxDepth = Math.max(0, ...list.map(t => depth[t.code] || 0));
-  const LABW = 164, COLW = 188, CARDW = 166, CARDH = 42, ROWH = 54, HEADH = 40, LANEPAD = 12;
+  const rawMax = Math.max(0, ...list.map(t => depth[t.code] || 0));
+  const targetCols = Math.max(4, rawMax + 1);
+  const lastCol = targetCols - 1;
 
-  LAYOUT = {};
+  const colOf = {};
+  const hasVisibleEdge = t => t.preds.some(c => visibleCodes.has(c)) || t.succs.some(c => visibleCodes.has(c));
+
+  // Pass 1: assign columns to nodes with visible edges
+  for (const t of list){
+    if (!hasVisibleEdge(t)) continue;
+    const d = depth[t.code] || 0;
+    const hasVisSucc = t.succs.some(c => visibleCodes.has(c));
+    if (!isDone(t) && !hasVisSucc) colOf[t.code] = Math.max(d, lastCol);
+    else if (!isDone(t) && hasVisSucc) colOf[t.code] = Math.max(d, Math.min(lastCol - 1, d + 2));
+    else colOf[t.code] = d;
+  }
+  // Ensure strict topological ordering col[pred] < col[succ]
+  for (let pass = 0; pass < list.length; pass++){
+    let changed = false;
+    for (const t of list){
+      if (colOf[t.code] == null) continue;
+      for (const p of t.preds){
+        if (colOf[p] != null && colOf[t.code] <= colOf[p]){
+          colOf[t.code] = colOf[p] + 1;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  const maxAssignedCol = Math.max(lastCol, ...Object.values(colOf), 0);
+
+  // Pass 2: place standalone cards per area to minimize vertical stacking
+  for (const area of presentAreas){
+    const areaTasks = list.filter(t => t.area === area);
+    const counts = Array(maxAssignedCol + 1).fill(0);
+    for (const t of areaTasks) if (colOf[t.code] != null) counts[colOf[t.code]]++;
+
+    const standalones = areaTasks
+      .filter(t => colOf[t.code] == null)
+      .sort((a, b) => (isDone(a) ? 0 : 1) - (isDone(b) ? 0 : 1) || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
+
+    for (const t of standalones){
+      if (!isDone(t)){
+        colOf[t.code] = maxAssignedCol;
+        counts[maxAssignedCol]++;
+      } else {
+        let best = 0;
+        for (let c = 1; c < maxAssignedCol; c++){
+          if (counts[c] < counts[best]) best = c;
+        }
+        colOf[t.code] = best;
+        counts[best]++;
+      }
+    }
+  }
+
+  // Compress completely empty columns when filtered
+  const usedCols = [...new Set(list.map(t => colOf[t.code]))].sort((a, b) => a - b);
+  const colIndex = Object.fromEntries(usedCols.map((c, i) => [c, i]));
+  const numCols = Math.max(1, usedCols.length);
+
+  const LABW = 104, COLW = 148, CARDW = 132, CARDH = 28, ROWH = 36, HEADH = 30, LANEPAD = 18;
+  const pos = {};
   const lanes = [];
   let y = HEADH;
 
   for (const area of presentAreas){
-    const areaTasks = list.filter(t => t.area === area).sort((a, b) => (depth[a.code] - depth[b.code]) || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
-    const colCounts = {};
+    const areaTasks = list
+      .filter(t => t.area === area)
+      .sort((a, b) =>
+        (colIndex[colOf[a.code]] - colIndex[colOf[b.code]]) ||
+        (hasVisibleEdge(a) ? 0 : 1) - (hasVisibleEdge(b) ? 0 : 1) ||
+        (isDone(a) ? 0 : 1) - (isDone(b) ? 0 : 1) ||
+        a.priorityRank - b.priorityRank ||
+        a.code.localeCompare(b.code)
+      );
+    const colRows = {};
     let maxRows = 1;
     for (const t of areaTasks){
-      const col = depth[t.code] || 0;
-      const row = colCounts[col] || 0;
-      colCounts[col] = row + 1;
-      maxRows = Math.max(maxRows, row + 1);
-      t._col = col;
-      t._row = row;
+      const ci = colIndex[colOf[t.code]];
+      const r = colRows[ci] || 0;
+      colRows[ci] = r + 1;
+      maxRows = Math.max(maxRows, r + 1);
+      t._ci = ci;
+      t._row = r;
     }
     const laneH = maxRows * ROWH + LANEPAD;
-    lanes.push({ area, y, h: laneH });
+    lanes.push({ area, y, h: laneH, total: areaTasks.length, done: areaTasks.filter(isDone).length });
     for (const t of areaTasks){
-      const x1 = LABW + t._col * COLW + 10;
+      const x1 = LABW + t._ci * COLW + 8;
       const y1 = y + LANEPAD / 2 + t._row * ROWH + (ROWH - CARDH) / 2;
-      LAYOUT[t.code] = { x1, x2: x1 + CARDW, y: y1, w: CARDW, h: CARDH };
+      pos[t.code] = { x1, x2: x1 + CARDW, y: y1, w: CARDW, h: CARDH };
     }
     y += laneH;
   }
 
-  if (!presentAreas.length){
-    document.getElementById('board').innerHTML = `<div style="padding:18px" class="empty">Không có thẻ nào khớp bộ lọc.</div>`;
+  const colHeaders = usedCols.map((raw, i) => {
+    if (numCols === 1) return 'Danh sách thẻ';
+    if (i === 0) return 'Nền tảng';
+    if (i === numCols - 1) return 'Mục tiêu & Cần xử lý';
+    if (i === 1) return 'Lõi & Chuẩn hóa';
+    if (i === 2) return 'Tích hợp';
+    return 'Hoàn thiện';
+  });
+
+  return {
+    lanes,
+    pos,
+    colHeaders,
+    numCols,
+    W: LABW + numCols * COLW + 10,
+    H: y + 8,
+    LABW,
+    COLW,
+    HEADH,
+  };
+}
+
+function renderGraph(){
+  const list = T.filter(visible);
+  const el = document.getElementById('board');
+  if (!list.length){
+    el.className = 'stage-body';
+    el.innerHTML = `<p class="muted" style="padding:16px">Không có thẻ nào khớp bộ lọc hiện tại.</p>`;
     return;
   }
+  el.className = 'stage-body fit-graph';
+  const g = layoutGraph(list);
+  const focus = HOVER || SEL;
+  const focusSet = focus && by[focus] ? new Set([focus, ...by[focus].preds, ...by[focus].succs]) : null;
 
-  const cols = maxDepth + 1;
-  const W = LABW + cols * COLW + 20;
-  const H = y + 10;
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bản đồ thẻ theo mảng và mũi tên phụ thuộc">`;
+  let s = `<svg viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bản đồ tiến độ toàn cảnh theo mảng">`;
   s += `<defs>` +
-    `<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>` +
+    `<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>` +
     `<marker id="ahs" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--crit)"/></marker>` +
     `</defs>`;
 
-  for (let c = 0; c < cols; c++){
-    const x = LABW + c * COLW;
-    s += `<line x1="${x}" y1="${HEADH - 8}" x2="${x}" y2="${H}" stroke="var(--grid)"/>`;
-    const colLabel = c === 0 ? 'Bước 1 · Nền tảng / Độc lập' : `Bước ${c + 1} · Phụ thuộc`;
-    s += `<text x="${x + COLW / 2}" y="24" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)">${colLabel}</text>`;
+  // Highlight active rightmost column softly when full board is shown
+  if (g.numCols > 1){
+    const rx = g.LABW + (g.numCols - 1) * g.COLW;
+    s += `<rect x="${rx}" y="0" width="${g.COLW}" height="${g.H}" fill="var(--crit)" opacity=".04"/>`;
   }
 
-  for (const lane of lanes){
-    s += `<line x1="0" y1="${lane.y}" x2="${W}" y2="${lane.y}" stroke="var(--line)"/>`;
-    s += `<text x="12" y="${lane.y + 22}" font-size="13" font-weight="700" fill="var(--ink)">${esc(lane.area)} · ${esc(areaShort(lane.area))}</text>`;
-    s += `<text x="12" y="${lane.y + 38}" font-size="11.5" fill="var(--muted)">${esc(areaRole(lane.area))}</text>`;
+  for (let c = 0; c < g.numCols; c++){
+    const x = g.LABW + c * g.COLW;
+    s += `<line x1="${x}" y1="${g.HEADH - 6}" x2="${x}" y2="${g.H}" stroke="var(--grid)"/>`;
+    s += `<text x="${x + g.COLW / 2}" y="19" text-anchor="middle" font-size="10.5" font-weight="600" fill="${c === g.numCols - 1 && g.numCols > 1 ? 'var(--ink)' : 'var(--muted)'}">${esc(g.colHeaders[c])}</text>`;
   }
 
-  const selSet = SEL && by[SEL] ? new Set([SEL, ...by[SEL].preds, ...by[SEL].succs]) : null;
+  for (const lane of g.lanes){
+    s += `<line x1="0" y1="${lane.y}" x2="${g.W}" y2="${lane.y}" stroke="var(--line)"/>`;
+    const midY = lane.y + Math.min(lane.h / 2, 24);
+    s += `<text x="10" y="${midY}" font-size="11.5" font-weight="700" fill="var(--ink)">${esc(lane.area)}</text>`;
+    s += `<text x="10" y="${midY + 13}" font-size="10" fill="var(--muted)">${esc(areaShort(lane.area))} · ${lane.done}/${lane.total}</text>`;
+  }
+
+  // Edges: arch multi-column same-row edges cleanly over intermediate cards instead of slicing behind them
   let edges = '';
   for (const t of list){
-    const b = LAYOUT[t.code]; if (!b) continue;
+    const b = g.pos[t.code]; if (!b) continue;
     for (const predCode of t.preds){
-      const a = LAYOUT[predCode]; if (!a) continue;
-      const on = SEL && (SEL === t.code || SEL === predCode);
-      if (SEL && !on) continue;
-      const x1 = a.x2, y1 = a.y + a.h / 2;
-      const x2 = b.x1, y2 = b.y + b.h / 2;
-      const dx = Math.max(24, Math.abs(x2 - x1) * 0.45);
-      const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
-      edges += `<path d="${d}" fill="none" stroke="${on ? 'var(--crit)' : 'var(--muted)'}" stroke-width="${on ? 2 : 1.1}" opacity="${on ? 1 : 0.3}" marker-end="url(#${on ? 'ahs' : 'ah'})"/>`;
+      const a = g.pos[predCode]; if (!a) continue;
+      const sameRow = Math.abs(a.y - b.y) < 4;
+      const multiCol = (b.x1 - a.x2) > g.COLW * 0.6;
+      let d;
+      if (sameRow && multiCol){
+        const sx = a.x1 + a.w * 0.65, sy = a.y;
+        const ex = b.x1 + b.w * 0.35, ey = b.y;
+        const lift = Math.min(20, 11 + ((b.x1 - a.x2) / g.COLW) * 2.5);
+        d = `M${sx},${sy} C${sx + 16},${sy - lift} ${ex - 16},${ey - lift} ${ex},${ey - 1}`;
+      } else {
+        const x1 = a.x2, y1 = a.y + a.h / 2;
+        const x2 = b.x1, y2 = b.y + b.h / 2;
+        const dx = Math.max(18, Math.abs(x2 - x1) * 0.42);
+        d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      }
+      edges += `<path class="edge" data-from="${predCode}" data-to="${t.code}" d="${d}" fill="none" stroke="var(--muted)" stroke-width="1" opacity="0.26" marker-end="url(#ah)"/>`;
     }
   }
   s += `<g>${edges}</g>`;
 
+  // Task pills
   for (const t of list){
-    const b = LAYOUT[t.code]; if (!b) continue;
+    const b = g.pos[t.code]; if (!b) continue;
     const st = STATUS[t.status] || STATUS.ready;
     const crit = !isDone(t) && t.openDesc.length > 0;
-    const dim = selSet && !selSet.has(t.code);
-    const stroke = SEL === t.code || crit ? 'var(--crit)' : `var(${st.stroke})`;
-    const sw = SEL === t.code ? 2.4 : crit ? 2 : 1.2;
-    const shortTitle = t.title.length > 21 ? t.title.slice(0, 20) + '…' : t.title;
-    s += `<g class="bar" tabindex="0" role="button" data-code="${t.code}" aria-label="${t.code} ${esc(t.title)}, ${st.label}" style="cursor:pointer" opacity="${dim ? 0.28 : 1}">` +
-      `<title>${t.code} (${t.priority}) — ${esc(t.title)}\nTrạng thái: ${st.label}</title>` +
-      `<rect x="${b.x1}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="var(${st.fill})" stroke="${stroke}" stroke-width="${sw}"${t.status === 'ready' ? ' stroke-dasharray="4 2"' : ''}/>` +
-      `<text x="${b.x1 + 9}" y="${b.y + 17}" font-size="12" font-weight="600" fill="var(--ink)" style="font-family:var(--font-mono)">${t.code} · ${t.priority}</text>` +
-      `<text x="${b.x1 + 9}" y="${b.y + 33}" font-size="11" fill="var(--muted)">${esc(shortTitle)}</text></g>`;
+    const isSel = SEL === t.code;
+    const stroke = isSel || crit ? 'var(--crit)' : `var(${st.stroke})`;
+    const sw = isSel ? 2.2 : crit ? 1.8 : isDone(t) ? 1 : 1.5;
+    const badge = t.pr && t.pr.state === 'OPEN' ? `#${t.pr.number}` : t.priority;
+    const dotColor = `var(${st.stroke})`;
+    s += `<g class="bar" tabindex="0" role="button" data-code="${t.code}" data-done="${isDone(t) ? '1' : '0'}" aria-label="${t.code} ${esc(t.title)}, ${st.label}" style="cursor:pointer">` +
+      `<title>${t.code} (${t.priority}) — ${esc(t.title)}\n${st.label}</title>` +
+      `<rect x="${b.x1}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6" fill="var(${st.fill})" stroke="${stroke}" stroke-width="${sw}"${t.status === 'ready' ? ' stroke-dasharray="3.5 2"' : ''}/>` +
+      `<circle cx="${b.x1 + 10}" cy="${b.y + b.h / 2}" r="3.5" fill="${dotColor}"/>` +
+      `<text x="${b.x1 + 18}" y="${b.y + 18}" font-size="11" font-weight="600" fill="var(--ink)" style="font-family:var(--font-mono)">${t.code}</text>` +
+      `<text x="${b.x2 - 7}" y="${b.y + 17.5}" text-anchor="end" font-size="9.5" font-weight="600" fill="${t.pr && t.pr.state === 'OPEN' ? 'var(--review)' : 'var(--muted)'}" style="font-family:var(--font-mono)">${badge}</text>` +
+      `</g>`;
   }
   s += `</svg>`;
-  document.getElementById('board').innerHTML = s;
+  el.innerHTML = s;
+  updateGraphHighlight();
 }
 
-function renderTimeline(){
+function updateGraphHighlight(){
+  const board = document.getElementById('board');
+  if (!board.querySelectorAll) return;
+  const focus = HOVER || SEL;
+  const focusSet = focus && by[focus] ? new Set([focus, ...by[focus].preds, ...by[focus].succs]) : null;
+  for (const bar of board.querySelectorAll('g.bar[data-code]')){
+    const code = bar.dataset.code;
+    const dim = focusSet && !focusSet.has(code);
+    const done = bar.dataset.done === '1';
+    bar.setAttribute('opacity', dim ? '0.24' : (done && !focus ? '0.88' : '1'));
+  }
+  for (const edge of board.querySelectorAll('path.edge')){
+    const on = Boolean(focus && (edge.dataset.from === focus || edge.dataset.to === focus));
+    if (focus){
+      edge.setAttribute('stroke', on ? 'var(--crit)' : 'var(--muted)');
+      edge.setAttribute('stroke-width', on ? '2' : '1');
+      edge.setAttribute('opacity', on ? '1' : '0.06');
+      edge.setAttribute('marker-end', on ? 'url(#ahs)' : 'url(#ah)');
+    } else {
+      edge.setAttribute('stroke', 'var(--muted)');
+      edge.setAttribute('stroke-width', '1');
+      edge.setAttribute('opacity', '0.24');
+      edge.setAttribute('marker-end', 'url(#ah)');
+    }
+  }
+}
+
+function renderActionView(){
+  const el = document.getElementById('board');
+  el.className = 'stage-body';
+  const cs = buildChains().filter(c => c.some(visible));
+  const chainsHtml = cs.length
+    ? cs.map(c => `<div class="chain"><div class="chain-row">` +
+        c.map(t => `<button type="button" class="cnode st-${t.status}" data-code="${t.code}"><span class="code">${t.code}</span><span class="muted">${esc(STATUS[t.status]?.short || '')}</span></button>`).join('<span class="arrow">→</span>') +
+        `</div><p class="muted" style="font-size:11.5px">${esc(c[0].title)} … ${esc(c[c.length - 1].title)}</p></div>`).join('')
+    : `<p class="muted">Không có chuỗi phụ thuộc nào.</p>`;
+
+  const openTasks = T.filter(t => !isDone(t) && (!AREA_FILTER || t.area === AREA_FILTER))
+    .sort((a, b) => b.openDesc.length - a.openDesc.length || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
+  const tableHtml =
+    `<table><thead><tr><th>Thẻ chưa xong</th><th>Ưu tiên</th><th>Trạng thái</th><th style="text-align:right">Chờ sau</th></tr></thead><tbody>` +
+    (openTasks.length
+      ? openTasks.map(t => `<tr class="click" data-code="${t.code}" tabindex="0"><td><span class="mono"><b>${t.code}</b></span> · ${esc(t.title)}</td><td><span class="pill p-prio">${t.priority}</span></td><td>${pill(t)}</td><td class="num">${t.openDesc.length}</td></tr>`).join('')
+      : `<tr><td colspan="4" class="muted">Tất cả thẻ trong phạm vi đã xong.</td></tr>`) +
+    `</tbody></table>`;
+
+  el.innerHTML = `<div class="view-grid">` +
+    `<div class="cols-3">${buildActionHtml()}</div>` +
+    `<div><div class="sec-label">Chuỗi phụ thuộc &amp; Đường găng <span class="count">${cs.length}</span></div><div class="chains">${chainsHtml}</div></div>` +
+    `<div><div class="sec-label">Bảng ưu tiên việc chưa xong <span class="count">${openTasks.length}</span></div>${tableHtml}</div>` +
+    `</div>`;
+}
+
+function renderTimelineView(){
+  const el = document.getElementById('board');
+  el.className = 'stage-body';
   const byDay = new Map();
-  const pushItem = (day, html) => {
-    const key = day || 'Chưa có ngày';
+  const push = (day, html) => {
+    const key = day || 'Chưa ghi ngày';
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key).push(html);
   };
   for (const t of T.filter(visible)){
     if (t.doneDate){
-      pushItem(t.doneDate, `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span><span class="t">${esc(t.title)}</span><span class="sub">${pill(t)} · ${esc(areaShort(t.area))}</span></button></li>`);
+      push(t.doneDate, `<li><button type="button" class="item" data-code="${t.code}"><span class="code">${t.code}</span><span class="t">${esc(t.title)}</span><span class="sub">${pill(t)}<span>${esc(areaShort(t.area))}</span></span></button></li>`);
     }
   }
   for (const p of (D.github?.recentMergedPrs || [])){
     if (p.mergedDate){
-      pushItem(p.mergedDate, `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub"><span class="pill p-done">Đã gộp</span>${p.matchedCodes.length ? ` · ${esc(p.matchedCodes.join(', '))}` : ''}</span></a></li>`);
+      push(p.mergedDate, `<li><a class="item" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="code">PR #${p.number}</span><span class="t">${esc(p.title)}</span><span class="sub"><span class="pill p-done">Đã gộp</span>${p.matchedCodes.length ? `<span>${esc(p.matchedCodes.join(', '))}</span>` : ''}</span></a></li>`);
     }
   }
   const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
-  if (!days.length){
-    document.getElementById('board').innerHTML = `<div style="padding:18px" class="empty">Chưa có mốc ngày hoàn thành nào khớp bộ lọc.</div>`;
-    return;
-  }
-  document.getElementById('board').innerHTML = `<div class="timeline">` +
-    days.map(d => `<div class="tl-day"><div class="tl-date">${fmtDate(d)}</div><ul class="list">${byDay.get(d).join('')}</ul></div>`).join('') +
-    `</div>`;
+  el.innerHTML = days.length
+    ? `<div class="timeline">${days.map(d => `<div class="tl-day"><div class="tl-date">${fmtDate(d)}</div><ul class="list">${byDay.get(d).join('')}</ul></div>`).join('')}</div>`
+    : `<p class="muted">Chưa có mốc ngày nào khớp bộ lọc.</p>`;
 }
 
-function renderBoard(){
-  if (VIEW_MODE === 'timeline') renderTimeline();
-  else renderGraph();
+function renderStage(){
+  const titleEl = document.getElementById('stage-title');
+  const legendEl = document.getElementById('legend');
+  if (VIEW_MODE === 'action'){
+    titleEl.textContent = 'Cần xử lý, chuỗi phụ thuộc & bảng ưu tiên';
+    legendEl.innerHTML = `<span class="muted">Bấm vào thẻ bất kỳ để mở chi tiết bên phải</span>`;
+    renderActionView();
+  } else if (VIEW_MODE === 'timeline'){
+    titleEl.textContent = 'Dòng thời gian hoàn thành & PR đã gộp';
+    legendEl.innerHTML = `<span class="muted">Xếp mới nhất lên đầu theo giờ Việt Nam</span>`;
+    renderTimelineView();
+  } else {
+    titleEl.textContent = 'Bản đồ tiến độ toàn cảnh (trái → phải theo phụ thuộc)';
+    legendEl.innerHTML =
+      `<span><i class="sw" style="background:var(--done-muted);border:1px solid var(--done)"></i>Xong</span>` +
+      `<span><i class="sw" style="background:var(--review-soft);border:1.5px solid var(--review)"></i>PR mở</span>` +
+      `<span><i class="sw" style="background:var(--ready-soft);border:1.5px dashed var(--ready)"></i>Sẵn sàng</span>` +
+      `<span><i class="sw" style="background:var(--blocked-soft);border:1.5px solid var(--blocked)"></i>Bị chặn</span>` +
+      `<span><i class="sw" style="background:transparent;border:2px solid var(--crit)"></i>Chặn việc sau</span>`;
+    renderGraph();
+  }
 
-  document.getElementById('legend').innerHTML =
-    `<span><i class="sw" style="background:var(--done-soft);border:1px solid var(--done)"></i>Đã xong</span>` +
-    `<span><i class="sw" style="background:var(--review-soft);border:1px solid var(--review)"></i>PR chờ duyệt / Đang làm</span>` +
-    `<span><i class="sw" style="background:var(--approved-soft);border:1px solid var(--approved)"></i>PR đã duyệt</span>` +
-    `<span><i class="sw" style="background:var(--changes-soft);border:1px solid var(--changes)"></i>PR cần sửa</span>` +
-    `<span><i class="sw" style="background:var(--ready-soft);border:1px dashed var(--ready)"></i>Sẵn sàng (READY)</span>` +
-    `<span><i class="sw" style="background:var(--blocked-soft);border:1px solid var(--blocked)"></i>Bị chặn (BLOCKED)</span>` +
-    `<span><i class="sw" style="background:transparent;border:2px solid var(--crit)"></i>Đang có việc sau chờ</span>`;
+  // Keep #action populated for CLI/VM text summary compatibility
+  document.getElementById('action').innerHTML = buildActionHtml();
 }
 
 function depBtns(codes){
@@ -570,17 +796,55 @@ function depBtns(codes){
   return `<div class="dep">${codes.map(c => {
     const t = by[c];
     if (!t) return `<span class="muted">${esc(c)}</span>`;
-    return `<button type="button" data-code="${c}" title="${esc(t.title)}">${c} · ${esc((STATUS[t.status]?.label || '').toLowerCase())}</button>`;
+    return `<button type="button" data-code="${c}" title="${esc(t.title)}">${c} · ${esc((STATUS[t.status]?.short || '').toLowerCase())}</button>`;
   }).join('')}</div>`;
 }
 
-function renderDetail(){
-  const el = document.getElementById('detail');
+function renderInspector(){
+  const headEl = document.getElementById('detail-head');
+  const bodyEl = document.getElementById('detail');
+
   if (!SEL || !by[SEL]){
-    el.innerHTML = `<h3>Chưa chọn thẻ</h3><p class="muted">Bấm vào một thẻ trên bản đồ, chuỗi phụ thuộc hoặc danh sách để xem vấn đề, phạm vi, tiêu chí nghiệm thu, lệnh kiểm thử và các thẻ liên quan.</p>`;
+    headEl.innerHTML = `<h2>Tổng quan nhanh</h2><span class="muted mono" style="font-size:11.5px">${fmtDate(TODAY_STR)}</span>`;
+
+    const presentAreas = [...new Set(T.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
+    const areaBarsHtml = presentAreas.map(k => {
+      const arr = T.filter(t => t.area === k);
+      const done = arr.filter(isDone).length;
+      const pct = arr.length ? Math.round((done / arr.length) * 100) : 0;
+      return `<button type="button" class="area-row" data-area-jump="${k}" aria-pressed="${AREA_FILTER === k}">` +
+        `<span class="mono" style="font-weight:600;font-size:12px">${k}</span>` +
+        `<span class="area-track"><span class="area-fill" style="width:${pct}%"></span></span>` +
+        `<span class="mono muted" style="font-size:11.5px">${done}/${arr.length}</span></button>`;
+    }).join('');
+
+    const urgent = T.filter(t => !isDone(t) && (isOpenPr(t) || t.status === 'blocked' || !t.afterPitch))
+      .sort((a, b) => a.priorityRank - b.priorityRank || b.openDesc.length - a.openDesc.length);
+
+    const ghOpen = [
+      ...(D.github?.openPrs || []).map(p => ({ kind: 'PR', num: p.number, title: p.title, url: p.url, codes: p.matchedCodes })),
+      ...(D.github?.openIssues || []).map(i => ({ kind: 'Issue', num: i.number, title: i.title, url: i.url, codes: i.matchedCodes })),
+    ];
+
+    bodyEl.innerHTML =
+      `<div><div class="sec-label">Tiến độ theo mảng <span class="muted" style="font-weight:400;text-transform:none">bấm để lọc</span></div><div class="area-bars">${areaBarsHtml}</div></div>` +
+      `<div><div class="sec-label">Cần chú ý ngay <span class="count">${urgent.length}</span></div>` +
+        (urgent.length ? `<ul class="list">${urgent.map(itemHtml).join('')}</ul>` : `<p class="muted" style="font-size:12px">Không có việc gấp đang mở.</p>`) +
+      `</div>` +
+      `<div><div class="sec-label">GitHub đang mở <span class="count">${ghOpen.length}</span></div>` +
+        (ghOpen.length
+          ? `<ul class="list">${ghOpen.map(g => `<li><a class="item" href="${esc(g.url)}" target="_blank" rel="noopener"><span class="code">${g.kind} #${g.num}</span><span class="t">${esc(g.title)}</span>${g.codes.length ? `<span class="sub mono">${esc(g.codes.join(', '))}</span>` : ''}</a></li>`).join('')}</ul>`
+          : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Không có Issue/PR mở.' : 'Chế độ offline.'}</p>`) +
+      `</div>` +
+      `<p class="muted" style="font-size:11.5px">Di chuột lên thẻ trên bản đồ để xem nhanh tên, bấm vào thẻ để khóa đường phụ thuộc và xem chi tiết.</p>`;
     return;
   }
+
   const t = by[SEL];
+  headEl.innerHTML =
+    `<h2><span class="mono">${t.code}</span> <span class="pill p-prio">${t.priority}</span></h2>` +
+    `<button type="button" class="chip" id="clear-sel" style="padding:2px 8px;font-size:11.5px">← Tổng quan</button>`;
+
   let note;
   if (isDone(t)) note = `<p class="note done">Đã hoàn thành${t.doneDate ? ` (${fmtDate(t.doneDate)})` : ''}.</p>`;
   else if (t.status === 'blocked') note = `<p class="note blocked"><b>Đang bị chặn:</b> ${esc(t.statusText)}</p>`;
@@ -591,22 +855,20 @@ function renderDetail(){
     ? t.issues.map(i => `<a href="${esc(i.url)}" target="_blank" rel="noopener">#${i.number}</a> (${i.state === 'CLOSED' ? 'đã đóng' : 'đang mở'})`).join(', ')
     : t.issueNums?.length
       ? t.issueNums.map(n => `<a href="${REPO}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`).join(', ')
-      : '<span class="muted">chưa gắn issue</span>';
+      : '<span class="muted">chưa gắn</span>';
 
   const prHtml = t.pr
-    ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a> (${t.pr.state === 'MERGED' ? 'đã gộp' : t.pr.review === 'CHANGES_REQUESTED' ? 'cần sửa' : t.pr.review === 'APPROVED' ? 'đã duyệt, chờ gộp' : t.pr.isDraft ? 'bản nháp' : 'đang mở'})`
-    : '<span class="muted">chưa có PR</span>';
+    ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a> (${t.pr.state === 'MERGED' ? 'đã gộp' : t.pr.review === 'CHANGES_REQUESTED' ? 'cần sửa' : t.pr.review === 'APPROVED' ? 'đã duyệt' : t.pr.isDraft ? 'nháp' : 'đang mở'})`
+    : '<span class="muted">chưa có</span>';
 
-  el.innerHTML =
-    `<h3><span class="mono">${t.code}</span> <span class="pill p-prio">${t.priority}</span> ${pill(t)}</h3>` +
-    `<p><b>${esc(t.title)}</b></p>` +
-    note +
-    `<dl>` +
+  bodyEl.innerHTML =
+    `<div style="display:grid;gap:6px"><div>${pill(t)}</div><p style="font-weight:600;font-size:13px">${esc(t.title)}</p>${note}</div>` +
+    `<dl class="detail-dl">` +
       `<dt>Mảng</dt><dd>${esc(t.area)} · ${esc(areaShort(t.area))}</dd>` +
       `<dt>Issue</dt><dd>${issueHtml}</dd>` +
       `<dt>PR</dt><dd>${prHtml}</dd>` +
       `<dt>Chờ</dt><dd>${depBtns(t.preds)}</dd>` +
-      `<dt>Ai chờ</dt><dd>${depBtns(t.succs)}${t.desc.length > t.succs.length ? `<p class="muted" style="margin-top:4px">Tính cả gián tiếp: ${t.desc.length} việc</p>` : ''}</dd>` +
+      `<dt>Ai chờ</dt><dd>${depBtns(t.succs)}${t.desc.length > t.succs.length ? `<div class="muted" style="margin-top:3px">Gián tiếp: ${t.desc.length} việc</div>` : ''}</dd>` +
       (t.problem ? `<dt>Vấn đề</dt><dd>${esc(t.problem)}</dd>` : '') +
       (t.outcome ? `<dt>Kết quả</dt><dd>${esc(t.outcome)}</dd>` : '') +
       (t.scope ? `<dt>Phạm vi</dt><dd>${esc(t.scope)}</dd>` : '') +
@@ -616,79 +878,99 @@ function renderDetail(){
     `</dl>`;
 }
 
-function renderTables(){
-  const openTasks = T.filter(t => !isDone(t) && (!AREA_FILTER || t.area === AREA_FILTER))
-    .sort((a, b) => b.openDesc.length - a.openDesc.length || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
-  document.getElementById('blockers').innerHTML =
-    `<thead><tr><th>Thẻ chưa xong</th><th>Ưu tiên</th><th>Trạng thái</th><th style="text-align:right">Việc chờ</th></tr></thead><tbody>` +
-    (openTasks.length
-      ? openTasks.map(t => `<tr class="click" data-code="${t.code}" tabindex="0"><td><span class="mono"><b>${t.code}</b></span><br>${esc(t.title)}</td><td><span class="pill p-prio">${t.priority}</span></td><td>${pill(t)}</td><td class="num">${t.openDesc.length}</td></tr>`).join('')
-      : `<tr><td colspan="4" class="muted">Mọi thẻ trong phạm vi lọc đã hoàn thành.</td></tr>`) +
-    `</tbody>`;
+function renderFoot(){
+  const activeChains = buildChains().filter(c => c.some(t => !isDone(t))).slice(0, 3);
+  const chainStrip = activeChains.length
+    ? `<div class="chain-strip"><span>Chuỗi đang mở:</span>` +
+        activeChains.map(c => `<span class="mini-chain">` +
+          c.map(t => `<button type="button" class="mini-node st-${t.status}" data-code="${t.code}">${t.code}</button>`).join('<span class="muted">→</span>') +
+          `</span>`).join('') + `</div>`
+    : `<span>Mọi chuỗi phụ thuộc đã hoàn tất.</span>`;
 
-  const ghRows = [
-    ...(D.github?.openPrs || []).map(p => ({
-      kind: 'PR',
-      num: p.number,
-      title: p.title,
-      meta: `${p.isDraft ? 'Bản nháp' : p.review === 'CHANGES_REQUESTED' ? 'Cần sửa' : p.review === 'APPROVED' ? 'Đã duyệt' : 'Đang mở'} · ${p.headRefName}`,
-      codes: p.matchedCodes,
-      url: p.url,
-    })),
-    ...(D.github?.openIssues || []).map(i => ({
-      kind: 'Issue',
-      num: i.number,
-      title: i.title,
-      meta: i.milestone ? `Mốc: ${i.milestone}` : 'Đang mở',
-      codes: i.matchedCodes,
-      url: i.url,
-    })),
-  ];
-
-  document.getElementById('gh-open').innerHTML =
-    `<thead><tr><th>GitHub đang mở</th><th>Trạng thái</th><th>Thẻ liên kết</th></tr></thead><tbody>` +
-    (ghRows.length
-      ? ghRows.map(r => `<tr><td><a class="mono" href="${esc(r.url)}" target="_blank" rel="noopener"><b>${r.kind} #${r.num}</b></a><br>${esc(r.title)}</td><td>${esc(r.meta)}</td><td class="mono">${r.codes.length ? r.codes.map(c => `<button type="button" class="chip-btn" style="padding:1px 8px;font-size:12px" data-code="${c}">${c}</button>`).join(' ') : '—'}</td></tr>`).join('')
-      : `<tr><td colspan="3" class="muted">${D.ghAvailable ? 'Không có Issue hay PR nào đang mở.' : 'Chế độ offline: chưa tải danh sách từ GitHub.'}</td></tr>`) +
-    `</tbody>`;
+  document.getElementById('foot').innerHTML =
+    chainStrip +
+    `<span>Nguồn: <a href="${REPO}/blob/main/docs/tasks/TASK_BACKLOG.md" target="_blank" rel="noopener">TASK_BACKLOG.md</a> &amp; GitHub · Tự cập nhật mỗi 30 phút &amp; theo CI/Issue</span>`;
 }
 
 function renderAll(){
   renderHead();
-  renderAction();
-  renderChains();
-  renderBoard();
-  renderDetail();
-  renderTables();
-  document.getElementById('foot').innerHTML =
-    `<p>Nguồn dữ liệu: <a href="${REPO}/blob/main/docs/tasks/TASK_BACKLOG.md" target="_blank" rel="noopener">docs/tasks/TASK_BACKLOG.md</a>, <a href="${REPO}/blob/main/tools/progress-board/board.config.json" target="_blank" rel="noopener">board.config.json</a> và GitHub Issues/PRs.</p>` +
-    `<p>Trang tự động dựng lại khi Issue/PR thay đổi, khi CI chạy xong, khi gộp vào <span class="mono">main</span> hoặc định kỳ mỗi 30 phút qua GitHub Actions.</p>`;
+  renderStage();
+  renderInspector();
+  renderFoot();
 }
 
 function select(code){
   if (!by[code]) return;
   SEL = SEL === code ? null : code;
-  renderBoard();
-  renderDetail();
-  if (SEL && window.matchMedia('(max-width:980px)').matches){
-    document.getElementById('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
+  if (VIEW_MODE === 'graph') renderGraph();
+  renderInspector();
 }
 
+// Floating tooltip on SVG bars
+const tooltip = document.getElementById('tooltip');
+const boardEl = document.getElementById('board');
+boardEl.addEventListener('pointerover', e => {
+  const g = e.target.closest && e.target.closest('g.bar[data-code]');
+  if (!g) return;
+  const t = by[g.dataset.code];
+  if (!t) return;
+  if (HOVER !== t.code){
+    HOVER = t.code;
+    if (VIEW_MODE === 'graph') updateGraphHighlight();
+  }
+  const st = STATUS[t.status] || STATUS.ready;
+  tooltip.innerHTML =
+    `<div class="tt-code">${t.code} · ${t.priority} · ${esc(st.label)}${t.pr ? ` · PR #${t.pr.number}` : ''}</div>` +
+    `<div class="tt-title">${esc(t.title)}</div>` +
+    `<div class="tt-meta">${t.preds.length ? `Chờ: ${t.preds.join(', ')}` : 'Không chờ thẻ trước'}${t.succs.length ? ` · Mở khóa: ${t.succs.join(', ')}` : ''}</div>`;
+  tooltip.classList.add('show');
+});
+boardEl.addEventListener('pointermove', e => {
+  if (!tooltip.classList.contains('show')) return;
+  const pad = 14;
+  const x = Math.min(window.innerWidth - 315, e.clientX + pad);
+  const y = Math.min(window.innerHeight - 110, e.clientY + pad);
+  tooltip.style.left = Math.max(8, x) + 'px';
+  tooltip.style.top = Math.max(8, y) + 'px';
+});
+boardEl.addEventListener('pointerout', e => {
+  const g = e.target.closest && e.target.closest('g.bar[data-code]');
+  if (!g) return;
+  if (e.relatedTarget && g.contains(e.relatedTarget)) return;
+  tooltip.classList.remove('show');
+  if (HOVER){
+    HOVER = null;
+    if (VIEW_MODE === 'graph') updateGraphHighlight();
+  }
+});
+
 document.addEventListener('click', e => {
+  if (e.target.closest('#clear-sel')){
+    SEL = null;
+    if (VIEW_MODE === 'graph') renderGraph();
+    renderInspector();
+    return;
+  }
+  const areaJump = e.target.closest('[data-area-jump]');
+  if (areaJump){
+    const a = areaJump.dataset.areaJump;
+    AREA_FILTER = AREA_FILTER === a ? null : a;
+    renderAll();
+    return;
+  }
   const el = e.target.closest('[data-code]');
-  if (!el) return;
-  const inBoardOrDetail = el.closest('#board') || el.closest('#detail');
-  select(el.dataset.code);
-  if (!inBoardOrDetail && VIEW_MODE === 'graph'){
-    const g = document.getElementById('board');
-    const b = LAYOUT[el.dataset.code];
-    if (b) g.scrollTo({ left: Math.max(0, b.x1 - 180), behavior: 'smooth' });
-    g.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (el){
+    select(el.dataset.code);
   }
 });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && SEL){
+    SEL = null;
+    if (VIEW_MODE === 'graph') renderGraph();
+    renderInspector();
+    return;
+  }
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target.closest && e.target.closest('g[data-code], tr[data-code]');
   if (el){

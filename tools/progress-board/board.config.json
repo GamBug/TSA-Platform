@@ -15,9 +15,9 @@
   "dependencies": {
     "AI-103": ["AI-102"],
     "AI-104": ["AI-103"],
-    "AI-105": ["AI-102", "AI-104"],
+    "AI-105": ["AI-104"],
     "CONTENT-102": ["EXAM-101"],
-    "CONTENT-103": ["AI-102", "AI-103", "AI-104", "CONTENT-102"],
+    "CONTENT-103": ["AI-104", "CONTENT-102"],
     "EXAM-102": ["CONTENT-103"],
     "OPS-102": ["CONTENT-101"],
     "OPS-105": ["OPS-104", "OPS-102", "CONTENT-103"],

@@ -32,8 +32,12 @@ export function summarizeRenderedBoard(html, boardData) {
     if (!els[id]) {
       els[id] = {
         id,
+        className: '',
         innerHTML: '',
         textContent: id === 'data' ? json : '',
+        style: {},
+        classList: { add() {}, remove() {}, contains: () => false },
+        querySelectorAll: () => [],
         addEventListener() {},
         scrollIntoView() {},
         scrollTo() {},
