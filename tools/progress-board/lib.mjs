@@ -505,9 +505,22 @@ export function fetchGitHubSnapshot(cwd) {
   }
 }
 
+function findSlotIdForDate(isoDate, slots) {
+  if (!slots.length) return null;
+  if (!isoDate) return slots[slots.length - 1].id;
+  for (const s of slots) {
+    if (isoDate >= s.start && isoDate <= s.end) return s.id;
+  }
+  if (isoDate < slots[0].start) return slots[0].id;
+  for (const s of slots) {
+    if (isoDate <= s.end) return s.id;
+  }
+  return slots[slots.length - 1].id;
+}
+
 /**
- * Merge parsed backlog cards, config dependencies, and GitHub Issues/PRs
- * into the JSON payload embedded inside template.html.
+ * Merge parsed backlog cards, plans, config dependencies/timeSlots/plannedPrs,
+ * and GitHub Issues/PRs into the JSON payload embedded inside template.html.
  */
 export function buildBoardData({
   cards,
@@ -518,8 +531,19 @@ export function buildBoardData({
   ghAvailable = true,
   now = new Date(),
 }) {
+  const snapDate = toVnIsoDate(now);
   const cardCodes = new Set(cards.map((c) => c.code));
   const issueByNum = Object.fromEntries(issues.map((i) => [i.number, i]));
+  const timeSlots = (Array.isArray(config.timeSlots) ? config.timeSlots : [])
+    .map((s) => ({
+      id: String(s.id),
+      label: String(s.label || s.id),
+      sub: String(s.sub || ''),
+      start: String(s.start || s.id),
+      end: String(s.end || s.start || s.id),
+      kind: s.kind || 'planned',
+    }))
+    .sort((a, b) => a.start.localeCompare(b.start));
 
   const issueRefCount = new Map();
   for (const c of cards) {
@@ -547,8 +571,72 @@ export function buildBoardData({
         return codes.some((c) => validPlanCodes.includes(c));
       })
       .map((p) => p.slug);
-    return { ...pr, codes, refs, matchedPlans };
+    return { ...pr, codes, refs, matchedPlans, haystack };
   });
+
+  // Reconcile config.plannedPrs against live GitHub PRs
+  const rawPlanned = Array.isArray(config.plannedPrs) ? config.plannedPrs : [];
+  const plannedPrs = rawPlanned.map((p) => {
+    const validCards = (Array.isArray(p.cards) ? p.cards : []).filter((c) => cardCodes.has(c));
+    const idRe = new RegExp(`\\b${p.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    const matched = normalizedPrs.filter((pr) => {
+      if (pr.state === 'CLOSED') return false;
+      if (p.branch && pr.headRefName && pr.headRefName === p.branch) return true;
+      return idRe.test(pr.haystack);
+    });
+    const openMatch = matched.find((pr) => pr.state === 'OPEN') || null;
+    const mergedMatch = matched
+      .filter((pr) => pr.state === 'MERGED')
+      .sort((a, b) => (b.mergedAt || '').localeCompare(a.mergedAt || ''))[0] || null;
+    const best = openMatch || mergedMatch || null;
+
+    let status = 'planned';
+    if (openMatch) {
+      if (openMatch.reviewDecision === 'CHANGES_REQUESTED') status = 'changes';
+      else if (openMatch.reviewDecision === 'APPROVED') status = 'approved';
+      else if (openMatch.isDraft) status = 'draft';
+      else status = 'review';
+    } else if (mergedMatch) {
+      status = 'merged';
+    }
+
+    return {
+      id: p.id,
+      planSlug: p.planSlug || config.activePlan || null,
+      phase: Number(p.phase) || 0,
+      branch: p.branch || '',
+      base: p.base || 'main',
+      title: p.title || p.id,
+      start: p.start || null,
+      end: p.end || p.start || null,
+      effort: p.effort || '',
+      cards: validCards,
+      dependsOn: Array.isArray(p.dependsOn) ? p.dependsOn.filter((d) => d !== p.id) : [],
+      blocks: [],
+      scope: p.scope || '',
+      gate: p.gate || '',
+      status,
+      livePr: best
+        ? {
+            number: best.number,
+            title: best.title,
+            state: best.state,
+            isDraft: Boolean(best.isDraft),
+            review: best.reviewDecision || '',
+            mergedDate: best.mergedAt ? toVnIsoDate(best.mergedAt) : null,
+            url: best.url || `https://github.com/${config.repo}/pull/${best.number}`,
+          }
+        : null,
+    };
+  });
+
+  const plannedById = Object.fromEntries(plannedPrs.map((p) => [p.id, p]));
+  for (const p of plannedPrs) {
+    p.dependsOn = p.dependsOn.filter((d) => Boolean(plannedById[d]));
+    for (const depId of p.dependsOn) {
+      plannedById[depId].blocks.push(p.id);
+    }
+  }
 
   // Choose active plan (explicit config hint -> newest non-done plan -> newest plan)
   const activeSlug =
@@ -559,6 +647,10 @@ export function buildBoardData({
 
   const enrichedPlans = plans.map((plan) => {
     const planValidCodes = (plan.codes || []).filter((c) => cardCodes.has(c));
+    const planPlannedPrs = plannedPrs
+      .filter((p) => p.planSlug === plan.slug)
+      .sort((a, b) => (a.start || '').localeCompare(b.start || '') || a.phase - b.phase || a.id.localeCompare(b.id));
+
     const planPrs = normalizedPrs
       .filter((pr) => pr.state !== 'CLOSED' && pr.matchedPlans.includes(plan.slug))
       .map((pr) => ({
@@ -578,12 +670,27 @@ export function buildBoardData({
     const phases = (plan.phases || []).map((ph) => {
       const validCodes = (ph.codes || []).filter((c) => cardCodes.has(c));
       const phasePrs = planPrs.filter((pr) => pr.matchedCodes.some((c) => validCodes.includes(c)));
+      const phasePlanned = planPlannedPrs.filter((p) => p.phase === ph.num);
+      const starts = phasePlanned.map((p) => p.start).filter(Boolean).sort();
+      const ends = phasePlanned.map((p) => p.end).filter(Boolean).sort();
       return {
         ...ph,
         codes: validCodes,
         prs: phasePrs,
+        plannedPrIds: phasePlanned.map((p) => p.id),
+        plannedStart: starts[0] || null,
+        plannedEnd: ends[ends.length - 1] || null,
       };
     });
+
+    const allStarts = planPlannedPrs.map((p) => p.start).filter(Boolean).sort();
+    const allEnds = planPlannedPrs.map((p) => p.end).filter(Boolean).sort();
+    const plannedPrStats = {
+      total: planPlannedPrs.length,
+      merged: planPlannedPrs.filter((p) => p.status === 'merged').length,
+      open: planPlannedPrs.filter((p) => ['review', 'approved', 'changes', 'draft'].includes(p.status)).length,
+      planned: planPlannedPrs.filter((p) => p.status === 'planned').length,
+    };
 
     return {
       ...plan,
@@ -593,6 +700,10 @@ export function buildBoardData({
       openPrCount: planPrs.filter((p) => p.state === 'OPEN').length,
       mergedPrCount: planPrs.filter((p) => p.state === 'MERGED').length,
       prs: planPrs,
+      plannedPrIds: planPlannedPrs.map((p) => p.id),
+      plannedPrStats,
+      scheduleStart: allStarts[0] || null,
+      scheduleEnd: allEnds[allEnds.length - 1] || null,
     };
   });
 
@@ -668,6 +779,14 @@ export function buildBoardData({
         url: i.url || `https://github.com/${config.repo}/issues/${i.number}`,
       }));
 
+    const cardPlannedPrs = plannedPrs
+      .filter((p) => p.cards.includes(card.code))
+      .sort((a, b) => (a.start || '').localeCompare(b.start || '') || a.id.localeCompare(b.id));
+    const plannedStart = cardPlannedPrs.map((p) => p.start).filter(Boolean).sort()[0] || null;
+    const plannedEnd = cardPlannedPrs.map((p) => p.end).filter(Boolean).sort().slice(-1)[0] || null;
+    const dateAnchor = status === 'done' ? doneDate || snapDate : plannedStart || snapDate;
+    const timeSlotId = findSlotIdForDate(dateAnchor, timeSlots);
+
     return {
       code: card.code,
       area: card.area,
@@ -679,6 +798,11 @@ export function buildBoardData({
       priorityRank: card.priorityRank,
       afterPitch: card.afterPitch,
       doneDate,
+      plannedStart,
+      plannedEnd,
+      dateAnchor,
+      timeSlotId,
+      plannedPrIds: cardPlannedPrs.map((p) => p.id),
       waits: mergedWaits,
       issueNums: card.issueNums,
       issues: linkedIssues,
@@ -755,9 +879,11 @@ export function buildBoardData({
     milestoneDate: config.milestoneDate || null,
     activePlanSlug: activeSlug,
     snapshot: formatVnDateTime(now),
-    snapDate: toVnIsoDate(now),
+    snapDate,
     ghAvailable,
     areas: config.areas || {},
+    timeSlots,
+    plannedPrs,
     plans: enrichedPlans,
     tasks,
     github: {

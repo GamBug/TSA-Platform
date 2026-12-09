@@ -245,6 +245,77 @@ test('buildBoardData matches PRs to cards and plans and builds reverse planRefs'
   assert.equal(data.plans[0].phases[0].prs[0]?.number, 26);
 });
 
+test('board.config.json timeSlots and plannedPrs maintain strict structural and DAG invariants', () => {
+  const md = fs.readFileSync(path.join(ROOT, 'docs/tasks/TASK_BACKLOG.md'), 'utf8');
+  const config = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, 'board.config.json'), 'utf8'));
+  const cards = parseBacklog(md);
+  const plans = parsePlans(path.join(ROOT, 'plans'), ROOT);
+  const cardCodes = new Set(cards.map((c) => c.code));
+
+  assert.ok(Array.isArray(config.timeSlots) && config.timeSlots.length >= 6, 'Expected chronological timeSlots');
+  for (let i = 1; i < config.timeSlots.length; i++) {
+    assert.ok(
+      config.timeSlots[i].start >= config.timeSlots[i - 1].start,
+      `timeSlots must be sorted chronologically: ${config.timeSlots[i - 1].id} -> ${config.timeSlots[i].id}`,
+    );
+  }
+
+  assert.ok(Array.isArray(config.plannedPrs) && config.plannedPrs.length >= 8, 'Expected plannedPrs covering all phases');
+  const prIds = new Set(config.plannedPrs.map((p) => p.id));
+  assert.equal(prIds.size, config.plannedPrs.length, 'Planned PR IDs must be unique');
+
+  const phasesCovered = new Set();
+  for (const p of config.plannedPrs) {
+    assert.ok(p.branch && p.title && p.scope && p.gate, `Planned PR ${p.id} must declare branch, title, scope and gate`);
+    assert.ok(p.start <= p.end, `Planned PR ${p.id} start (${p.start}) must be <= end (${p.end})`);
+    phasesCovered.add(p.phase);
+    for (const c of p.cards) {
+      assert.ok(cardCodes.has(c), `Planned PR ${p.id} references unknown backlog card ${c}`);
+    }
+    for (const dep of p.dependsOn) {
+      assert.ok(prIds.has(dep), `Planned PR ${p.id} depends on unknown PR ${dep}`);
+    }
+  }
+  for (let ph = 1; ph <= 8; ph++) {
+    assert.ok(phasesCovered.has(ph), `Phase ${ph} must have at least one planned PR`);
+  }
+
+  const data = buildBoardData({
+    cards,
+    config,
+    plans,
+    issues: [],
+    prs: [
+      {
+        number: 26,
+        title: 'docs: pitch pack',
+        body: 'OPS-105',
+        headRefName: 'docs/pitch-pack-261208',
+        baseRefName: 'main',
+        state: 'OPEN',
+        reviewDecision: '',
+        isDraft: false,
+      },
+    ],
+    ghAvailable: true,
+    now: new Date('2026-12-09T09:00:00Z'),
+  });
+
+  const prP12 = data.plannedPrs.find((p) => p.id === 'PR-P1-2');
+  assert.equal(prP12?.status, 'review');
+  assert.equal(prP12?.livePr?.number, 26);
+
+  const prP11 = data.plannedPrs.find((p) => p.id === 'PR-P1-1');
+  assert.ok(prP11?.blocks.includes('PR-P2-1'), 'PR-P1-1 must record reverse blocks -> PR-P2-1');
+
+  const byCode = Object.fromEntries(data.tasks.map((t) => [t.code, t]));
+  assert.equal(byCode['OPS-101'].timeSlotId, '2026-11-29');
+  assert.equal(byCode['AUTH-101'].timeSlotId, '2026-12-11');
+  assert.equal(byCode['WEB-110'].timeSlotId, '2026-12-14');
+  assert.equal(byCode['OPS-108'].timeSlotId, '2026-12-18');
+  assert.equal(byCode['CONTENT-105'].timeSlotId, '2026-12-21');
+});
+
 test('renderHtml escapes script tags in cards and plans and client script runs cleanly in VM', () => {
   const md = fs.readFileSync(path.join(ROOT, 'docs/tasks/TASK_BACKLOG.md'), 'utf8');
   const config = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, 'board.config.json'), 'utf8'));

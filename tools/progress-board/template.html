@@ -220,6 +220,34 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .active-plan-box .jump-btn{justify-self:start;font:inherit;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px;border:1px solid var(--crit);background:var(--crit-soft);color:var(--crit);cursor:pointer}
 .active-plan-box .jump-btn:hover{filter:brightness(.96)}
 
+/* Phase & PR Gantt Timeline */
+.gantt-card{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;display:grid;gap:6px;overflow-x:auto}
+.gantt-inner{min-width:620px;display:grid;gap:4px}
+.gantt-head{display:grid;grid-template-columns:172px 1fr;gap:8px;align-items:end;padding-bottom:4px;border-bottom:1px solid var(--grid);font-size:10.5px;color:var(--muted)}
+.gantt-axis{position:relative;height:18px}
+.gantt-tick{position:absolute;top:0;transform:translateX(-50%);font-family:var(--font-mono);white-space:nowrap}
+.gantt-tick.first{transform:none}
+.gantt-tick.last{transform:translateX(-100%)}
+.gantt-row{display:grid;grid-template-columns:172px 1fr;gap:8px;align-items:center;min-height:26px}
+.gantt-lbl{font:inherit;font-size:11.5px;display:flex;align-items:center;gap:5px;padding:3px 5px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;text-align:left;min-width:0}
+.gantt-lbl:hover{background:var(--surface);border-color:var(--line)}
+.gantt-lbl.sel{background:var(--surface);border-color:var(--crit)}
+.gantt-lbl .g-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.gantt-track{position:relative;height:24px;background:var(--surface);border:1px solid var(--grid);border-radius:6px;overflow:visible}
+.gantt-today{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:var(--crit);opacity:.7;pointer-events:none;z-index:1}
+.gantt-bar{position:absolute;top:2px;bottom:2px;min-width:max-content;border-radius:5px;display:flex;align-items:center;gap:3px;padding:0 4px;background:var(--ready-soft);border:1px dashed var(--ready);overflow:visible;z-index:2}
+.gantt-bar.st-done{background:var(--done-soft);border:1px solid var(--done)}
+.gantt-bar.st-in-progress{background:var(--review-soft);border:1px solid var(--review)}
+.gantt-bar.st-blocked{background:var(--blocked-soft);border:1px solid var(--blocked)}
+.pr-chip{font:inherit;font-family:var(--font-mono);font-size:10px;font-weight:600;padding:1px 4px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.pr-chip:hover{border-color:var(--crit)}
+.pr-chip.sel{border-color:var(--crit);background:var(--crit-soft);color:var(--crit)}
+.pr-chip.pst-merged{border-color:var(--done);background:var(--done-soft);color:var(--done)}
+.pr-chip.pst-review,.pr-chip.pst-approved{border-color:var(--review);background:var(--review-soft);color:var(--review)}
+.pr-chip.pst-changes{border-color:var(--changes);background:var(--changes-soft);color:var(--changes)}
+.pr-chip.pst-planned{border-style:dashed;border-color:var(--ready);background:var(--surface);color:var(--ready)}
+tr.click.sel td{background:var(--crit-soft)}
+
 /* Floating SVG hover tooltip */
 .tooltip{position:fixed;z-index:50;pointer-events:none;max-width:300px;padding:7px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .1s}
 .tooltip.show{opacity:1}
@@ -287,8 +315,11 @@ const REPO = 'https://github.com/' + D.repo;
 const AREAS = D.areas || {};
 const T = D.tasks || [];
 const PLANS = D.plans || [];
+const TIME_SLOTS = D.timeSlots || [];
+const PLANNED_PRS = D.plannedPrs || [];
 const by = Object.fromEntries(T.map(t => [t.code, t]));
 const planBySlug = Object.fromEntries(PLANS.map(p => [p.slug, p]));
+const plannedPrById = Object.fromEntries(PLANNED_PRS.map(p => [p.id, p]));
 const phaseById = {};
 for (const p of PLANS){
   for (const ph of (p.phases || [])){
@@ -374,6 +405,28 @@ const PLAN_STATUS = {
   blocked:       { label:'Bị chặn',    cls:'p-blocked' },
 };
 
+const PLANNED_PR_STATUS = {
+  merged:   { label:'Đã gộp',    cls:'p-done' },
+  approved: { label:'PR đã duyệt', cls:'p-approved' },
+  review:   { label:'PR đang mở', cls:'p-review' },
+  changes:  { label:'PR cần sửa', cls:'p-changes' },
+  draft:    { label:'PR nháp',   cls:'p-prio' },
+  planned:  { label:'PR dự kiến', cls:'p-ready' },
+};
+
+const plannedPrPill = p => {
+  if (!p) return '';
+  const st = PLANNED_PR_STATUS[p.status] || PLANNED_PR_STATUS.planned;
+  const suffix = p.livePr ? ` #${p.livePr.number}` : '';
+  return `<span class="pill ${st.cls}">${st.label}${suffix}</span>`;
+};
+
+const fmtRange = (s, e) => {
+  if (!s && !e) return '—';
+  if (!e || s === e) return fmtShortDate(s);
+  return `${fmtShortDate(s)}–${fmtShortDate(e)}`;
+};
+
 const prBadgePill = p => {
   if (!p) return '';
   if (p.state === 'MERGED') return `<span class="pill p-done">Đã gộp</span>`;
@@ -398,6 +451,7 @@ let VIEW_MODE = 'graph';  // graph | plans | action | timeline
 let ACTIVE_PLAN_SLUG = D.activePlanSlug || PLANS[0]?.slug || null;
 let SEL = null;
 let SEL_PHASE = null;
+let SEL_PR = null;
 let HOVER = null;
 
 const visible = t => {
@@ -464,8 +518,11 @@ function renderHead(){
 
   const plansTabBtn = document.querySelector && document.querySelector('#view-tabs button[data-view="plans"]');
   if (plansTabBtn){
+    const plannedCount = PLANNED_PRS.length;
     const openPrNum = (D.github?.openPrs || []).length;
-    plansTabBtn.textContent = openPrNum > 0 ? `Kế hoạch & PR (${openPrNum} PR)` : 'Kế hoạch & PR';
+    plansTabBtn.textContent = plannedCount > 0
+      ? `Kế hoạch & PR (${openPrNum}/${plannedCount})`
+      : openPrNum > 0 ? `Kế hoạch & PR (${openPrNum} PR)` : 'Kế hoạch & PR';
   }
 }
 
@@ -556,75 +613,88 @@ function buildActionHtml(){
   }).join('');
 }
 
-// Compute compact columns so every arrow goes left->right, active leaves align on the right,
-// and standalone done cards pack horizontally to keep every lane 1-3 rows tall.
+// Time-axis layout: horizontal axis = chronological timeSlots (past -> Today -> planned waves),
+// vertical axis = area lanes. Falls back to topological layout if timeSlots is empty.
 function layoutGraph(list){
   const visibleCodes = new Set(list.map(t => t.code));
   const presentAreas = [...new Set(list.map(t => t.area))].sort((a, b) => (AREAS[a]?.order || 99) - (AREAS[b]?.order || 99));
-  const rawMax = Math.max(0, ...list.map(t => depth[t.code] || 0));
-  const targetCols = Math.max(4, rawMax + 1);
-  const lastCol = targetCols - 1;
-
-  const colOf = {};
   const hasVisibleEdge = t => t.preds.some(c => visibleCodes.has(c)) || t.succs.some(c => visibleCodes.has(c));
 
-  // Pass 1: assign columns to nodes with visible edges
-  for (const t of list){
-    if (!hasVisibleEdge(t)) continue;
-    const d = depth[t.code] || 0;
-    const hasVisSucc = t.succs.some(c => visibleCodes.has(c));
-    if (!isDone(t) && !hasVisSucc) colOf[t.code] = Math.max(d, lastCol);
-    else if (!isDone(t) && hasVisSucc) colOf[t.code] = Math.max(d, Math.min(lastCol - 1, d + 2));
-    else colOf[t.code] = d;
-  }
-  // Ensure strict topological ordering col[pred] < col[succ]
-  for (let pass = 0; pass < list.length; pass++){
-    let changed = false;
+  const useTimeAxis = TIME_SLOTS.length > 0 && list.some(t => t.timeSlotId);
+  const colOf = {};
+  let colMeta = [];
+
+  if (useTimeAxis){
+    const slotIdxById = Object.fromEntries(TIME_SLOTS.map((s, i) => [s.id, i]));
+    const fallbackIdx = Math.max(0, TIME_SLOTS.length - 1);
     for (const t of list){
-      if (colOf[t.code] == null) continue;
-      for (const p of t.preds){
-        if (colOf[p] != null && colOf[t.code] <= colOf[p]){
-          colOf[t.code] = colOf[p] + 1;
-          changed = true;
+      colOf[t.code] = t.timeSlotId && slotIdxById[t.timeSlotId] != null ? slotIdxById[t.timeSlotId] : fallbackIdx;
+    }
+    const isUnfiltered = !AREA_FILTER && SCOPE_FILTER === 'all';
+    const usedSlots = isUnfiltered
+      ? TIME_SLOTS.map((s, i) => i)
+      : [...new Set(list.map(t => colOf[t.code]))].sort((a, b) => a - b);
+    const compressedIndex = Object.fromEntries(usedSlots.map((raw, i) => [raw, i]));
+    for (const t of list) colOf[t.code] = compressedIndex[colOf[t.code]];
+    colMeta = usedSlots.map(raw => TIME_SLOTS[raw]);
+  } else {
+    const rawMax = Math.max(0, ...list.map(t => depth[t.code] || 0));
+    const targetCols = Math.max(4, rawMax + 1);
+    const lastCol = targetCols - 1;
+    for (const t of list){
+      if (!hasVisibleEdge(t)) continue;
+      const d = depth[t.code] || 0;
+      const hasVisSucc = t.succs.some(c => visibleCodes.has(c));
+      if (!isDone(t) && !hasVisSucc) colOf[t.code] = Math.max(d, lastCol);
+      else if (!isDone(t) && hasVisSucc) colOf[t.code] = Math.max(d, Math.min(lastCol - 1, d + 2));
+      else colOf[t.code] = d;
+    }
+    for (let pass = 0; pass < list.length; pass++){
+      let changed = false;
+      for (const t of list){
+        if (colOf[t.code] == null) continue;
+        for (const p of t.preds){
+          if (colOf[p] != null && colOf[t.code] <= colOf[p]){
+            colOf[t.code] = colOf[p] + 1;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+    const maxAssignedCol = Math.max(lastCol, ...Object.values(colOf), 0);
+    for (const area of presentAreas){
+      const areaTasks = list.filter(t => t.area === area);
+      const counts = Array(maxAssignedCol + 1).fill(0);
+      for (const t of areaTasks) if (colOf[t.code] != null) counts[colOf[t.code]]++;
+      const standalones = areaTasks
+        .filter(t => colOf[t.code] == null)
+        .sort((a, b) => (isDone(a) ? 0 : 1) - (isDone(b) ? 0 : 1) || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
+      for (const t of standalones){
+        if (!isDone(t)){ colOf[t.code] = maxAssignedCol; counts[maxAssignedCol]++; }
+        else {
+          let best = 0;
+          for (let c = 1; c < maxAssignedCol; c++) if (counts[c] < counts[best]) best = c;
+          colOf[t.code] = best; counts[best]++;
         }
       }
     }
-    if (!changed) break;
+    const usedCols = [...new Set(list.map(t => colOf[t.code]))].sort((a, b) => a - b);
+    const colIndex = Object.fromEntries(usedCols.map((c, i) => [c, i]));
+    for (const t of list) colOf[t.code] = colIndex[colOf[t.code]];
+    colMeta = usedCols.map((_, i) => ({
+      id: `c${i}`,
+      label: usedCols.length === 1 ? 'Danh sách thẻ' : i === 0 ? 'Nền tảng' : i === usedCols.length - 1 ? 'Cần xử lý' : `Bước ${i + 1}`,
+      sub: '',
+      kind: i === usedCols.length - 1 ? 'planned' : 'past',
+    }));
   }
 
-  const maxAssignedCol = Math.max(lastCol, ...Object.values(colOf), 0);
-
-  // Pass 2: place standalone cards per area to minimize vertical stacking
-  for (const area of presentAreas){
-    const areaTasks = list.filter(t => t.area === area);
-    const counts = Array(maxAssignedCol + 1).fill(0);
-    for (const t of areaTasks) if (colOf[t.code] != null) counts[colOf[t.code]]++;
-
-    const standalones = areaTasks
-      .filter(t => colOf[t.code] == null)
-      .sort((a, b) => (isDone(a) ? 0 : 1) - (isDone(b) ? 0 : 1) || a.priorityRank - b.priorityRank || a.code.localeCompare(b.code));
-
-    for (const t of standalones){
-      if (!isDone(t)){
-        colOf[t.code] = maxAssignedCol;
-        counts[maxAssignedCol]++;
-      } else {
-        let best = 0;
-        for (let c = 1; c < maxAssignedCol; c++){
-          if (counts[c] < counts[best]) best = c;
-        }
-        colOf[t.code] = best;
-        counts[best]++;
-      }
-    }
-  }
-
-  // Compress completely empty columns when filtered
-  const usedCols = [...new Set(list.map(t => colOf[t.code]))].sort((a, b) => a - b);
-  const colIndex = Object.fromEntries(usedCols.map((c, i) => [c, i]));
-  const numCols = Math.max(1, usedCols.length);
-
-  const LABW = 104, COLW = 146, CARDW = 130, CARDH = 26, ROWH = 33, HEADH = 28, LANEPAD = 14;
+  const numCols = Math.max(1, colMeta.length);
+  const LABW = 92;
+  const COLW = numCols >= 7 ? 122 : 146;
+  const CARDW = numCols >= 7 ? 110 : 130;
+  const CARDH = 25, ROWH = 31, HEADH = useTimeAxis ? 38 : 28, LANEPAD = 12;
   const pos = {};
   const lanes = [];
   let y = HEADH;
@@ -633,8 +703,8 @@ function layoutGraph(list){
     const areaTasks = list
       .filter(t => t.area === area)
       .sort((a, b) =>
-        (colIndex[colOf[a.code]] - colIndex[colOf[b.code]]) ||
-        (hasVisibleEdge(a) ? 0 : 1) - (hasVisibleEdge(b) ? 0 : 1) ||
+        (colOf[a.code] - colOf[b.code]) ||
+        (depth[a.code] || 0) - (depth[b.code] || 0) ||
         (isDone(a) ? 0 : 1) - (isDone(b) ? 0 : 1) ||
         a.priorityRank - b.priorityRank ||
         a.code.localeCompare(b.code)
@@ -642,7 +712,7 @@ function layoutGraph(list){
     const colRows = {};
     let maxRows = 1;
     for (const t of areaTasks){
-      const ci = colIndex[colOf[t.code]];
+      const ci = colOf[t.code];
       const r = colRows[ci] || 0;
       colRows[ci] = r + 1;
       maxRows = Math.max(maxRows, r + 1);
@@ -652,26 +722,18 @@ function layoutGraph(list){
     const laneH = maxRows * ROWH + LANEPAD;
     lanes.push({ area, y, h: laneH, total: areaTasks.length, done: areaTasks.filter(isDone).length });
     for (const t of areaTasks){
-      const x1 = LABW + t._ci * COLW + 8;
+      const x1 = LABW + t._ci * COLW + Math.floor((COLW - CARDW) / 2);
       const y1 = y + LANEPAD / 2 + t._row * ROWH + (ROWH - CARDH) / 2;
       pos[t.code] = { x1, x2: x1 + CARDW, y: y1, w: CARDW, h: CARDH };
     }
     y += laneH;
   }
 
-  const colHeaders = usedCols.map((raw, i) => {
-    if (numCols === 1) return 'Danh sách thẻ';
-    if (i === 0) return 'Nền tảng';
-    if (i === numCols - 1) return 'Mục tiêu & Cần xử lý';
-    if (i === 1) return 'Lõi & Chuẩn hóa';
-    if (i === 2) return 'Tích hợp';
-    return 'Hoàn thiện';
-  });
-
   return {
+    useTimeAxis,
     lanes,
     pos,
-    colHeaders,
+    colMeta,
     numCols,
     W: LABW + numCols * COLW + 10,
     H: y + 8,
@@ -691,53 +753,82 @@ function renderGraph(){
   }
   el.className = 'stage-body fit-graph';
   const g = layoutGraph(list);
-  const focus = HOVER || SEL;
-  const focusSet = focus && by[focus] ? new Set([focus, ...by[focus].preds, ...by[focus].succs]) : null;
 
-  let s = `<svg viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bản đồ tiến độ toàn cảnh theo mảng">`;
+  let s = `<svg viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bản đồ tiến độ theo trục thời gian và mảng">`;
   s += `<defs>` +
     `<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>` +
     `<marker id="ahs" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--crit)"/></marker>` +
     `</defs>`;
 
-  // Highlight active rightmost column softly when full board is shown
-  if (g.numCols > 1){
-    const rx = g.LABW + (g.numCols - 1) * g.COLW;
-    s += `<rect x="${rx}" y="0" width="${g.COLW}" height="${g.H}" fill="var(--crit)" opacity=".04"/>`;
+  // Shade planned future zone on the right
+  for (let c = 0; c < g.numCols; c++){
+    const meta = g.colMeta[c];
+    const x = g.LABW + c * g.COLW;
+    if (meta.kind === 'planned'){
+      s += `<rect x="${x}" y="0" width="${g.COLW}" height="${g.H}" fill="var(--crit)" opacity=".035"/>`;
+    } else if (meta.kind === 'now'){
+      s += `<rect x="${x}" y="0" width="${g.COLW}" height="${g.H}" fill="var(--review)" opacity=".05"/>`;
+    }
   }
 
+  // Axis header label
+  if (g.useTimeAxis){
+    s += `<text x="10" y="16" font-size="9.5" font-weight="700" fill="var(--muted)">MẢNG \\ THỜI GIAN</text>`;
+    s += `<text x="10" y="29" font-size="9" fill="var(--muted)">Quá khứ → Dự kiến</text>`;
+  }
+
+  // Vertical grid lines & time headers
   for (let c = 0; c < g.numCols; c++){
+    const meta = g.colMeta[c];
     const x = g.LABW + c * g.COLW;
-    s += `<line x1="${x}" y1="${g.HEADH - 6}" x2="${x}" y2="${g.H}" stroke="var(--grid)"/>`;
-    s += `<text x="${x + g.COLW / 2}" y="19" text-anchor="middle" font-size="10.5" font-weight="600" fill="${c === g.numCols - 1 && g.numCols > 1 ? 'var(--ink)' : 'var(--muted)'}">${esc(g.colHeaders[c])}</text>`;
+    const isNow = meta.kind === 'now';
+    s += `<line x1="${x}" y1="${g.HEADH - 4}" x2="${x}" y2="${g.H}" stroke="${isNow ? 'var(--crit)' : 'var(--grid)'}"${isNow ? ' stroke-dasharray="4 3" stroke-width="1.4" opacity=".8"' : ''}/>`;
+    if (g.useTimeAxis){
+      s += `<text x="${x + g.COLW / 2}" y="15" text-anchor="middle" font-size="10.5" font-weight="700" fill="${isNow ? 'var(--crit)' : meta.kind === 'planned' ? 'var(--ink)' : 'var(--muted)'}" style="font-family:var(--font-mono)">${esc(meta.label)}</text>`;
+      if (meta.sub){
+        s += `<text x="${x + g.COLW / 2}" y="29" text-anchor="middle" font-size="9.5" font-weight="${isNow ? '600' : '500'}" fill="${isNow ? 'var(--crit)' : 'var(--muted)'}">${esc(meta.sub)}</text>`;
+      }
+    } else {
+      s += `<text x="${x + g.COLW / 2}" y="19" text-anchor="middle" font-size="10.5" font-weight="600" fill="${c === g.numCols - 1 && g.numCols > 1 ? 'var(--ink)' : 'var(--muted)'}">${esc(meta.label)}</text>`;
+    }
   }
 
   for (const lane of g.lanes){
     s += `<line x1="0" y1="${lane.y}" x2="${g.W}" y2="${lane.y}" stroke="var(--line)"/>`;
-    const midY = lane.y + Math.min(lane.h / 2, 24);
-    s += `<text x="10" y="${midY}" font-size="11.5" font-weight="700" fill="var(--ink)">${esc(lane.area)}</text>`;
-    s += `<text x="10" y="${midY + 13}" font-size="10" fill="var(--muted)">${esc(areaShort(lane.area))} · ${lane.done}/${lane.total}</text>`;
+    const midY = lane.y + Math.min(lane.h / 2, 22);
+    s += `<text x="8" y="${midY}" font-size="11" font-weight="700" fill="var(--ink)">${esc(lane.area)}</text>`;
+    s += `<text x="8" y="${midY + 12}" font-size="9.5" fill="var(--muted)">${esc(areaShort(lane.area))} · ${lane.done}/${lane.total}</text>`;
   }
 
-  // Edges: arch multi-column same-row edges cleanly over intermediate cards instead of slicing behind them
+  // Edges: route forward, multi-column arched, and same-column vertical arcs cleanly
   let edges = '';
   for (const t of list){
     const b = g.pos[t.code]; if (!b) continue;
     for (const predCode of t.preds){
       const a = g.pos[predCode]; if (!a) continue;
+      const sameCol = Math.abs(a.x1 - b.x1) < 4;
       const sameRow = Math.abs(a.y - b.y) < 4;
+      const forward = b.x1 > a.x2;
       const multiCol = (b.x1 - a.x2) > g.COLW * 0.6;
       let d;
-      if (sameRow && multiCol){
+      if (sameCol){
+        const ay = a.y + a.h / 2, by2 = b.y + b.h / 2;
+        const bulge = Math.min(18, 9 + Math.abs(by2 - ay) * 0.08);
+        d = `M${a.x2},${ay} C${a.x2 + bulge},${ay} ${b.x2 + bulge},${by2} ${b.x2 + 1},${by2}`;
+      } else if (forward && sameRow && multiCol){
         const sx = a.x1 + a.w * 0.65, sy = a.y;
         const ex = b.x1 + b.w * 0.35, ey = b.y;
-        const lift = Math.min(20, 11 + ((b.x1 - a.x2) / g.COLW) * 2.5);
-        d = `M${sx},${sy} C${sx + 16},${sy - lift} ${ex - 16},${ey - lift} ${ex},${ey - 1}`;
-      } else {
+        const lift = Math.min(18, 10 + ((b.x1 - a.x2) / g.COLW) * 2.2);
+        d = `M${sx},${sy} C${sx + 14},${sy - lift} ${ex - 14},${ey - lift} ${ex},${ey - 1}`;
+      } else if (forward){
         const x1 = a.x2, y1 = a.y + a.h / 2;
         const x2 = b.x1, y2 = b.y + b.h / 2;
-        const dx = Math.max(18, Math.abs(x2 - x1) * 0.42);
+        const dx = Math.max(14, Math.abs(x2 - x1) * 0.42);
         d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      } else {
+        const sx = a.x1 + a.w * 0.35, sy = a.y + a.h;
+        const ex = b.x1 + b.w * 0.65, ey = b.y + b.h;
+        d = `M${sx},${sy} C${sx},${sy + 14} ${ex},${ey + 14} ${ex},${ey + 1}`;
       }
       edges += `<path class="edge" data-from="${predCode}" data-to="${t.code}" d="${d}" fill="none" stroke="var(--muted)" stroke-width="1" opacity="0.26" marker-end="url(#ah)"/>`;
     }
@@ -754,12 +845,13 @@ function renderGraph(){
     const sw = isSel ? 2.2 : crit ? 1.8 : isDone(t) ? 1 : 1.5;
     const badge = t.pr && t.pr.state === 'OPEN' ? `#${t.pr.number}` : t.priority;
     const dotColor = `var(${st.stroke})`;
-    s += `<g class="bar" tabindex="0" role="button" data-code="${t.code}" data-done="${isDone(t) ? '1' : '0'}" aria-label="${t.code} ${esc(t.title)}, ${st.label}" style="cursor:pointer">` +
-      `<title>${t.code} (${t.priority}) — ${esc(t.title)}\n${st.label}</title>` +
-      `<rect x="${b.x1}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6" fill="var(${st.fill})" stroke="${stroke}" stroke-width="${sw}"${t.status === 'ready' ? ' stroke-dasharray="3.5 2"' : ''}/>` +
-      `<circle cx="${b.x1 + 10}" cy="${b.y + b.h / 2}" r="3.5" fill="${dotColor}"/>` +
-      `<text x="${b.x1 + 18}" y="${b.y + 18}" font-size="11" font-weight="600" fill="var(--ink)" style="font-family:var(--font-mono)">${t.code}</text>` +
-      `<text x="${b.x2 - 7}" y="${b.y + 17.5}" text-anchor="end" font-size="9.5" font-weight="600" fill="${t.pr && t.pr.state === 'OPEN' ? 'var(--review)' : 'var(--muted)'}" style="font-family:var(--font-mono)">${badge}</text>` +
+    const dateNote = isDone(t) && t.doneDate ? `Xong ${fmtShortDate(t.doneDate)}` : t.plannedStart ? `Dự kiến ${fmtRange(t.plannedStart, t.plannedEnd)}` : st.label;
+    s += `<g class="bar" tabindex="0" role="button" data-code="${t.code}" data-done="${isDone(t) ? '1' : '0'}" aria-label="${t.code} ${esc(t.title)}, ${st.label}, ${esc(dateNote)}" style="cursor:pointer">` +
+      `<title>${t.code} (${t.priority}) — ${esc(t.title)}\n${st.label} · ${dateNote}</title>` +
+      `<rect x="${b.x1}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5.5" fill="var(${st.fill})" stroke="${stroke}" stroke-width="${sw}"${t.status === 'ready' ? ' stroke-dasharray="3.5 2"' : ''}/>` +
+      `<circle cx="${b.x1 + 9}" cy="${b.y + b.h / 2}" r="3.2" fill="${dotColor}"/>` +
+      `<text x="${b.x1 + 16}" y="${b.y + 16.5}" font-size="10.2" font-weight="600" fill="var(--ink)" style="font-family:var(--font-mono)">${t.code}</text>` +
+      `<text x="${b.x2 - 6}" y="${b.y + 16.5}" text-anchor="end" font-size="9" font-weight="600" fill="${t.pr && t.pr.state === 'OPEN' ? 'var(--review)' : 'var(--muted)'}" style="font-family:var(--font-mono)">${badge}</text>` +
       `</g>`;
   }
   s += `</svg>`;
@@ -849,7 +941,70 @@ function buildPlansSummaryText(){
   if (!PLANS.length) return 'Chưa có kế hoạch trong plans/.';
   const p = planBySlug[ACTIVE_PLAN_SLUG] || PLANS[0];
   const openPrs = D.github?.openPrs || [];
-  return `${p.title} (${p.donePhaseCount}/${p.phaseCount} giai đoạn, ${p.todoDone}/${p.todoTotal} đầu việc) · PR mở: ${openPrs.length}`;
+  const pStats = p.plannedPrStats || { total: 0, open: 0, merged: 0 };
+  return `${p.title} (${p.donePhaseCount}/${p.phaseCount} giai đoạn, ${p.todoDone}/${p.todoTotal} đầu việc, ${pStats.total} PR dự kiến) · PR mở: ${openPrs.length}`;
+}
+
+function dayDiff(isoA, isoB){
+  const a = Date.parse(isoA + 'T00:00:00Z');
+  const b = Date.parse(isoB + 'T00:00:00Z');
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+  return Math.round((b - a) / 86400000);
+}
+
+function addDaysIso(iso, delta){
+  const t = Date.parse(iso + 'T00:00:00Z');
+  if (!Number.isFinite(t)) return iso;
+  return new Date(t + delta * 86400000).toISOString().slice(0, 10);
+}
+
+function buildPhaseGanttHtml(plan){
+  if (!plan || !plan.scheduleStart || !plan.scheduleEnd) return '';
+  const totalDays = Math.max(1, dayDiff(plan.scheduleStart, plan.scheduleEnd) + 1);
+  const pctLeft = iso => Math.max(0, Math.min(100, (dayDiff(plan.scheduleStart, iso) / totalDays) * 100));
+  const pctWidth = (s, e) => Math.max(8, Math.min(100, ((dayDiff(s, e) + 1) / totalDays) * 100));
+
+  const step = totalDays > 14 ? 2 : 1;
+  const ticks = [];
+  for (let d = 0; d < totalDays; d += step){
+    const iso = addDaysIso(plan.scheduleStart, d);
+    const pct = (d / totalDays) * 100;
+    ticks.push(`<span class="gantt-tick${d === 0 ? ' first' : ''}" style="left:${pct.toFixed(1)}%">${fmtShortDate(iso)}</span>`);
+  }
+  ticks.push(`<span class="gantt-tick last" style="left:100%">${fmtShortDate(plan.scheduleEnd)}</span>`);
+
+  const todayOffset = dayDiff(plan.scheduleStart, TODAY_STR);
+  const todayHtml = todayOffset >= 0 && todayOffset <= totalDays
+    ? `<span class="gantt-today" style="left:${((todayOffset / totalDays) * 100).toFixed(1)}%" title="Hôm nay ${fmtDate(TODAY_STR)}"></span>`
+    : '';
+
+  const rows = (plan.phases || []).map(ph => {
+    const phPrs = (ph.plannedPrIds || []).map(id => plannedPrById[id]).filter(Boolean);
+    const isSel = SEL_PHASE === ph.id;
+    let barHtml = `<span class="muted" style="font-size:11px;padding-left:6px">Chưa xếp lịch</span>`;
+    if (ph.plannedStart && ph.plannedEnd){
+      const left = pctLeft(ph.plannedStart);
+      const width = pctWidth(ph.plannedStart, ph.plannedEnd);
+      const chips = phPrs.map(p => {
+        const lbl = p.livePr ? `#${p.livePr.number}` : p.id;
+        return `<button type="button" class="pr-chip pst-${esc(p.status)}${SEL_PR === p.id ? ' sel' : ''}" data-planned-pr="${esc(p.id)}" title="${esc(p.id + ': ' + p.title)}">${esc(lbl)}</button>`;
+      }).join('');
+      barHtml = `<div class="gantt-bar st-${esc(ph.status)}" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%" title="Phase ${ph.num}: ${esc(fmtRange(ph.plannedStart, ph.plannedEnd))}">${chips}</div>`;
+    }
+    return `<div class="gantt-row">` +
+      `<button type="button" class="gantt-lbl${isSel ? ' sel' : ''}" data-phase-id="${esc(ph.id)}" title="${esc(ph.title)}">` +
+        `<span class="mono" style="font-weight:700;color:var(--crit)">P${ph.num}</span>` +
+        `<span class="g-title">${esc(ph.title)}</span>` +
+      `</button>` +
+      `<div class="gantt-track">${todayHtml}${barHtml}</div>` +
+    `</div>`;
+  }).join('');
+
+  return `<div><div class="sec-label">Lộ trình Phase &amp; PR dự kiến theo thời gian <span class="muted" style="font-weight:400;text-transform:none">bấm vào mã PR hoặc Phase để xem cấu trúc chi tiết</span></div>` +
+    `<div class="gantt-card"><div class="gantt-inner">` +
+      `<div class="gantt-head"><span class="mono">Phase</span><div class="gantt-axis">${ticks.join('')}</div></div>` +
+      rows +
+    `</div></div></div>`;
 }
 
 function renderPlansView(){
@@ -879,6 +1034,7 @@ function renderPlansView(){
     const pst = PLAN_STATUS[plan.status] || PLAN_STATUS.todo;
     const phasePct = plan.phaseCount ? Math.round((plan.donePhaseCount / plan.phaseCount) * 100) : 0;
     const todoPct = plan.todoTotal ? Math.round((plan.todoDone / plan.todoTotal) * 100) : phasePct;
+    const prStats = plan.plannedPrStats || { total: 0, merged: 0, open: 0, planned: 0 };
 
     const hero = `<div class="plan-hero">` +
       `<div class="plan-hero-top">` +
@@ -887,6 +1043,7 @@ function renderPlansView(){
             `${plan.isActive ? `<span class="pill p-crit">Kế hoạch chính</span>` : ''}` +
             `<span class="pill ${pst.cls}">${pst.label}</span>` +
             `<span class="pill p-prio">${esc(plan.priority)}</span>` +
+            `${plan.scheduleStart ? `<span class="pill p-prio">${fmtRange(plan.scheduleStart, plan.scheduleEnd)}</span>` : ''}` +
             `${plan.effort ? `<span class="muted" style="font-size:11.5px">${esc(plan.effort)}</span>` : ''}` +
           `</div>` +
           `<h3>${esc(plan.title)}</h3>` +
@@ -895,13 +1052,14 @@ function renderPlansView(){
         `<a class="chip mono" href="${REPO}/blob/main/${esc(plan.file)}" target="_blank" rel="noopener" style="font-size:11.5px">plan.md ↗</a>` +
       `</div>` +
       `<div class="plan-metrics">` +
-        `<div class="prog-wrap"><span class="muted">Giai đoạn:</span><div class="prog-bar" style="width:92px"><div class="prog-fill" style="width:${phasePct}%"></div></div><b class="mono">${plan.donePhaseCount}/${plan.phaseCount}</b></div>` +
-        `<div class="prog-wrap"><span class="muted">Đầu việc:</span><div class="prog-bar" style="width:92px"><div class="prog-fill" style="width:${todoPct}%"></div></div><b class="mono">${plan.todoDone}/${plan.todoTotal}</b></div>` +
-        `${plan.branch ? `<span class="muted">Nhánh: <b class="mono">${esc(plan.branch)}</b></span>` : ''}` +
+        `<div class="prog-wrap"><span class="muted">Giai đoạn:</span><div class="prog-bar" style="width:86px"><div class="prog-fill" style="width:${phasePct}%"></div></div><b class="mono">${plan.donePhaseCount}/${plan.phaseCount}</b></div>` +
+        `<div class="prog-wrap"><span class="muted">Đầu việc:</span><div class="prog-bar" style="width:86px"><div class="prog-fill" style="width:${todoPct}%"></div></div><b class="mono">${plan.todoDone}/${plan.todoTotal}</b></div>` +
+        `${prStats.total ? `<span class="muted">PR dự kiến: <b class="mono">${prStats.total}</b> (${prStats.merged} gộp · ${prStats.open} mở · ${prStats.planned} chờ)</span>` : `<span class="muted">PR gắn kế hoạch: <b class="mono">${plan.openPrCount} mở · ${plan.mergedPrCount} đã gộp</b></span>`}` +
         `${plan.issue ? `<span>Issue: <a class="mono" href="${REPO}/issues/${plan.issue}" target="_blank" rel="noopener">#${plan.issue}</a></span>` : ''}` +
-        `<span class="muted">PR gắn kế hoạch: <b class="mono">${plan.openPrCount} mở · ${plan.mergedPrCount} đã gộp</b></span>` +
       `</div>` +
     `</div>`;
+
+    const ganttHtml = buildPhaseGanttHtml(plan);
 
     const phaseCards = (plan.phases || []).map(ph => {
       const st = PLAN_STATUS[ph.status] || PLAN_STATUS.todo;
@@ -910,10 +1068,11 @@ function renderPlansView(){
       const depsText = ph.dependencies?.length ? `Chờ P${ph.dependencies.join(', P')}` : 'Không phụ thuộc';
       const codeTags = (ph.codes || []).slice(0, 4).map(c => `<span class="code-tag">${esc(c)}</span>`).join('');
       const moreCodes = ph.codes && ph.codes.length > 4 ? `<span class="muted">+${ph.codes.length - 4}</span>` : '';
-      const openPhasePr = (ph.prs || []).find(pr => pr.state === 'OPEN');
+      const phPlanned = (ph.plannedPrIds || []).map(id => plannedPrById[id]).filter(Boolean);
+      const prTags = phPlanned.map(p => `<span class="code-tag" style="border-style:${p.livePr ? 'solid' : 'dashed'}">${esc(p.livePr ? `${p.id} (#${p.livePr.number})` : p.id)}</span>`).join('');
       return `<button type="button" class="phase-card st-${esc(ph.status)}${isSel ? ' sel' : ''}" data-phase-id="${esc(ph.id)}">` +
         `<div class="phase-top">` +
-          `<span class="mono" style="font-weight:700;font-size:12px">Phase ${ph.num}</span>` +
+          `<span class="mono" style="font-weight:700;font-size:12px">Phase ${ph.num}${ph.plannedStart ? ` · <span class="muted" style="font-weight:500">${fmtRange(ph.plannedStart, ph.plannedEnd)}</span>` : ''}</span>` +
           `<span style="display:inline-flex;gap:4px;align-items:center"><span class="pill p-prio">${esc(ph.priority)}</span><span class="pill ${st.cls}">${st.label}</span></span>` +
         `</div>` +
         `<div class="phase-title">${esc(ph.title)}</div>` +
@@ -922,17 +1081,34 @@ function renderPlansView(){
           `<span class="mono">${ph.todoTotal ? `${ph.todoDone}/${ph.todoTotal}` : (ph.status === 'done' ? 'Xong' : '—')}</span>` +
           `${ph.effort ? `<span>· ${esc(ph.effort)}</span>` : ''}` +
         `</div>` +
-        `<div class="phase-meta">` +
-          `<span>${esc(depsText)}</span>` +
-          `${openPhasePr ? `<span class="pill p-review">PR #${openPhasePr.number}</span>` : ''}` +
-        `</div>` +
+        `<div class="phase-meta"><span>${esc(depsText)}</span></div>` +
+        `${prTags ? `<div class="phase-meta">${prTags}</div>` : ''}` +
         `${codeTags ? `<div class="phase-meta">${codeTags}${moreCodes}</div>` : ''}` +
       `</button>`;
     }).join('');
 
-    planHtml = switcher + hero +
-      `<div><div class="sec-label">Lộ trình các giai đoạn <span class="count">${plan.phases.length}</span></div>` +
-      `<div class="phase-grid">${phaseCards || '<p class="muted">Kế hoạch chưa có tệp phase-*.md.</p>'}</div></div>`;
+    const planPlannedPrs = (plan.plannedPrIds || []).map(id => plannedPrById[id]).filter(Boolean);
+    const blueprintTable = planPlannedPrs.length
+      ? `<div><div class="sec-label">Kiến trúc PR dự kiến theo Phase <span class="count">${planPlannedPrs.length}</span></div>` +
+        `<table><thead><tr><th>Mã PR</th><th>Phase</th><th>Lịch dự kiến</th><th>Nhánh &amp; Tiêu đề</th><th>Phụ thuộc</th><th>Trạng thái</th></tr></thead><tbody>` +
+        planPlannedPrs.map(p => {
+          const deps = p.dependsOn?.length ? p.dependsOn.join(', ') : '—';
+          return `<tr class="click${SEL_PR === p.id ? ' sel' : ''}" data-planned-pr="${esc(p.id)}" tabindex="0">` +
+            `<td class="mono"><b>${esc(p.id)}</b></td>` +
+            `<td class="mono">P${p.phase}</td>` +
+            `<td class="mono" style="white-space:nowrap">${fmtRange(p.start, p.end)}</td>` +
+            `<td><div style="font-weight:600">${esc(p.title)}</div><div class="mono muted" style="font-size:11px">${esc(p.branch)} → ${esc(p.base)}${p.cards.length ? ` · ${esc(p.cards.join(', '))}` : ''}</div></td>` +
+            `<td class="mono muted" style="font-size:11px;white-space:nowrap">${esc(deps)}</td>` +
+            `<td style="white-space:nowrap">${plannedPrPill(p)}</td>` +
+          `</tr>`;
+        }).join('') +
+        `</tbody></table></div>`
+      : '';
+
+    planHtml = switcher + hero + ganttHtml +
+      `<div><div class="sec-label">Chi tiết các giai đoạn <span class="count">${plan.phases.length}</span></div>` +
+      `<div class="phase-grid">${phaseCards || '<p class="muted">Kế hoạch chưa có tệp phase-*.md.</p>'}</div></div>` +
+      blueprintTable;
   } else {
     planHtml = `<p class="muted">Chưa tìm thấy kế hoạch nào trong thư mục <code>plans/</code>.</p>`;
   }
@@ -953,7 +1129,7 @@ function renderPlansView(){
   };
 
   const prSection = `<div class="cols-2">` +
-    `<div class="subpanel"><h3>Pull Requests đang mở <span class="count">${openPrs.length}</span></h3>` +
+    `<div class="subpanel"><h3>Pull Requests đang mở trên GitHub <span class="count">${openPrs.length}</span></h3>` +
       (openPrs.length
         ? `<ul class="list">${openPrs.map(p => renderPrItem(p, false)).join('')}</ul>`
         : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Không có PR nào đang mở.' : 'Chế độ offline (--no-gh): không tải danh sách PR từ GitHub.'}</p>`) +
@@ -972,8 +1148,8 @@ function renderStage(){
   const titleEl = document.getElementById('stage-title');
   const legendEl = document.getElementById('legend');
   if (VIEW_MODE === 'plans'){
-    titleEl.textContent = 'Kế hoạch triển khai (plans/) & Pull Requests';
-    legendEl.innerHTML = `<span class="muted">Bấm vào từng Phase để xem checklist đầu việc và thẻ backlog liên kết</span>`;
+    titleEl.textContent = 'Kế hoạch triển khai, Lộ trình Gantt & PR dự kiến';
+    legendEl.innerHTML = `<span class="muted">Bấm vào mã PR dự kiến hoặc Phase để mở chi tiết nhánh, phạm vi và lệnh kiểm thử</span>`;
     renderPlansView();
   } else if (VIEW_MODE === 'action'){
     titleEl.textContent = 'Cần xử lý, chuỗi phụ thuộc & bảng ưu tiên';
@@ -984,11 +1160,11 @@ function renderStage(){
     legendEl.innerHTML = `<span class="muted">Xếp mới nhất lên đầu theo giờ Việt Nam</span>`;
     renderTimelineView();
   } else {
-    titleEl.textContent = 'Bản đồ tiến độ toàn cảnh (trái → phải theo phụ thuộc)';
+    titleEl.textContent = 'Bản đồ tiến độ theo trục thời gian (Quá khứ → Hôm nay → Dự kiến)';
     legendEl.innerHTML =
       `<span><i class="sw" style="background:var(--done-muted);border:1px solid var(--done)"></i>Xong</span>` +
       `<span><i class="sw" style="background:var(--review-soft);border:1.5px solid var(--review)"></i>PR mở</span>` +
-      `<span><i class="sw" style="background:var(--ready-soft);border:1.5px dashed var(--ready)"></i>Sẵn sàng</span>` +
+      `<span><i class="sw" style="background:var(--ready-soft);border:1.5px dashed var(--ready)"></i>Dự kiến</span>` +
       `<span><i class="sw" style="background:var(--blocked-soft);border:1.5px solid var(--blocked)"></i>Bị chặn</span>` +
       `<span><i class="sw" style="background:transparent;border:2px solid var(--crit)"></i>Chặn việc sau</span>`;
     renderGraph();
@@ -1008,9 +1184,51 @@ function depBtns(codes){
   }).join('')}</div>`;
 }
 
+function plannedPrBtns(ids){
+  if (!ids || !ids.length) return '<span class="muted">không</span>';
+  return `<div class="dep">${ids.map(id => {
+    const p = plannedPrById[id];
+    if (!p) return `<span class="muted">${esc(id)}</span>`;
+    const suffix = p.livePr ? ` · #${p.livePr.number}` : '';
+    return `<button type="button" data-planned-pr="${esc(id)}" title="${esc(p.title)}">${esc(id + suffix)}</button>`;
+  }).join('')}</div>`;
+}
+
 function renderInspector(){
   const headEl = document.getElementById('detail-head');
   const bodyEl = document.getElementById('detail');
+
+  if (SEL_PR && plannedPrById[SEL_PR]){
+    const p = plannedPrById[SEL_PR];
+    const phaseId = p.planSlug && p.phase ? `${p.planSlug}#p${p.phase}` : null;
+    const phaseEntry = phaseId ? phaseById[phaseId] : null;
+    headEl.innerHTML =
+      `<h2><span class="mono">${esc(p.id)}</span> <span class="pill p-prio">Phase ${p.phase}</span></h2>` +
+      `<button type="button" class="chip" id="clear-sel" style="padding:2px 8px;font-size:11.5px">← Tổng quan</button>`;
+
+    const liveNote = p.livePr
+      ? `<p class="note ${p.livePr.state === 'MERGED' ? 'done' : 'crit'}">Khớp PR thật trên GitHub: <a href="${esc(p.livePr.url)}" target="_blank" rel="noopener"><b>PR #${p.livePr.number} ↗</b></a> (${esc(p.livePr.state === 'MERGED' ? 'đã gộp' : 'đang mở')})</p>`
+      : `<p class="note">PR dự kiến chưa mở trên GitHub — sẵn sàng tách nhánh theo cấu trúc chuẩn bên dưới.</p>`;
+
+    bodyEl.innerHTML =
+      `<div style="display:grid;gap:6px">` +
+        `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${plannedPrPill(p)}${p.effort ? `<span class="pill p-prio">${esc(p.effort)}</span>` : ''}</div>` +
+        `<p style="font-weight:600;font-size:13px">${esc(p.title)}</p>` +
+        liveNote +
+      `</div>` +
+      `<dl class="detail-dl">` +
+        `<dt>Thời gian</dt><dd class="mono">${fmtDate(p.start)} → ${fmtDate(p.end)}</dd>` +
+        `<dt>Nhánh</dt><dd class="mono">${esc(p.branch)} → ${esc(p.base)}</dd>` +
+        `<dt>Giai đoạn</dt><dd>${phaseEntry ? `<div class="dep"><button type="button" data-phase-id="${esc(phaseId)}">Phase ${p.phase} · ${esc(phaseEntry.phase.title)}</button></div>` : `Phase ${p.phase}`}</dd>` +
+        `<dt>Thẻ</dt><dd>${depBtns(p.cards || [])}</dd>` +
+        `<dt>Chờ PR</dt><dd>${plannedPrBtns(p.dependsOn)}</dd>` +
+        `<dt>Mở khóa</dt><dd>${plannedPrBtns(p.blocks)}</dd>` +
+        (p.scope ? `<dt>Phạm vi</dt><dd>${esc(p.scope)}</dd>` : '') +
+        (p.branch && !p.livePr ? `<dt>Tạo nhánh</dt><dd><code class="verify-cmd">git checkout -b ${esc(p.branch)} ${esc(p.base)}</code></dd>` : '') +
+        (p.gate ? `<dt>Cổng gộp</dt><dd><code class="verify-cmd">${esc(p.gate)}</code></dd>` : '') +
+      `</dl>`;
+    return;
+  }
 
   if (SEL_PHASE && phaseById[SEL_PHASE]){
     const { plan, phase: ph } = phaseById[SEL_PHASE];
@@ -1047,15 +1265,17 @@ function renderInspector(){
 
     bodyEl.innerHTML =
       `<div style="display:grid;gap:6px">` +
-        `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="pill ${st.cls}">${st.label}</span>${ph.effort ? `<span class="pill p-prio">${esc(ph.effort)}</span>` : ''}</div>` +
+        `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="pill ${st.cls}">${st.label}</span>${ph.effort ? `<span class="pill p-prio">${esc(ph.effort)}</span>` : ''}${ph.plannedStart ? `<span class="pill p-prio">${fmtRange(ph.plannedStart, ph.plannedEnd)}</span>` : ''}</div>` +
         `<p style="font-weight:600;font-size:13px">${esc(ph.title)}</p>` +
         `${ph.overview ? `<p class="note">${esc(ph.overview)}</p>` : ''}` +
         `${ph.statusNote && ph.statusNote.toLowerCase() !== st.label.toLowerCase() ? `<p class="note">${esc(ph.statusNote)}</p>` : ''}` +
       `</div>` +
       `<dl class="detail-dl">` +
         `<dt>Kế hoạch</dt><dd>${esc(plan.slug)} · <a href="${REPO}/blob/main/${esc(ph.file)}" target="_blank" rel="noopener">Mở file ↗</a></dd>` +
+        (ph.plannedStart ? `<dt>Lịch dự kiến</dt><dd class="mono">${fmtDate(ph.plannedStart)} → ${fmtDate(ph.plannedEnd)}</dd>` : '') +
+        `<dt>PR dự kiến</dt><dd>${plannedPrBtns(ph.plannedPrIds)}</dd>` +
         `<dt>Thẻ</dt><dd>${depBtns(ph.codes || [])}</dd>` +
-        `<dt>PR</dt><dd>${prListHtml}</dd>` +
+        `<dt>PR thật</dt><dd>${prListHtml}</dd>` +
         `<dt>Chờ</dt><dd>${depsBtns}</dd>` +
         `<dt>Mở khóa</dt><dd>${succBtns}</dd>` +
       `</dl>` +
@@ -1072,11 +1292,12 @@ function renderInspector(){
           const todoPct = activePlan.todoTotal
             ? Math.round((activePlan.todoDone / activePlan.todoTotal) * 100)
             : activePlan.phaseCount ? Math.round((activePlan.donePhaseCount / activePlan.phaseCount) * 100) : 0;
+          const ps = activePlan.plannedPrStats || { total: 0, open: 0, merged: 0 };
           return `<div class="active-plan-box">` +
             `<div class="sec-label" style="margin:0">Kế hoạch đang chạy <span class="count">${activePlan.donePhaseCount}/${activePlan.phaseCount} phase</span></div>` +
             `<div style="font-weight:600;font-size:12.5px;line-height:1.35">${esc(activePlan.title)}</div>` +
-            `<div class="phase-bar-row"><span class="area-track"><span class="area-fill" style="width:${todoPct}%"></span></span><span class="mono">${activePlan.todoDone}/${activePlan.todoTotal} việc</span></div>` +
-            `<button type="button" class="jump-btn" data-jump-plan="${esc(activePlan.slug)}">Mở Kế hoạch &amp; PR →</button>` +
+            `<div class="phase-bar-row"><span class="area-track"><span class="area-fill" style="width:${todoPct}%"></span></span><span class="mono">${activePlan.todoDone}/${activePlan.todoTotal} việc${ps.total ? ` · ${ps.total} PR` : ''}</span></div>` +
+            `<button type="button" class="jump-btn" data-jump-plan="${esc(activePlan.slug)}">Mở Lộ trình &amp; ${ps.total || ''} PR dự kiến →</button>` +
           `</div>`;
         })()
       : '';
@@ -1111,7 +1332,7 @@ function renderInspector(){
           ? `<ul class="list">${ghOpen.map(g => `<li><a class="item" href="${esc(g.url)}" target="_blank" rel="noopener"><span class="code">${g.kind} #${g.num}</span><span class="t">${esc(g.title)}</span><span class="sub">${g.pr ? prBadgePill(g.pr) : ''}${g.codes.length ? `<span class="mono">${esc(g.codes.join(', '))}</span>` : ''}</span></a></li>`).join('')}</ul>`
           : `<p class="muted" style="font-size:12px">${D.ghAvailable ? 'Không có Issue/PR mở.' : 'Chế độ offline.'}</p>`) +
       `</div>` +
-      `<p class="muted" style="font-size:11.5px">Di chuột lên thẻ trên bản đồ để xem nhanh tên, bấm vào thẻ hoặc Phase để xem chi tiết.</p>`;
+      `<p class="muted" style="font-size:11.5px">Di chuột lên thẻ trên bản đồ để xem ngày &amp; PR dự kiến; bấm vào thẻ, Phase hoặc mã PR để mở chi tiết.</p>`;
     return;
   }
 
@@ -1140,13 +1361,21 @@ function renderInspector(){
     ? `<div class="dep">${t.planRefs.slice(0, 3).map(r => `<button type="button" data-phase-id="${esc(r.phaseId)}" title="${esc(r.planTitle + ' — ' + r.phaseTitle)}">P${r.phaseNum}${r.isActive ? ' (Chính)' : ''}</button>`).join('')}</div>`
     : '<span class="muted">chưa gắn</span>';
 
+  const timeHtml = isDone(t) && t.doneDate
+    ? `Hoàn thành ${fmtDate(t.doneDate)}`
+    : t.plannedStart
+      ? `Dự kiến ${fmtDate(t.plannedStart)} → ${fmtDate(t.plannedEnd)}`
+      : '<span class="muted">chưa xếp lịch</span>';
+
   bodyEl.innerHTML =
     `<div style="display:grid;gap:6px"><div>${pill(t)}</div><p style="font-weight:600;font-size:13px">${esc(t.title)}</p>${note}</div>` +
     `<dl class="detail-dl">` +
       `<dt>Mảng</dt><dd>${esc(t.area)} · ${esc(areaShort(t.area))}</dd>` +
+      `<dt>Thời gian</dt><dd class="mono">${timeHtml}</dd>` +
       `<dt>Kế hoạch</dt><dd>${planRefHtml}</dd>` +
+      `<dt>PR dự kiến</dt><dd>${plannedPrBtns(t.plannedPrIds)}</dd>` +
+      `<dt>PR thật</dt><dd>${prHtml}</dd>` +
       `<dt>Issue</dt><dd>${issueHtml}</dd>` +
-      `<dt>PR</dt><dd>${prHtml}</dd>` +
       `<dt>Chờ</dt><dd>${depBtns(t.preds)}</dd>` +
       `<dt>Ai chờ</dt><dd>${depBtns(t.succs)}${t.desc.length > t.succs.length ? `<div class="muted" style="margin-top:3px">Gián tiếp: ${t.desc.length} việc</div>` : ''}</dd>` +
       (t.problem ? `<dt>Vấn đề</dt><dd>${esc(t.problem)}</dd>` : '') +
@@ -1182,6 +1411,7 @@ function renderAll(){
 function select(code){
   if (!by[code]) return;
   SEL_PHASE = null;
+  SEL_PR = null;
   SEL = SEL === code ? null : code;
   if (VIEW_MODE === 'graph') renderGraph();
   else if (VIEW_MODE === 'plans') renderPlansView();
@@ -1192,8 +1422,21 @@ function selectPhase(phaseId){
   const entry = phaseById[phaseId];
   if (!entry) return;
   SEL = null;
+  SEL_PR = null;
   ACTIVE_PLAN_SLUG = entry.plan.slug;
   SEL_PHASE = SEL_PHASE === phaseId ? null : phaseId;
+  if (VIEW_MODE !== 'plans') setView('plans');
+  else renderPlansView();
+  renderInspector();
+}
+
+function selectPlannedPr(prId){
+  const p = plannedPrById[prId];
+  if (!p) return;
+  SEL = null;
+  SEL_PHASE = null;
+  if (p.planSlug && planBySlug[p.planSlug]) ACTIVE_PLAN_SLUG = p.planSlug;
+  SEL_PR = SEL_PR === prId ? null : prId;
   if (VIEW_MODE !== 'plans') setView('plans');
   else renderPlansView();
   renderInspector();
@@ -1212,9 +1455,15 @@ boardEl.addEventListener('pointerover', e => {
     if (VIEW_MODE === 'graph') updateGraphHighlight();
   }
   const st = STATUS[t.status] || STATUS.ready;
+  const whenLine = isDone(t) && t.doneDate
+    ? `Xong: ${fmtDate(t.doneDate)}`
+    : t.plannedStart
+      ? `Dự kiến: ${fmtRange(t.plannedStart, t.plannedEnd)}${t.plannedPrIds?.length ? ` · ${t.plannedPrIds.join(', ')}` : ''}`
+      : '';
   tooltip.innerHTML =
     `<div class="tt-code">${t.code} · ${t.priority} · ${esc(st.label)}${t.pr ? ` · PR #${t.pr.number}` : ''}</div>` +
     `<div class="tt-title">${esc(t.title)}</div>` +
+    (whenLine ? `<div class="tt-meta">${esc(whenLine)}</div>` : '') +
     `<div class="tt-meta">${t.preds.length ? `Chờ: ${t.preds.join(', ')}` : 'Không chờ thẻ trước'}${t.succs.length ? ` · Mở khóa: ${t.succs.join(', ')}` : ''}</div>`;
   tooltip.classList.add('show');
 });
@@ -1241,6 +1490,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('#clear-sel')){
     SEL = null;
     SEL_PHASE = null;
+    SEL_PR = null;
     if (VIEW_MODE === 'graph') renderGraph();
     else if (VIEW_MODE === 'plans') renderPlansView();
     renderInspector();
@@ -1251,6 +1501,7 @@ document.addEventListener('click', e => {
     ACTIVE_PLAN_SLUG = jumpPlan.dataset.jumpPlan || ACTIVE_PLAN_SLUG;
     SEL = null;
     SEL_PHASE = null;
+    SEL_PR = null;
     setView('plans');
     renderInspector();
     return;
@@ -1259,8 +1510,14 @@ document.addEventListener('click', e => {
   if (planTab){
     ACTIVE_PLAN_SLUG = planTab.dataset.planSlug;
     SEL_PHASE = null;
+    SEL_PR = null;
     renderPlansView();
     renderInspector();
+    return;
+  }
+  const plannedPrEl = e.target.closest('[data-planned-pr]');
+  if (plannedPrEl){
+    selectPlannedPr(plannedPrEl.dataset.plannedPr);
     return;
   }
   const phaseEl = e.target.closest('[data-phase-id]');
@@ -1282,15 +1539,22 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && (SEL || SEL_PHASE)){
+  if (e.key === 'Escape' && (SEL || SEL_PHASE || SEL_PR)){
     SEL = null;
     SEL_PHASE = null;
+    SEL_PR = null;
     if (VIEW_MODE === 'graph') renderGraph();
     else if (VIEW_MODE === 'plans') renderPlansView();
     renderInspector();
     return;
   }
   if (e.key !== 'Enter' && e.key !== ' ') return;
+  const prRow = e.target.closest && e.target.closest('tr[data-planned-pr]');
+  if (prRow){
+    e.preventDefault();
+    selectPlannedPr(prRow.dataset.plannedPr);
+    return;
+  }
   const el = e.target.closest && e.target.closest('g[data-code], tr[data-code]');
   if (el){
     e.preventDefault();

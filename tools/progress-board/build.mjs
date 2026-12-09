@@ -122,13 +122,16 @@ function main() {
     plans: boardData.plans.length,
   };
   const activePlan = boardData.plans.find((p) => p.isActive);
+  const prBlueprintNote = boardData.plannedPrs?.length
+    ? ` | Planned PRs: ${boardData.plannedPrs.length} (${boardData.plannedPrs.filter((p) => p.livePr).length} matched live)`
+    : '';
   const planNote = activePlan
     ? ` | Active plan: ${activePlan.slug} (${activePlan.donePhaseCount}/${activePlan.phaseCount} phases, ${activePlan.todoDone}/${activePlan.todoTotal} todos)`
     : '';
   process.stdout.write(
     `Built ${outFile}\n` +
       `Cards: ${counts.total} (done ${counts.done}, ready ${counts.ready}, blocked ${counts.blocked}) | ` +
-      `Plans: ${counts.plans}${planNote} | ` +
+      `Plans: ${counts.plans}${planNote}${prBlueprintNote} | ` +
       `GitHub open PRs: ${counts.openPrs}, open issues: ${counts.openIssues} | ` +
       `Snapshot: ${boardData.snapshot} | SVG rendered: ${summary.boardHasSvg}\n`,
   );
