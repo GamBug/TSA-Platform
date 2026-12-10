@@ -195,6 +195,7 @@ export async function prepareStudentComponents({
   enableNumericPractice = false,
   enableFullSimulation = false,
   enableClozeMatching = false,
+  enableDifficultyShaping = false,
   imageStore = null,
 } = {}) {
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
@@ -202,6 +203,7 @@ export async function prepareStudentComponents({
   if (typeof enableReviewPractice !== 'boolean') throw new TypeError('Review practice opt-in must be boolean');
   if (typeof enableNumericPractice !== 'boolean') throw new TypeError('Numeric practice opt-in must be boolean');
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
+  if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
   const config = validateConfig({
     env, port, pollMilliseconds, sweepBatchSize, executorId, leaseSeconds, retrySeconds, createRate, saveRate,
   });
@@ -212,20 +214,20 @@ export async function prepareStudentComponents({
   return Object.freeze({
     env: config.env,
     createHandler({ identityService, trustedOrigin }) {
-      const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, imageStore,
+      const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableDifficultyShaping, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate });
       const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate });
       const numeric = enableNumericPractice ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableNumericPractice: true, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       const simulation = enableFullSimulation ? createAttemptHandler({examPool,identityService,trustedOrigin,
-        enableFullSimulation:true,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate}) : null;
+        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate}) : null;
       // The mixed full simulation (all six question types) is served beside the choice-only one.
       const mixedSimulation = enableFullSimulation ? createAttemptHandler({ examPool, identityService, trustedOrigin,
-        enableFullSimulation: true, enableMixedSimulation: true, imageStore,
+        enableFullSimulation: true, enableMixedSimulation: true, enableDifficultyShaping, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
-        enableClozeMatching: true, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
+        enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
       return (request) => {
         const pathname = new URL(request.url).pathname;
         if (simulation && pathname.startsWith('/api/v3/')) return simulation(request);

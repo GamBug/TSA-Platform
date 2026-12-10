@@ -210,6 +210,10 @@ export async function createTrackBRuntime({
     throw new Error('LOCAL_FULL_SIMULATION_ENABLED must be true or false');
   }
   const fullSimulationEnabled = env.LOCAL_FULL_SIMULATION_ENABLED === 'true';
+  if (env.LOCAL_DIFFICULTY_SHAPING_ENABLED !== undefined && !['true', 'false'].includes(env.LOCAL_DIFFICULTY_SHAPING_ENABLED)) {
+    throw new Error('LOCAL_DIFFICULTY_SHAPING_ENABLED must be true or false');
+  }
+  const difficultyShapingEnabled = env.LOCAL_DIFFICULTY_SHAPING_ENABLED === 'true';
   if (fullSimulationEnabled && !studentEnabled) throw new Error('Full simulation requires the local student runtime');
   if (numericEnabled && !studentEnabled) throw new Error('Numeric practice requires the local student runtime');
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new TypeError('port must be an integer from 0 through 65535');
@@ -288,6 +292,7 @@ export async function createTrackBRuntime({
       leaseSeconds: 30, retrySeconds: 1,
       createRate: rate, saveRate: { user: rate, attempt: rate }, enableNumericPractice: numericEnabled,
       enableClozeMatching: clozeMatchingEnabled, enableFullSimulation: fullSimulationEnabled,
+      enableDifficultyShaping: difficultyShapingEnabled,
     }) : null;
 
     const isStudentApiPath = (pathname) => student && (

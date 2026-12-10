@@ -221,7 +221,7 @@ function parseReleasedReview(value, attemptId, schema = AuthorizedReleasedReview
  * budgets commit in separate PostgreSQL transactions; SQL owns each command's
  * persisted receipt, current lifecycle guards, and answer revision.
  */
-export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
+export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') {
     throw new TypeError('identityService is required');
@@ -230,9 +230,10 @@ export function createAttemptService({ examPool, identityService, createRate, sa
   const saveRates = saveRate === undefined ? null : validateSaveRate(saveRate);
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (typeof enableMixedSimulation !== 'boolean' || (enableMixedSimulation && !enableFullSimulation)) throw new TypeError('The mixed simulation is a simulation protocol');
+  if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
   // The mixed simulation answers every interaction type, like the cloze/matching protocol.
   const allTypes = enableClozeMatching || enableMixedSimulation;
-  const allocation = createAllocationService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableTopicPractice, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
+  const allocation = createAllocationService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableTopicPractice, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching, enableDifficultyShaping });
   const viewSchema = enableMixedSimulation ? SimulationAttemptViewV5Schema : enableFullSimulation ? SimulationAttemptViewV3Schema : enableClozeMatching ? AttemptViewV4Schema : enableNumericPractice ? AttemptViewV2Schema : AttemptViewSchema;
   const ackSchema = allTypes ? AnswerAckV4Schema : enableNumericPractice ? AnswerAckV2Schema : AnswerAckSchema;
   const requestSchema = allTypes ? AnswerSubmissionRequestV4Schema : enableNumericPractice ? AnswerSubmissionRequestV2Schema : AnswerSubmissionRequestSchema;

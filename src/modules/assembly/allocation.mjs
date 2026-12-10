@@ -9,9 +9,10 @@ import {
   ErrorHttpStatusByCode,
   IdempotencyKeySchema,
 } from '../../../packages/contracts/dist/internal.js';
+import { buildDifficultyShapedManifest } from './difficulty-shaping.mjs';
 import { buildAllocationPlan } from './snapshot-builder.mjs';
 import { captureStandaloneManifest } from './candidate-stock.mjs';
-import { parseClozeMatchingConfig, parseNumericPracticeConfig } from './versioned-contracts.mjs';
+import { parseClozeMatchingConfig, parseNumericPracticeConfig, parsePracticeManifest, runPracticeAssembly } from './versioned-contracts.mjs';
 import { withTransaction } from '../database/pool.mjs';
 import { BankCommandError, jsonDigest, reject, requireActor } from '../bank/common.mjs';
 
@@ -162,7 +163,18 @@ function statusResult(value) {
   return result;
 }
 
-export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
+function isDifficultyShapableBlueprint(blueprint) {
+  if (!blueprint || typeof blueprint !== 'object') return false;
+  if (blueprint.profileKind === 'FULL_SIMULATION') return true;
+  if (blueprint.profileKind !== 'INDEPENDENT_PRACTICE' || !Array.isArray(blueprint.sections) || blueprint.sections.length !== 1) return false;
+  if (!Array.isArray(blueprint.quotas) || blueprint.quotas.length !== 0) return false;
+  const sec = blueprint.sections[0];
+  return (sec.section === 'MATH' && sec.id === 'math-section-test' && sec.count === 40 && sec.durationSeconds === 3600)
+    || (sec.section === 'READING' && sec.id === 'reading-section-test' && sec.count === 20 && sec.durationSeconds === 1800)
+    || (sec.section === 'SCIENCE' && sec.id === 'science-section-test' && sec.count === 40 && sec.durationSeconds === 3600);
+}
+
+export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') throw new TypeError('identityService is required');
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
@@ -170,6 +182,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
   if (typeof enableFixedPractice !== 'boolean') throw new TypeError('Fixed practice opt-in must be boolean');
   if (typeof enableReviewPractice !== 'boolean') throw new TypeError('Review practice opt-in must be boolean');
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
+  if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
   const success = (receipt, replayed) => { const parsed=(enableFullSimulation ? SimulationCreationReceiptV3Schema : CreationReceiptSchema).safeParse(receipt); if (!parsed.success) reject(503,'TEMPORARILY_UNAVAILABLE'); return {status:201,body:parsed.data,replayed}; };
   const fixedLimits = Object.freeze({ ...limits });
 
@@ -191,11 +204,12 @@ export function createAllocationService({ examPool, identityService, limits = DE
     }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
-  async function runCommit(principal, key, requestHash, plan) {
+  async function runCommit(principal, key, requestHash, plan, { difficultyShaped = false } = {}) {
     return withTransaction(examPool, async (client) => {
       await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
       await client.query("SELECT set_config('tsa.enable_short_practice',$1,true)",[String(enableShortPractice && plan.manifest.reuseMode==='NEW_ONLY' && Boolean(parseShortPracticeConfig(plan.manifest.blueprint)))]);
       await client.query("SELECT set_config('tsa.enable_reading_experiment',$1,true)",[String(enableReadingExperiment && plan.manifest.reuseMode==='NEW_ONLY' && Boolean(parseReadingExperimentConfig(plan.manifest.blueprint)))]);
+      await client.query("SELECT set_config('tsa.enable_difficulty_shaping',$1,true)", [String(enableDifficultyShaping && difficultyShaped && plan.manifest.reuseMode === 'NEW_ONLY' && plan.result?.status === 'SUCCESS')]);
       await client.query("SELECT set_config('tsa.enable_topic_practice',$1,true),set_config('tsa.topic_practice_profile_id',$2,true)",
         [String(enableTopicPractice), enableTopicPractice ? plan.manifest.blueprintVersionId : '']);
       const result = await client.query(
@@ -203,6 +217,29 @@ export function createAllocationService({ examPool, identityService, limits = DE
         [key, requestHash, JSON.stringify(plan)]);
       return statusResult(result.rows[0]?.result);
     }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
+  }
+
+  async function tryShapeCaptured(principal, captured) {
+    if (!enableDifficultyShaping || captured.manifest.reuseMode !== 'NEW_ONLY' || !isDifficultyShapableBlueprint(captured.manifest.blueprint)) {
+      return null;
+    }
+    const versionIds = [...new Set(captured.manifest.units.flatMap((unit) => unit.members.map((member) => member.versionId)))];
+    if (versionIds.length === 0) return null;
+    const ratings = await withTransaction(examPool, async (client) => {
+      await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
+      return (await client.query('SELECT tsa.assembly_difficulty_ratings($1::uuid[]) AS ratings', [versionIds])).rows[0]?.ratings ?? {};
+    }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
+    const shaped = buildDifficultyShapedManifest(captured.manifest, ratings);
+    if (!shaped) return null;
+    const protocolFlags = { enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching };
+    try {
+      const parsed = parsePracticeManifest(shaped.manifest, protocolFlags);
+      const result = runPracticeAssembly(parsed.manifest, protocolFlags);
+      if (result.status !== 'SUCCESS') return null;
+      return { ...captured, ...parsed, result };
+    } catch {
+      return null;
+    }
   }
 
   async function handlePreflight(result, blueprintVersionId, reuseMode = 'NEW_ONLY') {
@@ -326,9 +363,17 @@ export function createAllocationService({ examPool, identityService, limits = DE
           if(!supported)reject(422,'UNSUPPORTED_TYPE');
           captured=restrictReadingExperimentUnits(captured);
         }
+        let difficultyShaped = false;
+        if (!readingExperiment && enableDifficultyShaping && attempt < MAX_REPLAN_ATTEMPTS - 1) {
+          const shapedCaptured = await tryShapeCaptured(principal, captured);
+          if (shapedCaptured) {
+            captured = shapedCaptured;
+            difficultyShaped = true;
+          }
+        }
         plan = await buildAllocationPlan(examPool, principal, captured, { enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
         if (reuseMode === 'REVIEW_ALLOWED') plan.acknowledgeRepeats = request.acknowledgeRepeats;
-        committed = await runCommit(principal, key, requestHash, plan);
+        committed = await runCommit(principal, key, requestHash, plan, { difficultyShaped });
       } catch (error) {
         if (isRetryableTransactionConflict(error)) continue;
         if (!isActiveAttemptConstraint(error) && error?.code !== '23514') throw error;

@@ -9,6 +9,7 @@ import { ensureRuntimeRoles, startPersistentPostgres } from '../src/local/postgr
 import { applyPublicDemoSpeedups } from '../src/local/public-demo-speedups.mjs';
 import { seedUniDemoOfferings } from '../src/local/uni-demo-seed.mjs';
 import { createAttemptService } from '../src/modules/attempts/service.mjs';
+import { migrate } from '../src/modules/database/migrate.mjs';
 import { createDatabasePool } from '../src/modules/database/pool.mjs';
 import { createLocalSyntheticIdentityService, preparePublicGuestIdentity } from '../src/modules/identity/local-synthetic.mjs';
 
@@ -34,6 +35,7 @@ const env = { NODE_ENV: 'test', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_AUTH_TRUSTED
 const db = await startPersistentPostgres(dataDirectory, { pgBin });
 let examPool, identityPool;
 try {
+  await migrate(db.ownerPool);
   await ensureRuntimeRoles(db.ownerPool, { student: true });
   await preparePublicGuestIdentity(db.ownerPool, { env, guestPool: 1 });
   await applyPublicDemoSpeedups(db.ownerPool);

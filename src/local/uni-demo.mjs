@@ -220,6 +220,7 @@ export async function startUniDemo({
   adminPublishOptions,
   onLiveApply = null,
   maxActiveDevices = null,
+  enableDifficultyShaping = adminEnv.DEMO_SHAPED_TESTS !== 'false',
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -264,7 +265,8 @@ export async function startUniDemo({
       studentSecurityHeaders: true,
       capacityGate,
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
-        LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true' },
+        LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
+        LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false' },
       dataDirectory: clusterDirectory, port, pgBin,
       publicDemo: publicOrigin === undefined ? null : { origin: publicOrigin, guestPool, guestsPerHour },
       localGuests: local ? {} : null,
