@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## WEB-111 Student 100-question review, choice-first in-exam feedback and print sheet
-
-- Status: READY (after AUTH-101) · Priority: P1 · Source: owner post-pitch direction A6 and Q3 of 2026-12-09 ([phase 5](../../plans/261209-1005-post-pitch-improvements/phase-05-ux-convenience-and-review.md))
-- Problem: full-simulation results do not render the 100-question answer/explanation review, the question board lacks flag dots/filters/shortcuts, section tests lose scroll position on reload, and students have no easy in-exam or site-wide feedback flow.
-- Scope: `normalizeSimulationReview` for all 100 `/api/v5` result items (zero backend contract change), flag dots/legend/filters/shortcuts/`onDirtyChange`, section-test reload persistence, 2-tap Vietnamese choice-first feedback during active tests + post-review + site-wide routed to an Admin Feedback Inbox, and browser-local practice history + `@media print` red-pen PDF sheet.
-- Acceptance: all 100 full-simulation answers/explanations render post-grade with zero pre-grade leakage; 2-tap in-exam feedback submits without pausing timers or dropping unsaved answers; Admin Feedback Inbox triages reports and jumps to the question.
-- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`, `npm run verify`.
-
 ## OPS-108 Capacity load test, static waiting room and performance optimization
 
 - Status: READY (after WEB-110 and OPS-103) · Priority: P1 · Source: owner post-pitch direction A5 and A7 of 2026-12-09 ([phase 7](../../plans/261209-1005-post-pitch-improvements/phase-07-capacity-waiting-room-and-optimization.md))
@@ -328,6 +320,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## WEB-111 Student 100-question review, choice-first in-exam feedback and print sheet
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commits `855330b`, `40b671e`; `student-feedback.test.mjs` 4/4, `verify:student` 26/26, `test:admin` 42/42, `test:demo:public` 17/17, `test:critical:privacy` 2/2, `test:demo:uni` 21/21, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`, and `npm run verify` all PASS) · Priority: P1 · Source: owner post-pitch direction A6 and Q3 of 2026-12-09 ([phase 5](../../plans/261209-1005-post-pitch-improvements/phase-05-ux-convenience-and-review.md))
+- Done 2026-12-10: implemented `normalizeSimulationReview` in `apps/candidate-web/src/api/simulation.ts` across all 6 interaction types (`simulation-review.test.mjs`), extracted shared `ReviewList.tsx` and wired 100-question post-grade review in `SimulationScreen.tsx` with section tabs and `Lời giải`, added flag dots/legend/filters/shortcuts/`onDirtyChange` and per-section submit counts to `SimulationScreen.tsx`, reload position persistence (`sessionStorage`) + board filters to `AttemptScreen.tsx`, rate-limited `POST /local/feedback` + server-side attempt-owned `slotId` resolution + `0600` JSONL store (`src/local/student-feedback.mjs`, `track-b.mjs`, `uni-demo.mjs`, `admin-routes.mjs`), Vietnamese 2-tap `QuestionFeedbackButton` + `GeneralFeedbackModal` (`FeedbackWidgets.tsx`), `FeedbackPanel.tsx` with unread badge and 1-click "Open question" jump in `AdminScreen.tsx`, browser-local practice history (`history.ts`, `HomeScreen.tsx`), and `@media print` red-pen PDF sheet (`index.css`, `ResultView.tsx`, `SimulationScreen.tsx`). Zero contract or DB migration changes.
+- Problem: full-simulation results do not render the 100-question answer/explanation review, the question board lacks flag dots/filters/shortcuts, section tests lose scroll position on reload, and students have no easy in-exam or site-wide feedback flow.
+- Scope: `normalizeSimulationReview` for all 100 `/api/v5` result items (zero backend contract change), flag dots/legend/filters/shortcuts/`onDirtyChange`, section-test reload persistence, 2-tap Vietnamese choice-first feedback during active tests + post-review + site-wide routed to an Admin Feedback Inbox, and browser-local practice history + `@media print` red-pen PDF sheet.
+- Acceptance: all 100 full-simulation answers/explanations render post-grade with zero pre-grade leakage; 2-tap in-exam feedback submits without pausing timers or dropping unsaved answers; Admin Feedback Inbox triages reports and jumps to the question.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`, `npm run verify`.
 
 ## WEB-110 Live-parity non-technical AdminBao and Sub-Admin workbench
 

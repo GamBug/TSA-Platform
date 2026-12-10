@@ -112,9 +112,9 @@ retained Bank was last run on 2026-12-07. The live site was checked from outside
 ## Known gaps
 
 - Local `main` is ahead of `origin/main` and the live site (`demo-261208-rc2`), awaiting the owner's `git push` and
-  optional `npm run publish:live`: `WEB-106`, `WEB-107`, `WEB-108`, `WEB-109`, `AI-105`, `OPS-107`, the PG 18.7 fix, and
-  the reconciled `OPS-105` pitch pack are on local `main` only. Jev rating a real studio batch is
-  REQUIRES_VERIFICATION (no paid call has been made from the studio).
+  optional `npm run publish:live`: `WEB-106`, `WEB-107`, `WEB-108`, `WEB-109`, `AI-105`, `OPS-107`, `AUTH-101`, `AI-106`,
+  `WEB-110`, `WEB-111`, the PG 18.7 fix, and the reconciled `OPS-105` pitch pack are on local `main` only. Jev rating
+  a real studio batch is REQUIRES_VERIFICATION (no paid call has been made from the studio).
 - A full test takes about 15 seconds to start (owner's check, 2026-12-08). Release `demo-261208-rc2` shows a waiting
   message but does not shorten it. The new layout and formulas are not yet confirmed by the owner on the live site.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions

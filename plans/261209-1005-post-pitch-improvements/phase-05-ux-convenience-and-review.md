@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Student Exam UX, Choice-First In-Exam Feedback & Print/History"
-status: todo
+status: done
 priority: P1
 effort: "13.5h"
 dependencies: [1, 2]
@@ -47,10 +47,10 @@ Upgrade the student exam experience and build a frictionless, **choice-first stu
 ## Requirements
 
 ### Functional — Student Exam UX (All Student-Facing Text MUST Be Vietnamese)
-- [ ] **Full-simulation answer & explanation review**:
+- [x] **Full-simulation answer & explanation review**:
   - Implement and unit-test `normalizeSimulationReview(result)` in `apps/candidate-web/src/api/simulation.ts` across all 6 interaction types (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE_GROUP`, `NUMERIC_RESPONSE`, `CLOZE`, `MATCHING`).
   - Extract shared `ReviewList.tsx` from `ResultView.tsx` and render it in `SimulationScreen.tsx` when `view.state === 'GRADED' && result`, with Vietnamese section tabs (`Tất cả / Toán học / Đọc hiểu / Khoa học`), filter (`Chưa đúng / Tất cả`), `apiVersion="v5"` image URLs, and collapsible `Lời giải`.
-- [ ] **Full-simulation ergonomic parity (`SimulationScreen.tsx`) & section-test polish (`AttemptScreen.tsx`)**:
+- [x] **Full-simulation ergonomic parity (`SimulationScreen.tsx`) & section-test polish (`AttemptScreen.tsx`)**:
   - Render amber flag dots + 4-item legend on `SimulationScreen.tsx`'s question board.
   - Add `Tất cả`, `Chưa làm`, `Đánh dấu` quick board filter pills to both `SimulationScreen.tsx` and `AttemptScreen.tsx`.
   - Wire `onDirtyChange` leave-warning + submit-dialog unsaved warning + per-section answered counts (`Toán x/40 · Đọc hiểu y/20 · Khoa học z/40`) and flagged count in `SimulationScreen.tsx`.
@@ -58,7 +58,7 @@ Upgrade the student exam experience and build a frictionless, **choice-first stu
   - Persist current `slotId` on reload in `AttemptScreen.tsx` (`sessionStorage`, matching `WEB-101`).
 
 ### Functional — Choice-First Student Feedback & Admin Feedback Inbox
-- [ ] **Student feedback submission endpoint (`POST /local/feedback`, public & local)**:
+- [x] **Student feedback submission endpoint (`POST /local/feedback`, public & local)**:
   - Works with same-origin check + per-IP sliding-window rate limit (e.g. max 15 submissions / hour via `createSlidingWindowLimiter`), max body 4 KiB, strict schema validation, zero personal data collected.
   - Accepts:
     - `scope: 'in_exam' | 'post_review' | 'general'`
@@ -67,25 +67,25 @@ Upgrade the student exam experience and build a frictionless, **choice-first stu
     - `note?: string` (optional, trimmed, sanitized plain text max 500 chars)
     - Optional question reference for `in_exam` / `post_review`: `{ attemptId, slotId, apiVersion, section }` — validated against the authenticated student's own attempt before resolving the underlying `questionVersionId` / `displayId` **server-side only** (never returned to the student!).
   - Persists atomically to `.local/student-feedback.jsonl` (locally) or `/var/lib/tsa/student-feedback.jsonl` (VPS), `0600` mode, capped at 10 MiB / 10,000 entries.
-- [ ] **In-exam per-question feedback widget (`QuestionFeedbackButton.tsx`)**:
+- [x] **In-exam per-question feedback widget (`QuestionFeedbackButton.tsx`)**:
   - Placed discreetly beside `Đánh dấu` in both `AttemptScreen.tsx` and `SimulationScreen.tsx` (and on each card in `ReviewList.tsx`).
   - Tap 1: opens compact non-blocking popover (preserves unsaved answer state!).
   - Tap 2: student taps 1+ quick Vietnamese choice chips (`Nghi sai đáp án`, `Lỗi công thức / hình ảnh`, `Đề thiếu dữ kiện / khó hiểu`, `Lỗi hiển thị`) — priority auto-highlights (`Cao` / `Trung bình` / `Thấp`, 1-tap override) + optional 1-line note -> tap `Gửi` -> instant `Đã ghi nhận, cảm ơn bạn!` toast, popover closes, already-reported indicator shown for that slot.
-- [ ] **General site feedback widget (`GeneralFeedbackModal.tsx`)**:
+- [x] **General site feedback widget (`GeneralFeedbackModal.tsx`)**:
   - Accessible via a clean **"Góp ý"** link in `PageFooter` and on graded result screens (`ResultView.tsx`, `SimulationScreen.tsx`).
   - Choice-first Vietnamese chips (`Tốc độ tải trang`, `Thao tác trên điện thoại`, `Chất lượng đề thi`, `Đề xuất cải thiện`, `Khác`) + 1-tap priority (`Khẩn / Quan trọng / Góp ý thêm`) + optional note.
-- [ ] **Non-technical Admin Feedback Inbox (`FeedbackPanel.tsx` + `/local/admin/feedback/*`, `OWNER` only)**:
+- [x] **Non-technical Admin Feedback Inbox (`FeedbackPanel.tsx` + `/local/admin/feedback/*`, `OWNER` only)**:
   - `GET /local/admin/feedback` (filter by status `NEW`/`REVIEWED`/`RESOLVED`, priority `high`/`medium`/`low`, scope `question`/`general`), `POST /local/admin/feedback/status` (`OWNER` only, logged in audit log).
   - Unread badge on the **Feedback** tab in `AdminScreen.tsx` (e.g. `Feedback (4)`).
   - Each question-linked report shows the choice chips, priority pill, question preview + `displayId`, and a 1-click **"Open question"** button that switches to `All questions` and selects that exact question immediately!
 
-- [ ] **Browser-local practice history & printable PDF red-pen sheet (`apps/candidate-web`, zero backend)**:
+- [x] **Browser-local practice history & printable PDF red-pen sheet (`apps/candidate-web`, zero backend)**:
   - <!-- Updated: Validation Session 1 (promoted 8D) --> Record completed attempts locally in `localStorage` (`tsa-student-web:history-v1`: date, mode, section scores, total, capped at 50 entries, 1-click **"Xóa lịch sử trên máy này"**) and show a clean compact **"Lịch sử luyện tập trên máy này"** card strip on `HomeScreen.tsx`.
   - Add clean `@media print` CSS in `apps/candidate-web/src/index.css` plus a **"In / Lưu PDF phiếu chấm"** button (`window.print()`) on both `ResultView.tsx` and `SimulationScreen.tsx` so students can save their graded red-pen sheet and explanations as a crisp PDF.
 ### Non-Functional
-- [ ] Zero changes to `packages/contracts`, `db/migrations`, or `/api/v1`-`/api/v5` routes.
-- [ ] Zero answer-key or internal question-ID exposure in `/local/feedback` responses (`test:critical:privacy` passes).
-- [ ] Minimum `44px` touch targets and zero horizontal overflow at `360px`, `768px`, and `1280px`.
+- [x] Zero changes to `packages/contracts`, `db/migrations`, or `/api/v1`-`/api/v5` routes.
+- [x] Zero answer-key or internal question-ID exposure in `/local/feedback` responses (`test:critical:privacy` passes).
+- [x] Minimum `44px` touch targets and zero horizontal overflow at `360px`, `768px`, and `1280px`.
 
 ## Related Code Files
 
@@ -113,14 +113,14 @@ Upgrade the student exam experience and build a frictionless, **choice-first stu
 
 ## Todo
 
-- [ ] Implement `src/local/student-feedback.mjs` + `tests/ai/student-feedback.test.mjs` and mount `/local/feedback` + admin feedback routes
-- [ ] Implement and unit-test `normalizeSimulationReview` across all 6 interaction types
-- [ ] Extract `ReviewList.tsx` and wire full-simulation 100-question answer & explanation review
-- [ ] Add flag dots, legend, board filters, keyboard shortcuts, `onDirtyChange`, and per-section submit summary to `SimulationScreen.tsx` + reload persistence to `AttemptScreen.tsx`
-- [ ] Build Vietnamese `QuestionFeedbackButton` (in-exam + review) and `GeneralFeedbackModal`
-- [ ] Build non-technical `FeedbackPanel.tsx` with unread badge and 1-click jump to reported question
-- [ ] Add browser-local practice history strip on `HomeScreen.tsx` and `@media print` / PDF button on `ResultView.tsx` & `SimulationScreen.tsx`
-- [ ] Verify across `1280px`, `768px`, and `360px` in Playwright and PG integration suites
+- [x] Implement `src/local/student-feedback.mjs` + `tests/ai/student-feedback.test.mjs` and mount `/local/feedback` + admin feedback routes
+- [x] Implement and unit-test `normalizeSimulationReview` across all 6 interaction types
+- [x] Extract `ReviewList.tsx` and wire full-simulation 100-question answer & explanation review
+- [x] Add flag dots, legend, board filters, keyboard shortcuts, `onDirtyChange`, and per-section submit summary to `SimulationScreen.tsx` + reload persistence to `AttemptScreen.tsx`
+- [x] Build Vietnamese `QuestionFeedbackButton` (in-exam + review) and `GeneralFeedbackModal`
+- [x] Build non-technical `FeedbackPanel.tsx` with unread badge and 1-click jump to reported question
+- [x] Add browser-local practice history strip on `HomeScreen.tsx` and `@media print` / PDF button on `ResultView.tsx` & `SimulationScreen.tsx`
+- [x] Verify across `1280px`, `768px`, and `360px` in Playwright and PG integration suites
 
 ## Verification & Success Criteria
 
