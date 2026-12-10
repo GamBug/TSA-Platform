@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## CONTENT-105 AI explanation backfill campaign for 825 served questions
-
-- Status: IN_PROGRESS (Antigravity / Gemini 4 Neon, High, 2026-12-10; resumable CLI `scripts/backfill-explanations.mjs` + `src/local/explanation-backfill.mjs`, unit tests `tests/ai/explanation-backfill.test.mjs` 3/3, PG integration test `tests/integration/local/explanation-backfill.test.mjs` covering standalone + whole-passage re-bundling + difficulty-rating carry-over + 100% answer-key digest check, and real `agy`+`claude` 3-question rehearsal on `cp -a` Bank copy DONE; remaining 825 served placeholder questions—555 in test pool—ready for resumable batch execution via `npm run bank:backfill-explanations`; campaign claimed by Muse Ember (Copilot CLI, 2026-12-10) at `a85ab42` with owner-confirmed scope all 825, retained-Bank apply after copy rehearsal, then live publish) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
-- Problem: 825 of 1,047 served questions (555 in the test pool; originally 833 before `CONTENT-104`) still carry the source-capture placeholder `"No explanation retained in the source capture. Owner review required."`, limiting the educational value of post-submission review sheets.
-- Scope: resumable batch script (`scripts/backfill-explanations.mjs`, `npm run bank:backfill-explanations`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
-- Acceptance: reviewed batches add Vietnamese explanations as new versions (including whole-passage re-bundling and difficulty-rating carry-over) without altering any published answer key or served stock count, verified on a copy before retained Bank application.
-- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
-
 ## AI-102 Difficulty decision engine
 
 - Status: DONE 2026-12-07 (engine merged with pull request 11; adjudicator source commit `04eba86` in pull request 19; 16 adjudications applied to the retained Bank at 10:49; 1055 of 1055 served questions rated) · Priority: P1 · Source: owner request and decisions D2, D3, D7 of 2026-12-06 (ADR-010 parts A and F) · GitHub issue 2
@@ -220,6 +212,14 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Blocked on the owner
 
+## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
+
+- Status: BLOCKED (needs owner decision: approve an ADR for manual revision of factory-imported passage questions, or record a different disposition for the 100) · Priority: P3 · Source: `CONTENT-105` campaign of 2026-12-11
+- Problem: 100 served Reading questions in taxonomy `Track B retained corpus Reading 18c8bbf7-186e-4853-a579-65f16dd45f99` (outside `TSA simulation taxonomy v1`, drawn by no test) still carry the placeholder explanation. Their reviewed Vietnamese explanations are preserved in `.local/explanation-backfill/state.json` (NEEDS_OWNER), but revision fails `REFERENCE_NOT_FOUND`: factory-imported stimulus references live in `factory/3/...` namespaces under factory external IDs, while `loadManualReferences` (`src/modules/bank/questions.mjs`) resolves the stimulus in `manual/1` by `stimulus_version_id`. The same limitation hits any manual `REVISE` correction of those questions.
+- Scope: ADR with impact and migration analysis first, then the minimal bank change to translate factory stimulus references during manual draft revision. No answer-key, content or contract changes without the ADR. The owner may instead decide to withhold or ignore these outside-pool copies.
+- Acceptance: the 100 reviewed explanations attach as new versions with served stock and all published answer keys unchanged, verified on a `cp -a` copy before retained Bank application; or the recorded owner decision dispositions the 100 otherwise.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:bank`, `npm run verify`
+
 ## Card template
 
 ```md
@@ -233,6 +233,16 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## CONTENT-105 AI explanation backfill campaign for 825 served questions
+
+- Status: DONE 2026-12-11 (Muse Ember, Copilot CLI; owner-confirmed scope all 825 served, retained-Bank apply after copy rehearsal, then live publish; commits `a2e548b`, `48a467d`; 825/825 generated and blind-reviewed, 725 applied as new versions on a `cp -a` copy and on the retained Bank with served stock `{MATH 562, READING 240, SCIENCE 245}` and all 1,047 answer keys verified unchanged, test-pool placeholder coverage 555 -> 0; live release `demo-261210-rc3` at `48a467d` published and verified 17/17; the remaining 100 factory-imported Reading passage questions outside the pool are NEEDS_OWNER under `CONTENT-106`) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
+- Done 2026-12-11: campaign passes were 802 ready + 23 rejected, then +12, then +11 with swapped providers (`agy` Gemini 4 Hydrogen Medium writer, `claude` Sonnet blind reviewer; pass 3 `claude` writer / `agy` reviewer). Fixed three scale bugs in rehearsal: LaTeX JSON-escape repair (`repairJsonEscapes`), per-batch writer/reviewer failure isolation, and in-transaction confirmation of the OPEN exact-twin relations draft creation auto-creates (exported `confirmTwinInTransaction` from `owner-publication.mjs`), which had blocked all 540 multi-member equivalence-group questions. Retained apply backed up first (`.local/track-b-backups/before-start-pvbwWs`); state in `.local/explanation-backfill/state.json` records APPLIED 725 / NEEDS_OWNER 100 with the reviewed explanations for the 100 preserved. Verified: unit 4/4, PG integration 2/2 (including the new exact-twin case), `test:question-change` 4/4, `test:bank` 190/190, `test:local` 164/164, `npm run verify` PASS, publish dry-run PASS, live `verify-public-live --skip-load` 17/17 PASS.
+- Problem: 825 of 1,047 served questions (555 in the test pool; originally 833 before `CONTENT-104`) still carry the source-capture placeholder `"No explanation retained in the source capture. Owner review required."`, limiting the educational value of post-submission review sheets.
+- Scope: resumable batch script (`scripts/backfill-explanations.mjs`, `npm run bank:backfill-explanations`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
+- Acceptance: reviewed batches add Vietnamese explanations as new versions (including whole-passage re-bundling and difficulty-rating carry-over) without altering any published answer key or served stock count, verified on a copy before retained Bank application.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
+
 
 ## OPS-108 Capacity load test, static waiting room and performance optimization
 

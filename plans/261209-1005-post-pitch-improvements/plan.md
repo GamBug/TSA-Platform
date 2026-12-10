@@ -63,7 +63,7 @@ Confirmed across two intake rounds on 2026-12-09:
 | 5 | [Student Exam UX, Choice-First In-Exam Feedback & Print/History](./phase-05-ux-convenience-and-review.md) | P1 | 13.5h | Phases 1, 2 | Done (2026-12-10) |
 | 6 | [Remaining Backlog Bug Fixes, Jev Verification & CI Hardening](./phase-06-remaining-bugs-and-ci.md) | P1 | 7.5h | Phase 1 | In Progress (Jev live batch optional) |
 | 7 | [Capacity Load Test, Static Waiting Room & Performance Optimization](./phase-07-capacity-waiting-room-and-optimization.md) | P1 | 10.5h | Phases 1, 4, 6 | Done (2026-12-10; `OPS-106`/`WEB-105` deletion PR split) |
-| 8 | [Next-Wave Proposals (Content Campaign & Migration Tracks)](./phase-08-optional-next-wave.md) | P2 | Modular | Phases 1-7 | In Progress (`EXAM-102` DONE; `CONTENT-105` pipeline & rehearsal DONE) |
+| 8 | [Next-Wave Proposals (Content Campaign & Migration Tracks)](./phase-08-optional-next-wave.md) | P2 | Modular | Phases 1-7 | Done (`EXAM-102` DONE; `CONTENT-105` DONE 2026-12-11, follow-up `CONTENT-106` blocked on owner ADR decision) |
 
 ## Execution Order & Parallel Tracks
 
