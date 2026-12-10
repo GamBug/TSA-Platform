@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## OPS-108 Capacity load test, static waiting room and performance optimization
-
-- Status: READY (after WEB-110 and OPS-103) · Priority: P1 · Source: owner post-pitch direction A5 and A7 of 2026-12-09 ([phase 7](../../plans/261209-1005-post-pitch-improvements/phase-07-capacity-waiting-room-and-optimization.md))
-- Problem: concurrent device capacity on `/api/v4` and `/api/v5` is unmeasured, traffic spikes or reload windows can return raw 502/503 errors, the student JS bundle is 686 kB, and full-test creation takes ~15s on live VPS.
-- Scope: `/api/v4` & `/api/v5` capacity benchmark (`scripts/benchmark-capacity.mjs`), active-device gate (`src/http/capacity-gate.mjs`) that never interrupts in-progress exams or admins, static `<4 KB` Vietnamese `infra/server/waiting-room.html` + nginx limits, Vite `React.lazy` split (`686 kB -> <280 kB`), APPROVED-only PG startup speedup, and rolling backup retention.
-- Acceptance: safe device ceiling measured and configured; excess new visitors receive `<4 KB` static Vietnamese Waiting Room at zero DB cost while active exams continue uninterrupted; initial student bundle drops below 280 kB.
-- Verify: `npm run verify:student`, `npm run test:demo:public`, `npm run test:student-web:public`, `npm run verify`.
-
 ## CONTENT-105 AI explanation backfill campaign for 833 served questions
 
 - Status: READY (after WEB-111) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
@@ -228,18 +220,14 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## OPS-106 Retire legacy documents, scripts and local data
 
 - Status: READY (after the pitch and after OPS-103; approved by the owner on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P3 · Source: owner request of 2026-12-07
-- Context: the first pass on 2026-12-07 removed 159 tracked history files (review records, prompt cards, superseded
-  plans, the 2026-11-29 archive), 15 local and 9 remote merged branches, two finished worktrees and 2.7 GB of old
-  local copies. They stay readable at the Git tag `archive/pre-cleanup-261207`. What remains is required or pinned by
-  the documentation check, describes tools that still exist, or is a Bank backup.
-- Next step: [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), steps 2 and 5.
+- Context: the first pass on 2026-12-07 removed 159 tracked history files, old branches/worktrees, and 2.7 GB of old local copies (at Git tag `archive/pre-cleanup-261207`). Phase 7 (2026-12-10) pruned `.local/track-b-backups/` from `2.7 GB` to `1.3 GB` (`1.4 GB` freed, retaining `pre-section-refile-261129`, all post-2026-12-06 milestone backups, live release backups, and 5 newest `before-start-*`). Removing pinned legacy guides (`docs/tasks/IMPLEMENTATION_ROADMAP.md`, `docs/research/TSA_DEEP_RESEARCH.md`, `docs/reviews/ARCHITECTURE_REVIEW_001.md`, `docs/research/VN_EXAMS_UI_GAP_ANALYSIS.md`, `docs/archive/2026-11-08/*`) requires updating `scripts/check-docs.mjs` and `tests/quality/docs-check.test.mjs` in a dedicated PR approved by the owner.
+- Next step: owner sign-off to unpin and remove remaining legacy docs from `scripts/check-docs.mjs`.
 
 ## WEB-105 Retire the legacy student screens
 
 - Status: READY (after the pitch; owner go-ahead of 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07); the journeys are ported first, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
-- Context: `apps/practice-prototype/public/app` (about 10,000 lines) remains only as the harness for the
-  `test:student:*` browser journeys; the React app replaced it on 2026-11-17.
-- Next step: list which journeys still need it and which have React equivalents, then propose the removal.
+- Context: Phase 7 (2026-12-10) completed the journey parity audit ([report](../../plans/reports/capacity-and-optimization-report.md#5-disk-cleanup--legacy-parity-audit-ops-106-web-105)) and ported `submit-cancel` verification into `scripts/verify-student-web-browser.mjs`. `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain imported by active tests (`test:b0` inside `npm run verify`, `fixture-demo.test.mjs` in `test:student`, and `review-demo.test.mjs` in `test:bank`); retiring those legacy screens requires owner sign-off to retire or rewrite those three test suites.
+- Next step: owner decision to retire `test:b0` / `fixture-demo` / `review-demo` alongside deleting `apps/practice-prototype/public/app/*.js` (keeping `persistent-api.js` and `demo-notice.js`).
 
 ## Blocked on the owner
 
@@ -256,6 +244,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## OPS-108 Capacity load test, static waiting room and performance optimization
+
+- Status: DONE 2026-12-10 (Phase 7 on `main`; `verify:student` 26/26 with `251.77 kB` initial JS and `0` `>500 kB` warnings; `tests/ai/capacity-gate.test.mjs` 2/2; `verify:db` 28/28 suites including `test:demo:uni` 21/21 and `test:demo:public` 18/18; `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`, and `verify` PASS; benchmark on `cp -a` Bank copy passed `50` concurrent devices with `0%` errors) · Priority: P1 · Source: owner post-pitch direction A5 and A7 of 2026-12-09 ([phase 7](../../plans/261209-1005-post-pitch-improvements/phase-07-capacity-waiting-room-and-optimization.md))
+- Done 2026-12-10: code-split `apps/candidate-web` (`FullTestGate.tsx`, `React.lazy` routes + `ResultView`, Vite 8 `codeSplitting.groups` + filtered `modulePreload`, initial JS `823.60 kB -> 251.77 kB`, `SITE_AT_CAPACITY` redirect); restricted `public-demo-speedups.mjs` caches (`demo_question_sources_done`, `demo_question_ancestors_done`, `demo_form_slots_question_idx`) to `APPROVED` + delivery-checked versions and enabled in local + public modes; tuned `examPool` (`max: 4 -> 16`) & `identityPool` (`max: 4 -> 8`), raising zero-error benchmark ceiling on `cp -a` Bank copy from `20` to `50` concurrent `/api/v4`+`/api/v5` devices (`recommendedMaxActiveDevices: 32`); upgraded `verify-public-live.mjs` to `/api/v4` & `/api/v5`; added `infra/server/waiting-room.html` (`2,636 bytes` `< 4 KB`), `src/http/capacity-gate.mjs` (active session & admin bypass), nginx `limit_conn`/`limit_req`/`error_page 502 503 504`, and AdminBao `traffic` strip. Measured report in [capacity report](../../plans/reports/capacity-and-optimization-report.md).
 
 ## CONTENT-104 Decide the corpus Math questions that no test draws
 

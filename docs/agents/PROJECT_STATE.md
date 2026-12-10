@@ -86,44 +86,35 @@ Measured at the 2026-12-08 content freeze on a `cp -a` copy ([report](../../plan
 
 ## Verified baseline
 
-Commands run on 2026-12-10 on local `main` (Phase 6 commits `49bd6b5`, `bb7d91d`, `6bb0e72`, `ec11a61`; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`), plus the 2026-12-10 Phase 5 Playwright browser checks on `main`.
+Commands run on 2026-12-10 on local `main` (Phases 1–7, including `OPS-108` Phase 7 bundle splitting, PG speedups/pool tuning, benchmark, static waiting room, active-device gate; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`):
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job; run 2026-12-10 on `main`) | PASS (`npm test`, `test:built`, `test:consumers`, `test:b0`, `test:offline`, `test:docs` 13/13, `test:progress-board`, `contracts:check`, `contracts:consumer-check`, `docs:check` 0 errors) |
-| `npm run verify:student` (run 2026-12-10 on `main`) | PASS (typecheck, build, 26/26 unit tests) |
-| `npm run test:db:foundation` (run 2026-12-10 on `main`, PG 18.7) | PASS (37/37 tests, 0 failures) |
+| `npm run verify` (identical to the `verify` CI job; run 2026-12-10 on `main`) | PASS (`npm test`, `test:built`, `test:consumers`, `test:b0`, `test:offline`, `test:docs`, `test:progress-board`, `contracts:check`, `contracts:consumer-check`, `docs:check` 0 errors) |
+| `npm run verify:student` (run 2026-12-10 on `main`) | PASS (typecheck, `vite build` with `251.77 kB` initial JS and `0` `>500 kB` warnings, 26/26 unit tests) |
+| `node --test tests/ai/capacity-gate.test.mjs` (run 2026-12-10 on `main`) | PASS (2/2 tests, `waiting-room.html` `2,636 bytes`) |
 | `npm run progress:build` (run 2026-12-10 on `main`) | PASS (`tools/progress-board/index.html` built cleanly, SVG rendered) |
-| `npm run verify:db` (28 PostgreSQL suites; run 2026-12-10 on `main`, PG 18.7) | PASS (`11m 38s`: 28/28 suites, 864 tests, 0 failures) |
-| `npm run test:admin` (included in `verify:db`, run 2026-12-10) | PASS (`20s`: 42 tests, 0 failures) |
-| `npm run test:demo:uni` (included in `verify:db`, run 2026-12-10) | PASS (`37s`: 21 tests, 0 failures) |
-| `npm run test:demo:public` (included in `verify:db`, run 2026-12-10) | PASS (`61s`: 17 tests, 0 failures; staff/legacy 404, HTTPS public origin) |
-| `npm run test:demo:uni:browser` (run 2026-12-10 on `main`) | PASS (`1m 23s`: cards, guest start, typed/fill-in/dragged answers, full test 6/100, admin tabs, feedback inbox 1-click jump, AI Studio, Live site tab; no process left) |
-| `npm run test:student-web:browser` (last run 2026-12-10 on Phase 5) | PASS (360/390/1440px, reload restore, in-exam feedback, 100-item review, local history) |
-| `npm run test:student-web:public` (last run 2026-12-10 on Phase 5) | PASS (360/768/1280px, general feedback, loopback TLS proxy) |
-| GitHub CI | PASS on pull request 27 at `8b8e13d` (runs 48075897862 and 48075951425, both jobs), merged into `main` as `b8ebad4` on 2026-12-08; Phase 6 `verify-db` job awaits owner push |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` (28 PostgreSQL suites; run 2026-12-10 on `main`, PG 18.7) | PASS (`11m 4s`: 28/28 suites, 0 failures; includes `test:demo:uni` 21/21 and `test:demo:public` 18/18 with waiting-room capacity gate) |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` (run 2026-12-10 on `main`) | PASS (cards, guest start, mixed v4 40/40, full simulation 6/100, admin tabs, feedback inbox, AI Studio, Live site tab; `cleanup.listening: false`) |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:browser` (run 2026-12-10 on `main`) | PASS (desktop + mobile 40/40 + 6/100, `submit-cancel` check, reload restore, in-exam feedback, 100-item review, local history) |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` (run 2026-12-10 on `main`) | PASS (`1280`/`768`/`360`, general feedback, view-only `AdminBao`, static `/waiting-room.html` check) |
+| `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
+| GitHub CI | PASS on pull request 27 at `8b8e13d` (runs 48075897862 and 48075951425, both jobs), merged into `main` as `b8ebad4` on 2026-12-08; Phase 6 `verify-db` job (`TEST-101`) runs upon `git push` |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The live site was checked from outside only (see Deployed).
 
 ## Known gaps
 
-- Local `main` is ahead of `origin/main` and the live site (`demo-261208-rc2`), awaiting the owner's `git push` and
-  optional `npm run publish:live`: `WEB-106`, `WEB-107`, `WEB-108`, `WEB-109`, `AI-105`, `OPS-107`, `AUTH-101`, `AI-106`,
-  `WEB-110`, `WEB-111`, `AI-101`, `OPS-103`, `CONTENT-104`, `TEST-101` workflow, the PG 18.7 fix, and the reconciled
-  `OPS-105` pitch pack are on local `main` only. Jev rating a real studio batch is REQUIRES_VERIFICATION (no paid call
-  has been made from the studio), and `TEST-101` needs two consecutive green GitHub Actions runs after push.
-- A full test takes about 15 seconds to start (owner's check, 2026-12-08). Release `demo-261208-rc2` shows a waiting
-  message but does not shorten it. The new layout and formulas are not yet confirmed by the owner on the live site.
+- The live site (`demo-261208-rc2` on https://tsa.smartnovi.tech/student/) awaits owner `npm run publish:live` (plus VPS nginx/env update for `DEMO_MAX_ACTIVE_DEVICES` and `/waiting-room.html`, and an off-peak `node scripts/benchmark-capacity.mjs --origin https://tsa.smartnovi.tech`). All Phases 1–7 improvements (`WEB-106`, `WEB-107`, `WEB-108`, `WEB-109`, `AI-105`, `OPS-107`, `AUTH-101`, `AI-106`, `WEB-110`, `WEB-111`, `AI-101`, `OPS-103`, `CONTENT-104`, `OPS-108`, `TEST-101` workflow, PG 18.7 fix, and reconciled `OPS-105`) are on `main`. Jev rating a real studio batch is REQUIRES_VERIFICATION, and `TEST-101` needs two consecutive green GitHub Actions runs on pushed `main`.
+- Release `demo-261208-rc2` on live VPS still serves the unsplit 686+ kB bundle and older pool/speedup settings until the owner publishes Phases 1–7 (`npm run publish:live`). Local initial student bundle is `251.77 kB` (`gzip 79.87 kB`) with zero `>500 kB` warnings.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`); the live VPS Bank
   still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
 - Tests are random draws, not shaped 4:3:3 by level; shaping needs a migration and its own ADR (EXAM-102).
 - CI `verify-db` workflow job is added locally (`TEST-101`) and awaits owner push and two consecutive green GitHub runs.
-- The old student and staff screens in `apps/practice-prototype` remain only as the harness of legacy browser suites
-  (WEB-105). The legacy guides and the documents that the documentation check pins are listed in
-  [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md) (OPS-106).
+- The old student and staff screens in `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain because `test:b0` (`npm run verify`), `fixture-demo.test.mjs` (`test:student`), and `review-demo.test.mjs` (`test:bank`) still import them (`WEB-105` parity audit & `submit-cancel` port done in Phase 7). Pinned legacy docs in `scripts/check-docs.mjs` remain under `OPS-106` (Phase 7 pruned `.local/track-b-backups/` `2.7 GB -> 1.3 GB`). Removing those files awaits owner sign-off to retire the legacy tests and unpin `docs:check`.
 - The campaign scripts in `.local/pitch-261207` are ad-hoc and untracked; read them before use.
 
 ## Open owner decisions

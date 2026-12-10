@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: Capacity Load Test, Static Waiting Room & Performance Optimization"
-status: todo
+status: done
 priority: P1
 effort: "10.5h"
 dependencies: [1, 4, 6]
@@ -51,39 +51,30 @@ Measure the real device concurrency ceiling of TSA-Platform, protect the site wi
 ## Requirements
 
 ### Functional — Capacity Benchmark & Safe Device Limit + Static Waiting Room
-- [ ] **Stepped Concurrency Load Benchmark (`scripts/benchmark-capacity.mjs`) & `verify-public-live.mjs` upgrade**:
-  - Fix `scripts/verify-public-live.mjs` `sectionRun` (`/api/v4`, 40 questions) and `fullRun` (`/api/v5`, 100 questions) to match the live mixed protocols.
-  - Build `scripts/benchmark-capacity.mjs` (runs against a local `cp -a` Bank copy first, then owner-run against VPS during an approved test window): ramps concurrent virtual devices (`5 -> 10 -> 20 -> 35 -> 50 -> ...`), mixing section tests, full tests, and realistic answer-save traffic, reporting p50/p95/max latencies, error rate, RAM/RSS, and recommended `DEMO_MAX_ACTIVE_DEVICES` (65% of max zero-error `<3s` p95 concurrency).
-- [ ] **Active-Device Capacity Gate (`src/http/capacity-gate.mjs`)**:
-  - Lightweight in-memory active-device tracker keyed by guest session cookie token (with sliding idle TTL, default 20 min, bounded `maxKeys`, zero DB queries).
-  - Controlled by `DEMO_MAX_ACTIVE_DEVICES` (integer; disabled when unset locally, configured from benchmark result on VPS).
-  - **Strict bypass rules**:
-    - `/healthz`, `/waiting-room.html`, `/local/admin/*`, `/api/admin/*`, and `/student/?page=admin` ALWAYS bypass.
-    - Any request carrying an already-active valid `tsa_local_session` cookie ALWAYS bypasses (students already inside an exam are NEVER kicked to the waiting room!).
-  - **At capacity (`active >= DEMO_MAX_ACTIVE_DEVICES`)**:
-    - HTML document requests (`GET /`, `/student/`, `Accept: text/html`) return `503 Service Unavailable`, `Cache-Control: no-store`, `Retry-After: <seconds>`, serving the preloaded static `waiting-room.html` buffer straight from memory (0 disk I/O, 0 DB query!).
-    - `POST /local-auth/guest` returns `503` JSON `{ error: 'SITE_AT_CAPACITY', retryAfterSeconds, waitingRoomPath: '/waiting-room.html' }` so the React app redirects cleanly to `/waiting-room.html` if a visitor had the landing page open before saturation.
-  - Expose live `activeDevices` / `maxActiveDevices` / `waitingRoomHits` counters inside `AdminBao`'s `overview` dashboard (non-technical "Current traffic" strip!).
-- [ ] **Static Vietnamese Waiting Room (`infra/server/waiting-room.html` + `infra/server/nginx-tsa.conf`)**:
-  - Self-contained single HTML file `< 4 KB` (inline CSS, ~15 lines vanilla JS, zero external fonts/CDNs/frameworks), matching TSA Practice's editorial paper aesthetic.
-  - Clear Vietnamese message: *"Hệ thống đang có nhiều thí sinh truy cập cùng lúc (hoặc đang cập nhật đề thi mới). Trang sẽ tự động kết nối lại sau ít giây — bạn không cần tải lại thủ công."*
-  - Automatic countdown timer with randomized jitter (`15-25s`) + manual **"Thử vào lại ngay"** button so returning users do not create a thundering herd.
-  - Nginx config adds `limit_conn_zone` (per-IP max concurrent connections), `limit_req_zone` (burst protection on `/local-auth/guest` & `/local/feedback`), and `error_page 502 503 504 /waiting-room.html` mapped directly to disk (`internal` / static location) so even during a 5s systemd reload, visitors see the Waiting Room.
+- [x] **Stepped Concurrency Load Benchmark (`scripts/benchmark-capacity.mjs`) & `verify-public-live.mjs` upgrade**:
+  - [x] Fixed `scripts/verify-public-live.mjs` `sectionRun` (`/api/v4`, 40 questions) and `fullRun` (`/api/v5`, 100 questions) to match the live mixed protocols (all 6 interaction types).
+  - [x] Built `scripts/benchmark-capacity.mjs`: measured local `cp -a` Bank copy concurrency (`5 -> 10 -> 20 -> 35 -> 50`), reporting `50/50` zero-error after pool tuning (`recommendedMaxActiveDevices: 32`; live VPS run command handed to owner in `plans/reports/capacity-and-optimization-report.md`).
+- [x] **Active-Device Capacity Gate (`src/http/capacity-gate.mjs`)**:
+  - [x] In-memory active-device tracker keyed by guest cookie token (`20 min` idle TTL, bounded key map, zero DB queries) controlled by `DEMO_MAX_ACTIVE_DEVICES`.
+  - [x] Unconditionally bypasses `/healthz`, `/waiting-room.html`, `/local/admin/*`, `/api/admin/*`, `/student/?page=admin`, and valid active `tsa_local_session` cookies.
+  - [x] At capacity: serves preloaded static `<4 KB` `waiting-room.html` buffer (`503` + `Retry-After`) for HTML requests and `SITE_AT_CAPACITY` JSON for `POST /local-auth/guest` (redirecting React app cleanly); exposes live `traffic` counters in `AdminScreen`.
+- [x] **Static Vietnamese Waiting Room (`infra/server/waiting-room.html` + `infra/server/nginx-tsa.conf`)**:
+  - [x] Self-contained `< 4 KB` (`2,636 bytes`) Vietnamese HTML with 15–25s jittered auto-retry + manual button and zero external assets.
+  - [x] Nginx config updated with `limit_conn_zone`, `limit_req_zone` (`/local-auth/guest`, `/local/feedback`), and `error_page 502 503 504 /waiting-room.html`.
 
 ### Functional — Code, Speed & Footprint Optimization
-- [ ] **Frontend Bundle Splitting (`apps/candidate-web/src/App.tsx`, `vite.config.ts`)**:
-  - Convert `AdminScreen`, `AboutScreen`, `SimulationScreen`, and `ResultView` to `React.lazy()` + clean Vietnamese `<Suspense>` fallback.
-  - Configure Vite `rollupOptions.output.manualChunks` separating `react-vendor`, `katex`, and `admin` chunks; verify Vite build warning (`>500 kB`) disappears and initial student landing chunk drops from **686 kB -> `<280 kB`**!
-- [ ] **Full-Test Startup & Local Speedups (`src/local/public-demo-speedups.mjs`, `src/local/uni-demo.mjs`)**:
-  - Restrict `demo_question_sources_done` to `APPROVED` / delivery-checked versions and guard empty DBs; enable safely in local mode too.
-  - Profile `POST /api/v5/attempts` (`EXPLAIN (ANALYZE, BUFFERS)`) on a `cp -a` Bank copy to identify why live full-test creation takes 9.7-15s even with `applyPublicDemoSpeedups`; apply safe disposable-copy SQL/index/planner speedups (zero migrations; document before/after timings in `plans/reports/`).
-- [ ] **Retire Legacy Screens, Docs & 2.1 GB Backups (`OPS-106`, `WEB-105`, owner-approved 2026-12-07)**:
-  - Build journey parity inventory comparing `test:student:*` against React Playwright suites; port any missing unique checks to `scripts/verify-student-web-browser.mjs`.
-  - Delete retired `apps/practice-prototype/public/app` legacy HTML/JS screens (~10,000 lines, keeping `persistent-api.js`, `demo-notice.js`, `server.mjs`, and all HTTP routes intact!), clean obsolete `package.json` scripts and retired guides (`OPS-106`), update `scripts/check-docs.mjs` required/pinned lists in a reviewed diff (keeping `docs/decisions/` untouched), and prune old `.local/track-b-backups/` (keeping newest physical backup before 2026-12-06 + rolling recent backups).
+- [x] **Frontend Bundle Splitting (`apps/candidate-web/src/App.tsx`, `vite.config.ts`)**:
+  - [x] Split `FullTestGate.tsx`, lazy-loaded `AdminScreen`, `AboutScreen`, `SimulationScreen`, `AttemptScreen`, and `ResultView` (`React.lazy` + `<Suspense>`).
+  - [x] Configured Vite 8 `rolldownOptions.output.codeSplitting.groups` (`react-vendor`, `katex`, `admin`) + `modulePreload.resolveDependencies`: initial student bundle dropped from `823.60 kB` (`gzip 237.78 kB`) to `251.77 kB` (`gzip 79.87 kB`) with `0` `>500 kB` warnings.
+- [x] **Full-Test Startup & Local Speedups (`src/local/public-demo-speedups.mjs`, `src/local/uni-demo.mjs`, `src/local/track-b.mjs`)**:
+  - [x] Restricted `demo_question_sources_done` & `demo_question_ancestors_done` to `APPROVED` + delivery-checked versions, added `demo_form_slots_question_idx`, enabled safely in local + public modes, and tuned `examPool` (`max: 16`) + `identityPool` (`max: 8`) (measured in `plans/reports/capacity-and-optimization-report.md`).
+- [ ] **Retire Legacy Screens, Docs & Backups (`OPS-106`, `WEB-105`)**:
+  - [x] Completed journey parity audit, ported `submit-cancel` verification to `scripts/verify-student-web-browser.mjs`, and pruned `.local/track-b-backups/` (`2.7 GB -> 1.3 GB`).
+  - [ ] Deleting `apps/practice-prototype/public/app/*.js` (except `persistent-api.js`/`demo-notice.js`) and pinned docs in `scripts/check-docs.mjs` deferred to an explicit owner-approved retirement PR because `test:b0`, `fixture-demo.test.mjs`, `review-demo.test.mjs`, and `docs-check.test.mjs` actively depend on them (per non-deletion-of-tests rule).
 
 ### Non-Functional
-- [ ] Zero regressions across all existing student/admin workflows (`npm run verify`, `verify:student`, `verify:db`, `test:demo:public`, `test:student-web:browser`, `test:demo:uni:browser`).
-- [ ] Zero changes to `packages/contracts`, `db/migrations`, or student `/api/v1`-`/api/v5` routes.
+- [x] Zero regressions across all existing student/admin workflows (`npm run verify`, `verify:student`, `verify:db`, `test:demo:public`, `test:student-web:browser`, `test:demo:uni:browser`).
+- [x] Zero changes to `packages/contracts`, `db/migrations`, or student `/api/v1`-`/api/v5` routes.
 
 ## Related Code Files
 
@@ -109,13 +100,13 @@ Measure the real device concurrency ceiling of TSA-Platform, protect the site wi
 
 ## Todo
 
-- [ ] Code-split `apps/candidate-web` (`React.lazy` + `manualChunks`) and verify initial student bundle `< 280 kB`
-- [ ] Restrict `demo_question_sources_done` to `APPROVED` versions, enable locally, profile & optimize `/api/v5/attempts` startup on a `cp -a` copy
-- [ ] Upgrade `verify-public-live.mjs` to `/api/v4`/`/api/v5` and build `scripts/benchmark-capacity.mjs`
-- [ ] Create static `<4 KB` Vietnamese `infra/server/waiting-room.html`
-- [ ] Implement `src/http/capacity-gate.mjs` (active-exam & admin bypass) + `tests/ai/capacity-gate.test.mjs` + nginx `limit_conn`/`limit_req`/`error_page`
-- [ ] Execute `WEB-105` & `OPS-106` (journey parity audit, port missing tests, delete retired legacy UI/scripts/guides, prune 2.1 GB old backups)
-- [ ] Run full verification gates and record before/after metrics in `plans/reports/capacity-and-optimization-report.md`
+- [x] Code-split `apps/candidate-web` (`React.lazy` + Vite 8 `codeSplitting.groups` + `modulePreload`) and verify initial student bundle `< 280 kB` (`251.77 kB`)
+- [x] Restrict `demo_question_sources_done` to `APPROVED` versions, enable locally, profile `/api/v5/attempts` & tune PG pools on a `cp -a` copy
+- [x] Upgrade `verify-public-live.mjs` to `/api/v4`/`/api/v5` and build `scripts/benchmark-capacity.mjs`
+- [x] Create static `<4 KB` Vietnamese `infra/server/waiting-room.html` (`2,636 bytes`)
+- [x] Implement `src/http/capacity-gate.mjs` (active-exam & admin bypass) + `tests/ai/capacity-gate.test.mjs` + nginx `limit_conn`/`limit_req`/`error_page`
+- [x] Execute Phase 7 portion of `WEB-105` & `OPS-106` (journey parity audit, port `submit-cancel`, prune `.local/track-b-backups/` `2.7 GB -> 1.3 GB`; full deletion of `test:b0`-imported JS & pinned docs deferred for owner-approved retirement PR)
+- [x] Run full verification gates and record before/after metrics in `plans/reports/capacity-and-optimization-report.md`
 
 ## Verification & Success Criteria
 
