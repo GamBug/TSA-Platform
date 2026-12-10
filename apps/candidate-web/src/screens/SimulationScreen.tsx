@@ -8,45 +8,14 @@ import { ReviewList } from '@/attempt/ReviewList'
 import { GeneralFeedbackModal, QuestionFeedbackButton } from '@/components/FeedbackWidgets'
 import { formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight, IconClock, IconFlag, IconLock } from '@/components/Icons'
-import { DeckStatus, FullTestCard, type DeckMessage } from '@/components/MagicCards'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
+
+export { FullTestGate } from './FullTestGate'
 
 const SECTION_NAMES: Record<SectionId, string> = { math: 'Tư duy Toán học', reading: 'Tư duy Đọc hiểu', science: 'Tư duy Khoa học' }
 const SECTION_SHORT: Record<SectionId, string> = { math: 'Toán', reading: 'Đọc hiểu', science: 'Khoa học' }
 const SECTION_TO_DOMAIN: Record<SectionId, string> = { math: 'MATH', reading: 'READING', science: 'SCIENCE' }
 const SECTION_PLAN: [SectionId, number, number][] = [['math', 40, 60], ['reading', 20, 30], ['science', 40, 60]]
-
-/**
- * The full test for a visitor without a session: the full-test card, large, and its three clocks. Its button starts
- * this browser's guest and opens the full test; nothing is requested from the test API before that.
- */
-export function FullTestGate({ busy, message, onEnter }: { busy: boolean; message: DeckMessage | null; onEnter: () => void }) {
-  return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)] lg:items-center"
-        data-testid="simulation-gate">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-pen-red uppercase tracking-wide">Thi thử đầy đủ</p>
-          <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">100 câu, 3 đồng hồ</h1>
-          <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Ba phần thi liên tiếp, mỗi phần có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
-          <ol className="mt-6 max-w-[34rem] border-t border-ink divide-y divide-rule text-sm">
-            {SECTION_PLAN.map(([id, count, minutes], position) => (
-              <li key={id} className="flex items-center justify-between gap-3 py-3">
-                <span className="font-semibold">{position + 1}. {SECTION_NAMES[id]}</span>
-                <span className="inline-flex items-center gap-1.5 tabular-figures text-ink-secondary"><IconClock size={13} />{count} câu · {minutes} phút</span>
-              </li>
-            ))}
-          </ol>
-          <DeckStatus opening={busy} message={message} testId="gate-message" align="start" />
-          <DemoNoticePanel />
-        </div>
-        <ol className="magic-deck magic-deck--1" aria-label="Bài thi">
-          <FullTestCard total={1} busy={busy} opening={busy} featured onSelect={onEnter} />
-        </ol>
-      </section>
-    </main>
-  )
-}
 
 /** The signed-in full test. While a test is in progress it is the whole screen: `onFocusChange(true)` hides the site header. */
 export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLost: (message: string) => void; onFocusChange?: (focused: boolean) => void }) {

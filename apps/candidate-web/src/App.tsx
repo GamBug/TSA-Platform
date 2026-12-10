@@ -1,17 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { apiFor, MODES, modeHref, readMode } from '@/api/mode'
 import type { ApiError, Attempt, CatalogProfile, Domain } from '@/api/types'
 import { LoginScreen } from '@/screens/LoginScreen'
 import { HomeScreen } from '@/screens/HomeScreen'
 import { CatalogScreen } from '@/screens/CatalogScreen'
-import { AttemptScreen } from '@/screens/AttemptScreen'
-import { FullTestGate, SimulationScreen } from '@/screens/SimulationScreen'
-import { AboutScreen } from '@/screens/AboutScreen'
-import { AdminScreen } from '@/screens/AdminScreen'
+import { FullTestGate } from '@/screens/FullTestGate'
 import { guestPathOf, loadPublicDemo, startGuest, type PublicDemo } from '@/api/public'
 import { simulationApi } from '@/api/simulation'
 import { sectionProfile, type DeckMessage } from '@/components/MagicCards'
 import { Masthead, PageFooter } from '@/ui/Shell'
+
+const AttemptScreen = lazy(() => import('@/screens/AttemptScreen').then((m) => ({ default: m.AttemptScreen })))
+const SimulationScreen = lazy(() => import('@/screens/SimulationScreen').then((m) => ({ default: m.SimulationScreen })))
+const AboutScreen = lazy(() => import('@/screens/AboutScreen').then((m) => ({ default: m.AboutScreen })))
+const AdminScreen = lazy(() => import('@/screens/AdminScreen').then((m) => ({ default: m.AdminScreen })))
+
+const ScreenFallback = ({ label = 'Đang tải trang…' }: { label?: string }) => (
+  <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">{label}</main>
+)
 
 type View =
   | { name: 'loading' }
@@ -259,7 +265,9 @@ export default function App() {
     return (
       <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-paper text-ink">
         <Masthead mode={page} sticky={false} adminPath={adminPath} adminCurrent />
-        <AdminScreen />
+        <Suspense fallback={<ScreenFallback label="Đang mở trang quản trị…" />}>
+          <AdminScreen />
+        </Suspense>
       </div>
     )
   }
@@ -267,7 +275,9 @@ export default function App() {
     return (
       <div className="min-h-dvh flex flex-col bg-paper text-ink">
         <Masthead mode={page} adminPath={adminPath} />
-        <AboutScreen />
+        <Suspense fallback={<ScreenFallback />}>
+          <AboutScreen />
+        </Suspense>
         <PageFooter />
       </div>
     )
@@ -290,15 +300,21 @@ export default function App() {
       )}
       {view.name === 'cards' && page === 'simulation' && <FullTestGate busy={busy} message={view.message} onEnter={enterFullTest} />}
       {view.name === 'attempt' && (
-        <AttemptScreen
-          api={api}
-          apiVersion={MODES.practice.apiVersion}
-          initial={view.attempt}
-          onExit={(message) => void showCards(message ? notice(message) : null)}
-          onSessionLost={sessionLost}
-        />
+        <Suspense fallback={<ScreenFallback label="Đang mở bài luyện tập…" />}>
+          <AttemptScreen
+            api={api}
+            apiVersion={MODES.practice.apiVersion}
+            initial={view.attempt}
+            onExit={(message) => void showCards(message ? notice(message) : null)}
+            onSessionLost={sessionLost}
+          />
+        </Suspense>
       )}
-      {view.name === 'simulation' && <SimulationScreen onSessionLost={sessionLost} onFocusChange={setExamFocus} />}
+      {view.name === 'simulation' && (
+        <Suspense fallback={<ScreenFallback label="Đang mở bài thi thử đầy đủ…" />}>
+          <SimulationScreen onSessionLost={sessionLost} onFocusChange={setExamFocus} />
+        </Suspense>
+      )}
       {!focused && <PageFooter />}
     </div>
   )

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ApiError, Attempt, ReviewSlot, StudentApi } from '@/api/types'
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
@@ -6,8 +6,9 @@ import { TimerChip, formatClockMMSS } from '@/components/TimerChip'
 import { IconFlag, IconArrowLeft, IconArrowRight } from '@/components/Icons'
 import { QuestionFeedbackButton } from '@/components/FeedbackWidgets'
 import { BoardHeader, buttonClass, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
-import { ResultView } from '@/screens/ResultView'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
+
+const ResultView = lazy(() => import('@/screens/ResultView').then((m) => ({ default: m.ResultView })))
 
 const DOMAIN_NAMES: Record<string, string> = { MATH: 'Tư duy Toán học', READING: 'Tư duy Đọc hiểu', SCIENCE: 'Tư duy Khoa học' }
 
@@ -175,7 +176,11 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   }
 
   if (attempt.state === 'GRADED') {
-    return <ResultView attempt={attempt} apiVersion={apiVersion} review={review} onOpenReview={openReview} onExit={() => onExit()} message={message} />
+    return (
+      <Suspense fallback={<main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang mở phiếu kết quả…</main>}>
+        <ResultView attempt={attempt} apiVersion={apiVersion} review={review} onOpenReview={openReview} onExit={() => onExit()} message={message} />
+      </Suspense>
+    )
   }
 
   if (attempt.state !== 'IN_PROGRESS') {

@@ -15,7 +15,39 @@ export default defineConfig({
       '@legacy': path.resolve(import.meta.dirname, '../practice-prototype/public/app'),
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false, assetsInlineLimit: 0 },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    sourcemap: false,
+    assetsInlineLimit: 0,
+    modulePreload: {
+      resolveDependencies: (_filename, deps) =>
+        deps.filter((dep) => dep.includes('react-vendor') || dep.includes('rolldown-runtime')),
+    },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'katex',
+              test: /[\\/]node_modules[\\/]katex[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'admin',
+              test: /[\\/]src[\\/](admin|api[\\/]admin|screens[\\/](AdminScreen|AccountsPanel|AiStudio|CoveragePanel|CreateQuestionPanel|FeedbackPanel|PublishLivePanel))/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5180,

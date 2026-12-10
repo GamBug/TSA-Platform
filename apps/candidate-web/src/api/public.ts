@@ -56,8 +56,14 @@ export async function startGuest(guestPath: string): Promise<void> {
     throw new GuestError('Chưa kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.', 'NETWORK')
   }
   if (response.ok) return
-  const body = await response.json().catch(() => null) as { error?: unknown; message?: unknown } | null
+  const body = await response.json().catch(() => null) as { error?: unknown; message?: unknown; waitingRoomPath?: unknown } | null
   const code = typeof body?.error === 'string' ? body.error : 'REQUEST_FAILED'
+  if (code === 'SITE_AT_CAPACITY') {
+    const target = typeof body?.waitingRoomPath === 'string' && body.waitingRoomPath.startsWith('/')
+      ? body.waitingRoomPath : '/waiting-room.html'
+    window.location.assign(target)
+    throw new GuestError('Hệ thống đang đông thí sinh, đang chuyển sang phòng chờ…', code)
+  }
   if (code === 'GUEST_POOL_EXHAUSTED') {
     throw new GuestError(typeof body?.message === 'string' ? body.message : 'Bản demo đã đủ lượt truy cập, vui lòng thử lại sau.', code)
   }
