@@ -1,4 +1,4 @@
-name: Contract and offline verification
+name: Platform verification
 
 on:
   push:
@@ -52,3 +52,38 @@ jobs:
 
       - name: Verify the student app
         run: npm run verify:student
+
+  verify-db:
+    name: PostgreSQL integration suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PG_BIN: /usr/lib/postgresql/18/bin
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/candidate-web/package-lock.json
+
+      # PostgreSQL suites and the launcher require PostgreSQL 18.6 or a later 18.x release.
+      - name: Install PostgreSQL 18.x
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18
+          sudo systemctl stop postgresql || true
+          "${PG_BIN}/postgres" --version
+
+      - name: Install dependencies and build the student app
+        run: npm ci && npm run setup:student && npm run build:student
+
+      - name: Verify every disposable PostgreSQL suite
+        run: npm run verify:db
