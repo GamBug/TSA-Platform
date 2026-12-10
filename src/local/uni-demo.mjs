@@ -11,6 +11,7 @@ import { backupLocalDatabase } from './database-backup.mjs';
 import { startPersistentPostgres } from './postgres.mjs';
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
+import { createCapacityGate } from '../http/capacity-gate.mjs';
 import { DEMO_SECTIONS, seedUniDemoOfferings } from './uni-demo-seed.mjs';
 import { createAdminAccounts } from './admin/admin-accounts.mjs';
 import { createAdminAudit } from './admin/admin-audit.mjs';
@@ -148,7 +149,7 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  */
 export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
   inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, feedbackStore = null,
-  adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
+  getTrafficStats = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
   const ownerInbox = path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)));
@@ -180,6 +181,7 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
     accountStore: store,
     auditLog: audit,
     feedbackStore,
+    getTrafficStats,
   });
 }
 
@@ -217,6 +219,7 @@ export async function startUniDemo({
   adminRunCommand,
   adminPublishOptions,
   onLiveApply = null,
+  maxActiveDevices = null,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -234,6 +237,9 @@ export async function startUniDemo({
     // Fail fast before touching Bank archives or PostgreSQL if writable live admin lacks an explicit strong password.
     resolveOwnerPasswordHash({ env: adminEnv, requireExplicitOwnerPassword: true });
   }
+  const waitingRoomFile = fileURLToPath(new URL('../../infra/server/waiting-room.html', import.meta.url));
+  const waitingRoomHtml = await readFile(waitingRoomFile).catch(() => '');
+  const capacityGate = createCapacityGate({ maxActiveDevices, waitingRoomHtml });
   const exported = mode === 'PUBLISHED' ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin }) : sourceArchive;
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
   let runtime, notice, closing;
@@ -256,6 +262,7 @@ export async function startUniDemo({
       imageStore,
       redirectLegacyStudentUi: true,
       studentSecurityHeaders: true,
+      capacityGate,
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true' },
       dataDirectory: clusterDirectory, port, pgBin,
@@ -271,10 +278,10 @@ export async function startUniDemo({
       prepareDatabase: async (ownerPool) => {
         // The admin page reads the whole Bank once here, while the migration-owner connection is still open.
         snapshot = await readBankSnapshot(ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) });
-        // Public mode freezes the content for the life of this copy, so test creation can use cached checks.
-        const speedups = publicOrigin === undefined ? null : await applyPublicDemoSpeedups(ownerPool);
+        // The demo runs on a disposable copy, and the speedup caches cover only APPROVED delivery-checked versions.
+        const speedups = await applyPublicDemoSpeedups(ownerPool);
         const report = await seedUniDemoOfferings(ownerPool, { offeringDays });
-        if (speedups) report.speedups = speedups;
+        report.speedups = speedups;
         notice = buildDemoNotice({ mode, report, sourceCredit });
         return report;
       },
@@ -320,7 +327,7 @@ export async function startUniDemo({
       } : null;
       adminHandler = createLocalAdmin({ origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
         imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, feedbackStore,
-        adminEnv, adminRunCommand, adminPublishOptions });
+        getTrafficStats: () => capacityGate.stats(), adminEnv, adminRunCommand, adminPublishOptions });
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
       if (liveAdmin) {
@@ -386,6 +393,7 @@ export async function startUniDemo({
           onLiveApply: triggerLiveApply,
           getPendingLiveReload: () => ({ ...pendingLiveReload }),
           getActiveExamSessions: () => runtime.countActiveAttempts(),
+          getTrafficStats: () => capacityGate.stats(),
         });
       } else {
         // Default public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
@@ -399,6 +407,7 @@ export async function startUniDemo({
           liveAdminEnabled: false,
           accountStore,
           auditLog,
+          getTrafficStats: () => capacityGate.stats(),
         });
       }
     }
@@ -408,10 +417,12 @@ export async function startUniDemo({
     throw error;
   }
   return Object.freeze({
-    mode,
+    mode: mode,
     origin: runtime.origin,
     publicOrigin: publicOrigin ?? null,
     liveAdminEnabled: liveAdmin,
+    maxActiveDevices,
+    trafficStats: () => capacityGate.stats(),
     port: runtime.port,
     report: runtime.prepared,
     notice,

@@ -179,6 +179,7 @@ export async function createTrackBRuntime({
   localRoutePrefix = null,
   // Loopback demo: where the bare home page redirects (the old staff workspace is not offered).
   homeRedirect = null,
+  capacityGate = null,
 } = {}) {
   assertLocalEnvironment(env);
   const publicMode = normalizePublicDemo(publicDemo);
@@ -263,14 +264,16 @@ export async function createTrackBRuntime({
     const prepared = prepareDatabase ? await prepareDatabase(ownerPool) : null;
 
     identityPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_identity', 'tsa-track-b-identity'), {
-      max: 4, connectionTimeoutMillis: 2_000, applicationName: 'tsa-track-b-identity',
+      max: 8, connectionTimeoutMillis: 10_000, applicationName: 'tsa-track-b-identity',
     });
     bankPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_bank', 'tsa-track-b-bank'), {
       max: 6, connectionTimeoutMillis: 2_000, applicationName: 'tsa-track-b-bank',
     });
 
     if (studentEnabled) {
-      examPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam', 'tsa-track-b-exam'));
+      examPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam', 'tsa-track-b-exam'), {
+        max: 16, connectionTimeoutMillis: 15_000, applicationName: 'tsa-track-b-exam',
+      });
       workerPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam_worker', 'tsa-track-b-exam-worker'));
     }
 
@@ -338,6 +341,7 @@ export async function createTrackBRuntime({
       studentSecurityHeaders,
       homeRedirect,
       publicOrigin: publicMode?.origin ?? null,
+      capacityGate,
     });
     const address = await listen(server, port);
     const origin = `http://127.0.0.1:${address.port}`;
