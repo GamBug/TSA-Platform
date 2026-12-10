@@ -214,80 +214,16 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Verify: `npm run verify:student`, `npm run test:admin` (PG), `npm run test:demo:uni:browser`.
 - Prompt: [Antigravity prompt for WEB-104 and WEB-107](../../plans/261208-2110-readable-formulas/agy-prompt.md)
 
-## AI-101 Check topic codes and the transcription rights rule in question intake
-
-- Status: READY (after the pitch, owner decision of 2026-12-07; a half-written change with one failing test is saved as a patch, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (suspected)
-- Problem: `tools/question-bank/validate.mjs` accepts any topic code (the valid example `image-needed.json` uses
-  `GEOMETRY`, which the Math subject list does not have); the practice pool records rights from the batch-id prefix
-  alone (`src/local/practice-pool.mjs`).
-- Scope: first confirm F-05-05 with a test; then validate topics against the registered taxonomy. Changing which rights
-  a batch gets is a content-rights rule: propose it to the owner before changing behaviour.
-- Acceptance: an unknown topic is refused or warned with its code and the allowed list; the example files validate;
-  the rights finding is either disproved by a test or written up as a decision request.
-- Verify: `npm run test:question-bank`, `npm run test:question-inbox` (PG), `npm run verify`.
-
 ## TEST-101 Run the PostgreSQL suites in CI
 
-- Status: READY (after the pitch, owner decision of 2026-12-07; a workflow change is saved as a patch and was never run on GitHub, [phase 4](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-04-follow-up-fixes-off-the-critical-path.md)) · Priority: P2
-- Problem: CI runs only offline suites; 27 database suites run only on the owner's machine, which is how CI stayed red
+- Status: IN_PROGRESS (Antigravity / Gemini 4 Hydrogen, High; commit `ec11a61`; `.github/workflows/contracts.yml` adds `verify-db` job provisioning PostgreSQL 18.x; local `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` passed 28/28 suites, 864 tests, 0 failures in `11m 38s`; awaiting owner `git push` and two consecutive green GitHub Actions runs) · Priority: P2
+- Problem: CI runs only offline suites; 28 database suites run only on the owner's machine, which is how CI stayed red
   for two weeks unnoticed while local work continued.
 - Scope: `.github/workflows/contracts.yml` and, if needed, how tests find PostgreSQL binaries. First find out whether
-  the exact 18.6 pin applies to the suites or only to the launcher.
+  the exact 18.6 pin applies to the suites or only to the launcher (`src/local/postgres.mjs` accepts `18.6` or any later `18.x` for both).
 - Acceptance: a CI job runs `npm run verify:db` (or a stated subset with the reason for each exclusion) and passes on a
   push; run time is recorded.
 - Verify: a pushed branch run (pushing needs the owner's request), `npm run verify:db` locally.
-
-## OPS-103 Move the documentation checker out of Markdown
-
-- Status: READY (after the pitch; first step of [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
-- Problem: `docs:check` executes a 110-line script embedded in `docs/quality/TEST_STRATEGY.md`; it is hard to edit or
-  review, and its approved-artifact lists are inside a document.
-- Scope: move it to `scripts/check-docs.mjs` without changing its rules; update `tests/quality/docs-check.test.mjs` and the
-  `docs:check` script; leave a link in the test strategy.
-- Acceptance: identical JSON output on the current tree; `npm run test:docs` passes.
-- Verify: `npm run verify`.
-
-## CONTENT-103 Fill the test pool to six full tests
-
-- Status: DONE 2026-12-08 (6 full tests measured on a copy of the frozen Bank: `verify-simulation-capacity.mjs`, exit 0, 600 unique questions; 70 questions in 7 batches, each review PASS and two ratings; [freeze report](../../plans/reports/content-campaign-261208-1318-at-freeze.md); the optional Reading and Math batches were not run) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
-- Progress 2026-12-07:
-  - 10:49: promoted the first three gap-planned batches (`GPT-MATH-261207-A` EASY 1 / MEDIUM 7 / HARD 2,
-    `GPT-READING-261207-A` 1 / 4 / 5, `GPT-SCIENCE-261207-A` 2 / 2 / 6; 30 questions, Claude Opus writer, Gemini 4
-    Hydrogen reviewer, backup `pre-promotion-261207`, `.local/pitch-261207/retained-promotion-261207.log`).
-  - Since 10:49, on the owner's 10:46 Science choice ("Gemini 4 Neon writes, Claude Opus reviews";
-    [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): promoted four
-    Science batches of 10 (`GPT-SCIENCE-261207-B` at 11:16, backup `pre-science-B-261207`, EASY 3 / MEDIUM 1 / HARD 6,
-    logged in `.local/pitch-261207/retained-promotion-261207.log`; `GPT-SCIENCE-261207-C` at 15:01,
-    `pre-science-C-261207`, 1 / 3 / 6; `GPT-SCIENCE-261207-D` at 15:27, `pre-science-D-261207`, 0 / 5 / 5;
-    `GPT-SCIENCE-261207-E` at 15:55, `pre-science-E-261207`, 3 / 1 / 6) — 40 Science questions, all lint 0, twins 0,
-    review PASS, rated.
-  - Measured on a `cp -a` copy (`node scripts/verify-simulation-capacity.mjs .local/track-b .local/pitch-261207/capacity-after-science`):
-    deliverable Math 392, Reading 140, Science 245 (pool 777, served 1055), `upperBound` 6; committed **6** full tests
-    for one guest (600 unique questions, 600 unique versions, 68 whole bundles, 68 unique passages). Pool
-    typed/fill-in/matching stock is Math 143, Reading 4, Science 30; pool rated levels are Math 28 / 221 / 143,
-    Reading 59 / 70 / 11, Science 72 / 118 / 55.
-- Problem: one pool feeds every test. On 2026-12-07 at 07:54 it supported 4 full tests without a repeated question;
-  Science held 195 of the 240 questions that six tests need, Reading and Science had no typed, fill-in or drag-and-drop
-  stock in the pool, Reading had 6 HARD questions and Math 27 EASY ones.
-- Scope: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) (promote the three reviewed batches) and
-  [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md) (more gap-planned batches, Science first, until the
-  content freeze on Tuesday 2026-12-08 at 10:00). The owner allowed these writes to the retained Bank for Claude Code
-  sessions on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)); each follows a rehearsal on a copy with the identical batch and a backup.
-- Acceptance: the number of full tests without repeats is measured on a copy of the frozen Bank and reported (target
-  6); every promoted question has review PASS by the independent reviewer, two ratings and recorded models; the
-  reports are in `plans/reports/` with numbers only.
-- Verify: `node scripts/verify-simulation-capacity.mjs .local/track-b PRIVATE_OUTPUT_DIRECTORY`,
-  `npm run test:demo:uni:browser`, `npm run verify`.
-
-## CONTENT-104 Decide the corpus Math questions that no test draws
-
-- Status: READY (after the pitch; the owner approved withholding the 8 held questions on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P2 · Source: campaign audit of 2026-12-07
-- Context: of the 26 corpus Math choice questions without a twin in the test pool, 18 were moved into the pool on
-  2026-12-07 at 07:54 (backup `before-start-sLZc86`). 8 were held back: a formatting twin, a duplicate inside the
-  set, and questions whose wording or key does not give exactly one answer. These 8 and the 170 corpus copies of pool
-  questions are served, but no test draws them.
-- Next step: withhold the 8 by a rehearsed command with a backup, without changing a key
-  ([phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md), step 6). The 170 copies stay served: the owner decided on 2026-12-07 not to withhold them.
 
 ## OPS-106 Retire legacy documents, scripts and local data
 
@@ -320,6 +256,54 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## CONTENT-104 Decide the corpus Math questions that no test draws
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; owner-approved 2026-12-07; rehearsed on `cp -a` copy, backed up to `.local/track-b-backups/pre-content-104-261210` and `before-start-W0fRkK`, applied `npm run bank:correct` `WITHHOLD` on the 8 held versions; fresh copy verified Math served 562, Reading 240, Science 245, total 1047, pool Math 392, `verify-simulation-capacity.mjs` 6 full tests) · Priority: P2 · Source: campaign audit of 2026-12-07 and [phase 6](../../plans/261209-1005-post-pitch-improvements/phase-06-remaining-bugs-and-ci.md)
+- Done 2026-12-10: withheld the 8 held corpus Math versions (`0ae19c73`, `54af473e`, `5d50632c`, `92625bce`, `9c6cce59`, `e176f2f8`, `fe90995a`, `ffe5c50f`) with zero answer-key edits under the owner's 2026-12-07 approval, leaving the 170 corpus copies untouched. Rehearsal and fresh post-apply verification on `cp -a` copies confirmed `served: { MATH: 562, READING: 240, SCIENCE: 245 }` and `verify-simulation-capacity.mjs` still commits 6 repeat-free full tests (`upperBound: 6`, `MATH: 392`).
+
+## OPS-103 Move the documentation checker out of Markdown
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commit `6bb0e72`; pre-edit `node scripts/check-docs.mjs` byte-identical to baseline; post-edit `links: 736` (`+1`), `tasks: 102`, `errors: []`; `npm run test:docs` 13/13 and `npm run verify` PASS) · Priority: P3 · Source: [phase 6](../../plans/261209-1005-post-pitch-improvements/phase-06-remaining-bugs-and-ci.md)
+- Done 2026-12-10: extracted `runDocsCheck` from `docs/quality/TEST_STRATEGY.md` into `scripts/check-docs.mjs` without altering any validation rule, updated `package.json` (`docs:check`) and `tests/quality/docs-check.test.mjs`, and replaced the embedded block in `TEST_STRATEGY.md` with a link to `scripts/check-docs.mjs`.
+
+## AI-101 Check topic codes and the transcription rights rule in question intake
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commits `49bd6b5`, `bb7d91d`; `npm run test:question-bank`, `npm run test:question-inbox`, `npm run test:exchange-import`, `npm run test:admin`, `npm run verify:student`, `npm run verify:db` 28/28, `npm run test:demo:uni:browser`, and `npm run verify` all PASS) · Priority: P2 · Source: QA findings F-05-03 (reproduced) and F-05-05 (confirmed by test)
+- Done 2026-12-10: `validateExchange` in `tools/question-bank/validate.mjs` checks `question.topic` against `SUBJECT_TOPICS` and emits `UNKNOWN_SUBJECT_TOPIC` in `report.warnings` (keeping `packages/contracts` frozen and `--topic-map` in `test:exchange-import` working), `ai-studio.mjs:localProblems` surfaces `UNKNOWN_SUBJECT_TOPIC` as a fixable/blocked problem across studio batches, inline edits, and manual draft submissions, `CreateQuestionPanel.tsx`/`BatchQuestionEditor.tsx` provide valid per-section topic `<select>` choices instead of defaulting to `GENERAL`, and all 5 invalid topic examples in `docs/question-bank/examples/valid/` were updated (`tests/ai/question-bank-tools.test.mjs`, `tests/integration/local/ai-studio.test.mjs`). Also cleaned up stale `outsideTests` pool warning (`AiStudio.tsx`) and retired `Cloze/matching` banner (`start-uni-demo.mjs`, `uni-demo.test.mjs`).
+- Owner decision note (`F-05-05` confirmed): `tests/ai/question-inbox.test.mjs` confirms `isTranscription` in `src/local/practice-pool.mjs` classifies identical content solely by the `SRC-` vs `GPT-` `batch_id` prefix. Content-rights policy was not changed unilaterally; if the owner wants content/provenance checks beyond the batch-id prefix, record a separate rights decision first.
+
+## CONTENT-103 Fill the test pool to six full tests
+
+- Status: DONE 2026-12-08 (6 full tests measured on a copy of the frozen Bank: `verify-simulation-capacity.mjs`, exit 0, 600 unique questions; 70 questions in 7 batches, each review PASS and two ratings; [freeze report](../../plans/reports/content-campaign-261208-1318-at-freeze.md); the optional Reading and Math batches were not run) · Priority: P1 · Source: owner request of 2026-12-07 ([campaign authority](../decisions/OPEN_DECISIONS.md#lecturer-pitch-campaign-authority--2026-12-07)) · GitHub issue 7
+- Progress 2026-12-07:
+  - 10:49: promoted the first three gap-planned batches (`GPT-MATH-261207-A` EASY 1 / MEDIUM 7 / HARD 2,
+    `GPT-READING-261207-A` 1 / 4 / 5, `GPT-SCIENCE-261207-A` 2 / 2 / 6; 30 questions, Claude Opus writer, Gemini 4
+    Hydrogen reviewer, backup `pre-promotion-261207`, `.local/pitch-261207/retained-promotion-261207.log`).
+  - Since 10:49, on the owner's 10:46 Science choice ("Gemini 4 Neon writes, Claude Opus reviews";
+    [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)): promoted four
+    Science batches of 10 (`GPT-SCIENCE-261207-B` at 11:16, backup `pre-science-B-261207`, EASY 3 / MEDIUM 1 / HARD 6,
+    logged in `.local/pitch-261207/retained-promotion-261207.log`; `GPT-SCIENCE-261207-C` at 15:01,
+    `pre-science-C-261207`, 1 / 3 / 6; `GPT-SCIENCE-261207-D` at 15:27, `pre-science-D-261207`, 0 / 5 / 5;
+    `GPT-SCIENCE-261207-E` at 15:55, `pre-science-E-261207`, 3 / 1 / 6) — 40 Science questions, all lint 0, twins 0,
+    review PASS, rated.
+  - Measured on a `cp -a` copy (`node scripts/verify-simulation-capacity.mjs .local/track-b .local/pitch-261207/capacity-after-science`):
+    deliverable Math 392, Reading 140, Science 245 (pool 777, served 1055), `upperBound` 6; committed **6** full tests
+    for one guest (600 unique questions, 600 unique versions, 68 whole bundles, 68 unique passages). Pool
+    typed/fill-in/matching stock is Math 143, Reading 4, Science 30; pool rated levels are Math 28 / 221 / 143,
+    Reading 59 / 70 / 11, Science 72 / 118 / 55.
+- Problem: one pool feeds every test. On 2026-12-07 at 07:54 it supported 4 full tests without a repeated question;
+  Science held 195 of the 240 questions that six tests need, Reading and Science had no typed, fill-in or drag-and-drop
+  stock in the pool, Reading had 6 HARD questions and Math 27 EASY ones.
+- Scope: [phase 2](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-02-land-the-campaign-results.md) (promote the three reviewed batches) and
+  [phase 3](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-03-fill-the-pool-to-six-full-tests.md) (more gap-planned batches, Science first, until the
+  content freeze on Tuesday 2026-12-08 at 10:00). The owner allowed these writes to the retained Bank for Claude Code
+  sessions on 2026-12-07 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)); each follows a rehearsal on a copy with the identical batch and a backup.
+- Acceptance: the number of full tests without repeats is measured on a copy of the frozen Bank and reported (target
+  6); every promoted question has review PASS by the independent reviewer, two ratings and recorded models; the
+  reports are in `plans/reports/` with numbers only.
+- Verify: `node scripts/verify-simulation-capacity.mjs .local/track-b PRIVATE_OUTPUT_DIRECTORY`,
+  `npm run test:demo:uni:browser`, `npm run verify`.
 
 ## WEB-111 Student 100-question review, choice-first in-exam feedback and print sheet
 

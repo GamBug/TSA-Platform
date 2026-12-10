@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: Remaining Backlog Bug Fixes, Jev Verification & CI Hardening"
-status: todo
+status: in-progress
 priority: P1
 effort: "7.5h"
 dependencies: [1]
@@ -46,23 +46,23 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
 
 ## Requirements
 
-- [ ] **`AI-101` (Topic-code validation & `F-05-05` verification)**:
+- [x] **`AI-101` (Topic-code validation & `F-05-05` verification)**:
   - Validate `question.topic` in `tools/question-bank/validate.mjs` against the subject topic lists and push `UNKNOWN_SUBJECT_TOPIC` (naming the bad code and allowed list) into `report.warnings` (keeping `packages/contracts` frozen and `test:exchange-import` green).
-  - Treat `UNKNOWN_SUBJECT_TOPIC` warnings as fixable problems inside `src/local/admin/ai-studio.mjs` (`localProblems`) and `src/local/admin/staging-queue.mjs` (Phase 4) so new studio/manual questions cannot slip through with invalid topics.
+  - Treat `UNKNOWN_SUBJECT_TOPIC` warnings as fixable problems inside `src/local/admin/ai-studio.mjs` (`localProblems`) and `src/local/admin/staging-queue.mjs` (Phase 4) so new studio/manual questions cannot slip through with invalid topics (`CreateQuestionPanel.tsx` / `BatchQuestionEditor.tsx` also updated with per-section topic selects).
   - Update invalid example files under `docs/question-bank/examples/valid/` (e.g. `GEOMETRY` in `image-needed.json`) so every tracked example validates with 0 errors and 0 `UNKNOWN_SUBJECT_TOPIC` warnings.
   - Add a unit test confirming or disproving `F-05-05` (`isTranscription` relying on `SRC-` prefix alone in `src/local/practice-pool.mjs`); if confirmed, record an owner decision request on `AI-101` without unilaterally changing content-rights policy.
 - [ ] **`TEST-101` (PostgreSQL CI job)**:
-  - Add a `verify-db` job to `.github/workflows/contracts.yml` provisioning PostgreSQL 18.x (`pg_config --bindir` -> `PG_BIN`) and running `npm run verify:db` (or recording any explicit exclusions with reason).
-  - Keep the job non-blocking until it passes twice consecutively on GitHub pushes; record CI run duration in `TASK_BACKLOG.md`.
-- [ ] **`CONTENT-104` (Withhold 8 held corpus Math questions)**:
+  - [x] Add a `verify-db` job to `.github/workflows/contracts.yml` provisioning PostgreSQL 18.x (`PG_BIN=/usr/lib/postgresql/18/bin`) and running `npm run verify:db` (verified locally: 28/28 suites, 864 tests, `11m 38s`).
+  - [ ] Keep the job non-blocking until it passes twice consecutively on GitHub pushes; record CI run duration in `TASK_BACKLOG.md`.
+- [x] **`CONTENT-104` (Withhold 8 held corpus Math questions)**:
   - Rehearse `npm run bank:correct` (`WITHHOLD`, zero key edits) on a `cp -a` copy of `.local/track-b`, confirm Math served drops by 8 while test pool stays 392 and `verify-simulation-capacity.mjs` still commits 6 full tests, back up `.local/track-b`, and apply under the owner's 2026-12-07 approval.
-- [ ] **`OPS-103` (Extract `docs:check` to `scripts/check-docs.mjs`)**:
+- [x] **`OPS-103` (Extract `docs:check` to `scripts/check-docs.mjs`)**:
   - Move the embedded checker from `docs/quality/TEST_STRATEGY.md` to `scripts/check-docs.mjs` without altering rules.
   - Step A: verify byte-for-byte identical JSON output comparing `node scripts/check-docs.mjs` against the old `sed | node` pipeline on the unchanged tree.
   - Step B: update `package.json` `docs:check`, `tests/quality/docs-check.test.mjs`, and add the link in `docs/quality/TEST_STRATEGY.md`, verifying `links === baseline.links + 1` and identical `errors`/`warnings`/`tasks`/`hash`.
 - [ ] **Live Jev studio verification batch (owner-run locally, ~$0.0002)**:
   - <!-- Updated: Validation Session 1 (promoted 8E) --> Close the single `REQUIRES_VERIFICATION` item in `PROJECT_STATE.md:112` by running one 5-question studio batch locally with `OPENROUTER_API_KEY` set (under the owner's approved `$1` Jev budget), confirming real Jev rating + ledger deduction (`jev-usage.json`), and updating `PROJECT_STATE.md` to `VERIFIED`.
-- [ ] **Audited UI & CLI bug cleanup**:
+- [x] **Audited UI & CLI bug cleanup**:
   - Remove `outsideTests` and the obsolete `"outside the choice-only pool"` warning from `apps/candidate-web/src/screens/AiStudio.tsx:228-239,422`.
   - Remove the unseeded `Cloze/matching` banner lines from `formatDemoSummary` in `scripts/start-uni-demo.mjs:76,91` (preserving active `Numeric practice` reporting per `uni-demo.test.mjs:197`).
 
@@ -103,13 +103,13 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
 
 ## Todo
 
-- [ ] Complete `AI-101` (topic warnings in `validate.mjs`, fixable check in `ai-studio.mjs`, example fixes, `F-05-05` test & owner note)
-- [ ] Fix stale `outsideTests` message in `AiStudio.tsx` and retired `Cloze/matching` output in `start-uni-demo.mjs`
-- [ ] Complete `OPS-103` (`scripts/check-docs.mjs` two-step golden verification)
-- [ ] Complete `TEST-101` (PG 18.x CI job green twice on GitHub)
-- [ ] Complete `CONTENT-104` (rehearse on copy, back up `.local/track-b`, withhold 8 held Math questions)
+- [x] Complete `AI-101` (topic warnings in `validate.mjs`, fixable check in `ai-studio.mjs`, example fixes, `F-05-05` test & owner note)
+- [x] Fix stale `outsideTests` message in `AiStudio.tsx` and retired `Cloze/matching` output in `start-uni-demo.mjs`
+- [x] Complete `OPS-103` (`scripts/check-docs.mjs` two-step golden verification)
+- [ ] Complete `TEST-101` (CI workflow added & verified locally 28/28; awaiting owner push for 2 consecutive green runs on GitHub)
+- [x] Complete `CONTENT-104` (rehearse on copy, back up `.local/track-b`, withhold 8 held Math questions)
 - [ ] Run owner-approved 5-question live Jev studio verification batch locally and update `PROJECT_STATE.md`
-- [ ] Update `TASK_BACKLOG.md` and `PROJECT_STATE.md` with exact verification evidence
+- [x] Update `TASK_BACKLOG.md` and `PROJECT_STATE.md` with exact verification evidence
 
 ## Verification & Success Criteria
 

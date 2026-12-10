@@ -61,7 +61,7 @@ Confirmed across two intake rounds on 2026-12-09:
 | 3 | [OpenRouter Free API Provider (`:free`-Only Guard & Live Warning)](./phase-03-openrouter-free-provider.md) | P1 | 6.5h | Phase 1 | Done (2026-12-10) |
 | 4 | [Live-Parity Non-Technical Admin & Sub-Admin Workbench](./phase-04-subadmin-workbench-and-staging.md) | P1 | 12h | Phases 2, 3 | Done (2026-12-10) |
 | 5 | [Student Exam UX, Choice-First In-Exam Feedback & Print/History](./phase-05-ux-convenience-and-review.md) | P1 | 13.5h | Phases 1, 2 | Done (2026-12-10) |
-| 6 | [Remaining Backlog Bug Fixes, Jev Verification & CI Hardening](./phase-06-remaining-bugs-and-ci.md) | P1 | 7.5h | Phase 1 | Pending |
+| 6 | [Remaining Backlog Bug Fixes, Jev Verification & CI Hardening](./phase-06-remaining-bugs-and-ci.md) | P1 | 7.5h | Phase 1 | In Progress (owner push & Jev check pending) |
 | 7 | [Capacity Load Test, Static Waiting Room & Performance Optimization](./phase-07-capacity-waiting-room-and-optimization.md) | P1 | 10.5h | Phases 1, 4, 6 | Pending |
 | 8 | [Next-Wave Proposals (Content Campaign & Migration Tracks)](./phase-08-optional-next-wave.md) | P2 | Modular | Phases 1-7 | Pending |
 
