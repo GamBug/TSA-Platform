@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { changeQuestion, moveToTaxonomy, questionChangePhrase, taxonomyMovePhrase } from '../../../scripts/question-change.mjs';
+import { bulkChangeQuestions, changeQuestion, moveToTaxonomy, questionChangePhrase, taxonomyMovePhrase } from '../../../scripts/question-change.mjs';
 import { runInbox, setupPracticePool } from '../../../scripts/questions-inbox.mjs';
 import { findPracticePool } from '../../../src/local/practice-pool.mjs';
 import { appendDifficultyRating, readLatestRatings } from '../../../src/local/difficulty-store.mjs';
@@ -263,5 +263,83 @@ test('served questions and whole passages move into the test pool without changi
     const empty = await run({ fromTaxonomy: pool });
     assert.equal(empty.phrase, null);
     assert.equal(empty.ok, false);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('bulkChangeQuestions enforces whole passages, publishes restored drafts, and withholds mixed protocols', { timeout: 900_000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'question-bulk-change-'));
+  try {
+    const dataDirectory = path.join(directory, 'bank');
+    const inbox = path.join(directory, 'inbox');
+    const imageStoreDirectory = path.join(directory, 'images');
+    await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
+    await setupPracticePool({ dataDirectory, confirm: 'REGISTER TAXONOMY', log: silent });
+
+    const singleExample = JSON.parse(await readFile(EXAMPLE, 'utf8')).questions[0];
+    const passageExample = JSON.parse(await readFile(new URL('../../../docs/question-bank/examples/valid/reading-passage.json', import.meta.url), 'utf8'));
+    const readingQuestions = passageExample.questions.slice(0, 2).map((q, index) => ({
+      ...structuredClone(q),
+      question_id: `READ-B1-00000${index + 1}`,
+      passage_ref: passageExample.passages[0].passage_id,
+    }));
+    const soloQuestions = [1, 2].map((index) => ({
+      ...structuredClone(singleExample),
+      question_id: `MATH-B1-00000${index}`,
+      content_blocks: [{ type: 'text', content: `${singleExample.content_blocks[0].content} (bulk ${index})` }],
+    }));
+    await mkdir(path.join(inbox, 'reading'), { recursive: true });
+    await mkdir(path.join(inbox, 'math'), { recursive: true });
+    await writeFile(path.join(inbox, 'reading', 'set.json'), JSON.stringify({
+      format: 'tsa-question-set/1',
+      batch_id: 'GPT-BULK-R1',
+      passages: passageExample.passages,
+      questions: readingQuestions,
+    }));
+    await writeFile(path.join(inbox, 'math', 'set.json'), JSON.stringify({
+      format: 'tsa-question-set/1',
+      batch_id: 'GPT-BULK-M1',
+      passages: [],
+      questions: soloQuestions,
+    }));
+    await runInbox({ dataDirectory, inbox, imageStoreDirectory, confirm: 'IMPORT 4', log: silent });
+
+    const [math1] = await state(dataDirectory, 'MATH-B1-000001');
+    const [math2] = await state(dataDirectory, 'MATH-B1-000002');
+    const [read1] = await state(dataDirectory, 'READ-B1-000001');
+
+    // Selecting only 1 question of a passage must be refused.
+    await assert.rejects(
+      bulkChangeQuestions({ dataDirectory, imageStoreDirectory, versionIds: [read1.id], action: 'PUBLISH', log: silent }),
+      /Partial passage selection is not allowed/,
+    );
+
+    // Publish, withhold, and restore one question to IN_REVIEW, then bulk-publish it alongside a DRAFT question.
+    const pub1Dry = await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'PUBLISH', log: silent });
+    await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'PUBLISH', confirm: pub1Dry.phrase, log: silent });
+    const wh1Dry = await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'WITHHOLD', reason: 'Cần sửa lại đề', log: silent });
+    await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'WITHHOLD', reason: 'Cần sửa lại đề', confirm: wh1Dry.phrase, log: silent });
+    const res1Dry = await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'RESTORE', log: silent });
+    await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: math1.id, action: 'RESTORE', confirm: res1Dry.phrase, log: silent });
+    assert.equal((await state(dataDirectory, 'MATH-B1-000001'))[0].state, 'IN_REVIEW');
+
+    const bulkPubDry = await bulkChangeQuestions({ dataDirectory, imageStoreDirectory, versionIds: [math1.id, math2.id], action: 'PUBLISH', log: silent });
+    assert.equal(bulkPubDry.ok, true);
+    const bulkPub = await bulkChangeQuestions({
+      dataDirectory, imageStoreDirectory, versionIds: [math1.id, math2.id], action: 'PUBLISH', confirm: bulkPubDry.phrase, log: silent,
+    });
+    assert.equal(bulkPub.ok, true);
+    assert.equal((await state(dataDirectory, 'MATH-B1-000001'))[0].served, true);
+    assert.equal((await state(dataDirectory, 'MATH-B1-000002'))[0].served, true);
+
+    // Bulk withhold across the published questions works across active student protocols.
+    const bulkWhDry = await bulkChangeQuestions({
+      dataDirectory, imageStoreDirectory, versionIds: [math1.id, math2.id], action: 'WITHHOLD', reason: 'Kiểm tra lại hàng loạt', log: silent,
+    });
+    assert.equal(bulkWhDry.ok, true);
+    await bulkChangeQuestions({
+      dataDirectory, imageStoreDirectory, versionIds: [math1.id, math2.id], action: 'WITHHOLD', reason: 'Kiểm tra lại hàng loạt', confirm: bulkWhDry.phrase, log: silent,
+    });
+    assert.equal((await state(dataDirectory, 'MATH-B1-000001'))[0].state, 'QUARANTINED');
+    assert.equal((await state(dataDirectory, 'MATH-B1-000002'))[0].state, 'QUARANTINED');
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

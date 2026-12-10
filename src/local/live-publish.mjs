@@ -3,6 +3,13 @@ import { appendFile, lstat, mkdir, open, readFile, unlink } from 'node:fs/promis
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import {
+  BANK_GENERATION_FILENAME,
+  checkLiveBankDivergence,
+  LOCAL_BANK_SYNC_FILENAME,
+  readLocalBankSync,
+  writeLocalBankSync,
+} from './admin/live-sync.mjs';
 
 const exec = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -12,6 +19,8 @@ const CURRENT = '/opt/tsa-platform/current';
 const LOCAL = path.join(ROOT, '.local');
 const LOG = path.join(LOCAL, 'publish-log.jsonl');
 const LOCK = path.join(LOCAL, 'publish-live.lock');
+const LOCAL_SYNC = path.join(LOCAL, LOCAL_BANK_SYNC_FILENAME);
+const REMOTE_GENERATION = `/var/lib/tsa/${BANK_GENERATION_FILENAME}`;
 const SHA = /^[0-9a-f]{40}$/;
 export const PUBLISH_CONFIRMATION = 'PUBLISH TO LIVE';
 export const PUBLISH_WARNING = 'Publishing restarts the public demo and clears all guest attempts in progress.';
@@ -132,11 +141,25 @@ const BANK_ROLLBACK = 'cd /var/lib/tsa && sudo -n test -d track-b.previous && su
   + ' && sudo -n systemctl stop tsa-demo && sudo -n rm -rf track-b track-b-images'
   + ' && sudo -n mv track-b.previous track-b && sudo -n mv track-b-images.previous track-b-images && sudo -n systemctl start tsa-demo';
 
+async function readRemoteGenerationDefault(ssh) {
+  const raw = await ssh.call(`sudo -n -u tsa cat ${REMOTE_GENERATION} 2>/dev/null || true`);
+  if (!raw || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && Number.isSafeInteger(parsed.generation) ? parsed : null;
+  } catch {
+    throw new Error('Remote bank-generation.json could not be parsed.');
+  }
+}
+
 export async function publishLive({
-  dryRun = false, rollback = false, confirm = async () => '', env = process.env,
+  dryRun = false, rollback = false, forceOverwriteLive = false, confirm = async () => '', env = process.env,
   run = runPublishCommand, now = () => new Date(), pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   snapshot = async (options) => (await import('./live-publish-snapshot.mjs')).snapshotBank(options),
   lock = acquireLock, record = recordPublish, report = () => {},
+  readRemoteGeneration,
+  readLocalSync = () => readLocalBankSync(LOCAL_SYNC),
+  writeLocalSync = (entry) => writeLocalBankSync(LOCAL_SYNC, entry),
 } = {}) {
   run = withCallerEnv(run, env);
   if (dryRun && rollback) throw new Error('--rollback requires a confirmed publish.');
@@ -158,6 +181,12 @@ export async function publishLive({
     previous = await readLiveRelease(ssh, env, run);
     try { await health(run, env); }
     catch { throw new Error('Public /healthz failed. Restore the current demo before publishing.'); }
+    const remoteGeneration = await (readRemoteGeneration ? readRemoteGeneration(ssh) : readRemoteGenerationDefault(ssh));
+    const localSynced = await readLocalSync();
+    const divergence = checkLiveBankDivergence({ remoteGeneration, localSynced, forceOverwriteLive });
+    if (divergence.diverged) {
+      throw new Error(divergence.reason);
+    }
     report('Live release: ' + previous.release + '. Local commit: ' + commit + '.');
     const date = now();
     const changeCode = previous.commit !== commit;
@@ -195,6 +224,12 @@ export async function publishLive({
     report('Waiting for public /healthz and running the public smoke test.');
     await waitForHealth(run, env, pause);
     await run(process.execPath, ['scripts/verify-public-live.mjs', ORIGIN, '--skip-load'], { env });
+    await writeLocalSync({
+      generation: remoteGeneration?.generation ?? 0,
+      syncedAt: date.toISOString(),
+      release,
+      commit,
+    }).catch(() => report('Could not update .local/live-bank-sync.json.'));
     entry.result = 'published';
     report('Published and verified ' + release + '.');
     return entry;

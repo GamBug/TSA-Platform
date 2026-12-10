@@ -519,9 +519,99 @@ export async function changeQuestion({ dataDirectory, versionId, action, section
   return { ok: true, phrase, applied: true };
 }
 
+export async function bulkChangeQuestions({
+  dataDirectory,
+  versionIds,
+  action,
+  reason = null,
+  keepOneOfTwins = false,
+  confirm,
+  imageStoreDirectory = process.env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),
+  log = (line) => process.stdout.write(`${line}\n`),
+}) {
+  const uniqueIds = [...new Set(Array.isArray(versionIds) ? versionIds : [])];
+  if (uniqueIds.length === 0 || !uniqueIds.every((id) => UUID.test(id ?? ''))) {
+    throw new TypeError('--versions must contain one or more question version UUIDs');
+  }
+  if (!['PUBLISH', 'WITHHOLD', 'RESTORE'].includes(action)) {
+    throw new TypeError('Bulk action must be PUBLISH, WITHHOLD, or RESTORE');
+  }
+  if (action === 'PUBLISH') {
+    const result = await ownerPublish({ dataDirectory, versionIds: uniqueIds, keepOneOfTwins, confirm, imageStoreDirectory, log });
+    return { ok: true, phrase: result.phrase, applied: confirm !== undefined, count: uniqueIds.length };
+  }
+  if (action === 'WITHHOLD' && (typeof reason !== 'string' || reason.trim().length < 5)) {
+    throw new TypeError('Withholding needs a --reason of at least 5 characters');
+  }
+
+  const targets = [];
+  const database = await startPersistentPostgres(dataDirectory);
+  try {
+    for (const versionId of uniqueIds) {
+      const loaded = await withTransaction(database.ownerPool, (client) => loadCorrectionTarget(client, versionId));
+      const problem = questionChangeProblem(action, loaded.version);
+      if (problem) {
+        const message = `Cannot ${action.toLowerCase()} ${versionId}: ${problem}.`;
+        log(message);
+        return { ok: false, problem: message, phrase: null, applied: false };
+      }
+      targets.push(loaded.version);
+    }
+  } finally {
+    await database.stop();
+  }
+
+  const phrase = `${action} ${uniqueIds.length} QUESTIONS`;
+  log(`Bulk ${action.toLowerCase()}: ${uniqueIds.length} question version(s) ready.`);
+  if (confirm === undefined) {
+    log(`Dry run only. To apply, run again with --confirm "${phrase}".`);
+    return { ok: true, phrase, applied: false, count: uniqueIds.length };
+  }
+  if (confirm !== phrase) throw new Error(`Confirmation does not match. Expected exactly: "${phrase}"`);
+
+  const backupDb = await startPersistentPostgres(dataDirectory);
+  try { await backupLocalDatabase({ connectionConfig: backupDb.connectionConfig, directory: `${dataDirectory}-backups` }); }
+  finally { await backupDb.stop(); }
+
+  // Boot ONE runtime with all three protocols enabled so mixed question/1, question/2, question/3 batches succeed together.
+  const runtime = await createTrackBRuntime({
+    env: {
+      NODE_ENV: 'development',
+      LOCAL_SYNTHETIC_ONLY: 'true',
+      LOCAL_STUDENT_ENABLED: 'true',
+      LOCAL_NUMERIC_PRACTICE_ENABLED: 'true',
+      LOCAL_CLOZE_MATCHING_ENABLED: 'true',
+    },
+    dataDirectory,
+    port: 0,
+  });
+  try {
+    const actor = await session(runtime.origin, action === 'WITHHOLD' ? 'bankManager' : 'author');
+    for (const version of targets) {
+      const prefix = ROUTE_PREFIX[version.schema_version];
+      const key = `bulk-${action.toLowerCase()}-${version.id}-${version.revision}`;
+      if (action === 'WITHHOLD') {
+        await actor(`/api/${prefix}/question-versions/${version.id}/quarantine`, {
+          expectedRevision: version.revision,
+          reason: `Withheld by the owner on the admin page: ${reason.trim()}`.slice(0, 4_000),
+        }, key);
+      } else {
+        await actor(`/api/${prefix}/question-versions/${version.id}/submit-review`, {
+          expectedRevision: version.revision,
+        }, key);
+      }
+    }
+  } finally {
+    await runtime.close();
+  }
+  log(`${action === 'WITHHOLD' ? 'Withheld' : 'Restored to DRAFT'} ${uniqueIds.length} question(s).`);
+  return { ok: true, phrase, applied: true, count: uniqueIds.length };
+}
+
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2), options = {};
   const usage = 'Usage: npm run bank:question -- --version <uuid> (--publish | --withhold --reason "..." | --restore | --section MATH|READING|SCIENCE) [--confirm "<phrase>"]\n'
+    + '       npm run bank:question -- --versions <uuid,uuid,...> (--publish [--keep-one-of-twins] | --withhold --reason "..." | --restore) [--confirm "<phrase>"]\n'
     + '       npm run bank:question -- --carry-ratings [--confirm "<phrase>"]\n'
     + '       npm run bank:question -- --taxonomy-version <uuid> (--version <uuid> | --from-taxonomy <uuid> [--section MATH|READING|SCIENCE] [--types TYPE,...]) [--confirm "<phrase>"]\n';
   for (let index = 0; index < args.length; index += 1) {
@@ -529,8 +619,10 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     if (value === '--publish') options.action = 'PUBLISH';
     else if (value === '--withhold') options.action = 'WITHHOLD';
     else if (value === '--restore') options.action = 'RESTORE';
+    else if (value === '--keep-one-of-twins') options.keepOneOfTwins = true;
     else if (value === '--section' && typeof next === 'string') { options.action = 'MOVE'; options.section = next; index += 1; }
     else if (value === '--version' && typeof next === 'string') { options.versionId = next; index += 1; }
+    else if (value === '--versions' && typeof next === 'string') { options.versionIds = next.split(',').filter(Boolean); index += 1; }
     else if (value === '--reason' && typeof next === 'string') { options.reason = next; index += 1; }
     else if (value === '--confirm' && typeof next === 'string') { options.confirm = next; index += 1; }
     else if (value === '--carry-ratings') options.carry = true;
@@ -544,6 +636,15 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       await carryMovedRatings({ dataDirectory: process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'), confirm: options.confirm });
     } catch (error) {
       process.stderr.write(`Carrying ratings stopped: ${error.message}\n`);
+      process.exitCode = 1;
+    }
+  } else if (options.versionIds) {
+    try {
+      const dataDirectory = process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
+      const result = await bulkChangeQuestions({ ...options, dataDirectory });
+      if (!result.ok) process.exitCode = 2;
+    } catch (error) {
+      process.stderr.write(`Bulk question change stopped: ${error.message}\nBackups taken before changes are in .local/track-b-backups/.\n`);
       process.exitCode = 1;
     }
   } else {

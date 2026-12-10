@@ -6,12 +6,13 @@
 // at once when the session's auto-publish switch is on (owner decision 2026-11-24, off by default).
 // Sessions live in `rootDirectory` (.local/ai-studio): one folder per chat with session.json, attachments and batches.
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractJson, chatGptFixMessage } from '../../../scripts/questions-inbox.mjs';
 import { validateExchange } from '../../../tools/question-bank/validate.mjs';
+import { sniffMediaType } from '../../modules/bank/image-library.mjs';
 import { imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { batchDate } from './admin-generate.mjs';
 import { INBOX_FOLDERS } from './admin-jobs.mjs';
@@ -38,8 +39,13 @@ const BANK_DOCS = path.join(ROOT, 'docs', 'question-bank');
 export const SECTIONS = Object.freeze(['MATH', 'READING', 'SCIENCE']);
 export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+export const MAX_PUBLIC_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_PUBLIC_SESSIONS_PER_USER = 20;
+export const MAX_PUBLIC_SUBMITS_PER_HOUR = 20;
+export const MAX_PUBLIC_STUDIO_BYTES = 100 * 1024 * 1024;
 // The prototype server accepts at most 36 MiB per request; base64 makes 24 MiB of files about 32 MiB.
 export const MAX_MESSAGE_BYTES = 24 * 1024 * 1024;
+const IMAGE_MIME_EXT = Object.freeze({ 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' });
 const ATTACHMENT_TYPES = Object.freeze({ '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image',
   '.pdf': 'pdf', '.txt': 'text', '.md': 'text', '.csv': 'text', '.json': 'text' });
 const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'numeric.json', 'cloze.json',
@@ -249,6 +255,9 @@ export function createAiStudio({
   rootDirectory, inboxDirectory, jobs, getSnapshot, env = process.env, run = runProcess, fetchImpl = fetch,
   now = () => new Date(), maxRounds = 4, allowedCostTiers = null, disableJev = false, isPublic = false,
   freeDailyLimit, freeUserDailyLimit,
+  maxSessionsPerUser = isPublic ? MAX_PUBLIC_SESSIONS_PER_USER : null,
+  maxSubmitsPerHour = isPublic ? MAX_PUBLIC_SUBMITS_PER_HOUR : null,
+  maxStudioBytes = isPublic ? MAX_PUBLIC_STUDIO_BYTES : null,
 }) {
   const sessionsDirectory = path.join(rootDirectory, 'sessions');
   const reviewsFile = path.join(rootDirectory, 'reviews.json');
@@ -275,8 +284,46 @@ export function createAiStudio({
   const running = new Map();
   const activeFreeUsers = new Set();
   const reservedLetters = new Set();
+  const submitTimestamps = new Map();
   let reviewStore = {};
   const catalogCaches = new Map();
+
+  async function directorySizeBytes(dir) {
+    let total = 0;
+    const stack = [dir];
+    while (stack.length) {
+      const current = stack.pop();
+      const entries = await readdir(current, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        const target = path.join(current, entry.name);
+        const info = await lstat(target).catch(() => null);
+        if (!info || info.isSymbolicLink()) continue;
+        if (info.isDirectory()) stack.push(target);
+        else if (info.isFile()) total += info.size;
+      }
+    }
+    return total;
+  }
+
+  async function assertStudioSpace(extraBytes = 0) {
+    if (!Number.isSafeInteger(maxStudioBytes) || maxStudioBytes <= 0) return;
+    const used = await directorySizeBytes(rootDirectory);
+    if (used + extraBytes > maxStudioBytes) {
+      throw new TypeError('AI Studio storage limit reached (100 MB). Delete old chats or ask AdminBao to clear space.');
+    }
+  }
+
+  function recordSubmitQuota(username) {
+    if (!Number.isSafeInteger(maxSubmitsPerHour) || maxSubmitsPerHour <= 0) return;
+    const key = String(username || 'adminbao').toLowerCase();
+    const cutoff = now().getTime() - 3_600_000;
+    const recent = (submitTimestamps.get(key) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= maxSubmitsPerHour) {
+      throw new TypeError(`You reached the limit of ${maxSubmitsPerHour} draft submissions per hour. Wait before submitting more.`);
+    }
+    recent.push(now().getTime());
+    submitTimestamps.set(key, recent);
+  }
 
   /**
    * The stored reviews: {} when reviews.json does not exist yet. A file that cannot be read or is not a JSON object is
@@ -442,15 +489,31 @@ export function createAiStudio({
     await mkdir(directory, { recursive: true });
     const stored = [], names = new Set();
     let total = 0;
+    const perFileCap = isPublic ? MAX_PUBLIC_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
+    const messageCap = isPublic ? MAX_PUBLIC_IMAGE_BYTES * 2 : MAX_MESSAGE_BYTES;
     for (const attachment of attachments) {
       let name = safeName(attachment?.name);
       const kind = ATTACHMENT_TYPES[path.extname(name).toLowerCase()];
       if (!kind) throw new TypeError(`${name}: attach pictures (PNG, JPEG, WebP, GIF), PDFs or text files (.txt, .md, .csv, .json).`);
+      if (isPublic && kind !== 'image') {
+        throw new TypeError(`${name}: public AI Studio only accepts image attachments (PNG, JPEG, WebP).`);
+      }
       const bytes = Buffer.from(String(attachment?.base64 ?? ''), 'base64');
       if (bytes.byteLength === 0) throw new TypeError(`${name} is empty.`);
-      if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new TypeError(`${name} is larger than 20 MB.`);
+      if (bytes.byteLength > perFileCap) {
+        throw new TypeError(`${name} is larger than ${isPublic ? '2 MB' : '20 MB'}.`);
+      }
+      if (isPublic) {
+        const mime = sniffMediaType(bytes);
+        if (!mime || !IMAGE_MIME_EXT[mime]) {
+          throw new TypeError(`${name}: attachment content must be a valid PNG, JPEG, or WebP image.`);
+        }
+      }
       total += bytes.byteLength;
-      if (total > MAX_MESSAGE_BYTES) throw new TypeError('Attach at most 24 MB in one message; send the rest in the next one.');
+      if (total > messageCap) {
+        throw new TypeError(isPublic ? 'Attach at most 4 MB of images in one message.' : 'Attach at most 24 MB in one message; send the rest in the next one.');
+      }
+      await assertStudioSpace(total);
       for (let index = 2; names.has(name); index += 1) name = name.replace(/(\.[^.]+)$/, `-${index}$1`);
       names.add(name);
       await writeFile(path.join(directory, name), bytes);
@@ -642,12 +705,12 @@ export function createAiStudio({
   const tail = (output) => String(output ?? '').trim().split('\n').slice(-3).join(' ').slice(0, 400);
 
   /** The Bank dry run of one batch: { problems, infra } (`infra` explains a check that could not run). */
-  async function bankCheck(section, batchId, document, figures) {
+  async function bankCheck(section, batchId, document, figures, { allowEnsurePool = true } = {}) {
     if (!jobs?.available) return { problems: [], infra: null };
     const staged = await stage(section, batchId, document, figures, 'check');
     try {
       let result = await jobs.checkAndImportOne({ only: staged.only, importIt: false });
-      if (result.ok && result.report && result.report.taxonomyVersionId === null) {
+      if (allowEnsurePool && result.ok && result.report && result.report.taxonomyVersionId === null) {
         await jobs.ensurePool();
         result = await jobs.checkAndImportOne({ only: staged.only, importIt: false });
       }
@@ -676,12 +739,14 @@ export function createAiStudio({
   const latestPending = (session, section) => [...session.messages].reverse()
     .find((message) => message.batch && message.batch.status === 'READY' && message.batch.section === section)?.batch ?? null;
 
-  async function assignIds(session) {
-    const section = session.settings.section, yymmdd = batchDate(now());
+  async function assignIds(session, targetSection = null) {
+    const section = targetSection ?? session.settings.section, yymmdd = batchDate(now());
     const texts = [];
     for (const other of sessions.values()) for (const message of other.messages) if (message.batch) texts.push(message.batch.batchId);
-    for (const sub of ['', 'imported', 'rejected']) {
-      for (const name of await readdir(path.join(inboxDirectory, INBOX_FOLDERS[section], sub)).catch(() => [])) texts.push(name);
+    if (inboxDirectory) {
+      for (const sub of ['', 'imported', 'rejected']) {
+        for (const name of await readdir(path.join(inboxDirectory, INBOX_FOLDERS[section], sub)).catch(() => [])) texts.push(name);
+      }
     }
     const letter = freeBatchLetter(texts, section, yymmdd, reservedLetters);
     if (!letter) throw failure('All 26 batch letters of today are used for this subject. Continue tomorrow.', { actions: [] });
@@ -939,7 +1004,7 @@ export function createAiStudio({
         let problems = local.problems;
         if (problems.length === 0 && local.missing.length === 0) {
           progress(session, 'checking', 'Checking the batch against the Bank (dry run, nothing is written)…');
-          const bank = await bankCheck(section, batch.batchId, document, figures);
+          const bank = await bankCheck(section, batch.batchId, document, figures, { allowEnsurePool: actorRole !== 'SUB_ADMIN' });
           if (bank.infra) throw failure(bank.infra, { actions: ['retry'] });
           problems = bank.problems;
         }
@@ -1122,7 +1187,7 @@ export function createAiStudio({
   // ------------------------------------------------------------------ publish
 
   /** Import a ready batch as DRAFTs and, unless `draftsOnly`, publish exactly its versions. */
-  async function publishTurn(session, message, { draftsOnly }) {
+  async function publishTurn(session, message, { draftsOnly, allowEnsurePool = true }) {
     const batch = message.batch;
     if (!jobs?.available) throw failure('This demo runs on rehearsal content. Start the real demo with npm start to save questions.', { actions: [] });
     if (batch.status === 'READY') {
@@ -1134,7 +1199,10 @@ export function createAiStudio({
       let result;
       try {
         result = await jobs.checkAndImportOne({ only: staged.only, importIt: true });
-        if (result.ok && result.report?.taxonomyVersionId === null) { await jobs.ensurePool(); result = await jobs.checkAndImportOne({ only: staged.only, importIt: true }); }
+        if (allowEnsurePool && result.ok && result.report?.taxonomyVersionId === null) {
+          await jobs.ensurePool();
+          result = await jobs.checkAndImportOne({ only: staged.only, importIt: true });
+        }
       } finally { await staged.cleanup(); }
       const file = result.report?.files?.[0];
       if (!result.ok || !file) throw failure(`The Bank did not take the batch. ${tail(result.output)}`, { actions: ['publish'], messageId: message.id });
@@ -1142,28 +1210,33 @@ export function createAiStudio({
         throw failure(`The Bank refused the batch: ${file.problems.slice(0, 5).map((problem) => `${problem.questionId ? `${problem.questionId}: ` : ''}${problem.message}`).join('; ')}`,
           { actions: ['fix'], fix: `FIX · ${chatGptFixMessage(file.problems, [])}` });
       }
+      if (result.report?.taxonomyVersionId === null) {
+        throw failure('Practice pool taxonomy is not initialized yet. Ask AdminBao to run Setup.', { actions: [] });
+      }
       batch.versionIds = result.report.createdVersionIds;
       batch.twinVersionIds = result.report.twinVersionIds;
       batch.status = 'SAVED';
       batch.savedAt = nowIso(now);
       const created = new Set(batch.versionIds);
       const entries = {};
-      // Each saved version keeps its AI review and the level the raters decided, for the admin page (never the Bank).
+      const author = session.owner ?? 'adminbao';
+      const authorRole = session.ownerRole ?? 'OWNER';
+      // Each saved version keeps its AI review, rating, and author attribution for the admin page (never the Bank).
       for (const summary of getSnapshot?.()?.summaries ?? []) {
         if (!created.has(summary.versionId) || !summary.exchangeId) continue;
         const row = batch.questions.find((question) => question.id === summary.exchangeId);
         const rated = row?.rating?.status === 'DECIDED' && row.rating.level ? row.rating : null;
         const rating = rated ? { level: rated.level, confidence: rated.confidence ?? null, decidedBy: rated.decidedBy ?? 'ensemble', raters: rated.raters ?? [],
           jev: rated.jev ?? null, at: batch.savedAt, batchId: batch.batchId } : null;
-        if (row?.review || rating || batch.generatedViaFreeApi) {
-          entries[summary.versionId] = {
-            ...row?.review,
-            ...(rating ? { rating } : {}),
-            ...(batch.generatedViaFreeApi ? { generatedViaFreeApi: true } : {}),
-            at: batch.savedAt,
-            batchId: batch.batchId,
-          };
-        }
+        entries[summary.versionId] = {
+          ...row?.review,
+          ...(rating ? { rating } : {}),
+          generatedViaFreeApi: Boolean(batch.generatedViaFreeApi),
+          author,
+          authorRole,
+          at: batch.savedAt,
+          batchId: batch.batchId,
+        };
       }
       if (Object.keys(entries).length) await saveReviews(entries);
       await save(session);
@@ -1363,8 +1436,15 @@ export function createAiStudio({
     async create(settings = {}, { owner = 'adminbao', role = 'OWNER' } = {}) {
       await loaded;
       const actorRole = role === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
-      const base = await defaults(SECTIONS.includes(settings?.section) ? settings.section : 'MATH', { role: actorRole });
       const ownerKey = typeof owner === 'string' && owner.trim() ? owner.trim().toLowerCase() : 'adminbao';
+      if (Number.isSafeInteger(maxSessionsPerUser) && maxSessionsPerUser > 0) {
+        const ownedCount = [...sessions.values()].filter((s) => (s.owner ?? 'adminbao') === ownerKey).length;
+        if (ownedCount >= maxSessionsPerUser) {
+          throw new TypeError(`You reached the limit of ${maxSessionsPerUser} saved chats. Delete an old chat first.`);
+        }
+      }
+      await assertStudioSpace(1024);
+      const base = await defaults(SECTIONS.includes(settings?.section) ? settings.section : 'MATH', { role: actorRole });
       const session = {
         id: randomUUID(),
         owner: ownerKey,
@@ -1436,7 +1516,7 @@ export function createAiStudio({
     async stop(id) { await loaded; const session = getSession(id); controllers.get(id)?.abort(); return view(session); },
 
     /** Save a ready batch as drafts, or save and publish it; publish the passed drafts of a draft review. */
-    async publish(id, { messageId, draftsOnly = false } = {}) {
+    async publish(id, { messageId, draftsOnly = false, allowEnsurePool = true } = {}) {
       await loaded;
       const session = getSession(id);
       const message = session.messages.find((item) => item.id === messageId);
@@ -1448,8 +1528,203 @@ export function createAiStudio({
         return view(session);
       }
       if (!message?.batch || !['READY', 'SAVED'].includes(message.batch.status)) throw new TypeError('That batch cannot be saved or published any more.');
-      startTurn(session, 'publish', () => publishTurn(session, message, { draftsOnly }));
+      if (draftsOnly && session.ownerRole === 'SUB_ADMIN') {
+        recordSubmitQuota(session.owner ?? 'adminbao');
+      }
+      startTurn(session, 'publish', () => publishTurn(session, message, { draftsOnly: session.ownerRole === 'SUB_ADMIN' ? true : draftsOnly, allowEnsurePool }));
       return view(session);
+    },
+
+    /** Edit one question inside a READY batch, syncing batch.json + session.json and clearing stale review/rating. */
+    async editQuestion(id, { messageId, questionId, patch = {} } = {}) {
+      await loaded;
+      const session = getSession(id);
+      if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+      const message = session.messages.find((item) => item.id === messageId && item.batch);
+      if (!message) throw failure('That batch no longer exists.', { code: 'NOT_FOUND' });
+      if (message.batch.status !== 'READY') throw new TypeError('Only READY batches can be edited inline.');
+
+      const folder = path.join(sessionsDirectory, session.id, 'batches', message.id);
+      const batchFile = path.join(folder, 'batch.json');
+      const sourceDoc = await readFile(batchFile, 'utf8').then(JSON.parse, () => message.batch.document);
+      const updatedDoc = structuredClone(sourceDoc);
+      const targetIndex = (updatedDoc.questions ?? []).findIndex((q) => q.question_id === questionId);
+      if (targetIndex === -1) throw failure('Question not found in batch.', { code: 'NOT_FOUND' });
+
+      const q = updatedDoc.questions[targetIndex];
+      if (Array.isArray(patch.content_blocks)) q.content_blocks = structuredClone(patch.content_blocks);
+      if (Array.isArray(patch.options)) q.options = structuredClone(patch.options);
+      if (patch.response_config && typeof patch.response_config === 'object') q.response_config = structuredClone(patch.response_config);
+      if (patch.answer && typeof patch.answer === 'object') q.answer = structuredClone(patch.answer);
+      if (Array.isArray(patch.explanation)) q.explanation = structuredClone(patch.explanation);
+      if (typeof patch.difficulty === 'string' && ['EASY', 'MEDIUM', 'HARD'].includes(patch.difficulty.trim().toUpperCase())) {
+        q.difficulty = patch.difficulty.trim().toUpperCase();
+      }
+      if (typeof patch.topic === 'string' && patch.topic.trim()) q.topic = patch.topic.trim();
+
+      const allowed = (session.settings.questionTypes ?? 'MIX') === 'CHOICE' && message.batch.kind !== 'TRANSCRIBE'
+        ? CHOICE_TYPES : ALL_TYPES;
+      const figureKeys = new Set((message.batch.figures ?? []).map((name) => name.replace(/\.[a-z]+$/i, '')));
+      const local = localProblems(updatedDoc, figureKeys, { allowed });
+      if (local.problems.length > 0) {
+        throw new TypeError(local.problems.slice(0, 4).map((p) => p.message).join('; '));
+      }
+
+      await mkdir(folder, { recursive: true });
+      const tmp = path.join(folder, `.batch-${randomUUID()}.json`);
+      await writeFile(tmp, `${JSON.stringify(updatedDoc, null, 2)}\n`, 'utf8');
+      await rename(tmp, batchFile);
+
+      message.batch.document = updatedDoc;
+      message.batch.reviewed = false;
+      message.batch.reviewNote = null;
+      message.batch.questions = message.batch.questions.map((row) => row.id !== questionId ? row : {
+        ...row,
+        difficulty: q.difficulty ?? null,
+        topic: q.topic ?? null,
+        preview: blocksToText(q.content_blocks ?? []).slice(0, 240),
+        review: null,
+        rating: null,
+        writerLevel: null,
+      });
+      if (message.batch.writerLevels) delete message.batch.writerLevels[questionId];
+      if (message.batch.plan) message.batch.planActual = countsOf(updatedDoc);
+      await save(session);
+      return view(session);
+    },
+
+    /** Submit manual composer or standalone exchange drafts as GPT- DRAFTs with server-assigned IDs & author tracking. */
+    async submitManualDrafts({ document, imageAttachment = null, author = 'adminbao', authorRole = 'OWNER', allowEnsurePool = false } = {}) {
+      await loaded;
+      if (!jobs?.available) throw failure('This demo runs on rehearsal content. Start the real demo with npm start to save questions.', { code: 'NO_RETAINED_BANK' });
+      if (!document || typeof document !== 'object' || !Array.isArray(document.questions) || document.questions.length === 0) {
+        throw new TypeError('Provide at least one question to submit.');
+      }
+      if (/^SRC-/i.test(String(document.batch_id ?? '')) || document.questions.some((q) => /^SRC-/i.test(String(q?.question_id ?? '')))) {
+        throw new TypeError('SRC- IDs are reserved for owner corpus transcriptions.');
+      }
+      const targetSection = document.questions[0]?.subject;
+      if (!SECTIONS.includes(targetSection)) throw new TypeError('Choose MATH, READING, or SCIENCE.');
+      if (document.questions.some((q) => q?.subject !== targetSection)) {
+        throw new TypeError('All questions in one submission must belong to the same section.');
+      }
+      const actorUser = String(author || 'adminbao').trim().toLowerCase() || 'adminbao';
+      const actorRole = authorRole === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+      if (actorRole === 'SUB_ADMIN' || isPublic) recordSubmitQuota(actorUser);
+
+      const assigned = await assignIds({ settings: { section: targetSection } }, targetSection);
+      try {
+        const inputDoc = structuredClone(document);
+        delete inputDoc.batch_id;
+        for (const q of inputDoc.questions) {
+          if (q && typeof q === 'object') delete q.question_id;
+        }
+        const normalized = normalizeExchange(inputDoc, { section: targetSection, ids: assigned.create, now: now() });
+        const finalDoc = normalized.document;
+        const figures = new Map();
+        let tempDir = null;
+        try {
+          if (imageAttachment && typeof imageAttachment.base64 === 'string' && imageAttachment.base64.trim()) {
+            const bytes = Buffer.from(imageAttachment.base64, 'base64');
+            if (bytes.byteLength === 0) throw new TypeError('Attached image is empty.');
+            if (bytes.byteLength > MAX_PUBLIC_IMAGE_BYTES) throw new TypeError('Image attachment must be 2 MB or smaller.');
+            const mime = sniffMediaType(bytes);
+            const ext = mime ? IMAGE_MIME_EXT[mime] : null;
+            if (!ext) throw new TypeError('Image attachment must be a valid PNG, JPEG, or WebP file.');
+            const req = imageRequests(finalDoc)[0];
+            if (!req) throw new TypeError('Add an image request on the question before uploading an image.');
+            tempDir = await mkdtemp(path.join(os.tmpdir(), 'tsa-manual-fig-'));
+            const figPath = path.join(tempDir, `${req.key}${ext}`);
+            await writeFile(figPath, bytes);
+            figures.set(req.key, figPath);
+          }
+
+          const local = localProblems(finalDoc, new Set(figures.keys()), { allowed: ALL_TYPES });
+          if (local.missing.length) {
+            throw new TypeError(`Missing figure file for ${local.missing.map((m) => m.requestId).join(', ')}.`);
+          }
+          if (local.problems.length) {
+            throw new TypeError(local.problems.slice(0, 4).map((p) => p.message).join('; '));
+          }
+
+          const staged = await stage(targetSection, finalDoc.batch_id, finalDoc, figures, 'manual');
+          let result;
+          try {
+            result = await jobs.checkAndImportOne({ only: staged.only, importIt: true });
+            if (allowEnsurePool && result.ok && result.report?.taxonomyVersionId === null) {
+              await jobs.ensurePool();
+              result = await jobs.checkAndImportOne({ only: staged.only, importIt: true });
+            }
+          } finally {
+            await staged.cleanup();
+          }
+          const file = result.report?.files?.[0];
+          if (!result.ok || !file) throw new TypeError(`The Bank could not import the draft: ${tail(result.output)}`);
+          if (file.problems.length) {
+            throw new TypeError(file.problems.slice(0, 4).map((p) => p.message).join('; '));
+          }
+          if (result.report?.taxonomyVersionId === null) {
+            throw new TypeError('Practice pool taxonomy is not initialized yet. Ask AdminBao to run Setup.');
+          }
+          const savedAt = nowIso(now);
+          const created = result.report.createdVersionIds ?? [];
+          if (created.length) {
+            const entries = Object.fromEntries(created.map((versionId) => [versionId, {
+              author: actorUser,
+              authorRole: actorRole,
+              generatedViaFreeApi: false,
+              kind: 'MANUAL',
+              at: savedAt,
+              batchId: finalDoc.batch_id,
+            }]));
+            await saveReviews(entries);
+          }
+          return {
+            ok: true,
+            batchId: finalDoc.batch_id,
+            section: targetSection,
+            versionIds: created,
+            twinVersionIds: result.report.twinVersionIds ?? [],
+          };
+        } finally {
+          if (tempDir) await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+        }
+      } finally {
+        reservedLetters.delete(assigned.letter);
+      }
+    },
+
+    /** List drafts saved via Studio or Manual Composer, joined with current Bank snapshot metadata. */
+    async listDrafts({ author = null, isOwner = false } = {}) {
+      await loaded;
+      const snapshot = getSnapshot?.();
+      const targetAuthor = typeof author === 'string' && author.trim() ? author.trim().toLowerCase() : null;
+      const byVersion = new Map((snapshot?.summaries ?? []).map((summary) => [summary.versionId, summary]));
+      const items = [];
+      for (const [versionId, record] of Object.entries(reviewStore)) {
+        if (!record || typeof record !== 'object') continue;
+        const recAuthor = (record.author ?? 'adminbao').toLowerCase();
+        if (!isOwner && targetAuthor && recAuthor !== targetAuthor) continue;
+        const summary = byVersion.get(versionId);
+        if (!summary) continue;
+        items.push({
+          versionId,
+          displayId: summary.displayId,
+          section: summary.section,
+          state: summary.state,
+          interactionType: summary.interactionType,
+          preview: summary.preview,
+          batchId: record.batchId ?? null,
+          author: recAuthor,
+          authorRole: record.authorRole ?? 'OWNER',
+          generatedViaFreeApi: Boolean(record.generatedViaFreeApi),
+          kind: record.kind ?? 'STUDIO',
+          aiReview: record.verdict ?? null,
+          difficulty: summary.difficulty ?? null,
+          createdAt: record.at ?? summary.createdAt,
+        });
+      }
+      return items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     },
 
     /**

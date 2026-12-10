@@ -106,7 +106,7 @@ export function formatDemoSummary(demo) {
   return lines.join('\n');
 }
 
-export async function startUniDemoFromEnvironment({ env = process.env, rehearsal = false } = {}) {
+export async function startUniDemoFromEnvironment({ env = process.env, rehearsal = false, onLiveApply = null } = {}) {
   const port = parsePort(env.DEMO_UNI_PORT);
   const publicDemo = parsePublicDemoEnvironment(env);
   if (env.DEMO_LIVE_ADMIN_ENABLED !== undefined && !['true', 'false'].includes(env.DEMO_LIVE_ADMIN_ENABLED)) {
@@ -114,7 +114,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   }
   const liveAdminEnabled = publicDemo !== null && env.DEMO_LIVE_ADMIN_ENABLED === 'true';
   const offeringDays = parseBoundedInteger('DEMO_OFFERING_DAYS', env.DEMO_OFFERING_DAYS, 1, 30);
-  const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled } : {};
+  const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled, onLiveApply } : {};
   if (!rehearsal) {
     return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),
@@ -145,7 +145,13 @@ async function runWorker(rehearsal) {
   try {
     process.stdout.write(rehearsal ? 'Building the synthetic rehearsal inventory and the demo database…\n'
       : 'Backing up the private Bank and building the demo database…\n');
-    demo = await startUniDemoFromEnvironment({ rehearsal });
+    demo = await startUniDemoFromEnvironment({
+      rehearsal,
+      onLiveApply: () => {
+        setTimeout(() => { void stop(); }, 150).unref?.();
+        return { scheduled: true };
+      },
+    });
     if (stopRequested) { await stop(); return; }
     process.stdout.write(`${JSON.stringify({ event: 'ready', mode: demo.mode, urls: demo.urls,
       published: demo.report.published, fullSimulationsWithoutRepeats: demo.report.fullSimulation.withoutRepeats,

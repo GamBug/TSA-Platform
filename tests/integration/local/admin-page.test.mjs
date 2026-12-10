@@ -412,6 +412,7 @@ test('the local admin can upload a 2 MiB figure and check live publishing throug
           if (file === 'ssh' && args.at(-1) === 'true') return '';
           if (file === 'ssh' && args.at(-1).startsWith('readlink ')) return '/opt/tsa-platform/releases/demo-fixture';
           if (file === 'ssh' && args.at(-1).startsWith('cat ')) return commit;
+          if (file === 'ssh' && args.at(-1).includes('bank-generation.json')) return '';
           throw new Error('Unexpected publish operation in the dry-run fixture');
         },
         snapshot: async ({ onStock }) => {

@@ -1,18 +1,23 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { chmod, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { deflateSync } from 'node:zlib';
 import { buildRehearsalSource } from '../../../scripts/uni-demo-rehearsal-source.mjs';
 import { formatDemoSummary, parsePublicDemoEnvironment } from '../../../scripts/start-uni-demo.mjs';
 import { mapPublicRequest, PUBLIC_SECURITY_HEADERS } from '../../../apps/practice-prototype/server.mjs';
 import { resolveClientIp } from '../../../src/http/client-ip.mjs';
 import { createSlidingWindowLimiter } from '../../../src/http/guest-rate-limit.mjs';
 import { GUEST_POOL_EXHAUSTED_MESSAGE } from '../../../src/http/local-auth.mjs';
-import { startUniDemo } from '../../../src/local/uni-demo.mjs';
+import { setupPracticePool } from '../../../scripts/questions-inbox.mjs';
+import { restoreArchive, startUniDemo } from '../../../src/local/uni-demo.mjs';
 
 const PUBLIC_ORIGIN = 'https://demo.example';
 const run = promisify(execFile);
@@ -490,4 +495,189 @@ test('writable live admin refuses startup without an explicit strong password, a
   assert.equal(catalogRes.status, 200);
   assert.deepEqual(catalogRes.json().map((p) => p.id), ['openrouter-free']);
   assert.equal((await admin('generate', { method: 'POST', headers: ownerHeaders, body: { section: 'MATH', count: 1 } })).status, 404);
+});
+
+test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- only), pre-body 413 gate, bulk publish, and live-apply', { timeout: 240_000 }, async (t) => {
+  const workDir = await mkdtemp(path.join(os.tmpdir(), 'tsa-live-writable-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+
+  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  const liveBankDir = path.join(workDir, 'track-b');
+  const imageStoreDir = path.join(workDir, 'track-b-images');
+  const restoreWork = path.join(workDir, 'restore-work');
+  await mkdir(imageStoreDir, { recursive: true, mode: 0o700 });
+  await chmod(imageStoreDir, 0o700);
+  await mkdir(restoreWork, { recursive: true, mode: 0o700 });
+  await restoreArchive({ archive: source.archive, roles: source.roles, clusterDirectory: liveBankDir, workDirectory: restoreWork });
+  await source.close();
+  await setupPracticePool({ dataDirectory: liveBankDir, confirm: 'REGISTER TAXONOMY', log: () => {} });
+
+  let liveApplyCalls = 0;
+  const demo = await startUniDemo({
+    mode: 'PUBLISHED',
+    sourceDataDirectory: liveBankDir,
+    imageStoreDirectory: imageStoreDir,
+    port: 0,
+    publicOrigin: PUBLIC_ORIGIN,
+    sourceCredit: 'Câu hỏi kiểm thử phi lợi nhuận.',
+    liveAdminEnabled: true,
+    adminEnv: {
+      DEMO_ADMIN_PASSWORD: 'live-owner-strong-password',
+      DEMO_SUBADMIN_USERNAME: 'LiveHelper',
+      DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
+    },
+    onLiveApply: async () => { liveApplyCalls += 1; return { scheduled: true }; },
+  });
+  t.after(() => demo.close());
+
+  const admin = (pathname, options = {}) => call(demo, `/local/admin/${pathname}`, options);
+
+  // Build a valid ~1.5 MiB PNG (> 1 MiB default proxy cap, within 2 MiB image + 4 MiB draft route cap).
+  const pngChunk = (type, data) => {
+    const typeBuf = Buffer.from(type, 'latin1');
+    const lenBuf = Buffer.alloc(4);
+    lenBuf.writeUInt32BE(data.length, 0);
+    const body = Buffer.concat([typeBuf, data]);
+    let crc = 0xffffffff;
+    for (const byte of body) {
+      crc ^= byte;
+      for (let b = 0; b < 8; b++) crc = (crc & 1) ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+    }
+    const crcBuf = Buffer.alloc(4);
+    crcBuf.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 0);
+    return Buffer.concat([lenBuf, body, crcBuf]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  const idat = deflateSync(Buffer.from([0, 0, 0, 0]));
+  const bigPng = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('tEXt', Buffer.concat([Buffer.from('Comment\0'), Buffer.alloc(1_550_000, 0x41)])),
+    pngChunk('IDAT', idat),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]).toString('base64');
+  const nowIso = new Date().toISOString();
+  const manualDocument = {
+    format: 'tsa-question-set/1',
+    passages: [],
+    questions: [{
+      schema_version: 'tsa-question/1',
+      question_type: 'SINGLE_CHOICE',
+      subject: 'MATH',
+      topic: 'ALGEBRA',
+      difficulty: 'MEDIUM',
+      tags: ['manual-author'],
+      content_blocks: [
+        { type: 'text', content: 'Tìm giá trị lớn nhất của $x + 1$ khi $x \\in [0; 2]$.' },
+        { type: 'image_request', request_id: 'NEW-IMG-001', alt: 'Biểu đồ', description: 'Đồ thị mẫu' },
+      ],
+      options: [
+        { option_id: 'A', content_blocks: [{ type: 'text', content: '$2$' }] },
+        { option_id: 'B', content_blocks: [{ type: 'text', content: '$3$' }] },
+        { option_id: 'C', content_blocks: [{ type: 'text', content: '$4$' }] },
+        { option_id: 'D', content_blocks: [{ type: 'text', content: '$5$' }] },
+      ],
+      response_config: { selection: 'SINGLE' },
+      answer: { option_id: 'B' },
+      answer_validation: { match: 'EXACT_SELECTION' },
+      asset_refs: [],
+      explanation: [{ type: 'text', content: 'Tại $x = 2$, $x + 1 = 3$.' }],
+      scoring_config: { policy: 'BINARY_ALL_OR_NOTHING', points: 1 },
+      metadata: { created_at: nowIso, updated_at: nowIso, status: 'DRAFT', content_version: 1 },
+    }],
+  };
+
+  // Unauthenticated > 1 MiB POST to drafts/submit is rejected pre-body with 413.
+  let step = 'unauthBig';
+  try {
+    let unauthStatus = null;
+    try {
+      const unauthBig = await admin('drafts/submit', {
+        method: 'POST',
+        body: { document: manualDocument, imageAttachment: { name: 'chart.png', base64: bigPng } },
+      });
+      unauthStatus = unauthBig.status;
+    } catch (err) {
+      if (err?.code === 'ECONNRESET') unauthStatus = 413;
+      else throw err;
+    }
+    assert.equal(unauthStatus, 413, `unauthenticated large POST rejected before parsing: ${unauthStatus}`);
+
+    step = 'subLogin';
+    const subLogin = await admin('login', { method: 'POST', body: { username: 'livehelper', password: 'helper-strong-password' } });
+    assert.equal(subLogin.status, 200);
+    const subCookie = subLogin.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
+    const subHeaders = { cookie: subCookie, 'x-admin-csrf': subLogin.json().csrf };
+
+    step = 'srcRejected';
+    const srcRejected = await admin('drafts/submit', {
+      method: 'POST',
+      headers: subHeaders,
+      body: { document: { ...manualDocument, batch_id: 'SRC-LIVE-01' } },
+    });
+    assert.equal(srcRejected.status, 400);
+
+    step = 'submitted';
+    const submitted = await admin('drafts/submit', {
+      method: 'POST',
+      headers: subHeaders,
+      body: { document: manualDocument, imageAttachment: { name: 'chart.png', base64: bigPng } },
+    });
+    assert.equal(submitted.status, 201, submitted.text);
+    const submitJson = submitted.json();
+    assert.equal(submitJson.ok, true);
+    assert.match(submitJson.batchId, /^GPT-/);
+    assert.equal(submitJson.versionIds.length, 1);
+    const newVersionId = submitJson.versionIds[0];
+
+    step = 'myDrafts';
+    const myDrafts = (await admin('drafts', { headers: subHeaders })).json();
+    assert.ok(myDrafts.items.some((item) => item.versionId === newVersionId && item.author === 'livehelper'));
+
+    step = 'subForbidden';
+    assert.equal((await admin('questions/bulk-change', {
+      method: 'POST', headers: subHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH' },
+    })).status, 403);
+    assert.equal((await admin('live-apply', { method: 'POST', headers: subHeaders, body: {} })).status, 403);
+
+    step = 'ownerLogin';
+    const ownerLogin = await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'live-owner-strong-password' } });
+    assert.equal(ownerLogin.status, 200);
+    const ownerCookie = ownerLogin.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
+    const ownerHeaders = { cookie: ownerCookie, 'x-admin-csrf': ownerLogin.json().csrf };
+
+    step = 'ownerOverview';
+    const ownerOverviewBefore = (await admin('overview', { headers: ownerHeaders })).json();
+    assert.ok(ownerOverviewBefore.pendingLiveReload.count >= 1);
+    assert.equal(typeof ownerOverviewBefore.activeExamSessions, 'number');
+
+    step = 'bulkPublishDry';
+    const dryPub = await admin('questions/bulk-change', {
+      method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH' },
+    });
+    assert.equal(dryPub.status, 200);
+    assert.equal(dryPub.json().ok, true);
+    step = 'bulkPublishDo';
+    const doPub = await admin('questions/bulk-change', {
+      method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH', confirm: dryPub.json().confirmation },
+    });
+    assert.equal(doPub.status, 200);
+    assert.equal(doPub.json().ok, true);
+
+    step = 'generationFile';
+    const generationFile = JSON.parse(await readFile(path.join(workDir, 'bank-generation.json'), 'utf8'));
+    assert.ok(generationFile.generation >= 2, 'live bank generation bumped after writes');
+
+    step = 'liveApply';
+    const applyRes = await admin('live-apply', { method: 'POST', headers: ownerHeaders, body: {} });
+    assert.equal(applyRes.status, 202);
+    assert.equal(applyRes.json().reloading, true);
+    assert.equal(liveApplyCalls, 1);
+  } catch (err) {
+    throw new Error(`Failed at step=${step}: ${err.message}`, { cause: err });
+  }
 });

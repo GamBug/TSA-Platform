@@ -19,8 +19,15 @@ import { readBankSnapshot } from './admin/admin-bank.mjs';
 import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
+import { BANK_GENERATION_FILENAME, bumpBankGeneration } from './admin/live-sync.mjs';
 import { livePublishEnv, scrubEnv } from './admin/secret-env.mjs';
-import { ADMIN_POST_BODY_LIMITS, ADMIN_ROUTE_PREFIX, createAdminRoutes } from './admin/admin-routes.mjs';
+import {
+  ADMIN_LIVE_BODY_LIMITS,
+  ADMIN_LIVE_POST_BODY_LIMITS,
+  ADMIN_POST_BODY_LIMITS,
+  ADMIN_ROUTE_PREFIX,
+  createAdminRoutes,
+} from './admin/admin-routes.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH, createLivePublishJob } from './admin/admin-publish.mjs';
 
 export const UNI_DEMO_DEFAULT_PORT = 4180;
@@ -88,7 +95,7 @@ export async function exportBankArchive({ dataDirectory, pgBin } = {}) {
   }
 }
 
-async function restoreArchive({ archive, roles, clusterDirectory, workDirectory, pgBin }) {
+export async function restoreArchive({ archive, roles, clusterDirectory, workDirectory, pgBin }) {
   const binDirectory = await resolveBinDirectory(pgBin);
   const database = await startPersistentPostgres(clusterDirectory, { pgBin });
   try {
@@ -207,6 +214,7 @@ export async function startUniDemo({
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
   adminPublishOptions,
+  onLiveApply = null,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -228,7 +236,7 @@ export async function startUniDemo({
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
   let runtime, notice, closing;
   const local = publicOrigin === undefined;
-  let snapshot = null, adminHandler = null;
+  let snapshot = null, adminHandler = null, liveAdminAuth = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
     ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
       (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
@@ -252,9 +260,12 @@ export async function startUniDemo({
       publicDemo: publicOrigin === undefined ? null : { origin: publicOrigin, guestPool, guestsPerHour },
       localGuests: local ? {} : null,
       homeRedirect: local ? '/student/' : null,
-      // The admin page: full on the loopback demo, view-only on the public site.
+      // The admin page: full on the loopback demo, view-only on the public site (or live parity when DEMO_LIVE_ADMIN_ENABLED=true).
       localRoutePrefix: ADMIN_ROUTE_PREFIX,
-      localPostBodyLimits: local ? ADMIN_POST_BODY_LIMITS : {},
+      localPostBodyLimits: local ? ADMIN_POST_BODY_LIMITS : (liveAdmin ? ADMIN_LIVE_POST_BODY_LIMITS : {}),
+      authorizeLargePost: liveAdmin ? (headers, pathname) => Boolean(
+        liveAdminAuth && Object.hasOwn(ADMIN_LIVE_POST_BODY_LIMITS, pathname) && liveAdminAuth.mutationHeaders(headers),
+      ) : null,
       prepareDatabase: async (ownerPool) => {
         // The admin page reads the whole Bank once here, while the migration-owner connection is still open.
         snapshot = await readBankSnapshot(ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) });
@@ -296,30 +307,67 @@ export async function startUniDemo({
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
       if (liveAdmin) {
+        liveAdminAuth = auth;
         const liveStudioDir = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY || path.join(adminStateDir, 'ai-studio'));
         const liveInboxDir = path.join(adminStateDir, 'inbox');
+        const liveBankDir = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
+        const generationFile = path.join(adminStateDir, BANK_GENERATION_FILENAME);
+        const pendingLiveReload = { count: 0, lastChangedAt: null };
+        const refreshLiveSnapshot = liveBankDir ? async () => {
+          const database = await startPersistentPostgres(liveBankDir, { pgBin });
+          try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); }
+          finally { await database.stop(); }
+        } : null;
+        const onLiveBankChanged = async () => {
+          pendingLiveReload.count += 1;
+          pendingLiveReload.lastChangedAt = new Date().toISOString();
+          if (liveBankDir) {
+            await bumpBankGeneration(generationFile, { updatedBy: 'AdminBao', action: 'LIVE_BANK_WRITE' }).catch(() => {});
+          }
+          if (refreshLiveSnapshot) await refreshLiveSnapshot();
+        };
+        const liveJobs = createAdminJobs({
+          dataDirectory: liveBankDir,
+          inboxDirectory: liveInboxDir,
+          imageStoreDirectory: imageStoreDirectory ?? undefined,
+          ...(adminRunCommand ? { runCommand: adminRunCommand } : {}),
+          onBankChanged: onLiveBankChanged,
+        });
         const liveStudio = createAiStudio({
           rootDirectory: liveStudioDir,
           inboxDirectory: liveInboxDir,
-          jobs: { available: false, status: () => ({ available: false, running: null }) },
+          jobs: liveJobs,
           getSnapshot: () => snapshot,
           env: adminEnv,
           allowedCostTiers: ['free'],
           disableJev: true,
           isPublic: true,
         });
+        const triggerLiveApply = async () => {
+          for (let waited = 0; waited < 60_000 && liveJobs.status().running; waited += 250) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+          if (typeof onLiveApply === 'function') return onLiveApply();
+          return { scheduled: true };
+        };
         adminHandler = createAdminRoutes({
           auth,
-          jobs: { available: false, status: () => ({ available: false, running: null }) },
+          jobs: liveJobs,
           studio: liveStudio,
           getSnapshot: () => snapshot,
+          refreshSnapshot: refreshLiveSnapshot,
           imageStore,
           contentMode: mode,
+          inboxDirectory: liveInboxDir,
           env: scrubEnv(adminEnv),
           readOnly: false,
           liveAdminEnabled: true,
           accountStore,
           auditLog,
+          bodyLimits: ADMIN_LIVE_BODY_LIMITS,
+          onLiveApply: triggerLiveApply,
+          getPendingLiveReload: () => ({ ...pendingLiveReload }),
+          getActiveExamSessions: () => runtime.countActiveAttempts(),
         });
       } else {
         // Default public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.

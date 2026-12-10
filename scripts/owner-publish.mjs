@@ -82,11 +82,44 @@ async function countOpenTwins(dataDirectory, versionIds) {
   try { return (await listOpenTwins(database.ownerPool, versionIds)).length; } finally { await database.stop(); }
 }
 
+/**
+ * Ensure interactive `--versions` publication does not split a passage or skip requested versions.
+ */
+export async function validateWholePassages(pool, targets, requestedVersionIds = null) {
+  const targetIds = new Set(targets.map((row) => row.id));
+  if (Array.isArray(requestedVersionIds)) {
+    const missing = requestedVersionIds.filter((id) => !targetIds.has(id));
+    if (missing.length > 0) {
+      throw new Error(`Requested version(s) cannot be published (must be latest DRAFT or IN_REVIEW with publishable source): ${missing.join(', ')}`);
+    }
+  }
+  const passageIds = [...new Set(targets.map((row) => row.stimulusVersionId).filter(Boolean))];
+  for (const stimulusVersionId of passageIds) {
+    const siblings = (await pool.query(`
+      SELECT v.id, w.state::text AS state
+        FROM tsa.question_versions v
+        JOIN tsa.question_workflow w ON w.question_version_id = v.id
+       WHERE v.stimulus_version_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM tsa.question_versions newer
+            WHERE newer.question_id = v.question_id AND newer.version_no > v.version_no
+         )`, [stimulusVersionId])).rows;
+    const incomplete = siblings.filter((row) => !targetIds.has(row.id) && row.state !== 'APPROVED');
+    if (incomplete.length > 0) {
+      throw new Error(`Partial passage selection is not allowed for passage ${stimulusVersionId}: include all non-approved questions (${incomplete.map((r) => `${r.id} [${r.state}]`).join(', ')})`);
+    }
+  }
+}
+
 /** `versionIds` limits publication to those versions (the admin page publishes one question this way). */
 export async function ownerPublish({ dataDirectory, section = null, taxonomyVersionId = null, versionIds = null, keepOneOfTwins = false, confirm, imageStoreDirectory = process.env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'), log = (line) => process.stdout.write(`${line}\n`) }) {
   const before = await inspect(dataDirectory, section, taxonomyVersionId, versionIds);
   const counts = Object.fromEntries(OWNER_SECTIONS.map((name) => [name, before.versions.filter((row) => row.section === name).length]));
   const { unsupported, targets, sources } = planOwnerPublication(before);
+  if (versionIds !== null) {
+    const checkDb = await startPersistentPostgres(dataDirectory);
+    try { await validateWholePassages(checkDb.ownerPool, targets, versionIds); } finally { await checkDb.stop(); }
+  }
   const phrase = confirmationPhrase(targets.length, section);
   log(`Corpus versions awaiting publication: ${OWNER_SECTIONS.map((name) => `${name} ${counts[name]}`).join(', ')}`);
   log(`Corpus sources without display rights: ${sources.filter((source) => !source.allowed).length} of ${sources.length}`);
@@ -133,15 +166,22 @@ export async function ownerPublish({ dataDirectory, section = null, taxonomyVers
   // Owner maintenance records singletons and bundles, then repeats every publication check.
   const database = await startPersistentPostgres(dataDirectory);
   try {
+    const twinConfirmedIds = new Set();
     if (keepOneOfTwins) {
       let confirmed = 0, merged = 0;
       for (const twin of await listOpenTwins(database.ownerPool, targets.map((row) => row.id))) {
         const result = await ownerConfirmTwin(database.ownerPool, twin.id);
+        twinConfirmedIds.add(twin.leftVersionId);
+        twinConfirmedIds.add(twin.rightVersionId);
         confirmed += 1; if (result.merged) merged += 1;
       }
       log(`Exact twins confirmed as one equivalence group each: ${confirmed} (${merged} groups merged)`);
     }
-    for (const row of targets) await ownerConfirmSingleton(database.ownerPool, row.id);
+    for (const row of targets) {
+      if (!twinConfirmedIds.has(row.id)) {
+        await ownerConfirmSingleton(database.ownerPool, row.id, { recordExisting: true });
+      }
+    }
     const bundles = await createPassageBundles(database.ownerPool, targets.filter((row) => row.stimulusVersionId).map((row) => row.stimulusVersionId));
     log(`Passage bundles created: ${bundles}`);
     let published = 0;

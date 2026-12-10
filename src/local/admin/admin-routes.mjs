@@ -19,13 +19,26 @@ const FIGURE_ROUTE = 'inbox/figure';
 const ARCHIVE_ROUTE = 'inbox/archive';
 // A chat message carries its attachments base64-encoded.
 const STUDIO_SEND_ROUTE = 'ai/session/send';
-const BODY_LIMITS = Object.freeze({ [FIGURE_ROUTE]: MAX_FIGURE_BODY_BYTES, [ARCHIVE_ROUTE]: MAX_ARCHIVE_BODY_BYTES,
-  [STUDIO_SEND_ROUTE]: Math.ceil(MAX_MESSAGE_BYTES / 3) * 4 + 256 * 1024 });
+const DRAFTS_SUBMIT_ROUTE = 'drafts/submit';
+const MAX_LIVE_ADMIN_BODY_BYTES = 4 * 1024 * 1024;
+const BODY_LIMITS = Object.freeze({
+  [FIGURE_ROUTE]: MAX_FIGURE_BODY_BYTES,
+  [ARCHIVE_ROUTE]: MAX_ARCHIVE_BODY_BYTES,
+  [STUDIO_SEND_ROUTE]: Math.ceil(MAX_MESSAGE_BYTES / 3) * 4 + 256 * 1024,
+  [DRAFTS_SUBMIT_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
+});
+export const ADMIN_LIVE_BODY_LIMITS = Object.freeze({
+  [STUDIO_SEND_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
+  [DRAFTS_SUBMIT_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
+});
+export const ADMIN_LIVE_POST_BODY_LIMITS = Object.freeze(Object.fromEntries(
+  Object.entries(ADMIN_LIVE_BODY_LIMITS).map(([route, limit]) => [`${ADMIN_ROUTE_PREFIX}${route}`, limit]),
+));
 const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf' });
 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
-  'question/change', 'pool/setup', 'publish', 'refresh', 'generate',
+  'question/change', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
   'bulk-change', 'live-apply', 'feedback/status',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
@@ -70,8 +83,14 @@ export function withStudioRecord(summary, record) {
   if (!record) return summary;
   const rating = record.rating;
   const rated = rating?.level && summary.difficulty?.source === 'AUTHOR' && summary.difficulty.level === rating.level;
-  return { ...summary, ...(record.verdict ? { aiReview: record.verdict } : {}),
-    ...(rated ? { difficulty: { level: rating.level, source: 'AI', confidence: rating.confidence ?? null } } : {}) };
+  return {
+    ...summary,
+    ...(record.verdict ? { aiReview: record.verdict } : {}),
+    ...(record.author ? { author: record.author } : {}),
+    ...(record.batchId ? { batchId: record.batchId } : {}),
+    ...(record.generatedViaFreeApi ? { generatedViaFreeApi: true } : {}),
+    ...(rated ? { difficulty: { level: rating.level, source: 'AI', confidence: rating.confidence ?? null } } : {}),
+  };
 }
 
 async function readBody(request, limit = MAX_BODY_BYTES) {
@@ -130,6 +149,10 @@ export function createAdminRoutes({
   liveAdminEnabled = false,
   accountStore = null,
   auditLog = null,
+  bodyLimits = BODY_LIMITS,
+  onLiveApply = null,
+  getPendingLiveReload = null,
+  getActiveExamSessions = null,
 } = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
 
@@ -193,6 +216,10 @@ export function createAdminRoutes({
       totpEnabled: accountStore?.isTotpEnabled() ?? false,
       ...(studio && !liveAdminEnabled ? { jev: await studio.jevStatus() } : {}),
       ...(studio?.openRouterFreeStatus ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) } : {}),
+      ...(liveAdminEnabled ? {
+        pendingLiveReload: getPendingLiveReload ? getPendingLiveReload() : { count: 0, lastChangedAt: null },
+        activeExamSessions: getActiveExamSessions ? await getActiveExamSessions() : 0,
+      } : {}),
     };
   };
 
@@ -316,7 +343,7 @@ export function createAdminRoutes({
         const rawItems = (isOwner || permissions.canViewHiddenQuestions)
           ? snapshot.summaries
           : snapshot.summaries.filter((summary) => summary.state !== 'QUARANTINED');
-        const items = studio && isOwner
+        const items = studio
           ? rawItems.map((summary) => withStudioRecord(summary, studio.reviewOf(summary.versionId)))
           : rawItems;
         return json(200, { readAt: snapshot.readAt, items });
@@ -383,7 +410,7 @@ export function createAdminRoutes({
       }
       if (!readOnly && route === 'drafts') {
         if (!isOwner && !permissions.canUseAiStudio && !permissions.canCreateManual) return forbiddenRole('Draft access is disabled for this account.');
-        return error(404, 'NOT_FOUND');
+        return json(200, { items: studio?.listDrafts ? await studio.listDrafts({ author: canonicalUser, isOwner }) : [] });
       }
 
       if (!readOnly && studio && route.startsWith('ai/')) {
@@ -454,7 +481,7 @@ export function createAdminRoutes({
       return forbiddenRole('Draft submission is disabled for this contributor account.');
     }
 
-    const body = await readBody(request, BODY_LIMITS[route] ?? MAX_BODY_BYTES);
+    const body = await readBody(request, bodyLimits[route] ?? MAX_BODY_BYTES);
     if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
     if (!body.ok) return error(400, 'INVALID_REQUEST');
     const input = body.value;
@@ -580,6 +607,68 @@ export function createAdminRoutes({
       }
       return json(200, result);
     }
+    if (route === 'questions/bulk-change') {
+      const result = await jobs.bulkChange({
+        versionIds: input.versionIds,
+        action: input.action,
+        reason: typeof input.reason === 'string' ? input.reason : null,
+        keepOneOfTwins: input.keepOneOfTwins === true,
+        confirm,
+      });
+      if (confirm && result.ok) {
+        await audit(context, {
+          actor: session.username,
+          role,
+          action: `QUESTIONS_BULK_${String(input.action || 'CHANGE')}`,
+          targetId: Array.isArray(input.versionIds) ? `${input.versionIds.length} versions` : null,
+          outcome: 'SUCCESS',
+          detail: { count: Array.isArray(input.versionIds) ? input.versionIds.length : 0, reason: input.reason ?? null },
+        });
+      }
+      return json(200, result);
+    }
+    if (route === 'live-apply') {
+      if (!liveAdminEnabled || typeof onLiveApply !== 'function') return error(404, 'NOT_FOUND');
+      await audit(context, { actor: session.username, role, action: 'LIVE_APPLY', outcome: 'STARTED' });
+      const outcome = await onLiveApply();
+      return json(202, { reloading: true, ...(outcome && typeof outcome === 'object' ? outcome : {}) });
+    }
+    if (route === DRAFTS_SUBMIT_ROUTE) {
+      if (!studio) return error(404, 'NOT_FOUND');
+      if (typeof input.sessionId === 'string' && typeof input.messageId === 'string') {
+        if (!isOwner && !permissions.canUseAiStudio) return forbiddenRole('AI Studio is disabled for this contributor account.');
+        if (!isOwner) {
+          try { if ((await studio.ownerOf(input.sessionId)) !== canonicalUser) return forbiddenRole('You can only submit your own chats.'); }
+          catch (failure) { if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message); throw failure; }
+        }
+        try {
+          const result = await studio.publish(input.sessionId, { messageId: input.messageId, draftsOnly: true, allowEnsurePool: isOwner });
+          await audit(context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: input.sessionId, outcome: 'SUCCESS' });
+          return json(201, { ok: true, session: result });
+        } catch (failure) {
+          if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message);
+          if (failure?.code === 'BUSY') return error(409, 'BUSY', failure.message);
+          if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+          throw failure;
+        }
+      }
+      if (!isOwner && !permissions.canCreateManual) return forbiddenRole('Manual question creation is disabled for this contributor account.');
+      try {
+        const result = await studio.submitManualDrafts({
+          document: input.document,
+          imageAttachment: input.imageAttachment ?? null,
+          author: canonicalUser,
+          authorRole: role,
+          allowEnsurePool: isOwner,
+        });
+        await audit(context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: result.batchId, outcome: 'SUCCESS' });
+        return json(201, result);
+      } catch (failure) {
+        if (failure?.code === 'NO_RETAINED_BANK') return error(409, 'NO_RETAINED_BANK', failure.message);
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
     if (route === 'inbox/run') {
       const result = await jobs.inbox({ confirm });
       if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS' });
@@ -625,8 +714,15 @@ export function createAdminRoutes({
       }
       if (action === 'retry') return studioCall(() => studio.retry(id, { role, username: canonicalUser }));
       if (action === 'stop') return studioCall(() => studio.stop(id));
+      if (action === 'edit-question') {
+        return studioCall(() => studio.editQuestion(id, {
+          messageId: input.messageId,
+          questionId: input.questionId,
+          patch: input.patch && typeof input.patch === 'object' ? input.patch : input,
+        }));
+      }
       if (action === 'publish') {
-        const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true }));
+        const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true, allowEnsurePool: isOwner }));
         if (result.status === 200) {
           await audit(context, { actor: session.username, role, action: input.draftsOnly ? 'STUDIO_SAVE_DRAFTS' : 'STUDIO_PUBLISH',
             targetId: id, outcome: 'SUCCESS' });

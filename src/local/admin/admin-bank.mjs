@@ -155,6 +155,7 @@ export function toSummary(detail) {
     exchangeId: detail.exchangeId,
     hasPassage: detail.passage !== null,
     hasKey: detail.answerKey !== null,
+    hasExplanation: Array.isArray(detail.explanation) && detail.explanation.length > 0,
     preview: questionPreview(detail.content),
     createdAt: detail.createdAt,
   });

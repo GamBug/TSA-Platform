@@ -276,6 +276,46 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       return run('owner-publish.mjs', [...args, '--confirm', dry.confirmation], { changesBank: true });
     }, { wait: true }),
 
+    /** Interactive dry-run-first bulk publish (supports whole-passage validation & restored IN_REVIEW versions). */
+    publishVersionsInteractive: ({ versionIds, keepOneOfTwins = false, confirm } = {}) => exclusive('bulk-publish', () => {
+      if (!Array.isArray(versionIds) || versionIds.length === 0 || versionIds.length > 100 || !versionIds.every((id) => UUID.test(id ?? ''))) {
+        return { ok: false, code: 'INVALID_VERSION', output: 'Choose between 1 and 100 question versions.' };
+      }
+      const args = [
+        '--versions', versionIds.join(','),
+        ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []),
+        ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
+      ];
+      return run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+    }),
+
+    /** Interactive dry-run-first bulk PUBLISH, WITHHOLD, or RESTORE across mixed question protocols. */
+    bulkChange: ({ versionIds, action, reason = null, keepOneOfTwins = false, confirm } = {}) => exclusive('bulk-change', () => {
+      if (!Array.isArray(versionIds) || versionIds.length === 0 || versionIds.length > 100 || !versionIds.every((id) => UUID.test(id ?? ''))) {
+        return { ok: false, code: 'INVALID_VERSION', output: 'Choose between 1 and 100 question versions.' };
+      }
+      if (!['PUBLISH', 'WITHHOLD', 'RESTORE'].includes(action)) {
+        return { ok: false, code: 'INVALID_ACTION', output: 'Unknown bulk action.' };
+      }
+      if (action === 'WITHHOLD' && (typeof reason !== 'string' || reason.trim().length < 5 || reason.length > 500)) {
+        return { ok: false, code: 'REASON_REQUIRED', output: 'Write why the questions are withheld (5-500 characters).' };
+      }
+      if (action === 'PUBLISH') {
+        const args = [
+          '--versions', versionIds.join(','),
+          ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []),
+          ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
+        ];
+        return run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+      }
+      const flag = action === 'WITHHOLD' ? ['--withhold', '--reason', reason] : ['--restore'];
+      return run('question-change.mjs', [
+        '--versions', versionIds.join(','),
+        ...flag,
+        ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
+      ], { changesBank: confirm !== undefined });
+    }),
+
     /** Dry run without `confirm`; with the phrase the dry run printed, imports the importable files as DRAFTs. */
     inbox: ({ confirm } = {}) => exclusive('inbox', () => run('questions-inbox.mjs',
       confirm === undefined ? [] : ['--confirm', String(confirm)], { changesBank: confirm !== undefined })),

@@ -732,7 +732,14 @@ test('a version saved without an AI review still keeps the level its raters deci
       const rating = { level: row.rating.level, confidence: row.rating.confidence, decidedBy: 'ensemble', raters: row.rating.raters, jev: row.rating.jev,
         at: saved.savedAt, batchId: batch.batchId };
       assert.deepEqual(studio.ratingOf(versionId), rating);
-      assert.deepEqual(studio.reviewOf(versionId), { rating, at: saved.savedAt, batchId: batch.batchId }, 'a rating without a verdict');
+      assert.deepEqual(studio.reviewOf(versionId), {
+        rating,
+        at: saved.savedAt,
+        batchId: batch.batchId,
+        author: 'adminbao',
+        authorRole: 'OWNER',
+        generatedViaFreeApi: false,
+      }, 'a rating without a verdict');
       assert.deepEqual(stored[versionId].rating, rating);
     }
     assert.deepEqual((await readdir(path.join(root, 'studio'))).filter((name) => name.includes('reviews')), ['reviews.json'], 'no temporary file is left');

@@ -165,6 +165,7 @@ export async function createTrackBRuntime({
   imageStore = null,
   localRoutes = {},
   localPostBodyLimits = {},
+  authorizeLargePost = null,
   // When true, the retired student UI links (/?student=...) redirect to the React student app.
   redirectLegacyStudentUi = false,
   studentSecurityHeaders = false,
@@ -329,6 +330,7 @@ export async function createTrackBRuntime({
       port,
       maxRequestBytes: MAX_INTEGRATED_REQUEST_BYTES,
       localPostBodyLimits,
+      authorizeLargePost,
       integratedRequestHandler,
       redirectLegacyStudentUi,
       studentSecurityHeaders,
@@ -404,6 +406,15 @@ export async function createTrackBRuntime({
       prepared,
       identityPool,
       bankPool,
+      async countActiveAttempts() {
+        if (!examPool) return 0;
+        try {
+          const res = await examPool.query("SELECT count(*)::integer AS n FROM tsa.attempts WHERE state = 'IN_PROGRESS'");
+          return Number(res.rows[0]?.n ?? 0);
+        } catch {
+          return 0;
+        }
+      },
       async close() {
         if (closed) return;
         closePromise ??= cleanup();

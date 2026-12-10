@@ -180,6 +180,7 @@ function tooLargeResponse(url) {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Request-Id": requestId,
+        Connection: "close",
       },
       body: JSON.stringify({ error: {
         code: "PAYLOAD_TOO_LARGE", message: "Request body is too large", requestId, details: {},
@@ -188,7 +189,7 @@ function tooLargeResponse(url) {
   }
   return {
     status: 413,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", Connection: "close" },
     body: JSON.stringify({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large." } }),
   };
 }
@@ -270,6 +271,7 @@ export function createPrototypeServer({
   mockService = createMockApiService(),
   maxRequestBytes = MAX_REQUEST_BYTES,
   localPostBodyLimits = {},
+  authorizeLargePost = null,
   integratedRequestHandler,
   redirectLegacyStudentUi = false,
   // Loopback demo only: the bare home page (the old staff workspace) redirects here instead.
@@ -278,6 +280,9 @@ export function createPrototypeServer({
   // Public demo: an https origin served by a reverse proxy; see mapPublicRequest.
   publicOrigin = null,
 } = {}) {
+  if (authorizeLargePost !== null && typeof authorizeLargePost !== "function") {
+    throw new TypeError("authorizeLargePost must be a function or null");
+  }
   if (publicOrigin !== null) {
     let parsed;
     try { parsed = new URL(publicOrigin); } catch { parsed = null; }
@@ -320,7 +325,14 @@ export function createPrototypeServer({
       }
       let body = Buffer.alloc(0);
       if (method !== "GET" && method !== "HEAD") {
-        const limit = method === "POST" && publicOrigin === null ? postLimits.get(pathname) ?? maxRequestBytes : maxRequestBytes;
+        let limit = maxRequestBytes;
+        if (method === "POST" && postLimits.has(pathname)) {
+          if (publicOrigin === null) {
+            limit = postLimits.get(pathname);
+          } else if (authorizeLargePost && await authorizeLargePost(edge.headers, pathname)) {
+            limit = postLimits.get(pathname);
+          }
+        }
         const requestBody = await readRequestBody(incoming, limit);
         if (requestBody.tooLarge) {
           await sendResponse(outgoing, method, tooLargeResponse(url), extraHeaders);

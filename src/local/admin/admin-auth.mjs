@@ -81,8 +81,8 @@ function sameText(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function cookieValue(request, name) {
-  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+function cookieValueFromHeaders(headers, name) {
+  for (const part of (headers.get('cookie') ?? '').split(';')) {
     const index = part.indexOf('=');
     if (index > 0 && part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
   }
@@ -155,9 +155,8 @@ export function createAdminAuth({
     try { return new URL(request.url).origin === trustedOrigin; } catch { return false; }
   };
 
-  function current(request) {
-    if (!fromLoopback(request)) return null;
-    const token = cookieValue(request, ADMIN_SESSION_COOKIE);
+  function currentFromHeaders(headers, { touch = true } = {}) {
+    const token = cookieValueFromHeaders(headers, ADMIN_SESSION_COOKIE);
     if (!token || !TOKEN.test(token)) return null;
     const session = sessions.get(token);
     if (!session) return null;
@@ -174,8 +173,13 @@ export function createAdminAuth({
         return null;
       }
     }
-    session.lastSeenAt = time;
+    if (touch) session.lastSeenAt = time;
     return { ...session, token, permissions };
+  }
+
+  function current(request) {
+    if (!fromLoopback(request)) return null;
+    return currentFromHeaders(request.headers, { touch: true });
   }
 
   function revokeUser(rawUsername) {
@@ -236,6 +240,14 @@ export function createAdminAuth({
       const session = current(request);
       if (!session || request.headers.get('origin') !== trustedOrigin) return null;
       const csrf = request.headers.get('x-admin-csrf');
+      return csrf && sameText(csrf, session.csrf) ? session : null;
+    },
+    /** Pre-body auth & CSRF check for mapped Headers without touching idle timestamp or reading body. */
+    mutationHeaders(headers) {
+      if (!headers || headers.get('origin') !== trustedOrigin) return null;
+      const session = currentFromHeaders(headers, { touch: false });
+      if (!session) return null;
+      const csrf = headers.get('x-admin-csrf');
       return csrf && sameText(csrf, session.csrf) ? session : null;
     },
     /** Returns `{ ok, token, csrf, expiresAt, username, canonicalUsername, displayName, role, permissions }` or `{ ok: false, code, ... }`. */
