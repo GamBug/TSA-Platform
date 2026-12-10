@@ -1,29 +1,34 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, changeQuestion, difficultyLine, loadOverview, loadQuestion,
-  loadQuestions, refreshBank, SECTION_NAMES, SECTIONS,
-  type AdminSessionInfo, type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction, type QuestionDetail,
-  type QuestionSummary, type Section, type StudioRating,
+  ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, applyLiveChanges, bulkChangeQuestions,
+  changeQuestion, difficultyLine, loadOverview, loadQuestion, loadQuestions, refreshBank, SECTIONS,
+  type AdminSessionInfo, type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction,
+  type QuestionDetail, type QuestionSummary, type Section, type StudioRating,
 } from '@/api/admin'
 import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
+import { CreateQuestionPanel, DraftsPanel } from './CreateQuestionPanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
   IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
+import {
+  ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
+  type AdminLang,
+} from '@/admin/admin-i18n'
 import { DifficultyBadge, LEVELS, LevelWord, levelOf, percent, raterName } from '@/admin/DifficultyBadge'
 import { SECTION_DOT } from '@/admin/SectionChip'
 import { Pagination } from '@/admin/Pagination'
 import { filterQuestions } from '@/admin/question-filters'
-import { formatBankAnswerLines, formatInteractionType, stepQuestionId } from '@/admin/question-labels'
+import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
 
-// The owner's admin workbench. On desktop (lg+), the workspace fits the viewport so the list, detail pane and AI
-// studio scroll independently without outer-page grind scrolling. On the public site it stays read-only.
+// The owner's & contributor's admin workbench. On desktop (lg+), the workspace fits the viewport so the list, detail
+// pane and AI studio scroll independently without outer-page grind scrolling. Defaults to Vietnamese with an EN toggle.
 
 const messageOf = (error: unknown) => (error as AdminError)?.message || 'The request did not complete.'
 const sessionLost = (error: unknown) => {
@@ -33,7 +38,6 @@ const sessionLost = (error: unknown) => {
 const fieldClass = 'h-9 px-2 text-xs sm:text-[13px] bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink'
 const selectClass = `${fieldClass} admin-select w-full min-w-0 truncate`
 const STATES = ADMIN_STATES
-const number = new Intl.NumberFormat('en-US')
 
 /** A copy of content blocks whose images show their library code as a caption, so a figure can be found by its code. */
 function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<string, string>): ContentBlock[] | null | undefined {
@@ -42,33 +46,64 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'coverage' | 'ai' | 'live'
+type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'live'
 type WorkspaceView = NavTab | 'accounts'
-const TABS: Record<NavTab, { label: string; Icon: typeof IconList }> = {
-  questions: { label: 'All questions', Icon: IconList },
-  coverage: { label: 'Coverage', Icon: IconChart },
-  ai: { label: 'AI studio', Icon: IconSpark },
-  live: { label: 'Live site', Icon: IconGlobe },
+
+const TAB_ICONS: Record<NavTab, typeof IconList> = {
+  questions: IconList,
+  create: IconSpark,
+  drafts: IconList,
+  coverage: IconChart,
+  ai: IconSpark,
+  live: IconGlobe,
 }
 
 export function AdminScreen() {
+  const { lang, toggleLang } = useAdminLang()
+  const c = ADMIN_COPY[lang]
   const [state, setState] = useState<'loading' | 'login' | 'in'>('loading')
   const [sessionInfo, setSessionInfo] = useState<AdminSessionInfo | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   useEffect(() => {
-    document.title = 'TSA Practice · Admin'
+    document.title = lang === 'vi' ? 'Luyện thi TSA · Quản trị' : 'TSA Practice · Admin'
+  }, [lang])
+  useEffect(() => {
     adminSession().then((info) => {
       setSessionInfo(info.authenticated ? info : null)
       setState(info.authenticated ? 'in' : 'login')
     }, (error) => { setMessage(messageOf(error)); setState('login') })
   }, [])
-  const lost = useCallback((text = 'Your admin session ended. Sign in again.') => { setSessionInfo(null); setMessage(text); setState('login') }, [])
-  if (state === 'loading') return <main lang="en" className="flex-1 px-8 py-16 text-center text-sm text-ink-secondary" role="status">Opening the admin page…</main>
-  if (state === 'login') return <AdminLogin message={message} onSignedIn={(info) => { setSessionInfo(info); setMessage(null); setState('in') }} />
-  return <AdminWorkspace initialSession={sessionInfo} onSessionLost={lost} onSignedOut={() => { setSessionInfo(null); setMessage('Signed out.'); setState('login') }} />
+  const lost = useCallback((text?: string) => {
+    setSessionInfo(null); setMessage(text ?? c.sessionEndedMsg); setState('login')
+  }, [c.sessionEndedMsg])
+  if (state === 'loading') {
+    return <main lang={lang} className="flex-1 px-8 py-16 text-center text-sm text-ink-secondary" role="status">{c.openingAdmin}</main>
+  }
+  if (state === 'login') {
+    return (
+      <AdminLogin
+        lang={lang}
+        onToggleLang={toggleLang}
+        message={message}
+        onSignedIn={(info) => { setSessionInfo(info); setMessage(null); setState('in') }}
+      />
+    )
+  }
+  return (
+    <AdminWorkspace
+      lang={lang}
+      onToggleLang={toggleLang}
+      initialSession={sessionInfo}
+      onSessionLost={lost}
+      onSignedOut={() => { setSessionInfo(null); setMessage(c.signedOutMsg); setState('login') }}
+    />
+  )
 }
 
-function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedIn: (info: AdminSessionInfo) => void }) {
+function AdminLogin({ lang, onToggleLang, message, onSignedIn }: {
+  lang: AdminLang; onToggleLang: () => void; message: string | null; onSignedIn: (info: AdminSessionInfo) => void
+}) {
+  const c = ADMIN_COPY[lang]
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
@@ -89,47 +124,104 @@ function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedI
     } finally { setBusy(false) }
   }
   return (
-    <main lang="en" className="flex-1 min-h-0 overflow-y-auto grid place-items-center px-4 py-8 sm:py-12">
+    <main lang={lang} className="flex-1 min-h-0 overflow-y-auto grid place-items-center px-4 py-8 sm:py-12">
       <section aria-labelledby="admin-sign-in-title"
         className="w-full max-w-[420px] border border-rule-strong rounded-[6px] bg-paper-sheet px-6 py-7 sm:px-7 sm:py-8">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-ink text-paper-sheet shrink-0"><IconShield size={18} /></span>
-          <span className="grid leading-tight">
-            <span className="font-display text-lg font-bold text-ink tracking-tight">TSA Practice</span>
-            <span className="text-xs font-medium text-ink-secondary">Admin workbench</span>
-          </span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-ink text-paper-sheet shrink-0"><IconShield size={18} /></span>
+            <span className="grid leading-tight">
+              <span className="font-display text-lg font-bold text-ink tracking-tight">TSA Practice</span>
+              <span className="text-xs font-medium text-ink-secondary">{c.workbenchSub}</span>
+            </span>
+          </div>
+          <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
+            className="px-2.5 h-8 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper text-ink hover:border-ink cursor-pointer">
+            {c.langToggleLabel}
+          </button>
         </div>
-        <h1 id="admin-sign-in-title" className="mt-6 font-display text-[28px] leading-[1.12] font-semibold text-ink">Admin sign-in</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-secondary">For AdminBao and invited contributors. Students do not need an account.</p>
+        <h1 id="admin-sign-in-title" className="mt-6 font-display text-[28px] leading-[1.12] font-semibold text-ink">{c.signInTitle}</h1>
+        <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{c.signInHint}</p>
         <p className="mt-3 border border-rule border-l-[3px] border-l-ochre bg-ochre-wash rounded-[4px] px-3 py-2 text-[13px] leading-snug text-ink" data-testid="admin-login-note">
-          On the public site this page is view-only unless live editing is enabled by the owner.
+          {c.signInPublicNote}
         </p>
         {(error || message) && <div className="mt-4"><Notice tone={error ? 'error' : 'info'} testId="admin-login-message">{error ?? message}</Notice></div>}
         <form onSubmit={submit} className="mt-5 grid gap-3.5" data-testid="admin-login">
-          <label className="grid gap-1 text-sm font-semibold">Username
+          <label className="grid gap-1 text-sm font-semibold">{c.username}
             <input className="min-h-[42px] px-3 text-sm bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink w-full"
               autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} data-testid="admin-username" required />
           </label>
-          <label className="grid gap-1 text-sm font-semibold">Password
+          <label className="grid gap-1 text-sm font-semibold">{c.password}
             <input className="min-h-[42px] px-3 text-sm bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink w-full"
               type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="admin-password" required />
           </label>
           {needsTotp && (
-            <label className="grid gap-1 text-sm font-semibold">Authenticator or recovery code
+            <label className="grid gap-1 text-sm font-semibold">{c.totpPrompt}
               <input className="min-h-[42px] px-3 text-sm font-mono bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink w-full"
                 autoComplete="one-time-code" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} data-testid="admin-totp" required autoFocus />
             </label>
           )}
-          <button type="submit" disabled={busy} className={`${buttonClass.ink} w-full mt-1`} data-testid="admin-submit">{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button type="submit" disabled={busy} className={`${buttonClass.ink} w-full mt-1`} data-testid="admin-submit">{busy ? c.signingIn : c.signInBtn}</button>
         </form>
       </section>
     </main>
   )
 }
 
-function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
-  initialSession: AdminSessionInfo | null; onSessionLost: (text?: string) => void; onSignedOut: () => void
+interface ConfirmModalState {
+  title: string
+  body: string
+  confirmLabel: string
+  danger?: boolean
+  requireFreeApiCheck?: boolean
+  onConfirm: () => Promise<void>
+}
+
+function ConfirmModal({
+  lang,
+  modal,
+  busy,
+  onClose,
+}: {
+  lang: AdminLang
+  modal: ConfirmModalState
+  busy: boolean
+  onClose: () => void
 }) {
+  const c = ADMIN_COPY[lang]
+  const [checked, setChecked] = useState(false)
+  const canConfirm = !busy && (!modal.requireFreeApiCheck || checked)
+  return (
+    <div className="fixed inset-0 z-50 bg-ink/45 grid place-items-center p-4" role="dialog" aria-modal="true" data-testid="admin-confirm-modal">
+      <div className="w-full max-w-[480px] border border-rule-strong rounded-[6px] bg-paper-sheet p-5 space-y-4 shadow-xl">
+        <h2 className="font-display text-lg font-semibold text-ink">{modal.title}</h2>
+        <p className="text-sm leading-relaxed text-ink">{modal.body}</p>
+        {modal.requireFreeApiCheck && (
+          <label className="flex items-start gap-2.5 p-3 border border-ochre bg-ochre-wash rounded-[4px] text-xs leading-snug text-ink cursor-pointer">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 shrink-0" data-testid="admin-free-api-check" />
+            <span>{c.freeApiVerifyCheck}</span>
+          </label>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} disabled={busy} data-testid="admin-confirm-cancel"
+            className="px-3.5 h-9 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper text-ink hover:border-ink cursor-pointer disabled:opacity-50">
+            {c.cancelBtn}
+          </button>
+          <button type="button" onClick={() => void modal.onConfirm()} disabled={!canConfirm} data-testid="admin-action-confirm"
+            className={modal.danger ? 'px-4 h-9 text-xs font-semibold rounded-[4px] bg-pen-red text-paper-sheet hover:opacity-90 cursor-pointer disabled:opacity-50' : buttonClass.primary}>
+            {busy ? c.workingWait : modal.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onSignedOut }: {
+  lang: AdminLang; onToggleLang: () => void; initialSession: AdminSessionInfo | null; onSessionLost: (text?: string) => void; onSignedOut: () => void
+}) {
+  const c = ADMIN_COPY[lang]
+  const number = useMemo(() => new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US'), [lang])
   const [tab, setTab] = useState<WorkspaceView>('questions')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -137,6 +229,8 @@ function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
   const [draft, setDraft] = useState<StudioDraft | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [sectionFilter, setSectionFilter] = useState<'' | Section>('')
+  const [liveReloading, setLiveReloading] = useState(false)
+  const [liveApplyConfirm, setLiveApplyConfirm] = useState<ConfirmModalState | null>(null)
 
   const fail = useCallback((failure: unknown) => { if (sessionLost(failure)) onSessionLost(); else setError(messageOf(failure)) }, [onSessionLost])
   const reloadOverview = useCallback(async () => {
@@ -149,10 +243,14 @@ function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
   const permissions = overview?.permissions ?? initialSession?.permissions
   const username = overview?.username ?? initialSession?.username ?? 'AdminBao'
   const writable = overview !== null && !overview.readOnly
+  const hasWritableBank = Boolean(overview?.jobs.available || overview?.liveAdminEnabled)
   const canViewBank = isOwner || permissions?.canViewBank !== false
   const canUseAi = isOwner || (permissions?.canUseAiStudio === true && overview?.studio === true)
+  const canCreateManual = writable && hasWritableBank && (isOwner || permissions?.canCreateManual !== false)
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
+    ...(canCreateManual ? ['create' as const] : []),
+    ...(writable && hasWritableBank ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
@@ -173,57 +271,100 @@ function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
     setSectionFilter((current) => (activeTab === 'questions' && current === section ? '' : section))
     if (activeTab !== 'questions') open('questions')
   }
+  const triggerLiveApply = () => {
+    const changes = overview?.pendingLiveReload?.count ?? 0
+    const activeStudents = overview?.activeExamSessions ?? 0
+    setLiveApplyConfirm({
+      title: c.liveApplyBtn,
+      body: c.liveApplyModalBody(changes, activeStudents),
+      confirmLabel: c.liveApplyBtn,
+      onConfirm: async () => {
+        setLiveReloading(true)
+        try {
+          await applyLiveChanges()
+          setLiveApplyConfirm(null)
+          window.setTimeout(() => {
+            void reloadOverview().finally(() => setLiveReloading(false))
+          }, 3000)
+        } catch (failure) {
+          setLiveReloading(false)
+          setLiveApplyConfirm(null)
+          fail(failure)
+        }
+      },
+    })
+  }
   const toolButton = 'inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
-    <main lang="en" className="flex-1 lg:min-h-0 flex flex-col px-4 sm:px-6 pt-3 pb-4 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
+    <main lang={lang} className="flex-1 lg:min-h-0 flex flex-col px-4 sm:px-6 pt-3 pb-4 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-          <h1 className="font-display text-[22px] leading-tight font-semibold text-ink tracking-tight">Admin</h1>
+          <h1 className="font-display text-[22px] leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
           <span data-testid="admin-role-pill"
             className={`text-[11px] font-semibold px-2 py-0.5 rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
-            {isOwner ? 'Owner' : 'Contributor'}
+            {isOwner ? c.ownerRole : c.contributorRole}
           </span>
           {overview && (
             <p className="text-xs text-ink-secondary tabular-figures" data-testid="admin-overview">
-              {number.format(overview.total)} question versions · {overview.contentMode === 'REHEARSAL' ? 'rehearsal content' : 'real Bank'} · read {new Date(overview.readAt).toLocaleString()}
-              {overview.readOnly ? ' · view only (public site)' : ''}
+              {number.format(overview.total)} {c.versionsCount} · {overview.contentMode === 'REHEARSAL' ? c.rehearsalContent : c.realBank} · {c.readAtPrefix} {new Date(overview.readAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
+              {overview.readOnly ? ` · ${c.viewOnlyPublic}` : ''}
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
+            className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
+            {c.langToggleLabel}
+          </button>
           {writable && isOwner && overview.canRefresh && (
             <button type="button" onClick={refresh} disabled={refreshing} data-testid="admin-refresh"
-              title="Read the Bank again after a change made outside this page"
               className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
-              <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? 'Re-reading…' : 'Re-read Bank'}
+              <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? c.rereading : c.rereadBank}
             </button>
           )}
           {writable && isOwner && (
             <button type="button" onClick={() => open(activeTab === 'accounts' ? (tabs[0] ?? 'questions') : 'accounts')}
               aria-pressed={activeTab === 'accounts'} data-testid="admin-accounts-button"
               className={`${toolButton} ${activeTab === 'accounts' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}>
-              <IconUsers size={13} />Accounts & security
+              <IconUsers size={13} />{c.accountsSecurity}
             </button>
           )}
           <button type="button" onClick={signOut} data-testid="admin-logout"
             className={`${toolButton} text-pen-red border-pen-red/60 bg-paper-sheet hover:bg-pen-red-wash hover:border-pen-red`}>
-            <IconSignOut size={13} />Sign out · {username}
+            <IconSignOut size={13} />{c.signOut} · {username}
           </button>
         </div>
       </header>
 
+      {overview?.openRouterFree?.liveWarning && (
+        <div className="shrink-0 mt-2 border border-ochre bg-ochre-wash rounded-[4px] px-3 py-1.5 text-xs text-ink" data-testid="admin-free-api-banner">
+          {FREE_API_WARNING_TEXT[lang]}
+        </div>
+      )}
+
+      {writable && isOwner && overview?.liveAdminEnabled && (overview.pendingLiveReload?.count ?? 0) > 0 && (
+        <div className="shrink-0 mt-2 border border-ink-green bg-ink-green-wash rounded-[4px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
+          <span className="font-semibold">
+            {liveReloading ? c.liveApplyReloading : `${c.liveApplyTitle} (${overview.pendingLiveReload?.count ?? 0})`}
+          </span>
+          <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn" className={buttonClass.primary}>
+            {c.liveApplyBtn}
+          </button>
+        </div>
+      )}
+
       {overview && (activeTab === 'questions' || activeTab === 'coverage') && canViewBank && (
-        <SectionStats overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
+        <SectionStats lang={lang} overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
       )}
 
       <nav aria-label="Admin sections" className="shrink-0 mt-2 flex flex-wrap gap-x-1 border-b border-rule-strong">
         {tabs.map((key) => {
-          const { label, Icon } = TABS[key]
+          const Icon = TAB_ICONS[key]
           return (
             <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
               className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[38px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
-              <Icon size={14} />{label}
+              <Icon size={14} />{c.tabs[key]}
               {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
             </button>
           )
@@ -235,8 +376,10 @@ function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
       <div className="mt-3 flex-1 lg:min-h-0 flex flex-col">
         {activeTab === 'questions' && canViewBank && (
           <QuestionsTab
+            lang={lang}
             bankVersion={bankVersion}
             canChange={isOwner && overview?.jobs.available === true && !overview.readOnly}
+            liveAdminEnabled={Boolean(overview?.liveAdminEnabled)}
             hideAnswerKeys={!isOwner && permissions?.canViewAnswerKeys === false}
             section={sectionFilter}
             onSectionChange={setSectionFilter}
@@ -245,42 +388,59 @@ function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
           />
         )}
         {activeTab === 'questions' && !canViewBank && (
-          <Notice tone="info">Bank search and question browsing are disabled for your contributor account.</Notice>
+          <Notice tone="info">{c.bankSearchDisabled}</Notice>
+        )}
+        {activeTab === 'create' && canCreateManual && (
+          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+            <CreateQuestionPanel lang={lang} onBankChanged={bankChanged} />
+          </div>
+        )}
+        {activeTab === 'drafts' && writable && (
+          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+            <DraftsPanel lang={lang} bankVersion={bankVersion} onError={fail} />
+          </div>
         )}
         {activeTab === 'coverage' && writable && isOwner && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
-            <CoveragePanel bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
+            <CoveragePanel lang={lang} bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
               onQueue={(section, batches) => toStudio({ section, batches })} />
           </div>
         )}
         {activeTab === 'ai' && writable && canUseAi && (overview?.studio
-          ? <AiStudio overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
-          : <Notice tone="info" testId="admin-ai-unavailable">The AI studio is not available in this demo.</Notice>)}
+          ? <AiStudio lang={lang} overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
+          : <Notice tone="info" testId="admin-ai-unavailable">{lang === 'vi' ? 'Công cụ AI không khả dụng trên bản thử nghiệm này.' : 'The AI studio is not available in this demo.'}</Notice>)}
         {activeTab === 'live' && writable && isOwner && overview?.livePublish && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll">
-            <PublishLivePanel onError={fail} />
+            <PublishLivePanel lang={lang} onError={fail} />
           </div>
         )}
         {activeTab === 'accounts' && writable && isOwner && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
-            <AccountsPanel onError={fail} onSignedOut={onSignedOut} />
+            <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>
         )}
       </div>
+
+      {liveApplyConfirm && (
+        <ConfirmModal lang={lang} modal={liveApplyConfirm} busy={liveReloading} onClose={() => setLiveApplyConfirm(null)} />
+      )}
     </main>
   )
 }
 
-const STATE_SHORT: Record<AdminState, { label: string; color: string }> = {
-  DRAFT: { label: 'draft', color: 'text-ochre-text' },
-  APPROVED: { label: 'approved', color: 'text-ink-green' },
-  QUARANTINED: { label: 'held', color: 'text-pen-red' },
+const STATE_COLORS: Record<AdminState, string> = {
+  DRAFT: 'text-ochre-text',
+  APPROVED: 'text-ink-green',
+  QUARANTINED: 'text-pen-red',
 }
 
 /** Single-row hairline section summary strip; clicking a section filters All questions to that subject. */
-function SectionStats({ overview, activeSection, onSelectSection }: {
-  overview: Overview; activeSection: '' | Section; onSelectSection: (section: Section) => void
+function SectionStats({ lang, overview, activeSection, onSelectSection }: {
+  lang: AdminLang; overview: Overview; activeSection: '' | Section; onSelectSection: (section: Section) => void
 }) {
+  const number = useMemo(() => new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US'), [lang])
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const stateLabels = ADMIN_STATE_LABELS[lang]
   const states = STATES.filter((stateName) => SECTIONS.some((section) => overview.counts[section]?.[stateName]))
   if (states.length === 0) return null
   return (
@@ -293,17 +453,16 @@ function SectionStats({ overview, activeSection, onSelectSection }: {
         return (
           <li key={section} data-testid={`admin-count-${section}`}>
             <button type="button" onClick={() => onSelectSection(section)} aria-pressed={active}
-              title={`Filter All questions by ${SECTION_NAMES[section]}`}
               className={`w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-1.5 text-left cursor-pointer transition-colors ${active ? 'bg-ochre-wash/75' : 'hover:bg-paper'}`}>
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
                 <span className={`w-2 h-2 rounded-full shrink-0 ${SECTION_DOT[section]}`} aria-hidden="true" />
-                <span>{SECTION_NAMES[section]}</span>
+                <span>{sectionLabels[section]}</span>
                 <span className="tabular-figures font-semibold text-ink">{number.format(total)}</span>
               </span>
               <span className="flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-figures">
                 {states.map((stateName) => (
-                  <span key={stateName} className={STATE_SHORT[stateName].color}>
-                    {number.format(counts[stateName] ?? 0)} {STATE_SHORT[stateName].label}
+                  <span key={stateName} className={STATE_COLORS[stateName]}>
+                    {number.format(counts[stateName] ?? 0)} {stateLabels[stateName].toLowerCase()}
                   </span>
                 ))}
               </span>
@@ -317,57 +476,89 @@ function SectionStats({ overview, activeSection, onSelectSection }: {
 
 // ---------------------------------------------------------------- All questions
 
-const QuestionListRow = React.memo(function QuestionListRow({ item, selected, onSelect }: {
-  item: QuestionSummary; selected: boolean; onSelect: (versionId: string) => void
+const QuestionListRow = React.memo(function QuestionListRow({
+  lang, item, selected, checked, showCheckbox, onSelect, onToggleCheck,
+}: {
+  lang: AdminLang; item: QuestionSummary; selected: boolean; checked: boolean; showCheckbox: boolean
+  onSelect: (versionId: string) => void; onToggleCheck: (versionId: string) => void
 }) {
+  const c = ADMIN_COPY[lang]
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const interactionLabels = ADMIN_INTERACTION_LABELS[lang]
   return (
-    <li>
+    <li className={`flex items-stretch border-l-[3px] transition-colors ${selected ? 'bg-ochre-wash/65 border-l-pen-red' : 'border-l-transparent hover:bg-paper'}`}>
+      {showCheckbox && (
+        <label className="flex items-center pl-2.5 pr-1 cursor-pointer shrink-0">
+          <input type="checkbox" checked={checked} onChange={() => onToggleCheck(item.versionId)} data-testid="admin-select-question"
+            aria-label={`Select ${item.displayId}`} />
+        </label>
+      )}
       <button type="button" onClick={() => onSelect(item.versionId)} aria-current={selected ? 'true' : undefined}
         data-testid="admin-question-item" data-version-id={item.versionId}
-        className={`w-full text-left px-3 py-2 border-l-[3px] cursor-pointer transition-colors ${selected ? 'bg-ochre-wash/65 border-l-pen-red' : 'border-l-transparent hover:bg-paper'}`}>
+        className="flex-1 min-w-0 text-left px-3 py-2 cursor-pointer">
         <span className="flex items-center justify-between gap-2 min-w-0">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-[11px] text-ink-secondary">
             <span className="font-mono text-[11.5px] font-semibold text-ink" data-testid="admin-question-id">{item.displayId}</span>
-            <StateBadge state={item.state} eligible={item.eligible} variant="plain" />
-            <span>{SECTION_NAMES[item.section]}</span>
-            <span>{formatInteractionType(item.interactionType)}</span>
-            <span className="font-mono text-ink-muted">v{item.versionNo}</span>
-            {item.imageCodes.length > 0 && <span className="font-mono text-ink-muted">{item.imageCodes.join(' ')}</span>}
-            {!item.hasKey && <span className="font-semibold text-pen-red">no key</span>}
-            {item.aiReview && <span className={item.aiReview === 'PASS' ? 'font-medium text-ink-green' : 'font-semibold text-pen-red'} data-testid="admin-ai-review">{item.aiReview === 'PASS' ? 'AI ✓' : `AI: ${item.aiReview}`}</span>}
+            <StateBadge lang={lang} state={item.state} eligible={item.eligible} variant="plain" />
+            <span>{sectionLabels[item.section]}</span>
+            <span>{interactionLabels[item.interactionType] ?? item.interactionType}</span>
+            {item.author && <span className="text-ink-muted">· {item.author}</span>}
+            {!item.hasKey && <span className="font-semibold text-pen-red">{c.noKeyBadge}</span>}
+            {item.hasExplanation === false && <span className="font-semibold text-ochre-text">! expl</span>}
+            {item.aiReview && (
+              <span className={item.aiReview === 'PASS' ? 'font-medium text-ink-green' : 'font-semibold text-pen-red'} data-testid="admin-ai-review">
+                {item.aiReview === 'PASS' ? 'AI ✓' : `AI: ${item.aiReview}`}
+              </span>
+            )}
           </span>
-          <span className="shrink-0"><DifficultyBadge difficulty={item.difficulty} /></span>
+          <span className="shrink-0"><DifficultyBadge lang={lang} difficulty={item.difficulty} /></span>
         </span>
         <span lang={item.preview ? 'vi' : undefined} data-testid="admin-question-preview" className="mt-1 text-[13.5px] leading-[1.45] text-ink line-clamp-2">
-          {item.preview ? <TextWithMath text={item.preview} /> : '(no text)'}
+          {item.preview ? <TextWithMath text={item.preview} /> : c.noText}
         </span>
       </button>
     </li>
   )
 })
 
-function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSectionChange, onError, onBankChanged }: {
-  bankVersion: number; canChange: boolean; hideAnswerKeys: boolean; section: '' | Section; onSectionChange: (section: '' | Section) => void
+function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnswerKeys, section, onSectionChange, onError, onBankChanged }: {
+  lang: AdminLang; bankVersion: number; canChange: boolean; liveAdminEnabled: boolean; hideAnswerKeys: boolean
+  section: '' | Section; onSectionChange: (section: '' | Section) => void
   onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
+  const c = ADMIN_COPY[lang]
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const stateLabels = ADMIN_STATE_LABELS[lang]
+  const interactionLabels = ADMIN_INTERACTION_LABELS[lang]
+  const number = useMemo(() => new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US'), [lang])
   const [items, setItems] = useState<QuestionSummary[] | null>(null)
   const [stateName, setStateName] = useState('')
   const [level, setLevel] = useState('')
   const [type, setType] = useState('')
   const [search, setSearch] = useState('')
+  const [missingExplanation, setMissingExplanation] = useState(false)
+  const [authorOrBatch, setAuthorOrBatch] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(50)
   const [selected, setSelected] = useState<string | null>(null)
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set())
+  const [bulkReason, setBulkReason] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkConfirm, setBulkConfirm] = useState<ConfirmModalState | null>(null)
+  const [bulkResult, setBulkResult] = useState<JobResult | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => { loadQuestions().then((data) => setItems(data.items), onError) }, [onError, bankVersion])
   const types = useMemo(() => [...new Set((items ?? []).map((item) => item.interactionType))].sort(), [items])
-  const filtered = useMemo(() => filterQuestions(items ?? [], { section, stateName, level, type, search }), [items, section, stateName, level, type, search])
-  useEffect(() => { setPage(0) }, [section, stateName, level, type, search])
+  const filtered = useMemo(
+    () => filterQuestions(items ?? [], { section, stateName, level, type, search, missingExplanation, authorOrBatch }),
+    [items, section, stateName, level, type, search, missingExplanation, authorOrBatch],
+  )
+  useEffect(() => { setPage(0) }, [section, stateName, level, type, search, missingExplanation, authorOrBatch])
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const current = Math.min(page, pages - 1)
   const shown = useMemo(() => filtered.slice(current * pageSize, current * pageSize + pageSize), [filtered, current, pageSize])
-  const filtering = Boolean(section || stateName || level || type || search)
+  const filtering = Boolean(section || stateName || level || type || search || missingExplanation || authorOrBatch)
 
   const goToPage = (next: number) => {
     setPage(next)
@@ -375,7 +566,70 @@ function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSecti
     if (listRef.current && listRef.current.getBoundingClientRect().top < 0) listRef.current.scrollIntoView({ block: 'start' })
   }
   const changePageSize = (size: number) => { setPage(Math.floor((current * pageSize) / size)); setPageSize(size); listRef.current?.scrollTo({ top: 0 }) }
-  const clearFilters = () => { onSectionChange(''); setStateName(''); setLevel(''); setType(''); setSearch('') }
+  const clearFilters = () => { onSectionChange(''); setStateName(''); setLevel(''); setType(''); setSearch(''); setMissingExplanation(false); setAuthorOrBatch('') }
+
+  const toggleChecked = useCallback((versionId: string) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(versionId)) next.delete(versionId); else next.add(versionId)
+      return next
+    })
+  }, [])
+  const selectCurrentPage = () => setCheckedIds((prev) => {
+    const next = new Set(prev)
+    for (const row of shown) next.add(row.versionId)
+    return next
+  })
+
+  const runBulk = (action: 'PUBLISH' | 'WITHHOLD') => {
+    const versionIds = [...checkedIds]
+    if (versionIds.length === 0) return
+    const selectedItems = (items ?? []).filter((row) => checkedIds.has(row.versionId))
+    const hasFreeApi = action === 'PUBLISH' && (liveAdminEnabled || selectedItems.some((row) => row.generatedViaFreeApi))
+    setBulkResult(null)
+    setBulkConfirm({
+      title: action === 'PUBLISH' ? c.bulkPublish : c.bulkWithhold,
+      body: lang === 'vi'
+        ? `${action === 'PUBLISH' ? 'Xuất bản' : 'Ẩn'} ${versionIds.length} câu hỏi đã chọn?`
+        : `${action === 'PUBLISH' ? 'Publish' : 'Withhold'} ${versionIds.length} selected question version(s)?`,
+      confirmLabel: c.confirmBtn,
+      danger: action === 'WITHHOLD',
+      requireFreeApiCheck: hasFreeApi,
+      onConfirm: async () => {
+        setBulkBusy(true)
+        try {
+          const preview = await bulkChangeQuestions({
+            versionIds,
+            action,
+            ...(action === 'WITHHOLD' ? { reason: bulkReason } : { keepOneOfTwins: true }),
+          })
+          if (!preview.ok || !preview.confirmation) {
+            setBulkResult(preview)
+            setBulkConfirm(null)
+            return
+          }
+          const done = await bulkChangeQuestions({
+            versionIds,
+            action,
+            ...(action === 'WITHHOLD' ? { reason: bulkReason } : { keepOneOfTwins: true }),
+            confirm: preview.confirmation,
+          })
+          setBulkResult(done)
+          setBulkConfirm(null)
+          if (done.ok) {
+            setCheckedIds(new Set())
+            setBulkReason('')
+            await onBankChanged()
+          }
+        } catch (failure) {
+          setBulkConfirm(null)
+          onError(failure)
+        } finally {
+          setBulkBusy(false)
+        }
+      },
+    })
+  }
 
   const focusRow = useCallback((versionId: string, focus = false) => {
     const button = listRef.current?.querySelector<HTMLButtonElement>(`[data-version-id="${CSS.escape(versionId)}"]`)
@@ -408,49 +662,87 @@ function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSecti
     }
   }
 
-  if (!items) return <p role="status" className="text-sm text-ink-secondary py-6">Loading the Bank…</p>
+  if (!items) return <p role="status" className="text-sm text-ink-secondary py-6">{c.loadingBank}</p>
   return (
     <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(360px,0.92fr)_minmax(0,1.25fr)] gap-4 items-stretch">
       <section aria-label="Question list" className="min-w-0 flex flex-col lg:min-h-0 border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
         <div className="shrink-0 p-2.5 border-b border-rule space-y-2">
           <div className="relative">
             <IconSearch size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
-            <input aria-label="Search" placeholder="Search text, ID (Q-…), image code (IMG-…) or taxonomy"
-              title="Search the text, a question ID (Q-…, MATH-…), an image code (IMG-…) or the taxonomy"
+            <input aria-label="Search" placeholder={c.searchPlaceholder}
               className={`${fieldClass} w-full pl-8 pr-8`} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="admin-search" />
             {search && (
-              <button type="button" aria-label="Clear search" onClick={() => setSearch('')}
+              <button type="button" aria-label={c.clearSearch} onClick={() => setSearch('')}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-ink-secondary hover:text-ink cursor-pointer rounded-[3px]">
                 <IconX size={13} />
               </button>
             )}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-[1.18fr_0.94fr_0.94fr_0.94fr] gap-1.5">
-            <select aria-label="Section" className={selectClass} value={section} onChange={(e) => onSectionChange(e.target.value as Section | '')} data-testid="admin-filter-section">
-              <option value="">All sections</option>{SECTIONS.map((value) => <option key={value} value={value}>{SECTION_NAMES[value]}</option>)}
+            <select aria-label={c.section} className={selectClass} value={section} onChange={(e) => onSectionChange(e.target.value as Section | '')} data-testid="admin-filter-section">
+              <option value="">{c.allSections}</option>{SECTIONS.map((value) => <option key={value} value={value}>{sectionLabels[value]}</option>)}
             </select>
             <select aria-label="State" className={selectClass} value={stateName} onChange={(e) => setStateName(e.target.value)} data-testid="admin-filter-state">
-              <option value="">All states</option>{STATES.map((value) => <option key={value} value={value}>{value}</option>)}
-              <option value="AI_PASS">DRAFT, AI-checked ✓</option>
+              <option value="">{c.allStates}</option>{STATES.map((value) => <option key={value} value={value}>{stateLabels[value]}</option>)}
+              <option value="AI_PASS">{c.aiPassedDrafts}</option>
             </select>
-            <select aria-label="Difficulty" className={selectClass} value={level} onChange={(e) => setLevel(e.target.value)} data-testid="admin-filter-difficulty">
-              <option value="">All levels</option>{LEVELS.map((value) => <option key={value} value={value}>{value}</option>)}
-              <option value="UNRATED">Unrated</option>
+            <select aria-label={c.difficulty} className={selectClass} value={level} onChange={(e) => setLevel(e.target.value)} data-testid="admin-filter-difficulty">
+              <option value="">{c.allLevels}</option>
+              {LEVELS.map((value) => <option key={value} value={value}>{lang === 'vi' ? (value === 'EASY' ? 'Dễ' : value === 'MEDIUM' ? 'Trung bình' : 'Khó') : value}</option>)}
+              <option value="UNRATED">{c.unrated}</option>
             </select>
-            <select aria-label="Type" className={selectClass} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>{types.map((value) => <option key={value} value={value}>{formatInteractionType(value)}</option>)}
+            <select aria-label={c.type} className={selectClass} value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">{c.allTypes}</option>{types.map((value) => <option key={value} value={value}>{interactionLabels[value] ?? value}</option>)}
             </select>
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input type="text" value={authorOrBatch} onChange={(e) => setAuthorOrBatch(e.target.value)} placeholder={c.authorBatchPlaceholder}
+              className="h-8 px-2 text-xs bg-paper text-ink border border-rule-strong rounded-[4px] min-w-[140px] flex-1" data-testid="admin-filter-author" />
+            <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
+              <input type="checkbox" checked={missingExplanation} onChange={(e) => setMissingExplanation(e.target.checked)} data-testid="admin-filter-missing-expl" />
+              <span>{c.missingExplanationOnly}</span>
+            </label>
+          </div>
+          {canChange && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-rule text-xs" data-testid="admin-bulk-bar">
+              <button type="button" onClick={selectCurrentPage} className="px-2 py-1 border border-rule-strong rounded-[4px] bg-paper hover:border-ink cursor-pointer">
+                {c.bulkSelectPage}
+              </button>
+              {checkedIds.size > 0 && (
+                <>
+                  <span className="font-semibold text-ink tabular-figures">{c.bulkSelectedCount}: {checkedIds.size}</span>
+                  <button type="button" onClick={() => setCheckedIds(new Set())} className="text-ink-secondary hover:underline cursor-pointer">
+                    {c.bulkClear}
+                  </button>
+                  <button type="button" onClick={() => runBulk('PUBLISH')} disabled={bulkBusy} data-testid="admin-bulk-publish"
+                    className="px-2.5 py-1 font-semibold border border-ink-green bg-ink-green-wash text-ink-green rounded-[4px] cursor-pointer">
+                    {c.bulkPublish}
+                  </button>
+                  <input type="text" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder={c.bulkWithholdReasonPlaceholder}
+                    className="h-7 px-2 text-xs bg-paper border border-rule-strong rounded-[4px] flex-1 min-w-[140px]" data-testid="admin-bulk-reason" />
+                  <button type="button" onClick={() => runBulk('WITHHOLD')} disabled={bulkBusy || bulkReason.trim().length < 5} data-testid="admin-bulk-withhold"
+                    className="px-2.5 py-1 font-semibold border border-pen-red/60 bg-pen-red-wash text-pen-red rounded-[4px] cursor-pointer disabled:opacity-50">
+                    {c.bulkWithhold}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {bulkResult && <JobOutput lang={lang} result={bulkResult} testId="admin-bulk-output" />}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-ink-secondary tabular-figures" data-testid="admin-result-count">{filtered.length} of {items.length} versions</p>
+              <p className="text-ink-secondary tabular-figures" data-testid="admin-result-count">
+                {lang === 'vi'
+                  ? `${number.format(filtered.length)} / ${number.format(items.length)} ${c.versionsCount}`
+                  : `${number.format(filtered.length)} of ${number.format(items.length)} versions`}
+              </p>
               {filtering && (
                 <button type="button" className="font-semibold text-pen-red hover:underline underline-offset-2 cursor-pointer" onClick={clearFilters} data-testid="admin-clear-filters">
-                  Clear filters
+                  {c.clearFilters}
                 </button>
               )}
             </div>
-            <span className="hidden lg:inline text-[11px] text-ink-muted">↑ ↓ step questions</span>
+            <span className="hidden lg:inline text-[11px] text-ink-muted">{c.keyboardHint}</span>
           </div>
         </div>
 
@@ -459,22 +751,26 @@ function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSecti
           {shown.map((item) => (
             <QuestionListRow
               key={item.versionId}
+              lang={lang}
               item={item}
               selected={selected === item.versionId}
+              checked={checkedIds.has(item.versionId)}
+              showCheckbox={canChange}
               onSelect={setSelected}
+              onToggleCheck={toggleChecked}
             />
           ))}
           {shown.length === 0 && (
             <li className="px-4 py-10 text-center text-sm text-ink-secondary space-y-2">
-              <p>No question matches these filters.</p>
-              {filtering && <button type="button" className="text-xs font-semibold text-ink underline underline-offset-2 cursor-pointer" onClick={clearFilters}>Reset all filters</button>}
+              <p>{c.noMatchingQuestions}</p>
+              {filtering && <button type="button" className="text-xs font-semibold text-ink underline underline-offset-2 cursor-pointer" onClick={clearFilters}>{c.resetFilters}</button>}
             </li>
           )}
         </ul>
 
         {filtered.length > 0 && (
           <div className="shrink-0 border-t border-rule bg-paper-recessed/45 px-3 py-2">
-            <Pagination page={current} pageSize={pageSize} total={filtered.length} onPage={goToPage} onPageSize={changePageSize} />
+            <Pagination lang={lang} page={current} pageSize={pageSize} total={filtered.length} onPage={goToPage} onPageSize={changePageSize} />
           </div>
         )}
       </section>
@@ -483,9 +779,11 @@ function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSecti
         {selected ? (
           <QuestionPanel
             key={selected}
+            lang={lang}
             versionId={selected}
             bankVersion={bankVersion}
             canChange={canChange}
+            liveAdminEnabled={liveAdminEnabled}
             hideAnswerKeys={hideAnswerKeys}
             position={selectedIndex >= 0 ? `${selectedIndex + 1} / ${shown.length}` : null}
             onPrev={prevId ? () => selectAndReveal(prevId) : undefined}
@@ -497,34 +795,71 @@ function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSecti
           <div className="flex-1 grid place-items-center px-6 py-12 text-center text-ink-secondary">
             <div className="max-w-[34ch] space-y-2">
               <IconList size={22} className="mx-auto text-ink-muted" />
-              <p className="text-sm font-semibold text-ink">Select a question</p>
-              <p className="text-xs leading-relaxed">Pick any row from the list to inspect its full stem, answer key, difficulty ratings, and publication state. Use ↑ and ↓ keys to step through the current page.</p>
+              <p className="text-sm font-semibold text-ink">{c.selectQuestionTitle}</p>
+              <p className="text-xs leading-relaxed">{c.selectQuestionBody}</p>
             </div>
           </div>
         )}
       </section>
+
+      {bulkConfirm && (
+        <ConfirmModal lang={lang} modal={bulkConfirm} busy={bulkBusy} onClose={() => setBulkConfirm(null)} />
+      )}
     </div>
   )
 }
 
-const ACTION_LABELS: Record<QuestionAction, string> = { PUBLISH: 'Publish', WITHHOLD: 'Withhold', RESTORE: 'Back to draft', MOVE: 'Move' }
-
-function QuestionActions({ detail, onError, onBankChanged }: { detail: QuestionDetail; onError: (error: unknown) => void; onBankChanged: () => Promise<void> }) {
+function QuestionActions({
+  lang, detail, liveAdminEnabled, onError, onBankChanged,
+}: {
+  lang: AdminLang; detail: QuestionDetail; liveAdminEnabled: boolean; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
+}) {
+  const c = ADMIN_COPY[lang]
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState('')
   const [target, setTarget] = useState<Section>(SECTIONS.find((value) => value !== detail.section) ?? 'MATH')
-  const [pending, setPending] = useState<{ action: QuestionAction; section?: Section; reason?: string } | null>(null)
+  const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null)
   const [result, setResult] = useState<JobResult | null>(null)
   const active = detail.state === 'DRAFT' || detail.state === 'APPROVED'
-  const run = async (request: { action: QuestionAction; section?: Section; reason?: string }, confirm?: string) => {
-    setBusy(true)
+
+  const actionTitle = (action: QuestionAction) => (
+    action === 'PUBLISH' ? c.publish : action === 'WITHHOLD' ? c.withhold : action === 'RESTORE' ? c.restore : c.move
+  )
+
+  const beginAction = async (request: { action: QuestionAction; section?: Section; reason?: string }) => {
+    setBusy(true); setResult(null)
     try {
-      const outcome = await changeQuestion({ versionId: detail.versionId, ...request, ...(confirm ? { confirm } : {}) })
-      setResult(outcome); setPending(confirm ? null : request)
-      if (confirm && outcome.ok) await onBankChanged()
+      const outcome = await changeQuestion({ versionId: detail.versionId, ...request })
+      if (!outcome.ok || !outcome.confirmation) {
+        setResult(outcome)
+        return
+      }
+      const phrase = outcome.confirmation
+      const hasFreeApi = request.action === 'PUBLISH' && (liveAdminEnabled || detail.generatedViaFreeApi === true)
+      setConfirmModal({
+        title: `${c.confirmTitle}: ${actionTitle(request.action)}`,
+        body: lang === 'vi'
+          ? `Thực hiện "${actionTitle(request.action)}" cho câu hỏi ${detail.displayId}?`
+          : `${actionTitle(request.action)} question ${detail.displayId}?`,
+        confirmLabel: `${actionTitle(request.action)}`,
+        danger: request.action === 'WITHHOLD',
+        requireFreeApiCheck: hasFreeApi,
+        onConfirm: async () => {
+          setBusy(true)
+          try {
+            const done = await changeQuestion({ versionId: detail.versionId, ...request, confirm: phrase })
+            setResult(done)
+            setConfirmModal(null)
+            if (done.ok) await onBankChanged()
+          } catch (failure) {
+            setConfirmModal(null)
+            onError(failure)
+          } finally { setBusy(false) }
+        },
+      })
     } catch (failure) { onError(failure) } finally { setBusy(false) }
   }
-  const phrase = result?.ok && pending ? result.confirmation : null
   const smallAction = 'inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold rounded-[4px] border cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
@@ -532,51 +867,58 @@ function QuestionActions({ detail, onError, onBankChanged }: { detail: QuestionD
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-wrap items-end gap-2">
           {detail.state === 'DRAFT' && (
-            <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy} onClick={() => run({ action: 'PUBLISH' })} data-testid="admin-action-publish">Publish</button>
+            <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
+              onClick={() => void beginAction({ action: 'PUBLISH' })} data-testid="admin-action-publish">{c.publish}</button>
           )}
           {detail.state === 'QUARANTINED' && (
-            <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy} onClick={() => run({ action: 'RESTORE' })} data-testid="admin-action-restore">Back to draft</button>
+            <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
+              onClick={() => void beginAction({ action: 'RESTORE' })} data-testid="admin-action-restore">{c.restore}</button>
           )}
           {active && (
             <div className="flex flex-wrap items-end gap-1.5">
-              <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">Move to
+              <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">{c.moveTo}
                 <select className={`${fieldClass} admin-select`} value={target} onChange={(e) => setTarget(e.target.value as Section)} data-testid="admin-action-section">
-                  {SECTIONS.filter((value) => value !== detail.section).map((value) => <option key={value} value={value}>{SECTION_NAMES[value]}</option>)}
+                  {SECTIONS.filter((value) => value !== detail.section).map((value) => <option key={value} value={value}>{sectionLabels[value]}</option>)}
                 </select>
               </label>
-              <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy} onClick={() => run({ action: 'MOVE', section: target })} data-testid="admin-action-move">Move</button>
+              <button type="button" className={`${smallAction} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
+                onClick={() => void beginAction({ action: 'MOVE', section: target })} data-testid="admin-action-move">{c.move}</button>
             </div>
           )}
         </div>
         {active && (
           <div className="flex flex-wrap items-end gap-1.5 flex-1 min-w-[220px] max-w-[420px]">
-            <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary flex-1 min-w-[140px]">Reason to withhold
-              <input className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. key needs checking" data-testid="admin-action-reason" />
+            <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary flex-1 min-w-[140px]">{c.withholdReasonLabel}
+              <input className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
+                placeholder={c.withholdReasonPlaceholder} data-testid="admin-action-reason" />
             </label>
-            <button type="button" className={`${smallAction} bg-paper-sheet text-pen-red border-pen-red/50 hover:bg-pen-red-wash hover:border-pen-red`} disabled={busy || reason.trim().length < 5} onClick={() => run({ action: 'WITHHOLD', reason })} data-testid="admin-action-withhold">Withhold</button>
+            <button type="button" className={`${smallAction} bg-paper-sheet text-pen-red border-pen-red/50 hover:bg-pen-red-wash hover:border-pen-red`}
+              disabled={busy || reason.trim().length < 5} onClick={() => void beginAction({ action: 'WITHHOLD', reason })} data-testid="admin-action-withhold">
+              {c.withhold}
+            </button>
           </div>
         )}
       </div>
-      {busy && <p role="status" className="mt-2 text-xs text-ink-secondary">Working… (a change can take a minute)</p>}
-      {phrase && pending && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => run(pending, phrase)} data-testid="admin-action-confirm">
-            Confirm {ACTION_LABELS[pending.action].toLowerCase()} ({phrase})
-          </button>
-        </div>
-      )}
-      <JobOutput result={result} testId="admin-action-output" />
-      {result?.ok && !pending && <p className="mt-2 text-xs text-ink-secondary">Students see the change after the demo restarts (or after the Bank is uploaded to the server).</p>}
+      {busy && <p role="status" className="mt-2 text-xs text-ink-secondary">{c.workingWait}</p>}
+      <JobOutput lang={lang} result={result} testId="admin-action-output" />
+      {result?.ok && !confirmModal && <p className="mt-2 text-xs text-ink-secondary">{c.actionRestartHint}</p>}
+      {confirmModal && <ConfirmModal lang={lang} modal={confirmModal} busy={busy} onClose={() => setConfirmModal(null)} />}
     </section>
   )
 }
 
-function JobOutput({ result, testId }: { result: JobResult | null; testId: string }) {
+function JobOutput({ lang, result, testId }: { lang: AdminLang; result: JobResult | null; testId: string }) {
   if (!result) return null
+  const c = ADMIN_COPY[lang]
   return (
-    <div className="mt-2.5">
-      <Notice tone={result.ok ? 'success' : 'error'}>{result.ok ? 'Finished.' : `Stopped${result.code ? ` (${result.code})` : ''}.`}</Notice>
-      <pre className="mt-2 text-xs whitespace-pre-wrap bg-paper-sheet border border-rule rounded-[4px] p-2.5 max-h-[16rem] overflow-y-auto" data-testid={testId}>{result.output || '(no output)'}</pre>
+    <div className="mt-2.5 space-y-1.5">
+      <Notice tone={result.ok ? 'success' : 'error'}>
+        {result.ok ? c.actionSuccess : `${lang === 'vi' ? 'Không thể hoàn thành' : 'Stopped'}${result.code ? ` (${result.code})` : ''}.`}
+      </Notice>
+      <details>
+        <summary className="cursor-pointer text-xs text-ink-secondary hover:text-ink">{c.technicalLog}</summary>
+        <pre className="mt-1.5 text-xs whitespace-pre-wrap bg-paper-sheet border border-rule rounded-[4px] p-2.5 max-h-[16rem] overflow-y-auto" data-testid={testId}>{result.output || '(no output)'}</pre>
+      </details>
     </div>
   )
 }
@@ -592,10 +934,10 @@ function detailDifficulty(detail: QuestionDetail): EffectiveDifficulty | null {
 }
 
 /** "Rated in the AI studio: HARD · Claude Sonnet MEDIUM · Gemini 4 Hydrogen HARD · Jev HARD 81%". */
-function StudioRatingLine({ rating }: { rating: StudioRating }) {
+function StudioRatingLine({ lang, rating }: { lang: AdminLang; rating: StudioRating }) {
   return (
     <p data-testid="admin-studio-rating">
-      Rated in the AI studio: <LevelWord level={rating.level} />{rating.decidedBy === 'jev' ? ' (Jev decided alone)' : ''}
+      {lang === 'vi' ? 'Đánh giá AI:' : 'Rated in the AI studio:'} <LevelWord level={rating.level} />{rating.decidedBy === 'jev' ? ' (Jev decided alone)' : ''}
       {(rating.raters ?? []).map((rater, index) => (
         <React.Fragment key={`${rater.role ?? index}-${rater.rater}`}>
           {' · '}{raterName(rater)} <LevelWord level={rater.level} />{percent(rater.confidence) ? ` ${percent(rater.confidence)}` : ''}
@@ -605,37 +947,54 @@ function StudioRatingLine({ rating }: { rating: StudioRating }) {
   )
 }
 
-function QuestionPanel({ versionId, bankVersion, canChange, hideAnswerKeys, position, onPrev, onNext, onError, onBankChanged }: {
-  versionId: string; bankVersion: number; canChange: boolean; hideAnswerKeys: boolean; position: string | null
-  onPrev?: () => void; onNext?: () => void; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
+function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabled, hideAnswerKeys, position, onPrev, onNext, onError, onBankChanged }: {
+  lang: AdminLang; versionId: string; bankVersion: number; canChange: boolean; liveAdminEnabled: boolean; hideAnswerKeys: boolean
+  position: string | null; onPrev?: () => void; onNext?: () => void; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
+  const c = ADMIN_COPY[lang]
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const interactionLabels = ADMIN_INTERACTION_LABELS[lang]
   const [detail, setDetail] = useState<QuestionDetail | null>(null)
+  const [copied, setCopied] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    setCopied(false)
     loadQuestion(versionId).then((next) => { setDetail(next); bodyRef.current?.scrollTo({ top: 0 }) }, onError)
   }, [versionId, bankVersion, onError])
 
-  if (!detail) return <p role="status" className="p-5 text-sm text-ink-secondary">Loading the question…</p>
+  if (!detail) return <p role="status" className="p-5 text-sm text-ink-secondary">{lang === 'vi' ? 'Đang tải câu hỏi…' : 'Loading the question…'}</p>
   const blocks = (value: ContentBlock[] | null | undefined) => <ContentBlocks blocks={labelImages(value, detail.imageCodes)} attemptId="" apiVersion="v1" imageSource={adminImageUrl} />
   const codes = [...new Set(Object.values(detail.imageCodes))]
   const navBtn = 'inline-flex items-center gap-1 px-2.5 h-8 text-xs font-semibold border border-rule-strong bg-paper-sheet text-ink rounded-[4px] hover:border-ink cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard?.writeText(detail.displayId)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch { /* clipboard unavailable */ }
+  }
 
   return (
     <article className="flex-1 min-h-0 flex flex-col" data-testid="admin-question">
       <header className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-rule flex flex-wrap items-center justify-between gap-2 bg-paper-sheet">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="font-mono text-sm font-semibold text-ink" data-testid="admin-detail-id">{detail.displayId}</span>
-          <StateBadge state={detail.state} eligible={detail.eligible} />
+          <button type="button" onClick={() => void copyId()} data-testid="admin-copy-id"
+            className="px-2 py-0.5 text-[11px] font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink hover:border-ink cursor-pointer">
+            {copied ? c.copiedId : c.copyId}
+          </button>
+          <StateBadge lang={lang} state={detail.state} eligible={detail.eligible} />
           <span className="font-mono text-xs text-ink-muted">v{detail.versionNo}</span>
           {detail.quarantineReason && <span className="text-xs text-pen-red">{detail.quarantineReason}</span>}
         </div>
         <div className="flex items-center gap-1.5">
           {position && <span className="text-[11px] tabular-figures text-ink-muted mr-1">{position}</span>}
-          <button type="button" className={navBtn} disabled={!onPrev} onClick={onPrev} aria-label="Previous question">
-            <IconChevronLeft size={13} />Prev
+          <button type="button" className={navBtn} disabled={!onPrev} onClick={onPrev} aria-label={c.prev}>
+            <IconChevronLeft size={13} />{c.prev}
           </button>
-          <button type="button" className={navBtn} disabled={!onNext} onClick={onNext} aria-label="Next question">
-            Next<IconChevronRight size={13} />
+          <button type="button" className={navBtn} disabled={!onNext} onClick={onNext} aria-label={c.next}>
+            {c.next}<IconChevronRight size={13} />
           </button>
         </div>
       </header>
@@ -643,77 +1002,71 @@ function QuestionPanel({ versionId, bankVersion, canChange, hideAnswerKeys, posi
       <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto admin-scroll">
         <dl className="px-4 sm:px-5 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs border-b border-rule">
           <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Section</dt>
-            <dd className="text-ink min-w-0">{SECTION_NAMES[detail.section]} · {detail.domainId}{detail.skillIds.length ? ` · ${detail.skillIds.join(', ')}` : ''}</dd>
+            <dt className="font-semibold text-ink-secondary">{c.section}</dt>
+            <dd className="text-ink min-w-0">{sectionLabels[detail.section]}</dd>
           </div>
           <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Type</dt>
-            <dd className="text-ink min-w-0">{formatInteractionType(detail.interactionType)} · {detail.schemaVersion}{detail.difficulty?.target ? ` · target ${detail.difficulty.target}` : ''}</dd>
+            <dt className="font-semibold text-ink-secondary">{c.type}</dt>
+            <dd className="text-ink min-w-0">{interactionLabels[detail.interactionType] ?? detail.interactionType}</dd>
           </div>
           <div className="sm:col-span-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Difficulty</dt>
+            <dt className="font-semibold text-ink-secondary">{c.difficulty}</dt>
             <dd className="grid gap-1 min-w-0" data-testid="admin-detail-difficulty">
-              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span></span>
-              {detail.studioRating && <StudioRatingLine rating={detail.studioRating} />}
-              {detail.rating && (
-                <details>
-                  <summary className="cursor-pointer text-ink-secondary hover:text-ink">AI-estimated, not measured · {detail.rating.rubricVersion}</summary>
-                  <ul className="mt-1 space-y-1 pl-2 border-l border-rule">
-                    {detail.rating.raters.map((rater, index) => (
-                      <li key={`${rater.role}-${index}`}><span className="font-mono">{rater.role} {rater.rater}</span> <LevelWord level={rater.level} />{rater.reason ? ` · ${rater.reason}` : ''}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span></span>
+              {detail.studioRating && <StudioRatingLine lang={lang} rating={detail.studioRating} />}
             </dd>
           </div>
-          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Taxonomy</dt>
-            <dd className="text-ink min-w-0">{detail.taxonomy}</dd>
-          </div>
-          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Sources</dt>
-            <dd className="text-ink min-w-0">{detail.sources.join('; ') || 'None'}</dd>
-          </div>
-          {detail.exchangeId && (
-            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-              <dt className="font-semibold text-ink-secondary">Exchange ID</dt>
-              <dd className="font-mono text-ink min-w-0">{detail.exchangeId} ({detail.batchId})</dd>
-            </div>
-          )}
           {codes.length > 0 && (
-            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-              <dt className="font-semibold text-ink-secondary">Images</dt>
+            <div className="sm:col-span-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+              <dt className="font-semibold text-ink-secondary">{c.images}</dt>
               <dd className="font-mono text-ink min-w-0" data-testid="admin-detail-images">{codes.join(', ')}</dd>
             </div>
           )}
-          <div className="sm:col-span-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-            <dt className="font-semibold text-ink-secondary">Version ID</dt>
-            <dd className="font-mono text-ink-muted break-all">{detail.versionId}</dd>
+          <div className="sm:col-span-2">
+            <details data-testid="admin-technical-details" className="pt-1">
+              <summary className="cursor-pointer font-semibold text-ink-secondary hover:text-ink">{c.technicalDetails}</summary>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 pl-2 border-l border-rule">
+                <div><span className="font-semibold text-ink-secondary">{c.taxonomy}: </span><span className="text-ink">{detail.taxonomy} · {detail.domainId}{detail.skillIds.length ? ` · ${detail.skillIds.join(', ')}` : ''}</span></div>
+                <div><span className="font-semibold text-ink-secondary">{c.sources}: </span><span className="text-ink">{detail.sources.join('; ') || '—'}</span></div>
+                {detail.exchangeId && <div><span className="font-semibold text-ink-secondary">{c.exchangeId}: </span><span className="font-mono text-ink">{detail.exchangeId} ({detail.batchId})</span></div>}
+                <div><span className="font-semibold text-ink-secondary">Schema: </span><span className="font-mono text-ink">{detail.schemaVersion}</span></div>
+                <div className="sm:col-span-2"><span className="font-semibold text-ink-secondary">{c.versionId}: </span><span className="font-mono text-ink-muted break-all">{detail.versionId}</span></div>
+                {detail.rating && (
+                  <div className="sm:col-span-2">
+                    <span className="font-semibold text-ink-secondary">Rubric {detail.rating.rubricVersion}: </span>
+                    <ul className="mt-1 space-y-1">
+                      {detail.rating.raters.map((rater, index) => (
+                        <li key={`${rater.role}-${index}`}><span className="font-mono">{rater.role} {rater.rater}</span> <LevelWord level={rater.level} />{rater.reason ? ` · ${rater.reason}` : ''}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </details>
           </div>
         </dl>
 
-        {canChange && <QuestionActions detail={detail} onError={onError} onBankChanged={onBankChanged} />}
+        {canChange && <QuestionActions lang={lang} detail={detail} liveAdminEnabled={liveAdminEnabled} onError={onError} onBankChanged={onBankChanged} />}
 
         <div className="px-4 sm:px-5 py-4 space-y-5 max-w-[78ch]">
           {detail.passage && (
             <section className="border-l-[3px] border-l-ochre pl-3.5">
-              <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">Passage</h2>
+              <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">{c.passage}</h2>
               <div lang="vi" className="text-[15px] leading-[1.68]">{blocks(detail.passage)}</div>
             </section>
           )}
           <section>
-            <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">Question</h2>
+            <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">{c.question}</h2>
             <div lang="vi" className="text-[15.5px] leading-[1.68]">{blocks(detail.content)}</div>
           </section>
-          <AnswerView detail={detail} hideAnswerKeys={hideAnswerKeys} />
+          <AnswerView lang={lang} detail={detail} hideAnswerKeys={hideAnswerKeys} />
           <section className="pt-3 border-t border-rule">
-            <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">Explanation</h2>
+            <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">{c.explanation}</h2>
             {hideAnswerKeys
-              ? <p className="text-sm text-ink-secondary">Explanations are hidden for contributor accounts.</p>
+              ? <p className="text-sm text-ink-secondary">{c.explanationHidden}</p>
               : detail.explanation?.length
                 ? <div lang="vi" className="text-sm leading-[1.65]">{blocks(detail.explanation)}</div>
-                : <p className="text-sm text-ink-secondary">No explanation saved for this version.</p>}
+                : <p className="text-sm text-ink-secondary">{c.noExplanation}</p>}
           </section>
         </div>
       </div>
@@ -721,7 +1074,8 @@ function QuestionPanel({ versionId, bankVersion, canChange, hideAnswerKeys, posi
   )
 }
 
-function AnswerView({ detail, hideAnswerKeys }: { detail: QuestionDetail; hideAnswerKeys: boolean }) {
+function AnswerView({ lang, detail, hideAnswerKeys }: { lang: AdminLang; detail: QuestionDetail; hideAnswerKeys: boolean }) {
+  const c = ADMIN_COPY[lang]
   const key = hideAnswerKeys ? null : detail.answerKey
   const interaction = detail.interaction
   const options: { id: string; content: ContentBlock[] }[] = Array.isArray(interaction.options) ? interaction.options : []
@@ -731,7 +1085,7 @@ function AnswerView({ detail, hideAnswerKeys }: { detail: QuestionDetail; hideAn
   return (
     <section className="pt-3 border-t border-rule" data-testid="admin-answer">
       <h2 className="text-xs font-semibold text-ink-secondary mb-2">
-        Answer {hideAnswerKeys ? '(hidden for contributor accounts)' : key ? '' : '(no key stored)'}
+        {c.answer} {hideAnswerKeys ? c.answerHidden : key ? '' : c.noKeyStored}
       </h2>
       {options.length > 0 && (
         <ol className="grid gap-1.5">

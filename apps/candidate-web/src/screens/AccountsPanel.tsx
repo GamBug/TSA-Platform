@@ -6,6 +6,7 @@ import {
   type TotpSetupPayload, type TotpStatus,
 } from '@/api/admin'
 import { buttonClass, Notice } from '@/ui/Shell'
+import type { AdminLang } from '@/admin/admin-i18n'
 
 const fieldClass = 'h-9 px-2.5 text-xs sm:text-[13px] bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink'
 const smallBtn = 'inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
@@ -44,7 +45,8 @@ function QrMatrixSvg({ matrix, size = 180 }: { matrix: boolean[][]; size?: numbe
   )
 }
 
-export function AccountsPanel({ onError, onSignedOut }: { onError: (error: unknown) => void; onSignedOut: () => void }) {
+export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: AdminLang; onError: (error: unknown) => void; onSignedOut: () => void }) {
+  const isVi = lang === 'vi'
   const [accounts, setAccounts] = useState<SubAdminAccount[]>([])
   const [sessions, setSessions] = useState<AdminActiveSession[]>([])
   const [audit, setAudit] = useState<AdminAuditEntry[]>([])
@@ -233,7 +235,7 @@ export function AccountsPanel({ onError, onSignedOut }: { onError: (error: unkno
     }
   }
 
-  if (loading) return <p role="status" className="text-sm text-ink-secondary py-6">Loading accounts and security settings…</p>
+  if (loading) return <p role="status" className="text-sm text-ink-secondary py-6">{isVi ? 'Đang tải danh sách tài khoản và bảo mật…' : 'Loading accounts and security settings…'}</p>
 
   return (
     <div className="space-y-5 max-w-[1120px] pb-6" data-testid="admin-accounts-panel">
@@ -243,15 +245,15 @@ export function AccountsPanel({ onError, onSignedOut }: { onError: (error: unkno
       <section className="border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden" aria-labelledby="accounts-title">
         <div className="px-5 py-3.5 border-b border-rule bg-paper/45 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 id="accounts-title" className="font-display text-lg font-semibold text-ink">Contributor accounts</h2>
-            <p className="text-xs text-ink-secondary mt-0.5">Contributors create draft questions only. Only AdminBao can publish, withhold, or edit live exams.</p>
+            <h2 id="accounts-title" className="font-display text-lg font-semibold text-ink">{isVi ? 'Tài khoản cộng tác viên' : 'Contributor accounts'}</h2>
+            <p className="text-xs text-ink-secondary mt-0.5">{isVi ? 'Cộng tác viên chỉ tạo bản nháp. Chỉ AdminBao có quyền xuất bản hoặc chỉnh sửa đề thi đang dùng.' : 'Contributors create draft questions only. Only AdminBao can publish, withhold, or edit live exams.'}</p>
           </div>
-          <span className="text-xs font-mono text-ink-secondary">{accounts.length} contributor{accounts.length === 1 ? '' : 's'}</span>
+          <span className="text-xs font-mono text-ink-secondary">{accounts.length} {isVi ? 'cộng tác viên' : `contributor${accounts.length === 1 ? '' : 's'}`}</span>
         </div>
 
         <div className="p-5 space-y-5">
           <form onSubmit={handleCreate} className="border border-rule rounded-[6px] bg-paper/40 p-4 space-y-3" data-testid="account-create-form">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">Add contributor</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">{isVi ? 'Thêm cộng tác viên' : 'Add contributor'}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label className="grid gap-1 text-xs font-semibold text-ink">Username
                 <input className={fieldClass} value={username} onChange={(e) => setUsername(e.target.value)}

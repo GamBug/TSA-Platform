@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  createChat, deleteChat, fillChat, loadAgents, loadChat, loadChats, publishBatch, retryChat, reviewDrafts, SECTION_NAMES, SECTIONS, sendChat, stopChat,
-  studioFileUrl, updateChat,
-  type AgentProvider, type AgentSetting, type BatchQuestion, type DraftReview, type JevStatus, type Level, type Overview, type QuestionRating, type Review,
+  createChat, deleteChat, editStudioQuestion, fillChat, loadAgents, loadChat, loadChats, publishBatch, retryChat, reviewDrafts, SECTION_NAMES, SECTIONS, sendChat, stopChat,
+  studioFileUrl, submitDraft, updateChat,
+  type AgentProvider, type AgentSetting, type BatchQuestion, type DraftReview, type JevStatus, type Level, type OpenRouterFreeStatus, type Overview, type QuestionRating, type Review,
   type Section, type StudioBatch, type StudioMessage, type StudioSession, type StudioSettings, type StudioSummary,
 } from '@/api/admin'
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import { IconChevronDown, IconChevronRight, IconPaperclip, IconPlus, IconSend, IconTrash, IconX } from '@/admin/AdminIcons'
+import { ADMIN_COPY, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT, type AdminLang } from '@/admin/admin-i18n'
+import { BatchQuestionEditor } from '@/admin/BatchQuestionEditor'
 import { CHIP, JevBadge, LEVELS, LevelBadge, LevelWord, levelOf, NEUTRAL_CHIP, percent, raterRole } from '@/admin/DifficultyBadge'
 import { JevLine } from '@/admin/JevLine'
 import { formatBankAnswerLines, formatInteractionType } from '@/admin/question-labels'
@@ -166,9 +168,14 @@ const QUESTION_TYPES_TOOLTIP = { MIX: 'TSA mix: choice, Đúng/Sai, typed, drag-
 const RATE_TOOLTIP = 'Claude Sonnet and Gemini 4 Hydrogen rate each new question. Jev (OpenRouter) rates it too, decides a one-level split and decides alone when the raters cannot run. A question below its slot gets one \'make it harder\' round.'
 const WRITER_TOOLTIP = 'Use the strongest model at high effort (default: Claude Opus, high). Measured on 2026-12-06: batches written by Haiku and a medium Gemini model had 0 HARD questions of 17.'
 
-function SettingsPanel({ settings, providers, jev, disabled, onChange }: {
-  settings: StudioSettings; providers: AgentProvider[]; jev?: JevStatus; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
+function SettingsPanel({
+  lang = 'en', isSubAdmin = false, openRouterFree, settings, providers, jev, disabled, onChange,
+}: {
+  lang?: AdminLang; isSubAdmin?: boolean; openRouterFree?: OpenRouterFreeStatus; settings: StudioSettings; providers: AgentProvider[]; jev?: JevStatus; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
 }) {
+  const isVi = lang === 'vi'
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const hideAutoPublish = isSubAdmin || Boolean(openRouterFree?.isLiveFreeMode)
   const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint?: string, tooltip?: string) => (
     <label className="flex gap-2 items-start text-xs cursor-pointer min-w-0" title={tooltip ?? hint ?? text}>
       <input type="checkbox" className="mt-0.5 shrink-0 accent-pen-red" checked={settings[key] !== false} disabled={disabled}
@@ -181,39 +188,45 @@ function SettingsPanel({ settings, providers, jev, disabled, onChange }: {
   )
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)] gap-2.5 min-w-0 ${disabled ? 'opacity-70' : ''}`} data-testid="studio-settings">
-      <SettingsGroup title="Chat">
+      <SettingsGroup title={isVi ? 'Cuộc trò chuyện' : 'Chat'}>
         <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-1.5 min-w-0">
-          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">Subject
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">{isVi ? 'Môn thi' : 'Subject'}
             <select className={selectClass} value={settings.section} disabled={disabled} onChange={(event) => onChange({ section: event.target.value as Section })} data-testid="studio-section">
-              {SECTIONS.map((section) => <option key={section} value={section}>{SECTION_NAMES[section]}</option>)}
+              {SECTIONS.map((section) => <option key={section} value={section}>{sectionLabels[section]}</option>)}
             </select>
           </label>
-          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">Types
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">{isVi ? 'Dạng câu hỏi' : 'Types'}
             <select className={selectClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types"
               title={QUESTION_TYPES_TOOLTIP[settings.questionTypes ?? 'MIX']}>
-              {(['MIX', 'CHOICE'] as const).map((value) => <option key={value} value={value}>{QUESTION_TYPES[value]}</option>)}
+              <option value="MIX">{isVi ? 'Đủ 6 dạng TSA' : QUESTION_TYPES.MIX}</option>
+              <option value="CHOICE">{isVi ? 'Chỉ Trắc nghiệm & Đ/S' : QUESTION_TYPES.CHOICE}</option>
             </select>
           </label>
         </div>
       </SettingsGroup>
-      <SettingsGroup title="Agents">
-        <AgentPicker label="Writer" value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
+      <SettingsGroup title={isVi ? 'Mô hình AI' : 'Agents'}>
+        <AgentPicker label={isVi ? 'AI viết đề' : 'Writer'} value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
         <p className="text-[11px] text-ink-secondary" data-testid="studio-writer-hint" title={WRITER_TOOLTIP}>
-          Tip: strongest model at high effort.
+          {isVi ? 'Gợi ý: chọn mô hình mạnh nhất ở mức suy luận cao.' : 'Tip: strongest model at high effort.'}
         </p>
-        <AgentPicker label="Reviewer" value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
+        <AgentPicker label={isVi ? 'AI kiểm tra' : 'Reviewer'} value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
         {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
-          <p className="text-[11px] text-ochre-text">Tip: a different reviewer catches more errors.</p>
+          <p className="text-[11px] text-ochre-text">{isVi ? 'Gợi ý: chọn 2 AI khác nhau để bắt lỗi tốt hơn.' : 'Tip: a different reviewer catches more errors.'}</p>
+        )}
+        {openRouterFree?.configured && (
+          <p className="text-[11px] text-ink-secondary tabular-figures" data-testid="studio-free-quota">
+            Free API: {openRouterFree.userCallsToday}/{openRouterFree.userDailyLimit} ({isVi ? 'toàn web' : 'shared'}: {openRouterFree.callsToday}/{openRouterFree.dailyLimit})
+          </p>
         )}
       </SettingsGroup>
-      <SettingsGroup title="Quality & workflow">
-        {toggle('rateDifficulty', 'Rate difficulty', 'Sonnet, Hydrogen + Jev', RATE_TOOLTIP)}
+      <SettingsGroup title={isVi ? 'Chất lượng & quy trình' : 'Quality & workflow'}>
+        {toggle('rateDifficulty', isVi ? 'Đánh giá độ khó' : 'Rate difficulty', 'Sonnet, Hydrogen + Jev', RATE_TOOLTIP)}
         {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
         <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-0.5">
-          {toggle('gapFill', 'Fill gaps', undefined, 'Plan each batch from what the Bank is missing (types and levels).')}
-          {toggle('web', 'Web research', undefined, 'Search the web for TSA style and facts.')}
-          {toggle('bankExamples', 'Bank examples', undefined, 'Show matching approved Bank questions as style examples.')}
-          {toggle('autoPublish', 'Auto-publish', undefined, 'Publish automatically as soon as all questions pass validation and AI review.')}
+          {toggle('gapFill', isVi ? 'Bù lỗ hổng' : 'Fill gaps', undefined, 'Plan each batch from what the Bank is missing (types and levels).')}
+          {toggle('web', isVi ? 'Tìm nguồn web' : 'Web research', undefined, 'Search the web for TSA style and facts.')}
+          {toggle('bankExamples', isVi ? 'Câu mẫu từ kho' : 'Bank examples', undefined, 'Show matching approved Bank questions as style examples.')}
+          {!hideAutoPublish && toggle('autoPublish', isVi ? 'Tự động xuất bản' : 'Auto-publish', undefined, 'Publish automatically as soon as all questions pass validation and AI review.')}
         </div>
       </SettingsGroup>
     </div>
@@ -390,9 +403,23 @@ function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; ac
   )
 }
 
-function BatchCard({ session, message, busy, onPublish }: { session: StudioSession; message: StudioMessage; busy: boolean; onPublish: (draftsOnly: boolean) => void }) {
+function BatchCard({
+  lang = 'en', isSubAdmin = false, liveFreeWarning = false, session, message, busy, onPublish, onSubAdminSave, onEditQuestion,
+}: {
+  lang?: AdminLang; isSubAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
+  onPublish: (draftsOnly: boolean) => void
+  onSubAdminSave: (messageId: string) => void
+  onEditQuestion: (messageId: string, questionId: string, patch: Record<string, any>) => Promise<void>
+}) {
+  const isVi = lang === 'vi'
+  const c = ADMIN_COPY[lang]
   const batch = message.batch as StudioBatch
   const [open, setOpen] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [confirmPublishOpen, setConfirmPublishOpen] = useState(false)
+  const [verifiedFreeCheck, setVerifiedFreeCheck] = useState(false)
+  const needsFreeConfirm = liveFreeWarning || Boolean(batch.generatedViaFreeApi)
   const figureFile = (owner: string, request: string) => {
     const name = batch.figures.find((file) => file.replace(/\.[a-z]+$/i, '') === `${owner}_${request}`)
     return name ? studioFileUrl(session.id, 'figure', batch.messageId, name) : null
@@ -407,14 +434,16 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
     else groups.push({ passage: question.passageRef, questions: [question] })
   }
   const types = typeSummary(batch.questions)
-  const status = { READY: 'Ready', SAVED: 'Saved as drafts', PUBLISHED: `Published · ${batch.publishedCount ?? batch.questions.length} question(s)`, REPLACED: 'Replaced by a newer version' }[batch.status]
+  const status = isVi
+    ? { READY: 'Sẵn sàng', SAVED: 'Đã lưu bản nháp', PUBLISHED: `Đã xuất bản · ${batch.publishedCount ?? batch.questions.length} câu`, REPLACED: 'Đã thay bằng bản mới' }[batch.status]
+    : { READY: 'Ready', SAVED: 'Saved as drafts', PUBLISHED: `Published · ${batch.publishedCount ?? batch.questions.length} question(s)`, REPLACED: 'Replaced by a newer version' }[batch.status]
   const statusChip = { READY: 'text-ink bg-paper-sheet border-ink', SAVED: 'text-ochre-text bg-ochre-wash border-ochre', PUBLISHED: 'text-ink-green bg-ink-green-wash border-ink-green', REPLACED: NEUTRAL_CHIP }[batch.status] ?? NEUTRAL_CHIP
   return (
     <div className="mt-2 min-w-0 border border-rule-strong rounded-[6px] bg-paper-sheet" data-testid="studio-batch" data-status={batch.status}>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-rule bg-paper/45">
         <span className="font-mono text-xs font-semibold text-ink">{batch.batchId}</span>
-        <span className="text-xs text-ink-secondary">{batch.kind === 'TRANSCRIBE' ? 'transcription' : 'new questions'} · {batch.questions.length} question(s){Object.keys(batch.passages).length ? ` in ${Object.keys(batch.passages).length} passage(s)` : ''}</span>
-        <span className="text-xs text-ink-secondary">· {batch.reviewed ? `${passed}/${batch.questions.length} AI-checked` : 'not AI-reviewed'}{batch.rounds ? ` · ${batch.rounds} fix round(s)` : ''}</span>
+        <span className="text-xs text-ink-secondary">{batch.kind === 'TRANSCRIBE' ? (isVi ? 'chép đề' : 'transcription') : (isVi ? 'câu mới' : 'new questions')} · {batch.questions.length} {isVi ? 'câu' : 'question(s)'}{Object.keys(batch.passages).length ? ` (${Object.keys(batch.passages).length} ${isVi ? 'bài đọc' : 'passage(s)'})` : ''}</span>
+        <span className="text-xs text-ink-secondary">· {batch.reviewed ? `${passed}/${batch.questions.length} AI ✓` : (isVi ? 'chưa AI kiểm tra' : 'not AI-reviewed')}{batch.rounds ? ` · ${batch.rounds} ${isVi ? 'vòng sửa' : 'fix round(s)'}` : ''}</span>
         <span className={`ml-auto ${CHIP} ${statusChip}`} data-testid="studio-batch-status">{status}</span>
       </div>
       <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-type-mix">
@@ -429,7 +458,7 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
       {batch.autoNote && <div className="px-3 pt-2"><Notice tone="info">{batch.autoNote}</Notice></div>}
       {batch.dropped.length > 0 && (
         <details className="px-3 pt-2 text-xs">
-          <summary className="cursor-pointer text-pen-red">{batch.dropped.length} question(s) dropped</summary>
+          <summary className="cursor-pointer text-pen-red">{batch.dropped.length} {isVi ? 'câu bị loại' : 'question(s) dropped'}</summary>
           <ul className="mt-1 grid gap-1">{batch.dropped.map((item) => <li key={item.id}><span className="font-mono">{item.id}</span>: {item.reason}</li>)}</ul>
         </details>
       )}
@@ -439,8 +468,8 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
             {group.passage && (
               <details className="mb-1.5">
                 <summary className="cursor-pointer text-sm font-semibold">
-                  {batch.passages[group.passage]?.title ? <span lang="vi">{batch.passages[group.passage].title}</span> : 'Passage'}{' '}
-                  <span className="font-normal text-xs text-ink-secondary">· {batch.passages[group.passage]?.words ?? 0} words · {group.questions.length} question(s)</span>
+                  {batch.passages[group.passage]?.title ? <span lang="vi">{batch.passages[group.passage].title}</span> : (isVi ? 'Đoạn văn' : 'Passage')}{' '}
+                  <span className="font-normal text-xs text-ink-secondary">· {batch.passages[group.passage]?.words ?? 0} {isVi ? 'từ' : 'words'} · {group.questions.length} {isVi ? 'câu' : 'question(s)'}</span>
                 </summary>
                 <div lang="vi" className="mt-2 text-[14px] leading-relaxed max-h-[380px] overflow-y-auto admin-scroll">
                   <ContentBlocks blocks={toBlocks(passages.get(group.passage)?.content_blocks, (request) => figureFile(group.passage!, request))} attemptId="" apiVersion="v1" imageSource={(url) => url} />
@@ -460,10 +489,38 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
                   </button>
                   {open === question.id && byId.get(question.id) && (
                     <div className="px-3 pb-3 pt-2 border-t border-rule bg-paper/35 grid gap-2">
-                      <QuestionView question={byId.get(question.id)} figure={figureFile} />
-                      {question.rating?.raters?.length ? <RaterList rating={question.rating} /> : null}
-                      {question.review && (question.review.issues.length > 0 || question.review.myAnswer) && (
-                        <p className="text-xs text-ink-secondary">Reviewer ({question.review.reviewer}){question.review.myAnswer ? `, solved: ${question.review.myAnswer}` : ''}{question.review.issues.length ? `: ${question.review.issues.join(' ')}` : ''}</p>
+                      {editingId === question.id ? (
+                        <BatchQuestionEditor
+                          lang={lang}
+                          question={byId.get(question.id)}
+                          busy={busy || savingEdit}
+                          onSave={async (patch) => {
+                            setSavingEdit(true)
+                            try {
+                              await onEditQuestion(batch.messageId, question.id, patch)
+                              setEditingId(null)
+                            } finally {
+                              setSavingEdit(false)
+                            }
+                          }}
+                          onCancel={() => setEditingId(null)}
+                        />
+                      ) : (
+                        <>
+                          {batch.status === 'READY' && (
+                            <div className="flex justify-end">
+                              <button type="button" onClick={() => setEditingId(question.id)} data-testid="studio-edit-question"
+                                className="px-2.5 py-1 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper-sheet text-ink hover:border-ink cursor-pointer">
+                                {isVi ? 'Chỉnh sửa câu hỏi' : 'Edit question'}
+                              </button>
+                            </div>
+                          )}
+                          <QuestionView question={byId.get(question.id)} figure={figureFile} />
+                          {question.rating?.raters?.length ? <RaterList rating={question.rating} /> : null}
+                          {question.review && (question.review.issues.length > 0 || question.review.myAnswer) && (
+                            <p className="text-xs text-ink-secondary">Reviewer ({question.review.reviewer}){question.review.myAnswer ? `, solved: ${question.review.myAnswer}` : ''}{question.review.issues.length ? `: ${question.review.issues.join(' ')}` : ''}</p>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -475,25 +532,68 @@ function BatchCard({ session, message, busy, onPublish }: { session: StudioSessi
       </div>
       {(batch.status === 'READY' || batch.status === 'SAVED') && (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-t border-rule bg-paper/45">
-          <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => onPublish(false)} data-testid="studio-publish">
-            Publish {batch.questions.length} question(s)
-          </button>
-          {batch.status === 'READY' && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onPublish(true)} data-testid="studio-save-drafts">Save as drafts only</button>}
-          <span className="text-[11px] text-ink-secondary">{batch.reviewed && passed === batch.questions.length ? 'All questions passed validation and AI review.' : 'Check unreviewed items before publishing.'}</span>
+          {isSubAdmin ? (
+            batch.status === 'READY' && (
+              <button type="button" className={buttonClass.primary} disabled={busy} onClick={() => onSubAdminSave(batch.messageId)} data-testid="studio-save-drafts">
+                {isVi ? 'Lưu vào bản nháp' : 'Save to drafts'}
+              </button>
+            )
+          ) : (
+            <>
+              <button type="button" className={buttonClass.primary} disabled={busy}
+                onClick={() => { setVerifiedFreeCheck(false); setConfirmPublishOpen(true) }} data-testid="studio-publish">
+                {isVi ? `Xuất bản ${batch.questions.length} câu` : `Publish ${batch.questions.length} question(s)`}
+              </button>
+              {batch.status === 'READY' && (
+                <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onPublish(true)} data-testid="studio-save-drafts">
+                  {isVi ? 'Chỉ lưu bản nháp' : 'Save as drafts only'}
+                </button>
+              )}
+            </>
+          )}
+          <span className="text-[11px] text-ink-secondary">
+            {batch.reviewed && passed === batch.questions.length
+              ? (isVi ? 'Tất cả câu đã vượt qua kiểm tra và đánh giá AI.' : 'All questions passed validation and AI review.')
+              : (isVi ? 'Hãy kiểm tra kỹ các câu chưa qua đánh giá trước khi xuất bản.' : 'Check unreviewed items before publishing.')}
+          </span>
+        </div>
+      )}
+      {confirmPublishOpen && (
+        <div className="px-3 py-3 border-t border-ochre bg-ochre-wash/60 space-y-2" data-testid="studio-publish-confirm">
+          <p className="text-xs font-semibold text-ink">
+            {isVi ? `Xác nhận xuất bản ${batch.questions.length} câu hỏi này vào ngân hàng đề?` : `Confirm publishing ${batch.questions.length} question(s) to the live Bank?`}
+          </p>
+          {needsFreeConfirm && (
+            <label className="flex items-start gap-2 text-xs text-ink cursor-pointer">
+              <input type="checkbox" checked={verifiedFreeCheck} onChange={(e) => setVerifiedFreeCheck(e.target.checked)} className="mt-0.5 shrink-0" />
+              <span>{c.freeApiVerifyCheck}</span>
+            </label>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass.primary} disabled={busy || (needsFreeConfirm && !verifiedFreeCheck)}
+              onClick={() => { setConfirmPublishOpen(false); onPublish(false) }} data-testid="studio-publish-confirm-ok">
+              {c.confirmBtn}
+            </button>
+            <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => setConfirmPublishOpen(false)}>
+              {c.cancelBtn}
+            </button>
+          </div>
         </div>
       )}
       {batch.status === 'PUBLISHED' && (
-        <p className="px-3 py-2 border-t border-rule text-xs text-ink-secondary">Saved to the Bank. Local tests reflect changes after restart; live demo after upload.{batch.heldBack?.length ? ` ${batch.heldBack.length} question(s) stayed drafts (duplicate in Bank).` : ''}</p>
+        <p className="px-3 py-2 border-t border-rule text-xs text-ink-secondary">
+          {isVi ? 'Đã lưu vào kho đề.' : 'Saved to the Bank.'}{batch.heldBack?.length ? ` ${batch.heldBack.length} ${isVi ? 'câu giữ ở bản nháp (trùng lặp).' : 'question(s) stayed drafts (duplicate in Bank).'}` : ''}
+        </p>
       )}
     </div>
   )
 }
 
-function DraftReviewCard({ review, busy, onPublish }: { review: DraftReview; busy: boolean; onPublish: () => void }) {
+function DraftReviewCard({ lang = 'en', review, busy, onPublish }: { lang?: AdminLang; review: DraftReview; busy: boolean; onPublish: () => void }) {
   const passed = review.items.filter((item) => item.review?.verdict === 'PASS').length
   return (
     <div className="mt-2 min-w-0 border border-rule-strong rounded-[6px] bg-paper-sheet" data-testid="studio-draft-review">
-      <div className="px-3 py-2 border-b border-rule text-xs font-semibold">{SECTION_NAMES[review.section]} drafts · {passed}/{review.items.length} passed{review.status === 'PUBLISHED' ? ` · published ${review.publishedCount}` : ''}</div>
+      <div className="px-3 py-2 border-b border-rule text-xs font-semibold">{ADMIN_SECTION_LABELS[lang][review.section]} {lang === 'vi' ? 'bản nháp' : 'drafts'} · {passed}/{review.items.length} {lang === 'vi' ? 'đạt' : 'passed'}{review.status === 'PUBLISHED' ? ` · ${review.publishedCount}` : ''}</div>
       <ol className="px-3 py-1.5 grid grid-cols-[minmax(0,1fr)] divide-y divide-rule">
         {review.items.map((item) => (
           <li key={item.versionId} className="flex flex-wrap items-start gap-2 text-sm py-1.5">
@@ -512,8 +612,13 @@ function DraftReviewCard({ review, busy, onPublish }: { review: DraftReview; bus
 
 // ---------------------------------------------------------------- messages
 
-function MessageItem({ session, message, busy, onAction }: {
-  session: StudioSession; message: StudioMessage; busy: boolean; onAction: (action: string, message: StudioMessage, draftsOnly?: boolean) => void
+function MessageItem({
+  lang = 'en', isSubAdmin = false, liveFreeWarning = false, session, message, busy, onAction, onSubAdminSave, onEditQuestion,
+}: {
+  lang?: AdminLang; isSubAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
+  onAction: (action: string, message: StudioMessage, draftsOnly?: boolean) => void
+  onSubAdminSave: (messageId: string) => void
+  onEditQuestion: (messageId: string, questionId: string, patch: Record<string, any>) => Promise<void>
 }) {
   if (message.role === 'user') {
     return (
@@ -550,8 +655,8 @@ function MessageItem({ session, message, busy, onAction }: {
     <li className="w-full min-w-0 max-w-[96%] self-start" data-testid="studio-assistant-message">
       <p className="text-[11px] font-medium text-ink-secondary mb-1">{message.author ?? 'AI'}</p>
       {message.text && <div className="bg-paper-sheet border border-rule rounded-[6px] px-3.5 py-2.5"><ReportText text={message.text} /></div>}
-      {message.batch && <BatchCard session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} />}
-      {message.draftReview && <DraftReviewCard review={message.draftReview} busy={busy} onPublish={() => onAction('publish-batch', message)} />}
+      {message.batch && <BatchCard lang={lang} isSubAdmin={isSubAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />}
+      {message.draftReview && <DraftReviewCard lang={lang} review={message.draftReview} busy={busy} onPublish={() => onAction('publish-batch', message)} />}
     </li>
   )
 }
@@ -580,10 +685,14 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
 
 // ---------------------------------------------------------------- the studio
 
-export function AiStudio({ overview, onError, onBankChanged, draft = null, onDraftUsed, onShowCoverage }: {
-  overview: Overview; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
+export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft = null, onDraftUsed, onShowCoverage }: {
+  lang?: AdminLang; overview: Overview; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
   draft?: StudioDraft | null; onDraftUsed?: () => void; onShowCoverage?: () => void
 }) {
+  const isVi = lang === 'vi'
+  const isSubAdmin = overview.role === 'SUB_ADMIN'
+  const liveFreeWarning = Boolean(overview.openRouterFree?.liveWarning)
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const [providers, setProviders] = useState<AgentProvider[] | null>(null)
   const [chats, setChats] = useState<StudioSummary[]>([])
   const [session, setSession] = useState<StudioSession | null>(null)
@@ -673,8 +782,28 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
     if (action === 'retry') void act(() => retryChat(session.id))
     else if (action === 'fix' && message.fix) void send(message.fix)
     else if (action === 'publish' && message.messageId) void act(() => publishBatch(session.id, message.messageId!))
-    else if (action === 'publish-batch') void act(() => publishBatch(session.id, message.id, draftsOnly))
+    else if (action === 'publish-batch') void act(async () => {
+      const next = await publishBatch(session.id, message.id, draftsOnly)
+      await onBankChanged()
+      return next
+    })
     else if (action === 'settings') { setShowSettings(true); settingsRef.current?.scrollIntoView({ block: 'nearest' }) }
+  }
+
+  const onSubAdminSave = (messageId: string) => {
+    if (!session) return
+    void act(async () => {
+      const res = await submitDraft({ sessionId: session.id, messageId })
+      await onBankChanged()
+      return res.session
+    })
+  }
+
+  const onEditQuestion = async (messageId: string, questionId: string, patch: Record<string, any>) => {
+    if (!session) return
+    const next = await editStudioQuestion(session.id, messageId, questionId, patch)
+    setSession(next)
+    void refreshChats()
   }
 
   if (!providers) return <p role="status" className="text-sm text-ink-secondary py-6">Looking for AI agents on this computer…</p>
@@ -693,11 +822,11 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
           className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden xl:col-start-1 xl:row-start-1 xl:h-full xl:min-h-0">
           <div className="shrink-0 p-2.5 border-b border-rule grid gap-1.5">
             <button type="button" className={`${compactBtn} w-full bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} onClick={() => newChat()} data-testid="studio-new-chat">
-              <IconPlus size={13} />New chat
+              <IconPlus size={13} />{isVi ? 'Cuộc trò chuyện mới' : 'New chat'}
             </button>
-            {onShowCoverage && (
+            {!isSubAdmin && onShowCoverage && (
               <button type="button" className={`${compactBtn} w-full bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={onShowCoverage} data-testid="studio-show-coverage">
-                What is the Bank missing?
+                {isVi ? 'Xem độ phủ ngân hàng đề' : 'What is the Bank missing?'}
               </button>
             )}
           </div>
@@ -750,18 +879,18 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
               </button>
               {showSettings && (
                 <div className="flex-1 min-h-0 overflow-y-auto admin-scroll p-3 space-y-3">
-                  <SettingsPanel settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
-                  {overview.jobs.available && (
+                  <SettingsPanel lang={lang} isSubAdmin={isSubAdmin} openRouterFree={overview.openRouterFree} settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
+                  {!isSubAdmin && overview.jobs.available && (
                     <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
-                      <p className="font-semibold text-ink">Check drafts in Bank</p>
-                      <p className="text-[11px] text-ink-secondary">Review unreviewed {SECTION_NAMES[session.settings.section]} drafts in the practice pool.</p>
+                      <p className="font-semibold text-ink">{isVi ? 'Kiểm tra bản nháp trong kho' : 'Check drafts in Bank'}</p>
+                      <p className="text-[11px] text-ink-secondary">{isVi ? `Đánh giá các bản nháp ${sectionLabels[session.settings.section]} chưa được duyệt.` : `Review unreviewed ${SECTION_NAMES[session.settings.section]} drafts in the practice pool.`}</p>
                       <div className="flex flex-wrap gap-1.5 items-center">
                         <input type="number" min={1} max={40} value={draftLimit}
                           onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}
                           className={`${fieldClass} w-14 tabular-figures`} aria-label="How many drafts" />
                         <button type="button" className={`${compactBtn} h-8 flex-1 bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
                           onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">
-                          Review drafts
+                          {isVi ? 'Duyệt bản nháp' : 'Review drafts'}
                         </button>
                       </div>
                     </div>
@@ -781,15 +910,15 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
         </header>
 
-        {(!anyAgent || !overview.jobs.available || overview.openRouterFree?.liveWarning) && (
+        {(!anyAgent || !overview.jobs.available || liveFreeWarning) && (
           <div className="shrink-0 px-3 pt-2.5 space-y-2">
-            {overview.openRouterFree?.liveWarning && (
+            {liveFreeWarning && (
               <Notice tone="info" testId="studio-free-api-warning">
-                {overview.openRouterFree.warning.en}
+                {FREE_API_WARNING_TEXT[lang]}
               </Notice>
             )}
             {!anyAgent && (
-              <Notice tone="error">No AI agent was found on this computer. Install and sign in to one of: Claude Code (<code>claude</code>), Codex (<code>codex</code>) or Antigravity (<code>agy</code>), then press <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>check again</button>.</Notice>
+              <Notice tone="error">{isVi ? 'Không tìm thấy mô hình AI nào đang bật.' : 'No AI agent was found on this computer.'} <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>{isVi ? 'Kiểm tra lại' : 'check again'}</button>.</Notice>
             )}
             {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
           </div>
@@ -798,19 +927,36 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
         <div className="flex-1 min-h-[340px] lg:min-h-0 overflow-y-auto overflow-x-hidden admin-scroll bg-paper-recessed/50 px-3.5 py-3">
           {!session || session.messages.length === 0 ? (
             <div className="grid gap-3 text-sm text-ink-secondary p-2 max-w-[60ch]" data-testid="studio-empty">
-              <p className="text-ink font-semibold">Ask for TSA questions in Vietnamese or English.</p>
+              <p className="text-ink font-semibold">{isVi ? 'Yêu cầu AI tạo câu hỏi TSA bằng Tiếng Việt hoặc Tiếng Anh.' : 'Ask for TSA questions in Vietnamese or English.'}</p>
               <p className="text-xs leading-relaxed">
-                The writer checks Bank style examples{session?.settings.web === false ? '' : ' and web sources'}, validates structure, runs the independent reviewer, and rates difficulty. Attach PDFs or photos to transcribe exams.
+                {isVi
+                  ? 'Hệ thống sẽ tự kiểm tra cấu trúc đề, công thức toán và đánh giá độ khó. Có thể đính kèm ảnh hoặc PDF để AI chép thành câu hỏi.'
+                  : `The writer checks Bank style examples${session?.settings.web === false ? '' : ' and web sources'}, validates structure, runs the independent reviewer, and rates difficulty. Attach PDFs or photos to transcribe exams.`}
               </p>
-              <div lang="vi" className="flex flex-wrap gap-1.5 pt-1">
+              <div lang="vi" className="flex flex-wrap gap-1.5 pt-1" data-testid="studio-quick-presets">
                 {IDEAS[section].map((idea) => (
                   <button key={idea} type="button" className="text-left text-xs px-2.5 py-1.5 rounded-[4px] border border-rule-strong bg-paper-sheet hover:border-ink cursor-pointer transition-colors" onClick={() => setText(idea)}>{idea}</button>
                 ))}
               </div>
+              {session && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+                  <span className="text-ink-secondary">{isVi ? 'Chọn nhanh:' : 'Quick setup:'}</span>
+                  <button type="button" onClick={() => changeSettings({ questionTypes: 'MIX' })}
+                    className={`px-2 py-1 rounded-[4px] border cursor-pointer ${(session.settings.questionTypes ?? 'MIX') === 'MIX' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
+                    {isVi ? 'Đủ 6 dạng TSA' : 'All 6 TSA types'}
+                  </button>
+                  <button type="button" onClick={() => changeSettings({ questionTypes: 'CHOICE' })}
+                    className={`px-2 py-1 rounded-[4px] border cursor-pointer ${session.settings.questionTypes === 'CHOICE' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
+                    {isVi ? 'Chỉ Trắc nghiệm & Đ/S' : 'Choice & Đ/S'}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <ol ref={listRef} className="flex flex-col gap-3" data-testid="studio-messages">
-              {session.messages.map((message) => <MessageItem key={message.id} session={session} message={message} busy={busy} onAction={onAction} />)}
+              {session.messages.map((message) => (
+                <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
+              ))}
               {session.turn && <TurnStatus session={session} onStop={() => act(() => stopChat(session.id))} />}
             </ol>
           )}
@@ -833,7 +979,7 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
               </div>
             )}
             <textarea className="w-full min-h-[68px] max-h-[180px] px-3 py-2 text-sm bg-transparent text-ink focus:outline-none resize-y"
-              placeholder={`Message the writer (${SECTION_NAMES[section]}). Ctrl+Enter sends, or drop files.`}
+              placeholder={isVi ? `Nhắn cho AI (${sectionLabels[section]}). Ctrl+Enter để gửi, hoặc kéo thả ảnh/PDF.` : `Message the writer (${SECTION_NAMES[section]}). Ctrl+Enter sends, or drop files.`}
               value={text} onChange={(event) => setText(event.target.value)} data-testid="studio-input"
               onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!busy) void send() } }}
               onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); addFiles(event.clipboardData.files) } }} />
@@ -841,12 +987,12 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
               <div className="flex items-center gap-2 min-w-0">
                 <input ref={fileInput} type="file" multiple accept={ACCEPT} className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
                 <button type="button" className={`${compactBtn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={() => fileInput.current?.click()} data-testid="studio-attach">
-                  <IconPaperclip size={13} />Attach files
+                  <IconPaperclip size={13} />{isVi ? 'Đính kèm tệp' : 'Attach files'}
                 </button>
-                <span className="hidden sm:inline text-[11px] text-ink-secondary">Images, PDF, text · max 10 files / 24 MB</span>
+                <span className="hidden sm:inline text-[11px] text-ink-secondary">{isVi ? 'Ảnh, PDF, văn bản · tối đa 10 tệp / 24 MB' : 'Images, PDF, text · max 10 files / 24 MB'}</span>
               </div>
               <button type="button" className={`${compactBtn} px-4 bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} disabled={busy || !anyAgent || (!text.trim() && files.length === 0)} onClick={() => send()} data-testid="studio-send">
-                <IconSend size={13} />{sending ? 'Sending…' : session?.turn ? 'Working…' : 'Send'}
+                <IconSend size={13} />{sending ? (isVi ? 'Đang gửi…' : 'Sending…') : session?.turn ? (isVi ? 'Đang tạo…' : 'Working…') : (isVi ? 'Gửi' : 'Send')}
               </button>
             </div>
           </div>

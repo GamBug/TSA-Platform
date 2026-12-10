@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 describe('admin helpers', () => {
   let server, pageItems, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
   let formatInteractionType, stepQuestionId, formatBankAnswerLines, SectionChip, SECTION_ACCENT, SECTION_DOT
+  let readStoredAdminLang, ADMIN_STATE_LABELS, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
       server: { middlewareMode: true }, logLevel: 'silent' })
@@ -24,6 +25,7 @@ describe('admin helpers', () => {
     ;({ SectionChip, SECTION_ACCENT, SECTION_DOT } = await server.ssrLoadModule('/src/admin/SectionChip.tsx'))
     ;({ JevLine } = await server.ssrLoadModule('/src/admin/JevLine.tsx'))
     ;({ difficultyLine } = await server.ssrLoadModule('/src/api/admin.ts'))
+    ;({ readStoredAdminLang, ADMIN_STATE_LABELS, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT } = await server.ssrLoadModule('/src/admin/admin-i18n.ts'))
   })
   after(() => server?.close())
 
@@ -64,6 +66,35 @@ describe('admin helpers', () => {
     assert.deepEqual(shown('HARD'), ['H'])
     assert.deepEqual(shown('UNRATED'), ['N', 'X', 'U'], 'no level, an unknown level and no difficulty at all are unrated')
     assert.deepEqual(shown('MEDIUM', { section: 'READING' }), ['R'], 'the level filter combines with the section filter')
+
+    const withMeta = [
+      version('M1', rated('MEDIUM'), { hasExplanation: false, author: 'teacher.lan', batchId: 'GPT-B1' }),
+      version('M2', rated('MEDIUM'), { hasExplanation: true, author: 'adminbao', batchId: 'GPT-B2' }),
+    ]
+    assert.deepEqual(
+      filterQuestions(withMeta, { section: '', stateName: '', level: '', type: '', search: '', missingExplanation: true }).map((i) => i.displayId),
+      ['M1'],
+      'missingExplanation filters to versions without an explanation',
+    )
+    assert.deepEqual(
+      filterQuestions(withMeta, { section: '', stateName: '', level: '', type: '', search: '', authorOrBatch: 'teacher.lan' }).map((i) => i.displayId),
+      ['M1'],
+      'authorOrBatch matches contributor username',
+    )
+    assert.deepEqual(
+      filterQuestions(withMeta, { section: '', stateName: '', level: '', type: '', search: '', authorOrBatch: 'gpt-b2' }).map((i) => i.displayId),
+      ['M2'],
+      'authorOrBatch matches batch id case-insensitively',
+    )
+  })
+
+  it('defaults Admin UI language to Vietnamese and keeps plain human labels for both VI and EN', () => {
+    assert.equal(readStoredAdminLang(), 'vi')
+    assert.equal(ADMIN_STATE_LABELS.vi.APPROVED, 'Đang dùng')
+    assert.equal(ADMIN_STATE_LABELS.en.APPROVED, 'Published')
+    assert.equal(ADMIN_SECTION_LABELS.vi.MATH, 'Toán học')
+    assert.match(FREE_API_WARNING_TEXT.vi, /OpenRouter Free/)
+    assert.match(FREE_API_WARNING_TEXT.en, /OpenRouter Free/)
   })
 
   it('opens the home, the section tests or the full test from the address', () => {

@@ -1,5 +1,6 @@
 import React from 'react'
 import type { EffectiveDifficulty, JevRating, Level } from '@/api/admin'
+import { ADMIN_LEVEL_LABELS, type AdminLang } from '@/admin/admin-i18n'
 
 // Difficulty in colour on the admin page: EASY green, MEDIUM amber, HARD red, unrated a grey outline "—". Every class is
 // written out in full so Tailwind generates it. Small amber text uses the darker ochre-text (5.2:1 on the amber wash);
@@ -41,19 +42,20 @@ export function difficultySource(difficulty: EffectiveDifficulty | null | undefi
 }
 
 /** A level as a coloured chip, with an optional note ("rated"); no level shows a grey "—". */
-export function LevelBadge({ level, note, title, testId }: { level: Level | null; note?: string; title?: string; testId?: string }) {
+export function LevelBadge({ level, lang = 'en', note, title, testId }: { level: Level | null; lang?: AdminLang; note?: string; title?: string; testId?: string }) {
+  const label = level ? ADMIN_LEVEL_LABELS[lang][level] : '—'
   return (
     <span className={`${CHIP} ${level ? LEVEL_CHIP[level] : NEUTRAL_CHIP}`} title={title} data-testid={testId} data-level={level ?? 'UNRATED'}>
-      {level ?? '—'}{note && <span className="font-normal">· {note}</span>}
+      {label}{note && <span className="font-normal">· {note}</span>}
     </span>
   )
 }
 
 /** The effective difficulty of a Bank version; the tooltip says whether the AI, the owner or the author set it. */
-export function DifficultyBadge({ difficulty }: { difficulty: EffectiveDifficulty | null | undefined }) {
+export function DifficultyBadge({ difficulty, lang = 'en' }: { difficulty: EffectiveDifficulty | null | undefined; lang?: AdminLang }) {
   const level = levelOf(difficulty?.level)
   const source = difficultySource(difficulty)
-  return <LevelBadge level={level} title={level ? `${level} · ${source}` : 'Difficulty not rated'} testId="admin-difficulty" />
+  return <LevelBadge level={level} lang={lang} title={level ? `${level} · ${source}` : 'Difficulty not rated'} testId="admin-difficulty" />
 }
 
 /** A level as coloured bold text inside a sentence. */

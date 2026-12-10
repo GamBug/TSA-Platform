@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { loadCoverage, SECTION_NAMES, type Coverage, type Section, type SectionCoverage } from '@/api/admin'
+import { ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
 import { LevelBadge, LEVELS, LEVEL_TEXT, LEVEL_WASH } from '@/admin/DifficultyBadge'
 import { formatInteractionType } from '@/admin/question-labels'
 import { SECTION_ACCENT } from '@/admin/SectionChip'
@@ -7,7 +8,12 @@ import { SECTION_ACCENT } from '@/admin/SectionChip'
 // What the Bank is missing, per section: served / target for each question type and level, passage sets, and
 // pending (written, unpublished) questions. Each level keeps its colour; shaded cells marked -N show deficits.
 
-function SectionTable({ entry, onFill, onQueue }: { entry: SectionCoverage; onFill: (section: Section, request: string) => void; onQueue: (section: Section, batches: number) => void }) {
+function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
+  lang?: AdminLang; entry: SectionCoverage; onFill: (section: Section, request: string) => void; onQueue: (section: Section, batches: number) => void
+}) {
+  const isVi = lang === 'vi'
+  const sectionLabels = ADMIN_SECTION_LABELS[lang]
+  const interactionLabels = ADMIN_INTERACTION_LABELS[lang]
   const [batches, setBatches] = useState(3)
   const types = [...new Set([...Object.keys(entry.targets), ...Object.keys(entry.cells), ...Object.keys(entry.unrated)])]
   const unratedTotal = Object.values(entry.unrated).reduce((sum, value) => sum + value, 0)
@@ -15,25 +21,25 @@ function SectionTable({ entry, onFill, onQueue }: { entry: SectionCoverage; onFi
   return (
     <section className={`border border-rule-strong border-l-[4px] ${SECTION_ACCENT[entry.section]} rounded-[6px] bg-paper-sheet overflow-hidden min-w-0`} data-testid={`coverage-${entry.section}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 border-b border-rule bg-paper/45">
-        <h2 className="font-display text-base font-semibold text-ink">{SECTION_NAMES[entry.section]}</h2>
+        <h2 className="font-display text-base font-semibold text-ink">{sectionLabels[entry.section] ?? SECTION_NAMES[entry.section]}</h2>
         <span className="text-xs text-ink-secondary tabular-figures" data-testid={`coverage-${entry.section}-served`}>
-          {entry.served} served / {entry.targetTotal} target · {entry.testsOfStock} of {entry.testsTarget} tests without repeats · {entry.pending} pending
-          {entry.passageSets ? ` · test passages ${entry.passageSets.have}/${entry.passageSets.target} (of ${entry.passageSets.total})` : ''}
+          {entry.served} served / {entry.targetTotal} target · {entry.testsOfStock} of {entry.testsTarget} tests without repeats · {entry.pending} {isVi ? 'chờ duyệt' : 'pending'}
+          {entry.passageSets ? ` · ${isVi ? 'bài đọc' : 'test passages'} ${entry.passageSets.have}/${entry.passageSets.target} (${entry.passageSets.total})` : ''}
         </span>
       </div>
       <div className="overflow-x-auto px-4 py-2">
         <table className="text-xs border-collapse w-full">
           <thead>
             <tr className="text-ink-secondary">
-              <th className="py-1.5 pr-3 text-left font-semibold">Type</th>
-              {LEVELS.map((level) => <th key={level} className="px-3 py-1.5 text-right font-semibold"><LevelBadge level={level} /></th>)}
-              <th className="pl-3 py-1.5 text-right font-semibold">Unrated</th>
+              <th className="py-1.5 pr-3 text-left font-semibold">{isVi ? 'Dạng câu' : 'Type'}</th>
+              {LEVELS.map((level) => <th key={level} className="px-3 py-1.5 text-right font-semibold"><LevelBadge lang={lang} level={level} /></th>)}
+              <th className="pl-3 py-1.5 text-right font-semibold">{isVi ? 'Chưa xếp mức' : 'Unrated'}</th>
             </tr>
           </thead>
           <tbody>
             {types.map((type) => (
               <tr key={type} className="border-t border-rule hover:bg-paper/55 transition-colors">
-                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink" lang={type === 'TRUE_FALSE_GROUP' ? 'vi' : undefined}>{formatInteractionType(type)}</th>
+                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink" lang={type === 'TRUE_FALSE_GROUP' ? 'vi' : undefined}>{interactionLabels[type] ?? formatInteractionType(type)}</th>
                 {LEVELS.map((level) => {
                   const served = entry.cells[type]?.[level] ?? 0, target = entry.targets[type]?.[level] ?? 0, gap = entry.deficits[type]?.[level] ?? 0
                   const pending = entry.pendingCells[type]?.[level] ?? 0
@@ -61,14 +67,14 @@ function SectionTable({ entry, onFill, onQueue }: { entry: SectionCoverage; onFi
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={`${btn} bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} onClick={() => onFill(entry.section, entry.request)} data-testid={`coverage-fill-${entry.section}`}>
-            Fill biggest gap
+            {isVi ? 'Bù phần thiếu nhiều nhất' : 'Fill biggest gap'}
           </button>
-          <span className="text-xs text-ink-muted">or</span>
+          <span className="text-xs text-ink-muted">{isVi ? 'hoặc' : 'or'}</span>
           <input type="number" min={1} max={10} value={batches} aria-label="How many batches"
             onChange={(event) => setBatches(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
             className="w-14 h-9 px-2 text-xs tabular-figures bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink" />
           <button type="button" className={`${btn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={() => onQueue(entry.section, batches)} data-testid={`coverage-queue-${entry.section}`}>
-            Fill {batches} batches
+            {isVi ? `Tạo ${batches} đợt` : `Fill ${batches} batches`}
           </button>
         </div>
       </div>
@@ -76,19 +82,21 @@ function SectionTable({ entry, onFill, onQueue }: { entry: SectionCoverage; onFi
   )
 }
 
-export function CoveragePanel({ bankVersion, onError, onFill, onQueue }: {
-  bankVersion: number; onError: (error: unknown) => void
+export function CoveragePanel({ lang = 'en', bankVersion, onError, onFill, onQueue }: {
+  lang?: AdminLang; bankVersion: number; onError: (error: unknown) => void
   onFill: (section: Section, request: string) => void; onQueue: (section: Section, batches: number) => void
 }) {
+  const isVi = lang === 'vi'
   const [coverage, setCoverage] = useState<Coverage | null>(null)
   useEffect(() => { loadCoverage().then(setCoverage, onError) }, [bankVersion, onError])
-  if (!coverage) return <p role="status" className="text-sm text-ink-secondary py-6">Reading the Bank's coverage…</p>
+  if (!coverage) return <p role="status" className="text-sm text-ink-secondary py-6">{isVi ? 'Đang tải độ phủ kho đề…' : "Reading the Bank's coverage…"}</p>
   return (
     <div className="grid gap-3 grid-cols-[minmax(0,1fr)] max-w-[1160px] pb-4" data-testid="admin-coverage">
       <p className="border border-rule rounded-[6px] bg-paper-sheet px-3.5 py-2 text-xs text-ink-secondary">
-        <span className="font-semibold text-ink">Targets:</span> 6 repeat-free tests per section · 4:3:3 difficulty mix · cells show <span className="font-mono text-ink">served / target (+pending)</span>; shaded cells with <span className="font-mono text-ink">−N</span> mark deficits.
+        <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng lặp mỗi môn · tỉ lệ Dễ/Trung bình/Khó 4:3:3.' : '6 repeat-free tests per section · 4:3:3 difficulty mix · cells show '}
+        {!isVi && <><span className="font-mono text-ink">served / target (+pending)</span>; shaded cells with <span className="font-mono text-ink">−N</span> mark deficits.</>}
       </p>
-      {coverage.sections.map((entry) => <SectionTable key={entry.section} entry={entry} onFill={onFill} onQueue={onQueue} />)}
+      {coverage.sections.map((entry) => <SectionTable key={entry.section} lang={lang} entry={entry} onFill={onFill} onQueue={onQueue} />)}
     </div>
   )
 }

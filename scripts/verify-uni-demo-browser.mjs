@@ -437,6 +437,9 @@ try {
   assert.equal(await evaluate(`Boolean(${query('admin-link')})`), true, 'the local home links to the admin page');
   report.checks.push('The returning student\'s home shows the three section cards, the full-test card and the sign-out button; signing out ends the guest session');
   await navigate(ready.urls.admin, `Boolean(${query('admin-login')})`, 'admin sign-in');
+  await waitFor(`/chỉ xem|Đăng nhập quản trị/.test(${query('admin-login-note')}?.innerText??'')||Boolean(${query('admin-lang-toggle')})`, 'Vietnamese default login');
+  await click('admin-lang-toggle');
+  await waitFor(`/view-only/.test(${query('admin-login-note')}?.innerText??'')`, 'switched Admin UI to English');
   await typeInto('admin-username', 'AdminBao');
   await typeInto('admin-password', 'not-the-password');
   await click('admin-submit');
@@ -458,6 +461,8 @@ try {
   await click('admin-question-item');
   await waitFor(`Boolean(${query('admin-answer')}?.querySelector('[data-correct="true"]'))`, 'question with its marked answer key');
   assert.equal(await evaluate(`${query('admin-detail-id')}?.innerText??''`), listedId, 'the open question shows the same id');
+  assert.equal(await evaluate(`Boolean(${query('admin-technical-details')})`), true, 'technical details fold cleanly into a collapsible disclosure');
+  assert.equal(await evaluate(`Boolean(${query('admin-copy-id')})`), true, 'question id copy button is shown');
   const detailBadge = await evaluate(`(()=>{const b=${query('admin-detail-difficulty')}?.querySelector('[data-testid="admin-difficulty"][data-level]');return b?[b.dataset.level,getComputedStyle(b).color]:null})()`);
   assert.ok(detailBadge && detailBadge[1] === LEVEL_COLOURS[detailBadge[0]], `the open question shows its difficulty badge in its level's colour: ${JSON.stringify(detailBadge)}`);
   await typeInto('admin-search', listedId);

@@ -10,9 +10,11 @@ export interface QuestionSummary {
   /** The id to search for: the exchange id of an imported question, else Q- and the first 8 hex digits of the question. */
   displayId: string; imageCodes: string[]
   interactionType: string; domainId: string; taxonomy: string; taxonomyName: string; exchangeId: string | null
-  hasPassage: boolean; hasKey: boolean; preview: string; createdAt: string
+  hasPassage: boolean; hasKey: boolean; hasExplanation?: boolean; preview: string; createdAt: string
   /** The AI reviewer's verdict on this version, when the AI studio reviewed it. */
   aiReview?: 'PASS' | 'FIX' | 'REJECT'
+  /** Author username and studio batch metadata when saved from AI Studio or Manual Composer. */
+  author?: string; batchId?: string; generatedViaFreeApi?: boolean
   /** The effective difficulty (absent from servers that do not send it yet). */
   difficulty?: EffectiveDifficulty
 }
@@ -24,7 +26,7 @@ export interface EffectiveDifficulty { level: string | null; source: 'AI' | 'OWN
 export type AdminState = 'DRAFT' | 'APPROVED' | 'QUARANTINED'
 export const ADMIN_STATES: AdminState[] = ['DRAFT', 'APPROVED', 'QUARANTINED']
 
-export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'hasKey' | 'preview' | 'imageCodes' | 'difficulty'> {
+export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'hasKey' | 'preview' | 'imageCodes' | 'difficulty' | 'batchId'> {
   /** The Bank's own workflow state behind `state`. */
   workflowState: string
   /** Readable library code of every image the version shows, by asset version id. */
@@ -182,6 +184,9 @@ export interface Overview {
   jev?: JevStatus
   /** OpenRouter Free provider status & live-web warning contract. */
   openRouterFree?: OpenRouterFreeStatus
+  /** Live-web reload metadata when DEMO_LIVE_ADMIN_ENABLED=true. */
+  pendingLiveReload?: { count: number; lastChangedAt: string | null }
+  activeExamSessions?: number
 }
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
@@ -281,7 +286,36 @@ export const loadQuestion = (id: string) => call<QuestionDetail>(`question?id=${
 export const adminImageUrl = (assetVersionId: string) => `/local/admin/image?id=${encodeURIComponent(assetVersionId)}`
 export const changeQuestion = (options: { versionId: string; action: QuestionAction; section?: Section; reason?: string; confirm?: string }) =>
   call<JobResult>('question/change', { method: 'POST', body: options })
+export const bulkChangeQuestions = (options: {
+  versionIds: string[]; action: 'PUBLISH' | 'WITHHOLD' | 'RESTORE'; reason?: string; keepOneOfTwins?: boolean; confirm?: string
+}) => call<JobResult>('questions/bulk-change', { method: 'POST', body: options })
+export const applyLiveChanges = () => call<{ reloading: true; scheduled?: boolean }>('live-apply', { method: 'POST', body: {} })
 export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
+
+export interface AdminDraftItem {
+  versionId: string
+  displayId: string
+  section: Section
+  state: AdminState
+  interactionType: string
+  preview: string
+  batchId: string | null
+  author: string
+  authorRole: AdminRole
+  generatedViaFreeApi: boolean
+  kind: string
+  aiReview: 'PASS' | 'FIX' | 'REJECT' | null
+  difficulty: EffectiveDifficulty | null
+  createdAt: string
+}
+
+export const loadDrafts = () => call<{ items: AdminDraftItem[] }>('drafts')
+export const submitDraft = (payload: {
+  sessionId?: string
+  messageId?: string
+  document?: Record<string, any>
+  imageAttachment?: { name: string; base64: string } | null
+}) => call<{ ok: true; batchId?: string; versionIds?: string[]; session?: StudioSession }>('drafts/submit', { method: 'POST', body: payload })
 
 
 // ---------------------------------------------------------------- AI studio
@@ -370,6 +404,8 @@ export const retryChat = (id: string) => call<StudioSession>('ai/session/retry',
 export const stopChat = (id: string) => call<StudioSession>('ai/session/stop', { method: 'POST', body: { id } })
 export const publishBatch = (id: string, messageId: string, draftsOnly = false) =>
   call<StudioSession>('ai/session/publish', { method: 'POST', body: { id, messageId, draftsOnly } })
+export const editStudioQuestion = (id: string, messageId: string, questionId: string, patch: Record<string, any>) =>
+  call<StudioSession>('ai/session/edit-question', { method: 'POST', body: { id, messageId, questionId, patch } })
 export const loadCoverage = () => call<Coverage>('coverage')
 /** Run `batches` gap-planned batches one after another in a chat. */
 export const fillChat = (id: string, batches: number) => call<StudioSession>('ai/session/fill', { method: 'POST', body: { id, batches } })

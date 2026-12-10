@@ -3,8 +3,16 @@ import { levelOf } from './DifficultyBadge'
 
 // The filters of the admin's question list. An empty value keeps every version.
 
-/** The list's filter values: a section, a state (or AI_PASS: drafts the AI reviewer passed), a level (or UNRATED), a type and a search text. */
-export interface QuestionFilters { section: string; stateName: string; level: string; type: string; search: string }
+/** The list's filter values: a section, a state (or AI_PASS: drafts the AI reviewer passed), a level (or UNRATED), a type, search text, missing explanation, and author/batch. */
+export interface QuestionFilters {
+  section: string
+  stateName: string
+  level: string
+  type: string
+  search: string
+  missingExplanation?: boolean
+  authorOrBatch?: string
+}
 
 /** Whether a difficulty passes the level filter: EASY, MEDIUM or HARD in any case; UNRATED for no level or an unknown one. */
 function levelMatches(difficulty: EffectiveDifficulty | null | undefined, level: string): boolean {
@@ -12,11 +20,17 @@ function levelMatches(difficulty: EffectiveDifficulty | null | undefined, level:
 }
 
 /** The versions that pass every filter, in list order. The search looks in the text, the ids, the image codes and the taxonomy. Pure. */
-export function filterQuestions(items: QuestionSummary[], { section, stateName, level, type, search }: QuestionFilters): QuestionSummary[] {
+export function filterQuestions(
+  items: QuestionSummary[],
+  { section, stateName, level, type, search, missingExplanation = false, authorOrBatch = '' }: QuestionFilters,
+): QuestionSummary[] {
   const needle = search.trim().toLowerCase()
+  const authorNeedle = authorOrBatch.trim().toLowerCase()
   return items.filter((item) => (!section || item.section === section) && (!stateName || (stateName === 'AI_PASS' ? item.aiReview === 'PASS' && item.state === 'DRAFT' : item.state === stateName))
     && levelMatches(item.difficulty, level)
     && (!type || item.interactionType === type)
+    && (!missingExplanation || item.hasExplanation === false)
+    && (!authorNeedle || (item.author ?? '').toLowerCase().includes(authorNeedle) || (item.batchId ?? '').toLowerCase().includes(authorNeedle) || (item.exchangeId ?? '').toLowerCase().includes(authorNeedle))
     && (!needle || item.preview.toLowerCase().includes(needle) || item.displayId.toLowerCase().includes(needle)
       || item.imageCodes.some((code) => code.toLowerCase().includes(needle)) || item.questionId.includes(needle)
       || item.versionId.includes(needle) || item.taxonomy.toLowerCase().includes(needle)))

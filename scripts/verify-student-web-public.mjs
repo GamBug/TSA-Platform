@@ -252,7 +252,9 @@ async function adminViewOnly(browser, viewport, label) {
   await admin.byId('admin-login').waitFor();
   assert.equal(new URL(admin.page.url()).search, '?page=admin', 'the "Quản trị" button opens the admin page');
   assert.equal(await admin.byId('admin-link').getAttribute('aria-current'), 'page', 'the "Quản trị" button is marked current there');
-  assert.match(await admin.byId('admin-login-note').innerText(), /view-only/);
+  assert.match(await admin.byId('admin-login-note').innerText(), /chỉ xem/, 'Admin UI defaults to Vietnamese');
+  await admin.byId('admin-lang-toggle').click();
+  assert.match(await admin.byId('admin-login-note').innerText(), /view-only/, 'Language toggle switches Admin UI to English');
   assert.equal(await admin.guestId(), null, 'the admin page starts no student guest');
   await admin.snap(`${label}-admin-sign-in`);
   await admin.byId('admin-username').fill('AdminBao');

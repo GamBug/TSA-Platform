@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { loadLivePublish, startLivePublish, type LivePublishStatus } from '@/api/admin'
+import type { AdminLang } from '@/admin/admin-i18n'
 import { buttonClass, Notice } from '@/ui/Shell'
 
-export function PublishLivePanel({ onError }: { onError: (error: unknown) => void }) {
+export function PublishLivePanel({ lang = 'en', onError }: { lang?: AdminLang; onError: (error: unknown) => void }) {
+  const isVi = lang === 'vi'
   const [status, setStatus] = useState<LivePublishStatus | null>(null)
   const [confirm, setConfirm] = useState('')
   const [starting, setStarting] = useState(false)
@@ -44,7 +46,7 @@ export function PublishLivePanel({ onError }: { onError: (error: unknown) => voi
     <section className="max-w-[820px] border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden" aria-labelledby="publish-live-title" data-testid="admin-live">
       <div className="px-5 py-4 border-b border-rule flex flex-wrap items-baseline justify-between gap-2 bg-paper/45">
         <div>
-          <h2 id="publish-live-title" className="font-display text-xl font-semibold text-ink">Publish to public demo</h2>
+          <h2 id="publish-live-title" className="font-display text-xl font-semibold text-ink">{isVi ? 'Đưa đề lên trang web công khai' : 'Publish to public demo'}</h2>
           <p className="mt-1 text-xs text-ink-secondary">
             Live release <span className="font-mono text-ink">{status?.live?.release ?? 'unavailable'}</span> · Last publish {status?.lastPublish
               ? `${status.lastPublish.release} (${status.lastPublish.result}, ${new Date(status.lastPublish.at).toLocaleString()})`
@@ -52,7 +54,7 @@ export function PublishLivePanel({ onError }: { onError: (error: unknown) => voi
           </p>
         </div>
         <button className="inline-flex items-center justify-center px-3.5 h-9 text-xs font-semibold border border-rule-strong bg-paper-sheet text-ink hover:border-ink rounded-[4px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          type="button" disabled={!status || busy} onClick={() => void start('check')}>Pre-flight check</button>
+          type="button" disabled={!status || busy} onClick={() => void start('check')}>{isVi ? 'Kiểm tra trước khi đưa lên' : 'Pre-flight check'}</button>
       </div>
       <div className="p-5 space-y-4">
         {status?.statusError && <Notice tone="error">{status.statusError}</Notice>}
@@ -65,7 +67,7 @@ export function PublishLivePanel({ onError }: { onError: (error: unknown) => voi
                 disabled={busy} onChange={(event) => setConfirm(event.target.value)} />
             </label>
             <button className={buttonClass.primary} type="button" disabled={busy || confirm !== status.confirmation}
-              onClick={() => void start('publish')}>Publish to live</button>
+              onClick={() => void start('publish')}>{isVi ? 'Đưa lên trang web' : 'Publish to live'}</button>
           </div>
         </>}
         {status?.job && <div role="log" className="text-sm pt-2 border-t border-rule">
