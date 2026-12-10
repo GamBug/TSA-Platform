@@ -109,3 +109,23 @@ test('an image request is a warning and not an import-ready question', async () 
   assert.equal(report.ok, true);
   assert.match(formatReport(report), /1 need a new image asset before import/u);
 });
+
+test('the validator reports unknown topics with the subject guide choices and accepts all valid examples', async () => {
+  const directory = path.join(ROOT, 'docs/question-bank/examples/valid');
+  for (const name of await readdir(directory)) {
+    const report = validateExchange(JSON.parse(await readFile(path.join(directory, name), 'utf8')));
+    assert.deepEqual(report.errors, [], name);
+    assert.ok(!report.warnings.some((issue) => issue.code === 'UNKNOWN_SUBJECT_TOPIC'), name);
+  }
+  const document = JSON.parse(await readFile(path.join(directory, 'single-choice.json'), 'utf8'));
+  for (const subject of ['MATH', 'READING', 'SCIENCE']) {
+    const guide = await readFile(path.join(ROOT, `docs/guides/chatgpt-projects/SUBJECT_${subject}.md`), 'utf8');
+    const table = guide.split('## Topic codes')[1].split('\n## ')[0];
+    const codes = [...table.matchAll(/^\| `([A-Z_]+)` \|/gm)].map((match) => match[1]);
+    Object.assign(document.questions[0], { subject, topic: 'GEOMETRY' });
+    const warning = validateExchange(document).warnings.find((issue) => issue.code === 'UNKNOWN_SUBJECT_TOPIC');
+    assert.equal(warning.path, 'questions[0].topic');
+    assert.match(warning.message, /topic GEOMETRY\./);
+    assert.ok(warning.message.endsWith(`${codes.join(', ')}.`), warning.message);
+  }
+});

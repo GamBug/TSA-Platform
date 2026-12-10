@@ -177,7 +177,13 @@ export function localProblems(document, figureKeys, { allowed = ALL_TYPES } = {}
   const problems = [];
   const questions = Array.isArray(document?.questions) ? document.questions : [];
   const idAt = (issuePath) => { const match = /^questions\[(\d+)\]/.exec(issuePath ?? ''); return match ? questions[Number(match[1])]?.question_id ?? null : null; };
-  for (const issue of validateExchange(document).errors) problems.push({ questionId: idAt(issue.path), code: issue.code, message: `${issue.path || '(document)'}: ${issue.message}` });
+  const validation = validateExchange(document);
+  for (const issue of validation.errors) problems.push({ questionId: idAt(issue.path), code: issue.code, message: `${issue.path || '(document)'}: ${issue.message}` });
+  for (const issue of validation.warnings) {
+    if (issue.code === 'UNKNOWN_SUBJECT_TOPIC') {
+      problems.push({ questionId: idAt(issue.path), code: issue.code, message: `${issue.path || '(document)'}: ${issue.message}` });
+    }
+  }
   if (questions.length === 0) problems.push({ questionId: null, code: 'NO_QUESTIONS', message: 'The batch has no questions.' });
   for (const question of questions) {
     const questionId = question?.question_id ?? null;

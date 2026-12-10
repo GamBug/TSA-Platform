@@ -63,6 +63,49 @@ export interface QuestionDraftState {
   matchingTargets: { id: string; label: string }[]
 }
 
+export const SUBJECT_TOPIC_OPTIONS: Record<'MATH' | 'READING' | 'SCIENCE', { code: string; vi: string; en: string }[]> = {
+  MATH: [
+    { code: 'ALGEBRA', vi: 'Đại số', en: 'Algebra' },
+    { code: 'FUNCTIONS', vi: 'Hàm số', en: 'Functions' },
+    { code: 'CALCULUS', vi: 'Giải tích', en: 'Calculus' },
+    { code: 'EXP_LOG', vi: 'Mũ & Logarit', en: 'Exp & Log' },
+    { code: 'SEQUENCES', vi: 'Dãy số', en: 'Sequences' },
+    { code: 'TRIGONOMETRY', vi: 'Lượng giác', en: 'Trigonometry' },
+    { code: 'GEOMETRY_PLANE', vi: 'Hình học phẳng', en: 'Plane geometry' },
+    { code: 'GEOMETRY_SPACE', vi: 'Hình học không gian', en: 'Solid geometry' },
+    { code: 'COMBINATORICS', vi: 'Tổ hợp', en: 'Combinatorics' },
+    { code: 'PROBABILITY', vi: 'Xác suất', en: 'Probability' },
+    { code: 'STATISTICS', vi: 'Thống kê', en: 'Statistics' },
+    { code: 'COMPLEX_NUMBERS', vi: 'Số phức', en: 'Complex numbers' },
+    { code: 'APPLIED_MATH', vi: 'Toán ứng dụng', en: 'Applied math' },
+    { code: 'LOGIC_NUMBER', vi: 'Logic & Số học', en: 'Logic & Number' },
+  ],
+  READING: [
+    { code: 'MAIN_IDEA', vi: 'Ý chính', en: 'Main idea' },
+    { code: 'DETAIL', vi: 'Chi tiết', en: 'Detail' },
+    { code: 'INFERENCE', vi: 'Suy luận', en: 'Inference' },
+    { code: 'VOCABULARY', vi: 'Từ vựng', en: 'Vocabulary' },
+    { code: 'STRUCTURE', vi: 'Cấu trúc', en: 'Structure' },
+    { code: 'AUTHOR_VIEW', vi: 'Quan điểm tác giả', en: 'Author view' },
+    { code: 'EVALUATION', vi: 'Đánh giá lập luận', en: 'Evaluation' },
+    { code: 'DATA_IN_TEXT', vi: 'Số liệu trong bài', en: 'Data in text' },
+  ],
+  SCIENCE: [
+    { code: 'PHYSICS', vi: 'Vật lí', en: 'Physics' },
+    { code: 'CHEMISTRY', vi: 'Hóa học', en: 'Chemistry' },
+    { code: 'BIOLOGY', vi: 'Sinh học', en: 'Biology' },
+    { code: 'EARTH_ENV', vi: 'Trái Đất & Môi trường', en: 'Earth & Environment' },
+    { code: 'DATA_ANALYSIS', vi: 'Phân tích số liệu', en: 'Data analysis' },
+    { code: 'EXPERIMENT_DESIGN', vi: 'Thiết kế thí nghiệm', en: 'Experiment design' },
+    { code: 'PROBLEM_SOLVING', vi: 'Giải quyết vấn đề', en: 'Problem solving' },
+  ],
+}
+
+export function defaultTopicForSection(section?: string): string {
+  const key = section === 'READING' || section === 'SCIENCE' ? section : 'MATH'
+  return SUBJECT_TOPIC_OPTIONS[key][0].code
+}
+
 export function draftStateFromExchangeQuestion(q: any): QuestionDraftState {
   const questionType = (q?.question_type || 'SINGLE_CHOICE') as ExchangeQuestionType
   const optionsRaw = Array.isArray(q?.options) && q.options.length > 0
@@ -119,7 +162,7 @@ export function draftStateFromExchangeQuestion(q: any): QuestionDraftState {
   return {
     questionType,
     difficulty,
-    topic: String(q?.topic ?? 'Tổng hợp'),
+    topic: String(q?.topic || defaultTopicForSection(q?.subject)),
     stem: blocksToEditableText(q?.content_blocks),
     explanation: blocksToEditableText(q?.explanation),
     options,
@@ -149,7 +192,8 @@ export function buildExchangePatchFromState(state: QuestionDraftState, existingQ
   const content_blocks = editableTextToBlocks(state.stem, existingQuestion?.content_blocks)
   const explanation = state.explanation.trim() ? [{ type: 'text', content: state.explanation.trim() }] : []
   const rawTopic = state.topic.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-  const topicCode = /^[A-Z][A-Z0-9_]*$/.test(rawTopic) ? rawTopic : 'GENERAL'
+  const fallbackTopic = defaultTopicForSection(existingQuestion?.subject)
+  const topicCode = /^[A-Z][A-Z0-9_]*$/.test(rawTopic) ? rawTopic : fallbackTopic
   const base = {
     difficulty: state.difficulty,
     topic: topicCode,
@@ -299,13 +343,16 @@ export function buildExchangePatchFromState(state: QuestionDraftState, existingQ
 export function QuestionFieldsEditor({
   state,
   onChange,
+  section,
   lang = 'vi',
 }: {
   state: QuestionDraftState
   onChange: (next: QuestionDraftState) => void
+  section?: 'MATH' | 'READING' | 'SCIENCE'
   lang?: AdminLang
 }) {
   const isVi = lang === 'vi'
+  const topicOptions = section ? SUBJECT_TOPIC_OPTIONS[section] : null
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <div className="space-y-3 min-w-0">
@@ -319,8 +366,19 @@ export function QuestionFieldsEditor({
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink">
             <span>{isVi ? 'Chủ đề / Chuyên đề' : 'Topic'}</span>
-            <input className={fieldClass} value={state.topic} onChange={(e) => onChange({ ...state, topic: e.target.value })}
-              placeholder={isVi ? 'VD: Hàm số, Xác suất, Đọc hiểu' : 'e.g. Functions, Probability'} data-testid="editor-topic" />
+            {topicOptions ? (
+              <select className={fieldClass} value={state.topic} onChange={(e) => onChange({ ...state, topic: e.target.value })} data-testid="editor-topic">
+                {!topicOptions.some((item) => item.code === state.topic) && state.topic && (
+                  <option value={state.topic}>{state.topic}</option>
+                )}
+                {topicOptions.map((item) => (
+                  <option key={item.code} value={item.code}>{isVi ? `${item.vi} (${item.code})` : `${item.en} (${item.code})`}</option>
+                ))}
+              </select>
+            ) : (
+              <input className={fieldClass} value={state.topic} onChange={(e) => onChange({ ...state, topic: e.target.value })}
+                placeholder={isVi ? 'VD: ALGEBRA, CALCULUS, MAIN_IDEA' : 'e.g. ALGEBRA, CALCULUS'} data-testid="editor-topic" />
+            )}
           </label>
         </div>
 
@@ -583,7 +641,7 @@ export function BatchQuestionEditor({
         </span>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
-      <QuestionFieldsEditor state={state} onChange={setState} lang={lang} />
+      <QuestionFieldsEditor state={state} onChange={setState} section={question?.subject} lang={lang} />
       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-rule">
         <button type="submit" disabled={busy} className={buttonClass.primary} data-testid="editor-save">
           {busy ? (isVi ? 'Đang lưu…' : 'Saving…') : (isVi ? 'Lưu chỉnh sửa' : 'Save changes')}

@@ -44,7 +44,7 @@
       "question_id": "READ-INDU-000001",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "MAIN_IDEA",
       "subtopic": "Classical probability",
       "difficulty": "HARD",
       "tags": [
@@ -128,7 +128,7 @@
       "question_id": "READ-INDU-000002",
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "DETAIL",
       "difficulty": "EASY",
       "tags": [
         "skill-detail",
@@ -215,7 +215,7 @@
       "question_id": "READ-INDU-000003",
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "DETAIL",
       "difficulty": "EASY",
       "tags": [
         "skill-detail",
@@ -302,7 +302,7 @@
       "question_id": "READ-INDU-000004",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "INFERENCE",
       "subtopic": "Classical probability",
       "difficulty": "MEDIUM",
       "tags": [
@@ -386,7 +386,7 @@
       "question_id": "READ-INDU-000005",
       "question_type": "MATCHING",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "EVALUATION",
       "difficulty": "HARD",
       "tags": [
         "skill-inference",
@@ -475,7 +475,7 @@
       "question_id": "READ-INDU-000006",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "EVALUATION",
       "subtopic": "Classical probability",
       "difficulty": "HARD",
       "tags": [
@@ -559,7 +559,7 @@
       "question_id": "READ-INDU-000007",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "AUTHOR_VIEW",
       "subtopic": "Classical probability",
       "difficulty": "MEDIUM",
       "tags": [
@@ -643,7 +643,7 @@
       "question_id": "READ-INDU-000008",
       "question_type": "CLOZE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "VOCABULARY",
       "difficulty": "EASY",
       "tags": [
         "skill-vocabulary",
@@ -701,7 +701,7 @@
       "question_id": "READ-INDU-000009",
       "question_type": "MATCHING",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "STRUCTURE",
       "difficulty": "MEDIUM",
       "tags": [
         "skill-structure",
@@ -785,7 +785,7 @@
       "question_id": "READ-INDU-000010",
       "question_type": "MULTIPLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "EVALUATION",
       "difficulty": "EASY",
       "tags": [
         "skill-evaluation",

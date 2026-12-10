@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { isTranscription } from '../../src/local/practice-pool.mjs';
 import { chatGptFixMessage, extractJson } from '../../scripts/questions-inbox.mjs';
 
 const SET = { format: 'tsa-question-set/1', batch_id: 'B-1', passages: [], questions: [{ text: 'Giá trị $\\frac{1}{2}$' }] };
@@ -27,4 +28,10 @@ test('the fix message lists every problem for the ChatGPT conversation', () => {
   assert.match(message, /^The platform rejected your JSON/);
   assert.match(message, /- MATH-G1-000002: \[ANSWER_NOT_AN_OPTION\] questions\[1\]/);
   assert.match(message, /- \[NOT_JSON\] No JSON object/);
+});
+
+test('the same supplied material is classified solely by its batch id prefix', () => {
+  const supplied = { ...SET, questions: [{ content_blocks: [{ type: 'text', content: 'Câu hỏi chép từ tài liệu.' }] }] };
+  assert.equal(isTranscription({ ...supplied, batch_id: 'SRC-B-1' }), true);
+  assert.equal(isTranscription({ ...supplied, batch_id: 'GPT-B-1' }), false);
 });

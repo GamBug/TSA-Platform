@@ -8,7 +8,7 @@
       "question_id": "MATH-GEO-000003",
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "MATH",
-      "topic": "GEOMETRY",
+      "topic": "GEOMETRY_PLANE",
       "difficulty": "MEDIUM",
       "tags": [
         "right-triangle"

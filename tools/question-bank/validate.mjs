@@ -8,8 +8,28 @@ import { pathToFileURL } from 'node:url';
 import { validateQuestionSet } from '../../packages/contracts/dist/question-exchange.js';
 import { isSafeRenderedString, isSafeTex } from '../../src/modules/bank/content-safety.mjs';
 
+// Authoring topics from the three subject guides. An importer can also map a custom topic to a Bank skill.
+export const SUBJECT_TOPICS = new Map([
+  ['MATH', ['ALGEBRA', 'FUNCTIONS', 'CALCULUS', 'EXP_LOG', 'SEQUENCES', 'TRIGONOMETRY', 'GEOMETRY_PLANE', 'GEOMETRY_SPACE', 'COMBINATORICS', 'PROBABILITY', 'STATISTICS', 'COMPLEX_NUMBERS', 'APPLIED_MATH', 'LOGIC_NUMBER']],
+  ['READING', ['MAIN_IDEA', 'DETAIL', 'INFERENCE', 'VOCABULARY', 'STRUCTURE', 'AUTHOR_VIEW', 'EVALUATION', 'DATA_IN_TEXT']],
+  ['SCIENCE', ['PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'EARTH_ENV', 'DATA_ANALYSIS', 'EXPERIMENT_DESIGN', 'PROBLEM_SOLVING']],
+]);
+
 export function validateExchange(document, { assets } = {}) {
-  return validateQuestionSet(document, { assets, isSafeText: isSafeRenderedString, isSafeTex });
+  const report = validateQuestionSet(document, { assets, isSafeText: isSafeRenderedString, isSafeTex });
+  if (Array.isArray(document?.questions)) {
+    document.questions.forEach((question, index) => {
+      const allowed = SUBJECT_TOPICS.get(question?.subject);
+      if (allowed && typeof question.topic === 'string' && !allowed.includes(question.topic)) {
+        report.warnings.push({
+          path: `questions[${index}].topic`,
+          code: 'UNKNOWN_SUBJECT_TOPIC',
+          message: `Unknown ${question.subject} topic ${question.topic}. Allowed authoring topics: ${allowed.join(', ')}.`,
+        });
+      }
+    });
+  }
+  return report;
 }
 
 export function formatReport(report) {

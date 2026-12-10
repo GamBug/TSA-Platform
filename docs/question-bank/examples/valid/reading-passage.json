@@ -20,7 +20,7 @@
       "question_id": "READ-COMP-000001",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "MAIN_IDEA",
       "difficulty": "EASY",
       "tags": [
         "skill-main-idea"
@@ -102,7 +102,7 @@
       "question_id": "READ-COMP-000002",
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
-      "topic": "READING_COMPREHENSION",
+      "topic": "DETAIL",
       "difficulty": "EASY",
       "tags": [
         "skill-detail"

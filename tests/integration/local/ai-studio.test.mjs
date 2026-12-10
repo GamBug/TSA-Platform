@@ -113,6 +113,8 @@ test('pure helpers: ids, normalisation, letters, problems, verdicts, model lists
   assert.ok(localProblems(numeric, new Set(), { allowed: CHOICE_TYPES }).problems.some((problem) => problem.code === 'TYPE_NOT_ALLOWED' && problem.questionId === 'READ-G261124B-000002'));
   const labelled = structuredClone(document); labelled.questions[1].response_config = { rows: [{ row_id: 'r1', label: '$x^2$' }] };
   assert.ok(localProblems(labelled, new Set()).problems.some((problem) => problem.code === 'LABEL_NOT_PLAIN'));
+  const badTopic = structuredClone(document); badTopic.questions[0].topic = 'GEOMETRY';
+  assert.ok(localProblems(badTopic, new Set()).problems.some((problem) => problem.code === 'UNKNOWN_SUBJECT_TOPIC' && problem.questionId === 'READ-G261124B-000001'));
   assert.equal(freeBatchLetter(['GPT-READING-261124-A', 'SRC-READING-261124-B-P1', 'GPT-MATH-261124-C'], 'READING', '261124', new Set(['C'])), 'D');
   const review = parseReview(fence({ reviews: [{ question_id: 'a', verdict: 'pass', my_answer: 'B', issues: [] }, { question_id: 'b', verdict: 'odd' }] }), ['a', 'b', 'c']);
   assert.deepEqual([...review.reviews].map(([id, value]) => [id, value.verdict]), [['a', 'PASS'], ['b', 'FIX'], ['c', 'FIX']]);

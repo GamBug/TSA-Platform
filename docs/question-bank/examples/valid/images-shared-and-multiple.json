@@ -8,7 +8,7 @@
       "question_id": "MATH-GEO-000007",
       "question_type": "SINGLE_CHOICE",
       "subject": "MATH",
-      "topic": "GEOMETRY",
+      "topic": "GEOMETRY_SPACE",
       "difficulty": "MEDIUM",
       "tags": [
         "cube",
@@ -102,7 +102,7 @@
       "question_id": "MATH-GEO-000008",
       "question_type": "SINGLE_CHOICE",
       "subject": "MATH",
-      "topic": "GEOMETRY",
+      "topic": "GEOMETRY_SPACE",
       "difficulty": "MEDIUM",
       "tags": [
         "cube",

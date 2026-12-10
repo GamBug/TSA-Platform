@@ -7,8 +7,10 @@ import {
 } from '@/admin/admin-i18n'
 import {
   buildExchangePatchFromState,
+  defaultTopicForSection,
   draftStateFromExchangeQuestion,
   QuestionFieldsEditor,
+  SUBJECT_TOPIC_OPTIONS,
   type ExchangeQuestionType,
   type QuestionDraftState,
 } from '@/admin/BatchQuestionEditor'
@@ -37,11 +39,12 @@ function fileToBase64(file: File): Promise<string> {
   })
 }
 
-function emptyDraftForType(type: ExchangeQuestionType): QuestionDraftState {
+function emptyDraftForType(type: ExchangeQuestionType, section: Section = 'MATH'): QuestionDraftState {
   return draftStateFromExchangeQuestion({
+    subject: section,
     question_type: type,
     difficulty: 'MEDIUM',
-    topic: 'GENERAL',
+    topic: defaultTopicForSection(section),
     content_blocks: [{ type: 'text', content: '' }],
     explanation: [],
   })
@@ -68,12 +71,20 @@ export function CreateQuestionPanel({
   const changeType = (nextType: ExchangeQuestionType) => {
     setQuestionType(nextType)
     setFields((prev) => ({
-      ...emptyDraftForType(nextType),
+      ...emptyDraftForType(nextType, section),
       difficulty: prev.difficulty,
       topic: prev.topic,
       stem: prev.stem,
       explanation: prev.explanation,
     }))
+  }
+
+  const changeSection = (nextSection: Section) => {
+    setSection(nextSection)
+    const valid = SUBJECT_TOPIC_OPTIONS[nextSection].some((item) => item.code === fields.topic)
+    if (!valid) {
+      setFields((prev) => ({ ...prev, topic: defaultTopicForSection(nextSection) }))
+    }
   }
 
   const submit = async (event: React.FormEvent) => {
@@ -139,7 +150,7 @@ export function CreateQuestionPanel({
           ? `Đã lưu bản nháp thành công (mã lô ${res.batchId}). Chỉ AdminBao mới có thể xuất bản lên đề thi.`
           : `Saved to drafts (${res.batchId}). Only AdminBao can publish to live exams.`,
       })
-      setFields(emptyDraftForType(questionType))
+      setFields(emptyDraftForType(questionType, section))
       setImageFile(null)
       setPassageTitle('')
       setPassageText('')
@@ -173,7 +184,7 @@ export function CreateQuestionPanel({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="grid gap-1 text-xs font-semibold text-ink">
             <span>{ADMIN_COPY[lang].section}</span>
-            <select className={fieldClass} value={section} onChange={(e) => setSection(e.target.value as Section)} data-testid="create-section">
+            <select className={fieldClass} value={section} onChange={(e) => changeSection(e.target.value as Section)} data-testid="create-section">
               {SECTIONS.map((sec) => <option key={sec} value={sec}>{ADMIN_SECTION_LABELS[lang][sec]}</option>)}
             </select>
           </label>
@@ -219,7 +230,7 @@ export function CreateQuestionPanel({
           )}
         </div>
 
-        <QuestionFieldsEditor state={fields} onChange={setFields} lang={lang} />
+        <QuestionFieldsEditor state={fields} onChange={setFields} section={section} lang={lang} />
 
         <div className="pt-3 border-t border-rule flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy} className={buttonClass.primary} data-testid="create-submit">
