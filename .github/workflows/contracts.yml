@@ -82,8 +82,8 @@ jobs:
           sudo systemctl stop postgresql || true
           "${PG_BIN}/postgres" --version
 
-      - name: Install dependencies and build the student app
-        run: npm ci && npm run setup:student && npm run build:student
+      - name: Install dependencies and build contracts and the student app
+        run: npm ci && npm run build && npm run setup:student && npm run build:student
 
       - name: Verify every disposable PostgreSQL suite
         run: npm run verify:db
