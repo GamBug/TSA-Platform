@@ -187,6 +187,7 @@ export interface Overview {
   /** Live-web reload metadata when DEMO_LIVE_ADMIN_ENABLED=true. */
   pendingLiveReload?: { count: number; lastChangedAt: string | null }
   activeExamSessions?: number
+  traffic?: { enabled: boolean; activeDevices: number; maxActiveDevices: number | null; waitingRoomHits: number }
   feedbackNewCount?: number
 }
 

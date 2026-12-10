@@ -154,6 +154,7 @@ export function createAdminRoutes({
   onLiveApply = null,
   getPendingLiveReload = null,
   getActiveExamSessions = null,
+  getTrafficStats = null,
 } = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
 
@@ -189,6 +190,7 @@ export function createAdminRoutes({
         jobs: { available: false, running: null },
         generation: { configured: false, model: null, providers: [] },
         canRefresh: false,
+        ...(isOwner && getTrafficStats ? { traffic: getTrafficStats() } : {}),
       };
     }
     if (!isOwner) {
@@ -223,6 +225,7 @@ export function createAdminRoutes({
         pendingLiveReload: getPendingLiveReload ? getPendingLiveReload() : { count: 0, lastChangedAt: null },
         activeExamSessions: getActiveExamSessions ? await getActiveExamSessions() : 0,
       } : {}),
+      ...(getTrafficStats ? { traffic: getTrafficStats() } : {}),
     };
   };
 

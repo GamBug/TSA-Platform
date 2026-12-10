@@ -316,6 +316,13 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               {overview.readOnly ? ` · ${c.viewOnlyPublic}` : ''}
             </p>
           )}
+          {isOwner && overview?.traffic && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-[3px] border border-rule bg-paper-sheet text-ink-secondary tabular-figures" data-testid="admin-traffic-strip">
+              {c.trafficLabel}: {number.format(overview.traffic.activeDevices)}
+              {overview.traffic.maxActiveDevices !== null ? `/${number.format(overview.traffic.maxActiveDevices)}` : ''} {c.trafficDevicesUnit}
+              {overview.traffic.waitingRoomHits > 0 ? ` · ${number.format(overview.traffic.waitingRoomHits)} ${c.trafficWaitingHits}` : ''}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6f1e7">
+<title>TSA Practice — Phòng chờ trực tuyến</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f1e7;color:#1f1c18;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{width:100%;max-width:520px;background:#fcfaf5;border:1px solid #d4cab8;border-top:4px solid #b3261e;border-radius:6px;padding:28px 24px;box-shadow:0 6px 24px rgba(31,28,24,.06)}
+.tag{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#b3261e}
+h1{margin:0 0 12px;font-size:26px;line-height:1.2;font-weight:700}
+p{margin:0 0 14px;color:#4a443b}
+.box{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;margin:18px 0;background:#f3ecdd;border:1px solid #dfd7c8;border-radius:4px;font-size:14px}
+.sec{font-variant-numeric:tabular-nums;font-weight:700;color:#b3261e}
+button{appearance:none;cursor:pointer;border:0;border-radius:4px;padding:11px 18px;font:600 15px/1.2 inherit;background:#1f1c18;color:#fcfaf5;min-height:44px}
+button:hover{opacity:.9}
+.foot{margin:16px 0 0;padding-top:12px;border-top:1px solid #e5dec9;font-size:12px;color:#6c655a}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">TSA Practice · Phòng chờ</p>
+<h1>Đang đông thí sinh truy cập</h1>
+<p>Hệ thống đang có nhiều thí sinh truy cập cùng lúc (hoặc đang cập nhật đề thi mới). Trang sẽ tự động kết nối lại sau ít giây — bạn không cần tải lại thủ công.</p>
+<div class="box" role="status" aria-live="polite">
+<span>Tự động thử lại sau <span id="s" class="sec">20</span> giây</span>
+<button id="go" type="button">Thử vào lại ngay</button>
+</div>
+<p class="foot">Luyện tập đánh giá tư duy (TSA) phi lợi nhuận, không chính thức, không liên kết với Đại học Bách khoa Hà Nội (HUST).</p>
+</main>
+<script>
+(function(){
+  var target=location.pathname==='/waiting-room.html'?'/student/':location.href;
+  var left=15+Math.floor(Math.random()*11),el=document.getElementById('s'),btn=document.getElementById('go');
+  el.textContent=String(left);
+  function retry(){location.replace(target);}
+  btn.addEventListener('click',retry);
+  var t=setInterval(function(){left-=1;if(left<=0){clearInterval(t);retry();return;}el.textContent=String(left);},1000);
+})();
+</script>
+</body>
+</html>

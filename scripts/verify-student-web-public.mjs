@@ -244,6 +244,9 @@ async function journey(browser, viewport, label) {
   assert.deepEqual(await deckOf(b.page), { sections: 3, starts: SECTION_STARTS, fullTest: 0 }, 'an unknown mode opens "Thi từng phần"');
   assert.equal((await b.page.request.get(`${origin}/student/does-not-exist`)).status(), 404, 'unknown paths are 404; the app routes by query only');
   assert.equal((await b.page.request.get(`${origin}/`)).status(), 404, 'the root of the public server is 404');
+  const waitingRoom = await b.page.request.get(`${origin}/waiting-room.html`);
+  assert.equal(waitingRoom.status(), 200, 'static waiting room is reachable in public mode');
+  assert.match(await waitingRoom.text(), /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
 
   assert.deepEqual([...a.problems, ...b.problems], []);
   report.checks.push(`${label}: home with four cards, intro, notice and "Quản trị"; "Thi từng phần" with three cards; the Math card starts the guest, reload keeps it and resumes, second browser isolated, section practice ${count}/${count} (${typed} typed or matched), full test 6/100 via the headline card with no site header while in progress, the returning guest's home with the four cards, the same guest and no error, About page, root 404`);

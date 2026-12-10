@@ -1,13 +1,23 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { resolveClientIp } from "../../src/http/client-ip.mjs";
+import { WAITING_ROOM_PATH } from "../../src/http/capacity-gate.mjs";
 import { createMockApiService } from "./src/mock-api.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
+const WAITING_ROOM_FILE = resolve(ROOT, "../../infra/server/waiting-room.html");
+let defaultWaitingRoomBuffer = null;
+function loadWaitingRoomBuffer() {
+  if (defaultWaitingRoomBuffer) return defaultWaitingRoomBuffer;
+  try { defaultWaitingRoomBuffer = readFileSync(WAITING_ROOM_FILE); }
+  catch { defaultWaitingRoomBuffer = Buffer.from("<!doctype html><html lang=\"vi\"><meta charset=\"utf-8\"><title>Phòng chờ</title><body>Hệ thống đang bận, vui lòng thử lại sau.</body></html>", "utf8"); }
+  return defaultWaitingRoomBuffer;
+}
 const DEFAULT_PORT = 4173;
 const MAX_REQUEST_BYTES = 32 * 1024;
 const MAX_LOCAL_POST_BYTES = 36 * 1024 * 1024;
@@ -279,6 +289,7 @@ export function createPrototypeServer({
   studentSecurityHeaders = false,
   // Public demo: an https origin served by a reverse proxy; see mapPublicRequest.
   publicOrigin = null,
+  capacityGate = null,
 } = {}) {
   if (authorizeLargePost !== null && typeof authorizeLargePost !== "function") {
     throw new TypeError("authorizeLargePost must be a function or null");
@@ -313,6 +324,15 @@ export function createPrototypeServer({
           "X-Content-Type-Options": "nosniff" }, JSON.stringify({ ok: true })), extraHeaders);
         return;
       }
+      if ((method === "GET" || method === "HEAD") && pathname === WAITING_ROOM_PATH) {
+        const body = capacityGate?.waitingRoomBuffer ?? loadWaitingRoomBuffer();
+        await sendResponse(outgoing, method, result(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        }, body), extraHeaders);
+        return;
+      }
       // Public demo: reject any other Host or Origin before reading a body, then map to the loopback origin.
       let edge = null;
       if (publicOrigin !== null) {
@@ -320,6 +340,17 @@ export function createPrototypeServer({
         if (edge === null) {
           await sendResponse(outgoing, method, result(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff" }, JSON.stringify({ error: "ORIGIN_REJECTED" })), extraHeaders);
+          return;
+        }
+      }
+      if (capacityGate) {
+        const verdict = capacityGate.checkRequest({
+          method,
+          url,
+          headers: edge ? edge.headers : incoming.headers,
+        });
+        if (!verdict.allow) {
+          await sendResponse(outgoing, method, result(verdict.status, verdict.headers, verdict.body), extraHeaders);
           return;
         }
       }
@@ -356,6 +387,18 @@ export function createPrototypeServer({
         const response = await integratedRequestHandler(fetchRequest, {
           clientIp: resolveClientIp({ remoteAddress: incoming.socket.remoteAddress, forwardedFor: incoming.headers["x-forwarded-for"] }),
         });
+        if (capacityGate && pathname === "/local-auth/guest") {
+          const setCookies = response instanceof Response
+            ? (response.headers.getSetCookie?.() ?? [])
+            : (response.headers?.["set-cookie"] ?? []);
+          capacityGate.observeResponse({
+            method,
+            pathname,
+            status: response.status,
+            setCookies,
+            requestHeaders: edge ? edge.headers : incoming.headers,
+          });
+        }
         await sendResponse(outgoing, method, response, extraHeaders);
         return;
       }

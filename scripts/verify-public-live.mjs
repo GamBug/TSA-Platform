@@ -43,12 +43,27 @@ class Guest {
   async start() { const r = await this.call('POST', '/local-auth/guest', {}); if (r.status !== 201) throw new Error(`guest ${r.status} ${r.text.slice(0, 120)}`); return r.json; }
 }
 
-/** A plausible answer for any choice-type slot; other types are left unanswered. */
+/** A plausible answer for any of the six TSA interaction types. */
 function answerFor(slot) {
   const it = slot.interaction;
   if (it.type === 'SINGLE_CHOICE') return { type: it.type, optionId: it.options[0].id };
-  if (it.type === 'MULTIPLE_CHOICE') return { type: it.type, optionIds: [it.options[0].id] };
+  if (it.type === 'MULTIPLE_CHOICE') {
+    const count = Math.max(1, it.minSelections ?? 1);
+    return { type: it.type, optionIds: it.options.slice(0, count).map((o) => o.id) };
+  }
   if (it.type === 'TRUE_FALSE_GROUP') return { type: it.type, values: Object.fromEntries(it.statements.map(({ id }) => [id, true])) };
+  if (it.type === 'NUMERIC_RESPONSE') return { type: it.type, value: '1' };
+  if (it.type === 'CLOZE') return { type: it.type, values: Object.fromEntries(it.fields.map(({ id }) => [id, 'a'])) };
+  if (it.type === 'MATCHING') {
+    const uses = new Map();
+    const assignments = {};
+    for (const row of it.rows) {
+      const target = it.targets.find((t) => (uses.get(t.id) ?? 0) < (t.maxUses ?? 1));
+      assignments[row.id] = target ? target.id : null;
+      if (target) uses.set(target.id, (uses.get(target.id) ?? 0) + 1);
+    }
+    return { type: it.type, assignments };
+  }
   return null;
 }
 
@@ -70,11 +85,12 @@ async function fillAndSubmit(guest, base, view, label, sectionFilter) {
 
 async function sectionRun(index) {
   const guest = new Guest(); await guest.start();
-  const catalog = (await guest.call('GET', '/api/v1/catalog?limit=100')).json;
-  const math = pick(catalog.items, (item) => item.domain === 'MATH');
-  const created = await guest.call('POST', '/api/v1/attempts', { blueprintVersionId: math.blueprintVersionId });
+  const catalog = (await guest.call('GET', '/api/v4/catalog?limit=100')).json;
+  const math = pick(catalog?.items ?? [], (item) => item.domain === 'MATH');
+  if (!math) throw new Error('No MATH /api/v4 section test offering available');
+  const created = await guest.call('POST', '/api/v4/attempts', { blueprintVersionId: math.blueprintVersionId });
   if (created.status !== 201) throw new Error(`create ${created.status} ${created.text.slice(0, 120)}`);
-  const id = created.json.attemptId, base = `/api/v1/attempts/${id}`;
+  const id = created.json.attemptId, base = `/api/v4/attempts/${id}`;
   const started = await guest.call('POST', `${base}/start`, {}); if (started.status >= 300) throw new Error(`start ${started.status}`);
   const view = (await guest.call('GET', base)).json;
   await fillAndSubmit(guest, base, view, `section ${index}`);
@@ -86,10 +102,11 @@ async function sectionRun(index) {
 
 async function fullRun(index) {
   const guest = new Guest(); await guest.start();
-  const offer = (await guest.call('GET', '/api/v3/catalog?limit=100')).json.items[0];
-  const created = await guest.call('POST', '/api/v3/attempts', { blueprintVersionId: offer.blueprintVersionId });
+  const offer = (await guest.call('GET', '/api/v5/catalog?limit=100')).json?.items?.[0];
+  if (!offer) throw new Error('No /api/v5 full simulation offering available');
+  const created = await guest.call('POST', '/api/v5/attempts', { blueprintVersionId: offer.blueprintVersionId });
   if (created.status !== 201) throw new Error(`create ${created.status} ${created.text.slice(0, 120)}`);
-  const base = `/api/v3/attempts/${created.json.attemptId}`;
+  const base = `/api/v5/attempts/${created.json.attemptId}`;
   const started = await guest.call('POST', `${base}/start`, {}); if (started.status >= 300) throw new Error(`start ${started.status} ${started.text.slice(0, 120)}`);
   let saved = 0;
   for (const section of ['math', 'reading', 'science']) {
@@ -155,7 +172,7 @@ if (!SKIP_LOAD) {
   const t0 = performance.now();
   const sec = await together(GUESTS, sectionRun);
   note(sec.errors.length === 0, `${GUESTS} guests complete a Math section together`, `${sec.ok.length} ok, ${sec.errors.length} failed in ${((performance.now() - t0) / 1000).toFixed(1)}s ${sec.errors[0] ?? ''}`);
-  note(sec.ok.every((r) => r.total === 4), 'every section attempt graded 4 questions', JSON.stringify(sec.ok[0]));
+  note(sec.ok.every((r) => r.total === 40), 'every section attempt graded 40 questions', JSON.stringify(sec.ok[0]));
   // ---- 3. Concurrent full tests ----
   const t1 = performance.now();
   const full = await together(FULL, fullRun);

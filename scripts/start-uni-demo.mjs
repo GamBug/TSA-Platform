@@ -23,6 +23,12 @@ function parseBoundedInteger(name, value, fallback, maximum) {
   return Number(value);
 }
 
+function parseOptionalBoundedInteger(name, value, maximum) {
+  if (value === undefined || value === '') return null;
+  if (!/^[1-9]\d{0,5}$/.test(value) || Number(value) > maximum) throw new Error(`${name} must be an integer from 1 through ${maximum}`);
+  return Number(value);
+}
+
 /**
  * Public mode settings from the environment, or null for the local demo.
  * DEMO_PUBLIC=true needs DEMO_PUBLIC_ORIGIN=https://<domain>; DEMO_GUEST_POOL and
@@ -112,9 +118,10 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   }
   const liveAdminEnabled = publicDemo !== null && env.DEMO_LIVE_ADMIN_ENABLED === 'true';
   const offeringDays = parseBoundedInteger('DEMO_OFFERING_DAYS', env.DEMO_OFFERING_DAYS, 1, 30);
+  const maxActiveDevices = parseOptionalBoundedInteger('DEMO_MAX_ACTIVE_DEVICES', env.DEMO_MAX_ACTIVE_DEVICES, 100_000);
   const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled, onLiveApply } : {};
   if (!rehearsal) {
-    return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
+    return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),
       imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),
       adminEnv: env });
@@ -123,7 +130,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
   const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
   try {
-    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, ...publicOptions, sourceArchive: source, adminEnv: env });
+    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, ...publicOptions, sourceArchive: source, adminEnv: env });
   } finally {
     await source.close();
   }

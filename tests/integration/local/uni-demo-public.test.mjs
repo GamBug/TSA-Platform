@@ -747,3 +747,70 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     throw new Error(`Failed at step=${step}: ${err.message}`, { cause: err });
   }
 });
+
+test('public mode capacity gate admits up to maxActiveDevices, serves static waiting room to excess visitors, and never interrupts active exams or AdminBao', { timeout: 180_000 }, async (t) => {
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
+  t.after(() => source.close());
+  const demo = await startUniDemo({
+    mode: 'REHEARSAL',
+    port: 0,
+    sourceArchive: source,
+    publicOrigin: PUBLIC_ORIGIN,
+    guestPool: 5,
+    guestsPerHour: 100,
+    maxActiveDevices: 2,
+    adminEnv: { DEMO_ADMIN_PASSWORD: 'public-capacity-secret' },
+  });
+  t.after(() => demo.close());
+
+  // Waiting room is directly reachable in public mode.
+  const directWaiting = await call(demo, '/waiting-room.html', { headers: { accept: 'text/html' } });
+  assert.equal(directWaiting.status, 200);
+  assert.match(directWaiting.text, /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
+
+  // Admit guests 1 and 2.
+  const g1 = await newGuest(demo, { headers: { 'x-forwarded-for': '203.0.113.101' } });
+  assert.equal(g1.response.status, 201);
+  const g2 = await newGuest(demo, { headers: { 'x-forwarded-for': '203.0.113.102' } });
+  assert.equal(g2.response.status, 201);
+
+  // Guest 1 starts an exam.
+  const cat = (await call(demo, '/api/v4/catalog?limit=100', { jar: g1.jar })).json();
+  const math = cat.items.find((i) => i.domain === 'MATH');
+  const attempt = (await call(demo, '/api/v4/attempts', {
+    method: 'POST', jar: g1.jar, headers: { 'idempotency-key': randomUUID() },
+    body: { blueprintVersionId: math.blueprintVersionId },
+  })).json();
+  assert.equal((await call(demo, `/api/v4/attempts/${attempt.attemptId}/start`, {
+    method: 'POST', jar: g1.jar, headers: { 'idempotency-key': randomUUID() }, body: {},
+  })).status, 200);
+
+  // Excess visitor 3 receives static 503 Vietnamese Waiting Room on HTML entry and 503 SITE_AT_CAPACITY on guest start.
+  const htmlOver = await call(demo, '/student/', { headers: { accept: 'text/html', 'x-forwarded-for': '203.0.113.103' } });
+  assert.equal(htmlOver.status, 503);
+  assert.ok(Number(htmlOver.headers['retry-after']) >= 1);
+  assert.match(htmlOver.text, /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
+
+  const guestOver = await newGuest(demo, { headers: { 'x-forwarded-for': '203.0.113.103' } });
+  assert.equal(guestOver.response.status, 503);
+  assert.equal(guestOver.response.json().error, 'SITE_AT_CAPACITY');
+  assert.equal(guestOver.response.json().waitingRoomPath, '/waiting-room.html');
+
+  // Guest 1's active exam and page reload are NEVER interrupted!
+  assert.equal((await call(demo, '/student/', { jar: g1.jar, headers: { accept: 'text/html' } })).status, 200);
+  assert.equal((await call(demo, `/api/v4/attempts/${attempt.attemptId}`, { jar: g1.jar })).status, 200);
+
+  // AdminBao and /healthz bypass unconditionally even at capacity.
+  assert.equal((await call(demo, '/healthz')).status, 200);
+  assert.equal((await call(demo, '/student/?page=admin', { headers: { accept: 'text/html' } })).status, 200);
+  const login = await call(demo, '/local/admin/login', {
+    method: 'POST', body: { username: 'AdminBao', password: 'public-capacity-secret' },
+  });
+  assert.equal(login.status, 200);
+  const adminCookie = login.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
+  const overview = (await call(demo, '/local/admin/overview', { headers: { cookie: adminCookie } })).json();
+  assert.equal(overview.traffic.enabled, true);
+  assert.equal(overview.traffic.activeDevices, 2);
+  assert.equal(overview.traffic.maxActiveDevices, 2);
+  assert.equal(overview.traffic.waitingRoomHits, 2);
+});
