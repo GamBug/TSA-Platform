@@ -238,17 +238,12 @@ function SettingsPanel({
 const TYPE_NAMES: Record<string, string> = {
   SINGLE_CHOICE: 'single choice', MULTIPLE_CHOICE: 'multiple choice', TRUE_FALSE_GROUP: 'Đúng/Sai', NUMERIC: 'typed number', CLOZE: 'fill in the blanks', MATCHING: 'drag-and-drop',
 }
-const CHOICE_TYPES = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE_GROUP']
 
-/** How many questions of each type a batch holds, and how many the student tests cannot deliver yet. */
+/** How many questions of each type a batch holds. */
 function typeSummary(questions: BatchQuestion[]) {
   const counts = new Map<string, number>()
   for (const question of questions) counts.set(question.type, (counts.get(question.type) ?? 0) + 1)
-  const blocked = new Set(questions.filter((question) => !CHOICE_TYPES.includes(question.type) && question.passageRef).map((question) => question.passageRef))
-  return {
-    mix: [...counts].map(([type, count]) => `${count} ${TYPE_NAMES[type] ?? type}`).join(' · '),
-    outsideTests: questions.filter((question) => !CHOICE_TYPES.includes(question.type) || (question.passageRef && blocked.has(question.passageRef))).length,
-  }
+  return [...counts].map(([type, count]) => `${count} ${TYPE_NAMES[type] ?? type}`).join(' · ')
 }
 
 function QuestionView({ question, figure }: { question: any; figure: (owner: string, request: string) => string | null }) {
@@ -447,8 +442,7 @@ function BatchCard({
         <span className={`ml-auto ${CHIP} ${statusChip}`} data-testid="studio-batch-status">{status}</span>
       </div>
       <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-type-mix">
-        {types.mix}
-        {types.outsideTests > 0 && ` (${types.outsideTests} question(s) are typed or drag-and-drop outside the choice-only pool)`}
+        {types}
       </p>
       {batch.questions.length > 0 && <LevelsLine questions={batch.questions} />}
       {batch.plan && batch.planActual && <PlanLine plan={batch.plan} actual={batch.planActual} />}

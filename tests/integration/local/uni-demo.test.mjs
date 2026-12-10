@@ -44,6 +44,7 @@ test('the demo serves only published versions of its source Bank and removes its
   const summary = formatDemoSummary(demo);
   assert.match(summary, /Content mode: REHEARSAL/);
   assert.match(summary, /Full simulation: NOT offered — short by Science 1\./);
+  assert.doesNotMatch(summary, /Cloze\/matching/);
 
   const notice = await json(await fetch(`${demo.origin}/local/demo-notice`));
   assert.equal(notice.contentMode, 'REHEARSAL');

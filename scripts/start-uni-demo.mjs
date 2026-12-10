@@ -73,7 +73,6 @@ export function formatDemoSummary(demo) {
       `${SECTION_NAMES[profile.section]} ${profile.offered ? 'offered' : 'not offered'} (${profile.available}/${profile.required})`).join(' · ')}`,
     `Numeric practice: ${report.numericPractice.map((profile) =>
       `${SECTION_NAMES[profile.section]} ${profile.offered ? 'offered' : 'not offered'} (${profile.available}/${profile.required})`).join(' · ')}`,
-    `Cloze/matching practice: Mathematics ${report.clozeMatchingPractice.offered ? 'offered' : 'not offered'} (${report.clozeMatchingPractice.available}/${report.clozeMatchingPractice.required})`,
     `Practice pool (ChatGPT originals, practice only): published ${DEMO_SECTIONS.map((section) => `${SECTION_NAMES[section]} ${report.practicePool.published[section]}`).join(' · ')}; `
       + `extra offerings ${report.offerings.filter((offering) => offering.practicePool).length}`,
     `Topic practice: ${report.topicPractice.available ? 'available for published topics' : 'no published items'}`,
@@ -88,7 +87,6 @@ export function formatDemoSummary(demo) {
   lines.push('',
     `Student practice:  ${demo.urls.student}`,
     `Numeric practice:  ${demo.urls.numeric}`,
-    `Cloze/matching:    ${demo.urls.clozeMatching}`,
     `Full simulation:   ${demo.urls.simulation}`,
     ...(demo.publicOrigin ? [`Reverse proxy target: ${demo.urls.listen} (forward the original Host header; health check: ${demo.urls.listen}/healthz)`,
       `Admin (AdminBao):  ${demo.urls.admin}   (${demo.liveAdminEnabled ? 'writable live admin + contributor accounts' : 'view only: the Bank this server serves, with keys; nothing can be changed'})`]
