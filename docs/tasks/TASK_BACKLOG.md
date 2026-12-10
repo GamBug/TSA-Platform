@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## AUTH-101 Multi-account OWNER and SUB_ADMIN RBAC, TOTP 2FA and audit trail
-
-- Status: READY (ADR-011 approved 2026-12-10) · Priority: P1 · Source: owner post-pitch direction A2–A3 and Q1/Q3 of 2026-12-09 ([phase 2](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md))
-- Problem: admin authentication supports only a single `AdminBao` password using a git-committed default hash, has no contributor role or per-sub-admin permissions, lacks live-session revocation and audit logging, and applies a global lockout key across all accounts.
-- Scope: file-backed `0600` scrypt account roster (`.local/admin-accounts.json` / `/var/lib/tsa/admin-accounts.json`), fail-closed `OWNER` vs `SUB_ADMIN` RBAC across `/local/admin/*` and `/api/admin/live/*`, `AdminBao`-controlled per-account permission toggles, optional RFC 6238 TOTP 2FA, bounded per-IP/per-user lockouts, append-only audit log, and centralized secret scrubbing (`src/local/secret-env.mjs`). Zero contract or DB migration changes.
-- Acceptance: writable live admin refuses default password; `SUB_ADMIN` receives `403 ROLE_FORBIDDEN` on publish/withhold/move/live-apply/accounts and respects `AdminBao`'s permission flags; TOTP 2FA and active-session revocation work; `npm run test:admin` and `npm run verify` pass.
-- Verify: `node --test tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run test:demo:public`, `npm run verify`.
-
 ## AI-106 Fail-closed OpenRouter free provider and live quality warning
 
 - Status: READY (ADR-011 approved 2026-12-10) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
@@ -352,6 +344,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## AUTH-101 Multi-account OWNER and SUB_ADMIN RBAC, TOTP 2FA and audit trail
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commit `98e9ef1`; `admin-accounts.test.mjs`, `admin-totp.test.mjs`, `child-environment.test.mjs`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni`, `npm run test:demo:uni:browser`, `npm run test:auth`, `npm run verify:student`, and `npm run verify` all PASS) · Priority: P1 · Source: owner post-pitch direction A2–A3 and Q1/Q3 of 2026-12-09 ([phase 2](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md))
+- Done 2026-12-10: added `src/local/admin/secret-env.mjs`, `admin-accounts.mjs`, `admin-totp.mjs`, and `admin-audit.mjs`; hardened `admin-auth.mjs` (canonical usernames, dummy-hash timing balance, bounded per-IP/per-user lockouts, 5-session cap, 2h live idle timeout, TOTP 2FA + single-use recovery codes, session listing/revocation) and `admin-routes.mjs` (fail-closed `OWNER` vs `SUB_ADMIN` RBAC, `/api/admin/live/*` cookie & role isolation, live-evaluated sub-admin permissions, redacted Bank projections, own-only AI Studio chats, strict security headers across `/local/admin/*` and `/student/?page=admin`); wired `DEMO_LIVE_ADMIN_ENABLED` and `/var/lib/tsa/` paths in `uni-demo.mjs` and `start-uni-demo.mjs`; built `AccountsPanel.tsx` and updated `AdminScreen.tsx` (`ROLE_FORBIDDEN` inline errors, dynamic `Sign out · <username>`, role badge, 2FA QR setup, session revocation, audit view). Zero contract or DB migration changes.
+- Problem: admin authentication supports only a single `AdminBao` password using a git-committed default hash, has no contributor role or per-sub-admin permissions, lacks live-session revocation and audit logging, and applies a global lockout key across all accounts.
+- Scope: file-backed `0600` scrypt account roster (`.local/admin-accounts.json` / `/var/lib/tsa/admin-accounts.json`), fail-closed `OWNER` vs `SUB_ADMIN` RBAC across `/local/admin/*` and `/api/admin/live/*`, `AdminBao`-controlled per-account permission toggles, optional RFC 6238 TOTP 2FA, bounded per-IP/per-user lockouts, append-only audit log, and centralized secret scrubbing (`src/local/admin/secret-env.mjs`). Zero contract or DB migration changes.
+- Acceptance: writable live admin refuses default password; `SUB_ADMIN` receives `403 ROLE_FORBIDDEN` on publish/withhold/move/live-apply/accounts and respects `AdminBao`'s permission flags; TOTP 2FA and active-session revocation work; `npm run test:admin` and `npm run verify` pass.
+- Verify: `node --test tests/ai/admin-accounts.test.mjs tests/ai/admin-totp.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run test:demo:public`, `npm run verify:student`, `npm run verify`.
 
 ## OPS-105 Pitch pack, rehearsals and the Wednesday check
 

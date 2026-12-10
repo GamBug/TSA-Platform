@@ -57,7 +57,7 @@ Confirmed across two intake rounds on 2026-12-09:
 | # | Phase | Priority | Effort | Dependencies | Status |
 |---|---|---|---|---|---|
 | 1 | [Baseline Stabilization, Branch Merges & Release Parity](./phase-01-start.md) | P1 | 2.5h | None | In Progress (owner push pending) |
-| 2 | [Multi-Account RBAC, Security Hardening, TOTP 2FA & Audit Trail](./phase-02-subadmin-auth-and-roster.md) | P1 | 10.5h | Phase 1 | Pending |
+| 2 | [Multi-Account RBAC, Security Hardening, TOTP 2FA & Audit Trail](./phase-02-subadmin-auth-and-roster.md) | P1 | 10.5h | Phase 1 | Done (2026-12-10) |
 | 3 | [OpenRouter Free API Provider (`:free`-Only Guard & Live Warning)](./phase-03-openrouter-free-provider.md) | P1 | 6.5h | Phase 1 | Pending |
 | 4 | [Live-Parity Non-Technical Admin & Sub-Admin Workbench](./phase-04-subadmin-workbench-and-staging.md) | P1 | 12h | Phases 2, 3 | Pending |
 | 5 | [Student Exam UX, Choice-First In-Exam Feedback & Print/History](./phase-05-ux-convenience-and-review.md) | P1 | 13.5h | Phases 1, 2 | Pending |
@@ -81,7 +81,7 @@ Small, single-concern PRs with explicit branch names, file boundaries, dependenc
 |---|---|---|---|---|---|---|
 | `PR-P1-1` | 1 | 2026-12-09 – 12-10 | `feat/progress-board` | `OPS-107` | None | `npm run verify && npm run verify:student && npm run test:db:foundation` |
 | `PR-P1-2` | 1 | 2026-12-09 – 12-10 | `docs/pitch-pack-261208` (PR `#26`) | `OPS-105` | `PR-P1-1` | `npm run verify` |
-| `PR-P2-1` | 2 | 2026-12-11 – 12-13 | `feat/multi-account-rbac-2fa` | `AUTH-101` | `PR-P1-1` | `npm run verify && npm run test:admin && npm run test:demo:public` |
+| `PR-P2-1` | 2 | 2026-12-10 | `feat/multi-account-rbac-2fa` | `AUTH-101` | `PR-P1-1` | `npm run verify && npm run test:admin && npm run test:demo:public` |
 | `PR-P3-1` | 3 | 2026-12-11 – 12-13 | `feat/openrouter-free-provider` | `AI-106` | `PR-P1-1` | `npm run verify && node --test tests/ai/openrouter-free.test.mjs && npm run test:admin` |
 | `PR-P6-1` | 6 | 2026-12-11 – 12-12 | `fix/intake-topics-and-ci-pg` | `AI-101`, `TEST-101` | `PR-P1-1` | `npm run verify && npm run test:question-bank && npm run verify:db` |
 | `PR-P6-2` | 6 | 2026-12-12 – 12-13 | `chore/extract-docs-check-and-fixes` | `OPS-103`, `CONTENT-104` | `PR-P1-1` | `npm run verify && npm run test:docs && npm run test:admin` |
