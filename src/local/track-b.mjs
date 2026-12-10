@@ -1,6 +1,7 @@
 import { listAuthoringTaxonomies } from '../modules/bank/taxonomy-catalog.mjs';
 import { backupLocalDatabase } from './database-backup.mjs';
 import { prepareStudentComponents } from './student.mjs';
+import { withTransaction } from '../modules/database/pool.mjs';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -304,9 +305,10 @@ export async function createTrackBRuntime({
       }
       const pathname = new URL(request.url).pathname;
       if (publicMode) {
-        // Allow-list: guest session routes, the notice, and the candidate APIs. Everything else is a 404.
+        // Allow-list: guest session routes, the notice, student feedback, and the candidate APIs. Everything else is a 404.
         if (pathname.startsWith('/local-auth/')) return routeHandlers.authHandler(request, context);
-        if (pathname === '/local/demo-notice' && Object.hasOwn(localRoutes, pathname)) return localRoutes[pathname](request);
+        if (pathname === '/local/demo-notice' && Object.hasOwn(localRoutes, pathname)) return localRoutes[pathname](request, context);
+        if (pathname === '/local/feedback' && Object.hasOwn(localRoutes, pathname)) return localRoutes[pathname](request, context);
         // The caller's own prefix (the view-only admin page), when it gives one in public mode.
         if (localRoutePrefix && pathname.startsWith(localRoutePrefix) && Object.hasOwn(localRoutes, localRoutePrefix)) {
           return localRoutes[localRoutePrefix](request, context);
@@ -316,7 +318,7 @@ export async function createTrackBRuntime({
       }
       if (pathname.startsWith('/local-auth/')) return routeHandlers.authHandler(request, context);
       if (pathname === TEMPLATE_PATH) return routeHandlers.templateHandler(request);
-      if (Object.hasOwn(localRoutes, pathname)) return localRoutes[pathname](request);
+      if (Object.hasOwn(localRoutes, pathname)) return localRoutes[pathname](request, context);
       if (localRoutePrefix && pathname.startsWith(localRoutePrefix) && Object.hasOwn(localRoutes, localRoutePrefix)) {
         return localRoutes[localRoutePrefix](request, context);
       }
@@ -413,6 +415,53 @@ export async function createTrackBRuntime({
           return Number(res.rows[0]?.n ?? 0);
         } catch {
           return 0;
+        }
+      },
+      async resolveAttemptSlot(request, { attemptId, slotId, apiVersion } = {}) {
+        if (!studentEnabled || !examPool) return { ok: false, status: 404, code: 'NOT_FOUND' };
+        const principal = await identityService.validateMutation(request);
+        if (!principal) {
+          const authenticated = await identityService.authenticate(request);
+          return authenticated
+            ? { ok: false, status: 403, code: 'CSRF_FAILED' }
+            : { ok: false, status: 401, code: 'UNAUTHENTICATED' };
+        }
+        if (!identityService.mayPerform(principal, 'candidate.attempt.read')) {
+          return { ok: false, status: 403, code: 'FORBIDDEN' };
+        }
+        const isV5 = apiVersion === 'v5';
+        const isV3 = apiVersion === 'v3';
+        const isV4 = apiVersion === 'v4';
+        const isV2 = apiVersion === 'v2';
+        try {
+          const slot = await withTransaction(examPool, async (client) => {
+            await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
+            const accessRow = (await client.query('SELECT tsa.exam_attempt_access($1) AS result', [attemptId])).rows[0]?.result;
+            if (!accessRow || accessRow.guard?.ownerId !== principal.userId || accessRow.guard?.attemptId !== attemptId) {
+              return null;
+            }
+            const direct = Array.isArray(accessRow.view?.slots)
+              ? accessRow.view.slots.find((item) => item.slotId === slotId)
+              : null;
+            if (direct) return direct;
+            if (accessRow.guard?.state === 'GRADED' && accessRow.guard?.releaseAuthorized === true && !accessRow.guard?.withdrawn) {
+              const fn = (isV5 || isV3) ? 'tsa.exam_simulation_released_review' : 'tsa.exam_released_review';
+              const review = (await client.query(`SELECT ${fn}($1) AS result`, [attemptId])).rows[0]?.result;
+              const match = Array.isArray(review?.items) ? review.items.find((item) => item.slotId === slotId) : null;
+              return match?.question ?? null;
+            }
+            return null;
+          }, {
+            role: 'tsa_exam',
+            enableFullSimulation: isV5 || isV3,
+            enableMixedSimulation: isV5,
+            enableClozeMatching: isV4,
+            enableNumericPractice: isV2,
+          });
+          if (!slot) return { ok: false, status: 404, code: 'NOT_FOUND' };
+          return { ok: true, slot };
+        } catch {
+          return { ok: false, status: 404, code: 'NOT_FOUND' };
         }
       },
       async close() {

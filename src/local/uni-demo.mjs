@@ -21,6 +21,7 @@ import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
 import { BANK_GENERATION_FILENAME, bumpBankGeneration } from './admin/live-sync.mjs';
 import { livePublishEnv, scrubEnv } from './admin/secret-env.mjs';
+import { createStudentFeedbackHandler, createStudentFeedbackStore, FEEDBACK_PATH, matchSnapshotQuestion } from './student-feedback.mjs';
 import {
   ADMIN_LIVE_BODY_LIMITS,
   ADMIN_LIVE_POST_BODY_LIMITS,
@@ -146,7 +147,7 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  * owner's .local folder. `createRoutes` is injectable for tests.
  */
 export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
-  inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null,
+  inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, feedbackStore = null,
   adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
@@ -178,6 +179,7 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
     env: routesEnv,
     accountStore: store,
     auditLog: audit,
+    feedbackStore,
   });
 }
 
@@ -236,7 +238,7 @@ export async function startUniDemo({
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
   let runtime, notice, closing;
   const local = publicOrigin === undefined;
-  let snapshot = null, adminHandler = null, liveAdminAuth = null;
+  let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
     ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
       (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
@@ -282,11 +284,26 @@ export async function startUniDemo({
         ? Response.json(local ? { ...notice, localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
           : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
         : Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 }),
+      [FEEDBACK_PATH]: (request, context) => (feedbackHandler ? feedbackHandler(request, context) : ADMIN_UNAVAILABLE()),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },
     });
     const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
     const accountsFile = adminEnv.TSA_ADMIN_ACCOUNTS_FILE || path.join(adminStateDir, 'admin-accounts.json');
     const auditFile = adminEnv.TSA_ADMIN_AUDIT_FILE || path.join(adminStateDir, 'admin-audit.jsonl');
+    const feedbackFile = adminEnv.TSA_FEEDBACK_FILE || path.join(adminStateDir, 'student-feedback.jsonl');
+    const feedbackStore = createStudentFeedbackStore({ filePath: feedbackFile });
+    feedbackHandler = createStudentFeedbackHandler({
+      store: feedbackStore,
+      trustedOrigin: runtime.origin,
+      resolveQuestionRef: async (request, ref, section) => {
+        const resolved = await runtime.resolveAttemptSlot(request, ref);
+        if (!resolved.ok) return resolved;
+        return {
+          ok: true,
+          questionRef: matchSnapshotQuestion(snapshot, resolved.slot, { section, apiVersion: ref.apiVersion }),
+        };
+      },
+    });
     const accountStore = createAdminAccounts({
       filePath: accountsFile,
       env: adminEnv,
@@ -302,7 +319,7 @@ export async function startUniDemo({
         try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
       adminHandler = createLocalAdmin({ origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
-        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog,
+        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, feedbackStore,
         adminEnv, adminRunCommand, adminPublishOptions });
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
@@ -364,6 +381,7 @@ export async function startUniDemo({
           liveAdminEnabled: true,
           accountStore,
           auditLog,
+          feedbackStore,
           bodyLimits: ADMIN_LIVE_BODY_LIMITS,
           onLiveApply: triggerLiveApply,
           getPendingLiveReload: () => ({ ...pendingLiveReload }),

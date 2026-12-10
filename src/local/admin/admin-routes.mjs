@@ -150,6 +150,7 @@ export function createAdminRoutes({
   accountStore = null,
   auditLog = null,
   bodyLimits = BODY_LIMITS,
+  feedbackStore = null,
   onLiveApply = null,
   getPendingLiveReload = null,
   getActiveExamSessions = null,
@@ -200,6 +201,7 @@ export function createAdminRoutes({
         livePublish: false,
         generation: { configured: false, model: null, providers: [] },
         canRefresh: false,
+        ...(permissions?.canViewFeedback && feedbackStore ? { feedbackNewCount: await feedbackStore.newCount() } : {}),
         ...(studioEnabled && studio?.openRouterFreeStatus
           ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) }
           : {}),
@@ -214,6 +216,7 @@ export function createAdminRoutes({
       generation: liveAdminEnabled ? { configured: false, model: null, providers: [] } : await generationStatus(env),
       canRefresh: refreshSnapshot !== null,
       totpEnabled: accountStore?.isTotpEnabled() ?? false,
+      ...(feedbackStore ? { feedbackNewCount: await feedbackStore.newCount() } : {}),
       ...(studio && !liveAdminEnabled ? { jev: await studio.jevStatus() } : {}),
       ...(studio?.openRouterFreeStatus ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) } : {}),
       ...(liveAdminEnabled ? {
@@ -406,7 +409,11 @@ export function createAdminRoutes({
 
       if (!readOnly && route === 'feedback') {
         if (!isOwner && !permissions.canViewFeedback) return forbiddenRole('Student feedback is restricted.');
-        return error(404, 'NOT_FOUND');
+        if (!feedbackStore) return json(200, { items: [], counts: { total: 0, NEW: 0, REVIEWED: 0, RESOLVED: 0 } });
+        const status = url.searchParams.get('status') ?? '';
+        const priority = url.searchParams.get('priority') ?? '';
+        const scope = url.searchParams.get('scope') ?? '';
+        return json(200, await feedbackStore.list({ status, priority, scope }));
       }
       if (!readOnly && route === 'drafts') {
         if (!isOwner && !permissions.canUseAiStudio && !permissions.canCreateManual) return forbiddenRole('Draft access is disabled for this account.');
@@ -632,6 +639,18 @@ export function createAdminRoutes({
       await audit(context, { actor: session.username, role, action: 'LIVE_APPLY', outcome: 'STARTED' });
       const outcome = await onLiveApply();
       return json(202, { reloading: true, ...(outcome && typeof outcome === 'object' ? outcome : {}) });
+    }
+    if (route === 'feedback/status') {
+      if (!feedbackStore) return error(404, 'NOT_FOUND');
+      try {
+        const result = await feedbackStore.updateStatus({ id: input.id, status: input.status, actor: session.username });
+        if (!result.ok) return error(404, 'NOT_FOUND', 'Feedback entry not found.');
+        await audit(context, { actor: session.username, role, action: 'FEEDBACK_STATUS', targetId: input.id, outcome: 'SUCCESS', detail: { status: input.status } });
+        return json(200, result);
+      } catch (failure) {
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
     }
     if (route === DRAFTS_SUBMIT_ROUTE) {
       if (!studio) return error(404, 'NOT_FOUND');

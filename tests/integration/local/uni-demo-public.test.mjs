@@ -335,7 +335,7 @@ test('public mode serves the student app only, to one guest per browser', { time
 });
 
 test('guest creation is limited per address, using the proxy-appended forwarded address only', { timeout: 180_000 }, async (t) => {
-  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   t.after(() => source.close());
   const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source,
     publicOrigin: PUBLIC_ORIGIN, guestPool: 10, guestsPerHour: 2 });
@@ -434,7 +434,7 @@ test('the launcher refuses public mode without a valid origin before any databas
 });
 
 test('writable live admin refuses startup without an explicit strong password, and enforces RBAC + strict headers when enabled', { timeout: 180_000 }, async (t) => {
-  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   t.after(() => source.close());
 
   await assert.rejects(
@@ -501,7 +501,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'tsa-live-writable-'));
   t.after(() => rm(workDir, { recursive: true, force: true }));
 
-  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   const liveBankDir = path.join(workDir, 'track-b');
   const imageStoreDir = path.join(workDir, 'track-b-images');
   const restoreWork = path.join(workDir, 'restore-work');
@@ -677,6 +677,72 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     assert.equal(applyRes.status, 202);
     assert.equal(applyRes.json().reloading, true);
     assert.equal(liveApplyCalls, 1);
+
+    step = 'studentFeedbackPublic';
+    const generalFb = await call(demo, '/local/feedback', {
+      method: 'POST',
+      body: { scope: 'general', choices: ['MOBILE_UX'], note: 'Kiểm thử góp ý chung' },
+    });
+    assert.equal(generalFb.status, 201, generalFb.text);
+    const generalJson = generalFb.json();
+    assert.deepEqual(Object.keys(generalJson).sort(), ['id', 'ok']);
+
+    const guest = await newGuest(demo);
+    assert.equal(guest.response.status, 201);
+    const catalog = (await call(demo, '/api/v4/catalog?limit=100', { jar: guest.jar })).json();
+    const mathProfile = catalog.items.find((i) => i.domain === 'MATH');
+    const createdAttempt = (await call(demo, '/api/v4/attempts', {
+      method: 'POST',
+      jar: guest.jar,
+      headers: { 'idempotency-key': randomUUID() },
+      body: { blueprintVersionId: mathProfile.blueprintVersionId },
+    })).json();
+    const startedAttempt = await call(demo, `/api/v4/attempts/${createdAttempt.attemptId}/start`, {
+      method: 'POST',
+      jar: guest.jar,
+      headers: { 'idempotency-key': randomUUID() },
+      body: {},
+    });
+    assert.equal(startedAttempt.status, 200);
+    const readAttempt = (await call(demo, `/api/v4/attempts/${createdAttempt.attemptId}`, { jar: guest.jar })).json();
+    const firstSlot = readAttempt.slots[0];
+
+    const questionFb = await call(demo, '/local/feedback', {
+      method: 'POST',
+      jar: guest.jar,
+      body: {
+        scope: 'in_exam',
+        choices: ['WRONG_KEY'],
+        note: 'Nghi sai đáp án',
+        attemptId: createdAttempt.attemptId,
+        slotId: firstSlot.slotId,
+        apiVersion: 'v4',
+        section: 'MATH',
+      },
+    });
+    assert.equal(questionFb.status, 201, questionFb.text);
+    const qFbJson = questionFb.json();
+    assert.deepEqual(Object.keys(qFbJson).sort(), ['id', 'ok']);
+
+    step = 'adminFeedbackInbox';
+    assert.equal((await admin('feedback', { headers: subHeaders })).status, 403);
+    assert.equal((await admin('feedback/status', {
+      method: 'POST', headers: subHeaders, body: { id: qFbJson.id, status: 'REVIEWED' },
+    })).status, 403);
+
+    const inbox = (await admin('feedback', { headers: ownerHeaders })).json();
+    assert.equal(inbox.counts.NEW, 2);
+    const reported = inbox.items.find((item) => item.id === qFbJson.id);
+    assert.ok(reported?.questionRef?.versionId, 'server resolved questionVersionId for AdminBao');
+    assert.ok(reported?.questionRef?.displayId, 'server resolved displayId for AdminBao');
+
+    const markResolved = await admin('feedback/status', {
+      method: 'POST',
+      headers: ownerHeaders,
+      body: { id: qFbJson.id, status: 'RESOLVED' },
+    });
+    assert.equal(markResolved.status, 200);
+    assert.equal(markResolved.json().item.status, 'RESOLVED');
   } catch (err) {
     throw new Error(`Failed at step=${step}: ${err.message}`, { cause: err });
   }
