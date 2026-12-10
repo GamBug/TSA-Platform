@@ -1,45 +1,45 @@
-# Handoff — Phase 2 multi-account RBAC, TOTP 2FA, audit trail, and secret scrubbing (`AUTH-101`)
+# Handoff — Phase 3 fail-closed OpenRouter Free provider and live quality warning (`AI-106`)
 
-- Date/time and agent identity/role: 2026-12-10 00:17 – 00:31 Asia/Bangkok (UTC+7). Antigravity, Gemini 4 Hydrogen (High), implementer.
-- Task ID / status / accountable implementer: `AUTH-101` (Phase 2 of [post-pitch plan](../../plans/261209-1005-post-pitch-improvements/phase-02-subadmin-auth-and-roster.md)), `DONE`, Antigravity / Gemini 4 Hydrogen.
+- Date/time and agent identity/role: 2026-12-10 07:38 – 07:50 Asia/Bangkok (UTC+7). Antigravity, Gemini 4 Hydrogen (High), implementer.
+- Task ID / status / accountable implementer: `AI-106` (Phase 3 of [post-pitch plan](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md)), `DONE`, Antigravity / Gemini 4 Hydrogen.
 - Scope and exclusions:
-  - Implemented `src/local/admin/secret-env.mjs` and wired centralized child-process secret scrubbing across `ai-agents.mjs`, `admin-generate.mjs`, `admin-jobs.mjs`, `postgres.mjs`, and `uni-demo.mjs` (`livePublishEnv` minimal allowlist).
-  - Implemented `src/local/admin/admin-accounts.mjs` (`0600` atomic scrypt roster, canonical lowercase usernames, least-privilege per-account permissions, env seeding, mandatory strong `AdminBao` password check in writable live mode), `src/local/admin/admin-totp.mjs` (RFC 6238 SHA-1 TOTP, replay guard, AES-256-GCM secret wrapping, single-use recovery codes, zero-dep QR encoder), and `src/local/admin/admin-audit.mjs` (`0600` size-bounded JSONL log).
-  - Hardened `src/local/admin/admin-auth.mjs` (timing-safe dummy scrypt verify, per-IP `5/15m` and per-user `10/15m` bounded lockouts, 5-session-per-user cap, 2h live idle timeout, `revokeUser`/`revokeAll`/`listSessions`) and `src/local/admin/admin-routes.mjs` (fail-closed `OWNER` vs `SUB_ADMIN` RBAC, `/api/admin/live/*` cookie & role isolation, live-evaluated permissions, redacted Bank views, own-only AI Studio chats, strict security headers on `/local/admin/*` and `/student/?page=admin`).
-  - Wired `DEMO_LIVE_ADMIN_ENABLED` and `/var/lib/tsa/` paths in `src/local/uni-demo.mjs` and `scripts/start-uni-demo.mjs`; added `AccountsPanel.tsx` and updated `AdminScreen.tsx` + `api/admin.ts` (`ROLE_FORBIDDEN` inline handling, dynamic `Sign out · <username>`, role pill, 2FA QR setup, session revocation, audit log).
-  - Excluded: Phase 3 (`AI-106` OpenRouter `:free` provider), Phase 4 (`WEB-110` live Bank parity & VI Admin UI), Phase 5 (`WEB-111`), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), `packages/contracts`, `db/migrations`, `.local/track-b`, and `git push` / `npm run publish:live`.
-- Starting repository state: branch `main` at `3e95eb8` with in-progress Phase 2 skeleton changes (`secret-env.mjs`, `admin-totp.mjs`, and partial `scrubEnv` wiring in working tree).
-- Current Git reference: branch `main`, implementation commit `98e9ef1`, followed by tracking/handoff commit on local `main`.
+  - Implemented `src/local/admin/openrouter-free.mjs`: dedicated `OPENROUTER_FREE_API_KEY` resolution (with `OPENROUTER_FREE_ALLOW_SHARED_KEY` ignored when `isPublic` is true), strict `isZeroPrice` (`/^(?:0(?:\.0+)?)$/`) & `isZeroPricing` validation across all required pricing fields (`prompt`, `completion`, `request`, `image`, `web_search`, `internal_reasoning`) plus any extra own pricing fields, cached `fetchFreeModels` failing closed to `'openrouter/free'` on catalog failure, atomic `0600` `createFreeUsageLedger` (`openrouter-free-usage.json`) with synchronous `reserve(username)` and persisted `circuitTripped` on `usage.cost > 0`, and `askOpenRouterFree` with `HTTP-Referer` / `X-Title` headers, single `404`/`429`/`503` fallback to `'openrouter/free'`, and `error.retry = false`.
+  - Registered `'openrouter-free'` (`costTier: 'free'`) in `src/local/admin/ai-agents.mjs`, tagged existing providers (`claude`/`codex`/`agy` as `'subscription'`, `openai`/`endpoint` as `'paid'`), and enforced `allowedCostTiers` before CLI spawns or `OPENAI_API_KEY` checks in `agentCatalog` and `runAgentTask`.
+  - Updated `src/local/admin/ai-studio.mjs` to enforce `effectiveTiers` across `catalog`, `defaults`, `cleanSettings`, `callAgent`, `figureAgent`, `runReview`, `rateBatch`, and `writeTurn`; added `disableJev`, per-user active free-turn lock (`activeFreeUsers`), compact writer prompt (>=55% smaller for free-model context limits), `maxRounds = 2` cap, `OTHER_SECTION` second-write rerun skip, `generatedViaFreeApi: true` batch flag, and `openRouterFreeStatus()`.
+  - Wired `openRouterFree` in `src/local/admin/admin-routes.mjs` (`overview` + role/live-mode guards on `ai/catalog`, `ai/session/*`, and `generate`) and wired live free AI Studio (`allowedCostTiers: ['free']`, `disableJev: true`, `isPublic: true`) in `src/local/uni-demo.mjs`; added `OpenRouterFreeStatus` and persistent `studio-free-api-warning` notice in `apps/candidate-web/src/api/admin.ts` and `AiStudio.tsx`.
+  - Excluded: Phase 4 (`WEB-110` full live Bank `adminJobs`, rolling backups, inline/manual editors, VI Admin UI), Phase 5 (`WEB-111`), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), `packages/contracts`, `db/migrations`, `.local/track-b`, and `git push` / `npm run publish:live`.
+- Starting repository state: branch `main` at `fccf0c6` (clean working tree).
+- Current Git reference: branch `main`, implementation commit `3c91894`, followed by tracking/handoff commit on local `main`.
 - Files changed:
-  - Security & roster backend: `src/local/admin/secret-env.mjs`, `src/local/admin/admin-accounts.mjs`, `src/local/admin/admin-totp.mjs`, `src/local/admin/admin-audit.mjs`, `src/local/admin/admin-auth.mjs`, `src/local/admin/admin-routes.mjs`, `src/local/admin/ai-studio.mjs`, `src/local/admin/ai-agents.mjs`, `src/local/admin/admin-generate.mjs`, `src/local/admin/admin-jobs.mjs`, `src/local/postgres.mjs`, `src/local/uni-demo.mjs`, `scripts/start-uni-demo.mjs`, `apps/practice-prototype/server.mjs`.
-  - Admin frontend: `apps/candidate-web/src/api/admin.ts`, `apps/candidate-web/src/admin/AdminIcons.tsx`, `apps/candidate-web/src/screens/AccountsPanel.tsx`, `apps/candidate-web/src/screens/AdminScreen.tsx`.
-  - Tests: `tests/ai/admin-accounts.test.mjs`, `tests/ai/admin-totp.test.mjs`, `tests/ai/child-environment.test.mjs`, `tests/integration/local/admin-page.test.mjs`, `tests/integration/local/uni-demo-public.test.mjs`.
-  - Tracking: `docs/tasks/TASK_BACKLOG.md`, `plans/261209-1005-post-pitch-improvements/{plan.md,phase-02-subadmin-auth-and-roster.md}`, `docs/agents/LAST_HANDOFF.md`, `tools/progress-board/index.html` (gitignored, rebuilt).
-- Decisions: followed approved `ADR-011` (`Status: APPROVED`, 2026-12-10); kept `Accounts & security` as a header button (`data-testid="admin-accounts-button"`) so `[data-testid^="admin-tab-"]` preserves existing browser checks.
-- Implementation or documentation outcome: `AUTH-101` / Phase 2 complete with full RBAC, live permission toggles, optional TOTP 2FA, session controls, audit trail, and secret scrubbing verified locally.
+  - Provider & Studio backend: `src/local/admin/openrouter-free.mjs`, `src/local/admin/ai-agents.mjs`, `src/local/admin/ai-studio.mjs`, `src/local/admin/admin-routes.mjs`, `src/local/uni-demo.mjs`.
+  - Admin frontend: `apps/candidate-web/src/api/admin.ts`, `apps/candidate-web/src/screens/AiStudio.tsx`.
+  - Tests: `tests/ai/openrouter-free.test.mjs`, `tests/ai/child-environment.test.mjs`, `tests/integration/local/ai-studio.test.mjs`, `tests/integration/local/uni-demo-public.test.mjs`.
+  - Tracking: `docs/tasks/TASK_BACKLOG.md`, `plans/261209-1005-post-pitch-improvements/{plan.md,phase-03-openrouter-free-provider.md}`, `docs/agents/LAST_HANDOFF.md`, `tools/progress-board/index.html` (gitignored, rebuilt).
+- Decisions: followed approved `ADR-011` (`Status: APPROVED`, 2026-12-10); kept `reviews.json` entries backwards-compatible with existing `ai-studio.test.mjs` deepEqual checks while stamping `generatedViaFreeApi: true` on free batches.
+- Implementation or documentation outcome: `AI-106` / Phase 3 complete with fail-closed zero-cost OpenRouter `:free` provider, CLI/Jev isolation, quota ledger, persisted circuit breaker, and live-web warning contract verified locally using injected `fetchImpl` and fake CLIs (zero paid API calls).
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `node --test tests/ai/admin-accounts.test.mjs tests/ai/admin-totp.test.mjs tests/ai/child-environment.test.mjs` | Node.js 24.18.0, 2026-12-10 | PASS: 10/10 tests, 0 failures | Offline unit tests |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | PostgreSQL 18.7, 2026-12-10 | PASS: 41/41 tests, 0 failures | Uses rehearsal archive + mock studio |
+| `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs tests/integration/local/ai-studio.test.mjs` | Node.js 24.18.0, 2026-12-10 | PASS: 37/37 tests, 0 failures | Uses fake `fetchImpl` and fake CLI binaries |
+| `npm run verify` | Node.js 24.18.0, 2026-12-10 | PASS: typecheck, build, test:built, test:consumers, npm test, test:b0, test:offline, test:docs, test:progress-board, contracts:check, contracts:consumer-check, docs:check (0 errors) | Offline CI gate |
+| `npm run verify:student` | Node.js 24.18.0, 2026-12-10 | PASS: tsc, Vite build, 22/22 unit tests | Unit tests only |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | PostgreSQL 18.7, 2026-12-10 | PASS: 42/42 tests, 0 failures | Rehearsal archive + mock studio |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | PostgreSQL 18.7, 2026-12-10 | PASS: 16/16 tests, 0 failures | Loopback proxy simulation |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni` | PostgreSQL 18.7, 2026-12-10 | PASS: 21/21 tests, 0 failures | — |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium + PG 18.7, 2026-12-10 | PASS: 12 browser checks, 0 leftovers | Owner UI tested on rehearsal |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:auth` | PostgreSQL 18.7, 2026-12-10 | PASS: 5/5 tests, 0 failures | — |
-| `npm run verify:student` | Node.js 24.18.0, 2026-12-10 | PASS: typecheck, Vite build, 22/22 unit tests | Unit tests only |
-| `npm run verify` | Node.js 24.18.0, 2026-12-10 | PASS: all offline, contracts, docs:check 0 errors, progress-board 7/7 | Offline CI gate |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium + PG 18.7, 2026-12-10 | PASS: 12 browser checks, 0 leftovers | Owner UI tested on rehearsal |
 | `npm run progress:build` | Node.js 24.18.0, 2026-12-10 | PASS: rebuilt `tools/progress-board/index.html` | Local static artifact |
 
-Tests not executed: full `npm run verify:db` (28 PG suites), `npm run test:student-web:browser`, `npm run test:student-web:public`, Firefox suites, `test:corpus:private`.
+Tests not executed: full `npm run verify:db` (28 PG suites), `npm run test:student-web:browser`, `npm run test:student-web:public`, Firefox suites, `test:corpus:private`, and real OpenRouter `:free` network calls (zero live HTTP calls made in tests).
 Independent review: NOT PERFORMED (recommended before pushing/deploying).
 
 ## Continuation
 
-- Known issues / blockers: local `main` is ahead of `origin/main` and live `tsa.smartnovi.tech`; live VPS `/etc/tsa/demo.env` will need an explicit strong `DEMO_ADMIN_PASSWORD` (>= 12 chars) before turning on `DEMO_LIVE_ADMIN_ENABLED=true`.
-- Remaining work: Phase 3 (`AI-106`, OpenRouter `:free` provider), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), and Phase 4 (`WEB-110`).
-- Recommended next action: start Phase 3 (`AI-106` OpenRouter Free API provider) or Phase 6 (`AI-101`/`TEST-101`). Recommended agent: Antigravity PRO (Gemini 4 Hydrogen, High) or Codex Plus (GPT-5.3 Codex, High) for `AI-106` fail-closed `:free` pricing/quota enforcement, with a separate read-only reviewer before merge.
+- Known issues / blockers: local `main` is ahead of `origin/main` and live `tsa.smartnovi.tech`; live VPS `/etc/tsa/demo.env` will need `OPENROUTER_FREE_API_KEY` (a `$0`-limit OpenRouter key) and an explicit strong `DEMO_ADMIN_PASSWORD` before enabling live admin/AI Studio.
+- Remaining work: Phase 4 (`WEB-110` live Bank `adminJobs`, rolling backups, inline/manual editors, VI Admin UI), Phase 5 (`WEB-111`), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), and Phase 7 (`OPS-108`, `OPS-106`, `WEB-105`).
+- Recommended next action: start Phase 4 (`WEB-110`, now unblocked after Phase 2 `AUTH-101` and Phase 3 `AI-106`) or Phase 6 (`AI-101`/`TEST-101`). Recommended agent: Antigravity PRO (Gemini 4 Hydrogen, High) or Codex Plus (GPT-5.3 Codex, High) for Phase 4 live-parity backend (`adminJobs`, rolling backups, `server.mjs` pre-auth body limits, `bank:pull-live`), with a separate read-only reviewer before merge.
 - Ownership transfer: all files released.
-- State updates: updated `docs/tasks/TASK_BACKLOG.md` (`AUTH-101` DONE), `plans/261209-1005-post-pitch-improvements/{plan.md,phase-02-subadmin-auth-and-roster.md}`, `docs/agents/LAST_HANDOFF.md`, and rebuilt `tools/progress-board/index.html` via `npm run progress:build`.
-- Recovery notes: all Phase 2 changes are committed locally on `main` (`origin/main` remains untouched until the owner pushes).
+- State updates: updated `docs/tasks/TASK_BACKLOG.md` (`AI-106` DONE), `plans/261209-1005-post-pitch-improvements/{plan.md,phase-03-openrouter-free-provider.md}`, `docs/agents/LAST_HANDOFF.md`, and rebuilt `tools/progress-board/index.html` via `npm run progress:build`.
+- Recovery notes: all Phase 3 changes are committed locally on `main` (`3c91894` + tracking commit); `origin/main` remains untouched until the owner pushes.

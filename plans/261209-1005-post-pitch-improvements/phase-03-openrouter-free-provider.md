@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: OpenRouter Free API Provider (:free-Only Guard & Live Warning)"
-status: todo
+status: done
 priority: P1
 effort: "6.5h"
 dependencies: [1]
@@ -41,13 +41,13 @@ Build a strictly fail-closed zero-cost OpenRouter Free provider (`openrouter-fre
 ## Requirements
 
 ### Functional
-- [ ] Add `src/local/admin/openrouter-free.mjs`:
+- [x] Add `src/local/admin/openrouter-free.mjs`:
   - `OPENROUTER_FREE_PROVIDER_ID = 'openrouter-free'` (`label: 'Free AI (OpenRouter)'`, `costTier: 'free'`).
   - `OPENROUTER_FREE_ENV = ['OPENROUTER_FREE_API_KEY', 'OPENROUTER_FREE_DAILY_LIMIT', 'OPENROUTER_FREE_USER_DAILY_LIMIT', 'OPENROUTER_FREE_ALLOW_SHARED_KEY']`.
   - Strict `isZeroPrice` (`/^(?:0(?:\.0+)?)$/`), fail-closed `isAllowedFreeModel(modelId, liveCatalog)`, cached `fetchFreeModels({ fetchImpl, cacheTtlMs })`, atomic persisted `createFreeUsageLedger({ filePath, dailyLimit, perUserDailyLimit, now })` with synchronous `reserve(username)` and persistent `tripCircuit(reason)`.
   - `askOpenRouterFree`: sends `HTTP-Referer: https://tsa.smartnovi.tech` and `X-Title: TSA Practice Studio`, single fallback from pinned `:free` model to `'openrouter/free'` on `404`/`429`/`503` (if a ledger slot remains), always returns `error.retry = false`, and records actual model ID returned (`body.model`) plus a plain non-technical error message on rate limit ("Daily free AI limit reached — try again tomorrow or create questions manually").
-- [ ] Register `'openrouter-free'` in `src/local/admin/ai-agents.mjs` with `costTier: 'free'` and `abilities: { images: true, files: false, web: false, figures: false }`; tag `'claude'`/`'codex'`/`'agy'` as `'subscription'` and `'openai'` as `'paid'`. Skip CLI spawns and `OPENAI_API_KEY` checks when `allowedCostTiers` is `['free']`.
-- [ ] Update `src/local/admin/ai-studio.mjs`:
+- [x] Register `'openrouter-free'` in `src/local/admin/ai-agents.mjs` with `costTier: 'free'` and `abilities: { images: true, files: false, web: false, figures: false }`; tag `'claude'`/`'codex'`/`'agy'` as `'subscription'` and `'openai'` as `'paid'`. Skip CLI spawns and `OPENAI_API_KEY` checks when `allowedCostTiers` is `['free']`.
+- [x] Update `src/local/admin/ai-studio.mjs`:
   - Support `allowedCostTiers` (`['free']` for `SUB_ADMIN` everywhere AND for `AdminBao` on public live web) and `disableJev: true` on public live web.
   - Enforce `effectiveCostTiers` across all 6 paths (`catalog`, `defaults`, `cleanSettings`, `figureAgent`, `runReview`, `callAgent`).
   - Add per-user active-turn lock (`max 1` concurrent free turn per user), compact writer prompt (~60% smaller for free-model context limits), `maxRounds = 2` for free providers, and skip `OTHER_SECTION` second-write rerun on free tier.
@@ -55,8 +55,8 @@ Build a strictly fail-closed zero-cost OpenRouter Free provider (`openrouter-fre
   - Surface `openRouterFree` daily quota status (`configured`, `callsToday`, `dailyLimit`, `userCallsToday`, `userDailyLimit`, `circuitTripped`, `liveWarning: true` when public) in `GET /local/admin/overview`.
 
 ### Non-Functional
-- [ ] Zero real HTTP calls in automated tests (all unit & integration tests inject `fetchImpl`).
-- [ ] Zero paid API calls or host CLI spawns possible under any `SUB_ADMIN` or public-mode request.
+- [x] Zero real HTTP calls in automated tests (all unit & integration tests inject `fetchImpl`).
+- [x] Zero paid API calls or host CLI spawns possible under any `SUB_ADMIN` or public-mode request.
 
 ## Architecture & Extension Trace
 
@@ -101,10 +101,10 @@ openrouter-free.mjs ::
 
 ## Todo
 
-- [ ] Implement `src/local/admin/openrouter-free.mjs` (fail-closed `:free` guard, regex pricing check, synchronous ledger, persisted circuit breaker)
-- [ ] Add `costTier` & pre-CLI `allowedCostTiers` filtering in `src/local/admin/ai-agents.mjs`
-- [ ] Enforce fail-closed `allowedCostTiers` across all 6 `ai-studio.mjs` paths, add `disableJev`, per-user turn lock, compact prompt, `maxRounds = 2`, and `generatedViaFreeApi` flag
-- [ ] Add exhaustive unit tests (`tests/ai/openrouter-free.test.mjs`) and update `tests/integration/local/ai-studio.test.mjs` (line 928 + fake-CLI negative tests)
+- [x] Implement `src/local/admin/openrouter-free.mjs` (fail-closed `:free` guard, regex pricing check, synchronous ledger, persisted circuit breaker)
+- [x] Add `costTier` & pre-CLI `allowedCostTiers` filtering in `src/local/admin/ai-agents.mjs`
+- [x] Enforce fail-closed `allowedCostTiers` across all 6 `ai-studio.mjs` paths, add `disableJev`, per-user turn lock, compact prompt, `maxRounds = 2`, and `generatedViaFreeApi` flag
+- [x] Add exhaustive unit tests (`tests/ai/openrouter-free.test.mjs`) and update `tests/integration/local/ai-studio.test.mjs` (line 928 + fake-CLI negative tests)
 
 ## Verification & Success Criteria
 

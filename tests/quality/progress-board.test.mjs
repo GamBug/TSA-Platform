@@ -311,7 +311,7 @@ test('board.config.json timeSlots and plannedPrs maintain strict structural and 
   const byCode = Object.fromEntries(data.tasks.map((t) => [t.code, t]));
   assert.equal(byCode['OPS-101'].timeSlotId, '2026-11-29');
   assert.equal(byCode['AUTH-101'].timeSlotId, '2026-12-09');
-  assert.equal(byCode['AI-106'].timeSlotId, '2026-12-11');
+  assert.equal(byCode['AI-106'].timeSlotId, '2026-12-09');
   assert.equal(byCode['WEB-110'].timeSlotId, '2026-12-14');
   assert.equal(byCode['OPS-108'].timeSlotId, '2026-12-18');
   assert.equal(byCode['CONTENT-105'].timeSlotId, '2026-12-21');

@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## AI-106 Fail-closed OpenRouter free provider and live quality warning
-
-- Status: READY (ADR-011 approved 2026-12-10) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
-- Problem: AI Studio relies on local CLI subscriptions (`claude`, `codex`, `agy`) and paid Jev on `OPENROUTER_API_KEY`; there is no zero-cost OpenRouter `:free` provider or strict guard blocking CLI/paid-API escalation on live web or for `SUB_ADMIN`.
-- Scope: dedicated `OPENROUTER_FREE_API_KEY` client (`openrouter/free` auto-router + live `$0`-verified model catalog across all pricing fields), fail-closed `allowedCostTiers: ['free']` enforcement across every `ai-studio.mjs` path, synchronous daily/per-user quota + persisted cost circuit breaker, and a persistent live Free-API quality warning contract. Zero paid API calls.
-- Acceptance: `SUB_ADMIN` and public live-web studios can never spawn CLIs or call paid Jev; non-zero pricing models fail closed; quota/circuit-breaker unit and integration tests pass using fake `fetch`.
-- Verify: `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run verify`.
-
 ## WEB-110 Live-parity non-technical AdminBao and Sub-Admin workbench
 
 - Status: READY (after AUTH-101 and AI-106) · Priority: P1 · Source: owner post-pitch direction A1, A3, A6 and Q2 of 2026-12-09 ([phase 4](../../plans/261209-1005-post-pitch-improvements/phase-04-subadmin-workbench-and-staging.md))
@@ -344,6 +336,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## AI-106 Fail-closed OpenRouter free provider and live quality warning
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commit `3c91894`; `openrouter-free.test.mjs`, `child-environment.test.mjs`, `ai-studio.test.mjs`, `npm run verify`, `npm run verify:student`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni`, `npm run test:demo:uni:browser`, and `npm run test:auth` all PASS) · Priority: P1 · Source: owner post-pitch direction A4 of 2026-12-09 ([phase 3](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md))
+- Done 2026-12-10: added `src/local/admin/openrouter-free.mjs` (dedicated `OPENROUTER_FREE_API_KEY` resolution with strict `isPublic` isolation, `/^0(?:\.0+)?$/` pricing validation across `prompt`/`completion`/`request`/`image`/`web_search`/`internal_reasoning` plus any extra fields, cached `fetchFreeModels` failing closed to `'openrouter/free'`, atomic `0600` `createFreeUsageLedger` with synchronous `reserve()` and persistent `circuitTripped` on `cost > 0`, and `askOpenRouterFree` with single `404`/`429`/`503` fallback and `error.retry = false`); registered `openrouter-free` (`costTier: 'free'`) in `src/local/admin/ai-agents.mjs` with pre-CLI `allowedCostTiers` filtering in `agentCatalog` and `runAgentTask`; enforced `effectiveTiers` across all 6 `ai-studio.mjs` paths (`catalog`, `defaults`, `cleanSettings`, `callAgent`, `figureAgent`, `runReview`, plus `rateBatch` & `writeTurn`), added `disableJev`, per-user free active-turn lock, compact writer prompt (>=55% smaller), `maxRounds = 2`, `OTHER_SECTION` rerun skip, `generatedViaFreeApi: true` batch flag, and `openRouterFreeStatus`; wired `openRouterFree` + `liveAdmin` free studio in `admin-routes.mjs` and `uni-demo.mjs`, plus `studio-free-api-warning` in `AiStudio.tsx` and `admin.ts`.
+- Problem: AI Studio relies on local CLI subscriptions (`claude`, `codex`, `agy`) and paid Jev on `OPENROUTER_API_KEY`; there is no zero-cost OpenRouter `:free` provider or strict guard blocking CLI/paid-API escalation on live web or for `SUB_ADMIN`.
+- Scope: dedicated `OPENROUTER_FREE_API_KEY` client (`openrouter/free` auto-router + live `$0`-verified model catalog across all pricing fields), fail-closed `allowedCostTiers: ['free']` enforcement across every `ai-studio.mjs` path, synchronous daily/per-user quota + persisted cost circuit breaker, and a persistent live Free-API quality warning contract. Zero paid API calls.
+- Acceptance: `SUB_ADMIN` and public live-web studios can never spawn CLIs or call paid Jev; non-zero pricing models fail closed; quota/circuit-breaker unit and integration tests pass using fake `fetch`.
+- Verify: `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run verify`.
 
 ## AUTH-101 Multi-account OWNER and SUB_ADMIN RBAC, TOTP 2FA and audit trail
 
