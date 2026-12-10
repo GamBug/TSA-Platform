@@ -296,9 +296,22 @@ export async function startUniDemo({
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
       if (liveAdmin) {
+        const liveStudioDir = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY || path.join(adminStateDir, 'ai-studio'));
+        const liveInboxDir = path.join(adminStateDir, 'inbox');
+        const liveStudio = createAiStudio({
+          rootDirectory: liveStudioDir,
+          inboxDirectory: liveInboxDir,
+          jobs: { available: false, status: () => ({ available: false, running: null }) },
+          getSnapshot: () => snapshot,
+          env: adminEnv,
+          allowedCostTiers: ['free'],
+          disableJev: true,
+          isPublic: true,
+        });
         adminHandler = createAdminRoutes({
           auth,
           jobs: { available: false, status: () => ({ available: false, running: null }) },
+          studio: liveStudio,
           getSnapshot: () => snapshot,
           imageStore,
           contentMode: mode,

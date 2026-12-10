@@ -925,7 +925,7 @@ test('a chat turn writes, fixes, reviews and publishes exactly its batch', { tim
     const studio = createAiStudio({ rootDirectory: path.join(root, 'studio'), inboxDirectory, jobs: fakeJobs(log), getSnapshot: () => emptySnapshot,
       env: { PATH: bin }, run, now: () => new Date('2026-11-24T09:00:00Z') });
     const catalog = await studio.catalog();
-    assert.deepEqual(catalog.map((entry) => [entry.id, entry.available]), [['claude', true], ['codex', true], ['agy', false], ['openai', false]]);
+    assert.deepEqual(catalog.map((entry) => [entry.id, entry.available]), [['claude', true], ['codex', true], ['agy', false], ['openai', false], ['openrouter-free', false]]);
     assert.deepEqual(catalog[1].models, [{ id: 'gpt-test', label: 'GPT Test', efforts: ['low'] }]);
     const session = await studio.create({ section: 'READING', questionTypes: 'CHOICE' });
     assert.deepEqual([session.settings.writer.provider, session.settings.reviewer.provider, session.settings.autoPublish], ['claude', 'codex', false]);
@@ -1073,4 +1073,198 @@ test('agent cleanup on Ctrl+C leaves the demo\'s own shutdown handler in charge'
   assert.equal(handled.stdout, 'closed', 'the demo handler finished its asynchronous shutdown');
   const unhandled = spawnSync(process.execPath, ['--input-type=module', '-e', SIGNAL_PROBE(false)], { encoding: 'utf8', timeout: 20_000 });
   assert.equal(unhandled.signal, 'SIGINT', 'without a demo handler Ctrl+C still ends the process');
+});
+
+test('free-tier studio mode enforces zero CLI spawns, zero Jev calls, compact prompts, maxRounds=2, OTHER_SECTION skip, and per-user lock', { timeout: 60_000 }, async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-free-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const bin = await fakeBin(root, ['claude', 'codex', 'agy']);
+  const cliCalls = [];
+  const run = async (exe, args) => {
+    cliCalls.push({ exe, args });
+    return { exitCode: 0, stdout: '', stderr: '' };
+  };
+
+  // Measure normal writer prompt size for compact comparison.
+  let normalPromptLength = 0;
+  const normalStudio = createAiStudio({
+    rootDirectory: path.join(root, 'normal-studio'),
+    inboxDirectory: path.join(root, 'normal-inbox'),
+    jobs: fakeJobs([]),
+    getSnapshot: () => emptySnapshot,
+    env: { PATH: bin },
+    run: fakeRun(async ({ prompt }) => {
+      normalPromptLength = prompt.length;
+      return { text: 'Ok, no batch.' };
+    }, []),
+  });
+  const normalChat = await normalStudio.create({ section: 'MATH' });
+  await normalStudio.send(normalChat.id, { text: 'Hỏi đáp nhanh' });
+  await normalStudio.settle(normalChat.id);
+  assert.ok(normalPromptLength > 50_000, `expected normal prompt > 50 KB, got ${normalPromptLength}`);
+
+  // Free-only public studio with fake claude/codex/agy on PATH and paid OPENROUTER_API_KEY + OPENAI_API_KEY present.
+  const openRouterRequests = [];
+  const badJson = 'not valid json ```json { bad ```';
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('/api/v1/models')) {
+      return new Response(JSON.stringify({
+        data: [{ id: 'openrouter/free', name: 'OpenRouter Free', pricing: { prompt: '0', completion: '0', request: '0', image: '0', web_search: '0', internal_reasoning: '0' } }],
+      }), { status: 200 });
+    }
+    const body = JSON.parse(init.body);
+    openRouterRequests.push({ url: String(url), auth: init.headers.authorization, body });
+    const promptText = body.messages[0].content[0].text;
+    if (String(url).includes('/alpha/decisions')) {
+      throw new Error('Jev must never be called when disableJev=true');
+    }
+    if (promptText.includes('===== REVIEWER.md')) {
+      // Simulate reviewer HTTP 500 -> runReview must NOT fall back to claude/codex/agy CLIs.
+      return new Response('server error', { status: 500 });
+    }
+    if (promptText.includes('wrong-section-test')) {
+      // Return a Math batch inside a Reading chat -> OTHER_SECTION second-write rerun must be skipped.
+      return new Response(JSON.stringify({
+        model: 'openrouter/free',
+        usage: { cost: 0 },
+        choices: [{ message: { content: fence(mathBatch([['SINGLE_CHOICE', 'EASY']])) } }],
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      model: 'openrouter/free',
+      usage: { cost: 0 },
+      choices: [{ message: { content: badJson } }],
+    }), { status: 200 });
+  };
+
+  const freeStudio = createAiStudio({
+    rootDirectory: path.join(root, 'free-studio'),
+    inboxDirectory: path.join(root, 'free-inbox'),
+    jobs: { available: false },
+    getSnapshot: () => emptySnapshot,
+    env: {
+      PATH: bin,
+      OPENROUTER_API_KEY: JEV_KEY,
+      OPENROUTER_FREE_API_KEY: 'sk-or-free-key',
+      OPENROUTER_FREE_ALLOW_SHARED_KEY: 'true',
+      OPENAI_API_KEY: 'sk-openai-paid',
+    },
+    run,
+    fetchImpl,
+    allowedCostTiers: ['free'],
+    disableJev: true,
+    isPublic: true,
+    freeDailyLimit: 20,
+    freeUserDailyLimit: 15,
+  });
+
+  const freeCatalog = await freeStudio.catalog({ fresh: true });
+  assert.deepEqual(freeCatalog.map((p) => [p.id, p.available, p.costTier]), [['openrouter-free', true, 'free']]);
+  assert.equal(cliCalls.length, 0, 'catalog({ fresh: true }) spawns zero CLIs');
+
+  await assert.rejects(freeStudio.create({ section: 'READING', writer: { provider: 'claude' } }), /Only Free AI/);
+  const chat = await freeStudio.create({ section: 'READING' });
+  assert.equal(chat.settings.writer.provider, 'openrouter-free');
+  assert.equal(chat.settings.reviewer.provider, 'openrouter-free');
+  assert.equal(chat.settings.web, false);
+  assert.equal(chat.settings.autoPublish, false);
+  await assert.rejects(freeStudio.update(chat.id, { reviewer: { provider: 'codex' } }), /Only Free AI/);
+
+  // 1. maxRounds=2 caps retries on broken JSON cleanly.
+  await freeStudio.send(chat.id, { text: 'Tạo câu hỏi đọc hiểu' });
+  await freeStudio.settle(chat.id);
+  const failedTurn = (await freeStudio.get(chat.id)).messages.at(-1);
+  assert.equal(failedTurn.role, 'notice');
+  assert.match(failedTurn.text, /JSON could not be read/);
+  const freePromptLength = openRouterRequests[0].body.messages[0].content[0].text.length;
+  assert.ok(freePromptLength <= normalPromptLength * 0.45, `compact prompt (${freePromptLength}) must be >=55% smaller than normal (${normalPromptLength})`);
+  assert.equal(openRouterRequests.length, 3, '1 initial write + 2 fix rounds (maxRounds=2)');
+
+  // 2. OTHER_SECTION skips second-write rerun on free tier.
+  const beforeOther = openRouterRequests.length;
+  await freeStudio.send(chat.id, { text: 'wrong-section-test' });
+  await freeStudio.settle(chat.id);
+  assert.equal(openRouterRequests.length - beforeOther, 1, 'OTHER_SECTION does not rerun writer on free tier');
+  const otherNotice = (await freeStudio.get(chat.id)).messages.at(-1);
+  assert.match(otherNotice.text, /This material belongs to Math, but the chat is set to Reading/);
+
+  // 3. Batch with missing figure -> figureAgent returns null (0 CLI), writer replaces figure, reviewer 500 -> no CLI fallback, rateBatch -> no Jev, stamps generatedViaFreeApi.
+  const withValidFigureReq = structuredClone(EXAMPLE);
+  withValidFigureReq.questions = [withValidFigureReq.questions[0]];
+  withValidFigureReq.passages[0].content_blocks.push({ type: 'image_request', request_id: 'NEW-IMG-001', description: 'Đồ thị số sách đọc theo tháng', alt: 'Đồ thị' });
+  const cleanBatch = structuredClone(EXAMPLE);
+  cleanBatch.questions = [cleanBatch.questions[0]];
+  let writerCalls = 0;
+  const freeOkStudio = createAiStudio({
+    rootDirectory: path.join(root, 'free-ok-studio'),
+    inboxDirectory: path.join(root, 'free-ok-inbox'),
+    jobs: { available: false },
+    getSnapshot: () => emptySnapshot,
+    env: { PATH: bin, OPENROUTER_API_KEY: JEV_KEY, OPENROUTER_FREE_API_KEY: 'sk-or-free-key' },
+    run,
+    fetchImpl: async (url, init) => {
+      const body = JSON.parse(init.body);
+      const promptText = body.messages[0].content[0].text;
+      if (String(url).includes('/alpha/decisions')) throw new Error('Jev must not run');
+      if (promptText.includes('===== REVIEWER.md')) return new Response('err', { status: 500 });
+      writerCalls += 1;
+      return new Response(JSON.stringify({
+        model: 'meta-llama/llama-3.3-70b-instruct:free',
+        usage: { cost: 0 },
+        choices: [{ message: { content: fence(writerCalls === 1 ? withValidFigureReq : cleanBatch) } }],
+      }), { status: 200 });
+    },
+    allowedCostTiers: ['free'],
+    disableJev: true,
+    isPublic: true,
+  });
+  const okChat = await freeOkStudio.create({ section: 'READING', questionTypes: 'CHOICE' });
+  await freeOkStudio.send(okChat.id, { text: 'Một bài đọc' });
+  await freeOkStudio.settle(okChat.id);
+  const okMsg = (await freeOkStudio.get(okChat.id)).messages.at(-1);
+  assert.equal(okMsg.batch?.generatedViaFreeApi, true);
+  assert.equal(okMsg.batch?.modelUsed, 'meta-llama/llama-3.3-70b-instruct:free');
+  assert.equal(okMsg.batch?.rounds, 1);
+  assert.equal(cliCalls.length, 0, 'zero CLI calls across entire studio flow');
+  const status = await freeOkStudio.openRouterFreeStatus('adminbao');
+  assert.equal(status.configured, true);
+  assert.equal(status.isLiveFreeMode, true);
+  assert.equal(status.liveWarning, true);
+  assert.equal(status.callsToday, 3);
+
+  // 4. Per-user active-turn lock blocks concurrent free runs for the same user.
+  let releaseHang;
+  let markHangStarted;
+  const hangStarted = new Promise((resolve) => { markHangStarted = resolve; });
+  const hangingStudio = createAiStudio({
+    rootDirectory: path.join(root, 'hang-studio'),
+    inboxDirectory: path.join(root, 'hang-inbox'),
+    jobs: { available: false },
+    getSnapshot: () => emptySnapshot,
+    env: { PATH: bin, OPENROUTER_FREE_API_KEY: 'sk-or-free-key' },
+    run,
+    fetchImpl: () => {
+      markHangStarted();
+      return new Promise((resolve) => {
+        releaseHang = () => resolve(new Response(JSON.stringify({
+          model: 'openrouter/free',
+          usage: { cost: 0 },
+          choices: [{ message: { content: 'Done' } }],
+        }), { status: 200 }));
+      });
+    },
+    allowedCostTiers: ['free'],
+    disableJev: true,
+    isPublic: true,
+  });
+  const c1 = await hangingStudio.create({ section: 'MATH' }, { owner: 'sub1', role: 'SUB_ADMIN' });
+  const c2 = await hangingStudio.create({ section: 'MATH' }, { owner: 'sub1', role: 'SUB_ADMIN' });
+  await hangingStudio.send(c1.id, { text: 'Câu 1', role: 'SUB_ADMIN', username: 'sub1' });
+  await assert.rejects(
+    hangingStudio.send(c2.id, { text: 'Câu 2', role: 'SUB_ADMIN', username: 'sub1' }),
+    (err) => err?.code === 'BUSY',
+  );
+  await hangStarted;
+  releaseHang();
+  await hangingStudio.settle(c1.id);
 });

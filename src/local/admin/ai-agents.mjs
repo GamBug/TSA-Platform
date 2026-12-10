@@ -7,6 +7,14 @@ import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
 import { scrubEnv } from './secret-env.mjs';
+import {
+  askOpenRouterFree,
+  fetchFreeModels,
+  OPENROUTER_FREE_LABEL,
+  OPENROUTER_FREE_PROVIDER_ID,
+  OPENROUTER_FREE_ROUTER_MODEL,
+  resolveOpenRouterFreeKey,
+} from './openrouter-free.mjs';
 
 export const AGENT_TIMEOUT_MS = 20 * 60 * 1000;
 const MAX_OUTPUT = 8 * 1024 * 1024;
@@ -16,7 +24,23 @@ export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 
-export const PROVIDER_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', openai: 'OpenAI API', endpoint: 'Self-hosted endpoint' });
+export const PROVIDER_COST_TIERS = Object.freeze({
+  [OPENROUTER_FREE_PROVIDER_ID]: 'free',
+  claude: 'subscription',
+  codex: 'subscription',
+  agy: 'subscription',
+  openai: 'paid',
+  endpoint: 'paid',
+});
+
+export const PROVIDER_LABELS = Object.freeze({
+  [OPENROUTER_FREE_PROVIDER_ID]: OPENROUTER_FREE_LABEL,
+  claude: 'Claude Code',
+  codex: 'Codex',
+  agy: 'Antigravity',
+  openai: 'OpenAI API',
+  endpoint: 'Self-hosted endpoint',
+});
 const COMMANDS = Object.freeze({ claude: 'claude', codex: 'codex', agy: 'agy' });
 
 /** The full path of a command on PATH, or null. */
@@ -114,34 +138,79 @@ async function claudeSandboxReady(env) {
 
 /**
  * Which writers and reviewers can run here, with their models, efforts and abilities. `run` is injectable for tests.
- * Each provider: { id, label, available, models: [{ id, label, efforts }], abilities: { images, files, web, figures }, note }.
+ * When `allowedCostTiers` is set (e.g. `['free']`), subscription CLIs and paid APIs are skipped without spawning or probing.
+ * Each provider: { id, label, costTier, available, models: [{ id, label, efforts }], abilities: { images, files, web, figures }, note }.
  */
-export async function agentCatalog(env = process.env, { run = runProcess } = {}) {
+export async function agentCatalog(
+  env = process.env,
+  { run = runProcess, fetchImpl = fetch, allowedCostTiers = null, isPublic = false, freeCatalog = null } = {},
+) {
+  const allowTier = (tier) => !Array.isArray(allowedCostTiers) || allowedCostTiers.includes(tier);
   const clean = agentEnv(env);
   const providers = [];
-  for (const id of ['claude', 'codex', 'agy']) {
-    const executable = await onPath(COMMANDS[id], env);
-    const entry = { id, label: PROVIDER_LABELS[id], available: executable !== null, models: [], abilities: { images: true, files: true, web: true, figures: true }, note: null };
-    if (executable) {
-      if (id === 'claude') {
-        entry.models = CLAUDE_MODELS.map((model) => ({ ...model, efforts: [...model.efforts] }));
-        if (!(await claudeSandboxReady(env))) {
-          entry.abilities.figures = false;
-          entry.note = 'Claude Code draws figures only inside its sandbox, which needs bubblewrap and socat (sudo apt install bubblewrap socat). Until then another agent draws the figures.';
+  if (allowTier('subscription')) {
+    for (const id of ['claude', 'codex', 'agy']) {
+      const executable = await onPath(COMMANDS[id], env);
+      const entry = {
+        id,
+        label: PROVIDER_LABELS[id],
+        costTier: 'subscription',
+        available: executable !== null,
+        models: [],
+        abilities: { images: true, files: true, web: true, figures: true },
+        note: null,
+      };
+      if (executable) {
+        if (id === 'claude') {
+          entry.models = CLAUDE_MODELS.map((model) => ({ ...model, efforts: [...model.efforts] }));
+          if (!(await claudeSandboxReady(env))) {
+            entry.abilities.figures = false;
+            entry.note = 'Claude Code draws figures only inside its sandbox, which needs bubblewrap and socat (sudo apt install bubblewrap socat). Until then another agent draws the figures.';
+          }
+        } else if (id === 'codex') {
+          entry.models = await cached(`codex:${executable}`, async () => parseCodexModels((await run(executable, ['debug', 'models'], { cwd: path.dirname(executable), env: clean, timeoutMs: 30_000 })).stdout)) ?? [];
+        } else {
+          entry.models = await cached(`agy:${executable}`, async () => parseAgyModels((await run(executable, ['models'], { cwd: path.dirname(executable), env: clean, timeoutMs: 30_000 })).stdout)) ?? [];
+          entry.models.forEach((model) => { model.efforts = [...EFFORTS]; });
         }
-      } else if (id === 'codex') {
-        entry.models = await cached(`codex:${executable}`, async () => parseCodexModels((await run(executable, ['debug', 'models'], { cwd: path.dirname(executable), env: clean, timeoutMs: 30_000 })).stdout)) ?? [];
-      } else {
-        entry.models = await cached(`agy:${executable}`, async () => parseAgyModels((await run(executable, ['models'], { cwd: path.dirname(executable), env: clean, timeoutMs: 30_000 })).stdout)) ?? [];
-        entry.models.forEach((model) => { model.efforts = [...EFFORTS]; });
       }
+      providers.push(entry);
     }
-    providers.push(entry);
   }
-  const key = typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim() !== '';
-  const openAiModel = env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
-  providers.push({ id: 'openai', label: PROVIDER_LABELS.openai, available: key, models: [{ id: openAiModel, label: openAiModel, efforts: [] }],
-    abilities: { images: true, files: false, web: false, figures: false }, note: key ? 'No web search and no figure drawing through the API.' : 'Set OPENAI_API_KEY to use it.' });
+  if (allowTier('paid')) {
+    const key = typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim() !== '';
+    const openAiModel = env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
+    providers.push({
+      id: 'openai',
+      label: PROVIDER_LABELS.openai,
+      costTier: 'paid',
+      available: key,
+      models: [{ id: openAiModel, label: openAiModel, efforts: [] }],
+      abilities: { images: true, files: false, web: false, figures: false },
+      note: key ? 'No web search and no figure drawing through the API.' : 'Set OPENAI_API_KEY to use it.',
+    });
+  }
+  if (allowTier('free')) {
+    const keyInfo = resolveOpenRouterFreeKey(env, { isPublic });
+    let models = [{ id: OPENROUTER_FREE_ROUTER_MODEL, label: 'OpenRouter Free (Auto)', efforts: [] }];
+    let note = 'Set OPENROUTER_FREE_API_KEY to use Free AI.';
+    if (keyInfo.configured) {
+      const catalog = freeCatalog ?? await fetchFreeModels({ fetchImpl });
+      models = catalog.models.map(({ id, label, efforts }) => ({ id, label, efforts: Array.isArray(efforts) ? [...efforts] : [] }));
+      note = catalog.stale && catalog.error
+        ? catalog.error
+        : 'Free OpenRouter models vary in quality. Check wording, formulas, and answer keys carefully.';
+    }
+    providers.push({
+      id: OPENROUTER_FREE_PROVIDER_ID,
+      label: PROVIDER_LABELS[OPENROUTER_FREE_PROVIDER_ID],
+      costTier: 'free',
+      available: keyInfo.configured,
+      models,
+      abilities: { images: true, files: false, web: false, figures: false },
+      note,
+    });
+  }
   return providers;
 }
 
@@ -234,7 +303,26 @@ async function askOpenAi({ prompt, attachments, model, env, fetchImpl, signal, u
  * { ok: false, error: { kind, retry, message } }. `run` and `fetchImpl` are injectable for tests.
  */
 export async function runAgentTask({ provider, model = null, effort = null, prompt, directory, attachments = [], web = true, figures = false,
-  env = process.env, signal = null, timeoutMs = AGENT_TIMEOUT_MS, run = runProcess, fetchImpl = fetch }) {
+  env = process.env, signal = null, timeoutMs = AGENT_TIMEOUT_MS, run = runProcess, fetchImpl = fetch,
+  allowedCostTiers = null, freeLedger = null, username = 'adminbao', isPublic = false, freeCatalog = null }) {
+  const tier = PROVIDER_COST_TIERS[provider] ?? null;
+  if (Array.isArray(allowedCostTiers) && (!tier || !allowedCostTiers.includes(tier))) {
+    return {
+      ok: false,
+      error: {
+        kind: 'FORBIDDEN',
+        retry: false,
+        message: `${PROVIDER_LABELS[provider] ?? provider} is not allowed in this mode.`,
+      },
+    };
+  }
+  if (provider === OPENROUTER_FREE_PROVIDER_ID) {
+    const answer = await askOpenRouterFree({
+      prompt, attachments, model, env, fetchImpl, signal, timeoutMs,
+      ledger: freeLedger, username, isPublic, catalog: freeCatalog,
+    });
+    return answer.ok ? { ...answer, figures: [] } : answer;
+  }
   if (provider === 'openai') {
     if (!(typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim())) return { ok: false, error: { kind: 'NOT_INSTALLED', retry: false, message: 'OpenAI needs OPENAI_API_KEY.' } };
     const answer = await askOpenAi({ prompt, attachments, model: model || env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL, env, fetchImpl, signal });

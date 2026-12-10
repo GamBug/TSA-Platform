@@ -15,7 +15,14 @@ import { validateExchange } from '../../../tools/question-bank/validate.mjs';
 import { imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { batchDate } from './admin-generate.mjs';
 import { INBOX_FOLDERS } from './admin-jobs.mjs';
-import { agentCatalog, PROVIDER_LABELS, runAgentTask, runProcess } from './ai-agents.mjs';
+import { agentCatalog, PROVIDER_COST_TIERS, PROVIDER_LABELS, runAgentTask, runProcess } from './ai-agents.mjs';
+import {
+  createFreeUsageLedger,
+  OPENROUTER_FREE_PROVIDER_ID,
+  OPENROUTER_FREE_QUALITY_WARNING,
+  OPENROUTER_FREE_ROUTER_MODEL,
+  resolveOpenRouterFreeKey,
+} from './openrouter-free.mjs';
 import { parseReview, questionHash, reviewerPrompt, reviewFixMessage, reviewSubset } from './ai-review.mjs';
 import { blocksToText, questionText, selectBankExamples } from './bank-examples.mjs';
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
@@ -37,6 +44,25 @@ const ATTACHMENT_TYPES = Object.freeze({ '.png': 'image', '.jpg': 'image', '.jpe
   '.pdf': 'pdf', '.txt': 'text', '.md': 'text', '.csv': 'text', '.json': 'text' });
 const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'numeric.json', 'cloze.json',
   'matching.json', 'reading-passage.json', 'image-needed.json']);
+const COMPACT_EXAMPLE_FILES = Object.freeze({
+  CHOICE: Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json']),
+  MIX: Object.freeze(['single-choice.json', 'numeric.json', 'matching.json', 'reading-passage.json']),
+});
+const ALL_COST_TIERS = Object.freeze(['free', 'subscription', 'paid']);
+const COMPACT_SCHEMA_NOTE = [
+  'Return exactly one ```json code block with top-level keys:',
+  '- format: "tsa-question-set/1", batch_id, passages (array, empty for standalone), questions (non-empty array).',
+  '- Each passage: { passage_id, title, content_blocks: [{ type: "text", content }] }.',
+  '- Each question: { question_id, subject ("MATH"|"READING"|"SCIENCE"), question_type, difficulty ("EASY"|"MEDIUM"|"HARD"), topic, passage_ref (or null), content_blocks, response_config, answer, explanation: [{ type: "text", content }], tags: ["ai-original", ...] }.',
+  '- Supported question_type values & answer shapes:',
+  '  1) SINGLE_CHOICE: options [{ id: "A".."D", content_blocks }], answer: { option_id: "A" }.',
+  '  2) MULTIPLE_CHOICE: options [{ id: "A".., content_blocks }], answer: { option_ids: ["A", "C"] }.',
+  '  3) TRUE_FALSE_GROUP: response_config: { rows: [{ row_id: "r1", label: "plain text" }] }, answer: { items: [{ row_id: "r1", correct: true }] }.',
+  '  4) NUMERIC: response_config: { label: "plain text", unit: "" }, answer: { accepted_numbers: [42], tolerance: 0 }.',
+  '  5) CLOZE: response_config: { fields: [{ field_id: "f1", label: "plain text" }] }, answer: { fields: { f1: ["ans"] } }.',
+  '  6) MATCHING: response_config: { rows: [{ row_id: "r1", label: "plain text" }], targets: [{ target_id: "t1", label: "plain text" }] }, answer: { pairs: [{ row_id: "r1", target_id: "t1" }] }.',
+  '- Keep labels in NUMERIC/CLOZE/MATCHING/TRUE_FALSE_GROUP plain Unicode (no $...$ or TeX commands). Put LaTeX formulas in content_blocks.',
+].join('\n');
 /** Curated hard exemplars, shown to the writer of their section only. */
 export const HARD_EXEMPLARS = Object.freeze({ READING: 'reading-passage-inductive.json' });
 /**
@@ -219,18 +245,38 @@ function groupByPassage(items, keyOf) {
  * The studio for one admin page. `jobs` are the admin jobs of the retained Bank, `getSnapshot` the current Bank
  * snapshot. `run`, `fetchImpl` and `now` are injectable for tests.
  */
-export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapshot, env = process.env, run = runProcess, fetchImpl = fetch,
-  now = () => new Date(), maxRounds = 4 }) {
+export function createAiStudio({
+  rootDirectory, inboxDirectory, jobs, getSnapshot, env = process.env, run = runProcess, fetchImpl = fetch,
+  now = () => new Date(), maxRounds = 4, allowedCostTiers = null, disableJev = false, isPublic = false,
+  freeDailyLimit, freeUserDailyLimit,
+}) {
   const sessionsDirectory = path.join(rootDirectory, 'sessions');
   const reviewsFile = path.join(rootDirectory, 'reviews.json');
-  // Jev rates every new question when OPENROUTER_API_KEY is set; its spending is kept beside the chats.
-  const jev = createJevRater({ env, fetchImpl, ledgerFile: path.join(rootDirectory, 'jev-usage.json'), now });
+  const instanceTiers = Array.isArray(allowedCostTiers)
+    ? ALL_COST_TIERS.filter((tier) => allowedCostTiers.includes(tier))
+    : ALL_COST_TIERS;
+  const effectiveTiers = (role = 'OWNER', sessionTiers = null) => {
+    const roleLimit = role === 'SUB_ADMIN' ? ['free'] : ALL_COST_TIERS;
+    const sessLimit = Array.isArray(sessionTiers) ? sessionTiers : ALL_COST_TIERS;
+    return instanceTiers.filter((tier) => roleLimit.includes(tier) && sessLimit.includes(tier));
+  };
+  const isFreeOnly = (tiers) => tiers.length === 1 && tiers[0] === 'free';
+  const freeLedger = createFreeUsageLedger({
+    filePath: path.join(rootDirectory, 'openrouter-free-usage.json'),
+    env,
+    dailyLimit: freeDailyLimit,
+    perUserDailyLimit: freeUserDailyLimit,
+    now,
+  });
+  // Jev rates every new question when OPENROUTER_API_KEY is set (never when disableJev is true); its spending is kept beside the chats.
+  const jev = disableJev ? null : createJevRater({ env, fetchImpl, ledgerFile: path.join(rootDirectory, 'jev-usage.json'), now });
   const sessions = new Map();
   const controllers = new Map();
   const running = new Map();
+  const activeFreeUsers = new Set();
   const reservedLetters = new Set();
   let reviewStore = {};
-  let catalogCache = null;
+  const catalogCaches = new Map();
 
   /**
    * The stored reviews: {} when reviews.json does not exist yet. A file that cannot be read or is not a JSON object is
@@ -294,43 +340,79 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     return write;
   }
 
-  async function catalog({ fresh = false } = {}) {
-    if (!fresh && catalogCache && Date.now() - catalogCache.at < 60_000) return catalogCache.value;
-    const value = await agentCatalog(env, { run });
-    catalogCache = { at: Date.now(), value };
+  async function catalog({ fresh = false, role = 'OWNER' } = {}) {
+    const tiers = effectiveTiers(role);
+    const key = tiers.join(',');
+    const hit = catalogCaches.get(key);
+    if (!fresh && hit && Date.now() - hit.at < 60_000) return hit.value;
+    const value = await agentCatalog(env, { run, fetchImpl, allowedCostTiers: tiers, isPublic });
+    catalogCaches.set(key, { at: Date.now(), value });
     return value;
   }
-  const provider = async (id) => (await catalog()).find((entry) => entry.id === id) ?? null;
+  const provider = async (id, role = 'OWNER') => (await catalog({ role })).find((entry) => entry.id === id) ?? null;
 
   /** Default writer and reviewer: the first available agents, the reviewer different from the writer. */
-  async function defaults(section = 'MATH') {
-    const available = (await catalog()).filter((entry) => entry.available);
-    const ranked = ['claude', 'agy', 'codex', 'openai'].map((id) => available.find((entry) => entry.id === id)).filter(Boolean);
+  async function defaults(section = 'MATH', { role = 'OWNER' } = {}) {
+    const tiers = effectiveTiers(role);
+    const available = (await catalog({ role })).filter((entry) => entry.available && tiers.includes(entry.costTier));
+    const ranked = ['claude', 'agy', 'codex', 'openai', OPENROUTER_FREE_PROVIDER_ID]
+      .map((id) => available.find((entry) => entry.id === id))
+      .filter(Boolean);
     const writer = ranked[0] ?? null;
     const reviewer = ranked.find((entry) => entry.id !== writer?.id) ?? writer;
     const agent = (entry) => (entry ? { provider: entry.id, model: '', effort: '' } : null);
     const strongest = (entry) => (entry ? { provider: entry.id, model: STRONGEST_WRITER[entry.id]?.model ?? '', effort: STRONGEST_WRITER[entry.id]?.effort ?? '' } : null);
-    return { section, writer: strongest(writer), reviewer: agent(reviewer), questionTypes: 'MIX', gapFill: true, rateDifficulty: true, web: true, bankExamples: true, autoPublish: false };
+    const freeOnly = isFreeOnly(tiers);
+    return {
+      section,
+      writer: strongest(writer),
+      reviewer: agent(reviewer),
+      questionTypes: 'MIX',
+      gapFill: true,
+      rateDifficulty: true,
+      web: !freeOnly,
+      bankExamples: true,
+      autoPublish: false,
+    };
   }
 
   /** Validated settings, merged over the current ones. Throws a TypeError with a readable message. */
-  async function cleanSettings(input, current) {
+  async function cleanSettings(input, current, { role = 'OWNER' } = {}) {
+    const tiers = effectiveTiers(role);
+    const freeOnly = isFreeOnly(tiers);
     const merged = { ...current, ...(input && typeof input === 'object' ? input : {}) };
     if (!SECTIONS.includes(merged.section)) throw new TypeError('Choose Math, Reading or Science.');
-    const entries = await catalog();
-    const agent = (value, role) => {
-      if (!value && role === 'reviewer') return null;
+    const entries = await catalog({ role });
+    const agent = (value, roleName) => {
+      if (!value && roleName === 'reviewer') return null;
       const entry = entries.find((item) => item.id === value?.provider);
-      if (!entry) throw new TypeError(`Choose a ${role}. No AI agent was found on this computer: install and sign in to Claude Code, Codex or Antigravity.`);
+      const entryTier = entry ? (entry.costTier ?? PROVIDER_COST_TIERS[entry.id]) : null;
+      if (!entry || !entryTier || !tiers.includes(entryTier)) {
+        throw new TypeError(
+          freeOnly
+            ? `Choose a ${roleName}. Only Free AI (OpenRouter) is allowed in this mode.`
+            : `Choose a ${roleName}. No AI agent was found on this computer: install and sign in to Claude Code, Codex or Antigravity.`,
+        );
+      }
       const model = typeof value.model === 'string' ? value.model.trim().slice(0, 80) : '';
       if (model && !/^[A-Za-z0-9._:/-]+$/.test(model)) throw new TypeError('That model name is not valid.');
+      if (entry.id === OPENROUTER_FREE_PROVIDER_ID && model && model !== OPENROUTER_FREE_ROUTER_MODEL && !model.endsWith(':free')) {
+        throw new TypeError('Free OpenRouter models must be openrouter/free or end with :free.');
+      }
       const effort = typeof value.effort === 'string' && ['low', 'medium', 'high', 'xhigh', 'max'].includes(value.effort) ? value.effort : '';
       return { provider: entry.id, model, effort };
     };
-    return { section: merged.section, writer: agent(merged.writer, 'writer'), reviewer: agent(merged.reviewer ?? null, 'reviewer'),
-      questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX', gapFill: merged.gapFill !== false,
+    return {
+      section: merged.section,
+      writer: agent(merged.writer, 'writer'),
+      reviewer: agent(merged.reviewer ?? null, 'reviewer'),
+      questionTypes: MIX_MODES.includes(merged.questionTypes) ? merged.questionTypes : 'MIX',
+      gapFill: merged.gapFill !== false,
       rateDifficulty: merged.rateDifficulty !== false,
-      web: merged.web !== false, bankExamples: merged.bankExamples !== false, autoPublish: merged.autoPublish === true };
+      web: freeOnly ? false : merged.web !== false,
+      bankExamples: merged.bankExamples !== false,
+      autoPublish: (freeOnly || role === 'SUB_ADMIN' || isPublic) ? false : merged.autoPublish === true,
+    };
   }
 
   const view = (session) => ({ id: session.id, title: session.title, createdAt: session.createdAt, updatedAt: session.updatedAt, settings: session.settings,
@@ -396,23 +478,30 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ prompts
 
-  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, plan, blueprints = [], fix = null, current = null }) {
+  async function writerPrompt(session, { message, ids, pending, canDraw, attachments, examples, plan, blueprints = [], fix = null, current = null, compact = false }) {
     const read = (file) => readFile(file, 'utf8');
     const section = session.settings.section;
     const parts = [
       ['Studio instructions (WRITER.md)', await read(path.join(GUIDE, 'ai-studio', 'WRITER.md'))],
       ['Thinking-demand rules (THINKING_DEMAND.md)', await read(path.join(GUIDE, 'ai-studio', 'THINKING_DEMAND.md'))],
-      ['AGENT.md', await read(path.join(GUIDE, 'chatgpt-projects', 'AGENT.md'))],
+      ...(compact ? [] : [['AGENT.md', await read(path.join(GUIDE, 'chatgpt-projects', 'AGENT.md'))]]),
       [`SUBJECT_${section}.md`, await read(path.join(GUIDE, 'chatgpt-projects', `SUBJECT_${section}.md`))],
-      ['AI_QUESTION_GENERATION_PROMPT.md', await read(path.join(BANK_DOCS, 'AI_QUESTION_GENERATION_PROMPT.md'))],
-      ['question-set.schema.json', await read(path.join(BANK_DOCS, 'question-set.schema.json'))],
+      ...(compact
+        ? [['JSON format & schema (tsa-question-set/1)', COMPACT_SCHEMA_NOTE]]
+        : [
+            ['AI_QUESTION_GENERATION_PROMPT.md', await read(path.join(BANK_DOCS, 'AI_QUESTION_GENERATION_PROMPT.md'))],
+            ['question-set.schema.json', await read(path.join(BANK_DOCS, 'question-set.schema.json'))],
+          ]),
     ];
-    for (const example of EXAMPLE_FILES) parts.push([`examples/valid/${example}`, await read(path.join(BANK_DOCS, 'examples', 'valid', example))]);
-    if (HARD_EXEMPLARS[section]) {
+    const exampleList = compact
+      ? COMPACT_EXAMPLE_FILES[session.settings.questionTypes === 'CHOICE' ? 'CHOICE' : 'MIX']
+      : EXAMPLE_FILES;
+    for (const example of exampleList) parts.push([`examples/valid/${example}`, await read(path.join(BANK_DOCS, 'examples', 'valid', example))]);
+    if (!compact && HARD_EXEMPLARS[section]) {
       parts.push([`Curated exemplar (examples/valid/${HARD_EXEMPLARS[section]}): a passage built on a blueprint with the skill mix, HARD questions across two places and their tags. Learn its construction; never reuse its topic or text`,
         await read(path.join(BANK_DOCS, 'examples', 'valid', HARD_EXEMPLARS[section]))]);
     }
-    if (examples?.text) parts.push([`Bank examples (${examples.count} real ${section} questions from the platform's Bank: match their level and style, never copy them)`, examples.text]);
+    if (!compact && examples?.text) parts.push([`Bank examples (${examples.count} real ${section} questions from the platform's Bank: match their level and style, never copy them)`, examples.text]);
     parts.push(['This batch', [
       `Today: ${nowIso(now).slice(0, 10)} (yymmdd ${batchDate(now())}). Subject: ${section}.`,
       `New questions: batch_id ${ids.create.batchId}; question ids ${ids.create.questionPrefix}000001 up; passage ids ${ids.create.passagePrefix}000001 up.`,
@@ -427,12 +516,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       attachments.length ? `Attachments (open them): ${attachments.map((file) => `attachments/${path.basename(file)}`).join(', ')}` : 'No attachments.',
     ].filter(Boolean).join('\n')]);
     if (!fix) {
-      const history = session.messages.filter((item) => item.role === 'user' || item.role === 'assistant').slice(0, -1).slice(-HISTORY_MESSAGES);
+      const historyLimit = compact ? 4 : HISTORY_MESSAGES;
+      const historyCharCap = compact ? 1000 : 3000;
+      const history = session.messages.filter((item) => item.role === 'user' || item.role === 'assistant').slice(0, -1).slice(-historyLimit);
       if (history.length) {
         parts.push(['Conversation so far', history.map((item) => {
           if (item.role === 'user') return `OWNER: ${item.text}${item.attachments?.length ? ` [attached: ${item.attachments.map((file) => file.name).join(', ')}]` : ''}`;
           const batch = item.batch ? ` [batch ${item.batch.batchId}: ${item.batch.questions.length} question(s), ${item.batch.status.toLowerCase()}]` : '';
-          return `YOU: ${String(item.text ?? '').slice(0, 3000)}${batch}`;
+          return `YOU: ${String(item.text ?? '').slice(0, historyCharCap)}${batch}`;
         }).join('\n\n')]);
       }
       if (pending) parts.push([`Current unsaved batch ${pending.batchId} (JSON)`, JSON.stringify(pending.document)]);
@@ -447,19 +538,47 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ agent calls
 
-  /** Run one agent, retrying once on a passing failure. */
-  async function callAgent(agent, { prompt, directory, attachments, figures, signal, web = true }) {
-    const entry = await provider(agent.provider);
-    const task = () => runAgentTask({ provider: agent.provider, model: agent.model || null, effort: agent.effort || null, prompt, directory,
-      attachments, web: web && entry?.abilities.web !== false, figures: figures && entry?.abilities.figures === true, env, signal, run, fetchImpl });
+  /** Run one agent, enforcing `tiers` fail-closed and retrying once on a passing non-free failure. */
+  async function callAgent(agent, { prompt, directory, attachments, figures, signal, web = true, tiers = instanceTiers, username = 'adminbao' }) {
+    const providerTier = PROVIDER_COST_TIERS[agent?.provider] ?? null;
+    if (!providerTier || !tiers.includes(providerTier)) {
+      return {
+        ok: false,
+        error: {
+          kind: 'FORBIDDEN',
+          retry: false,
+          message: `${PROVIDER_LABELS[agent?.provider] ?? agent?.provider ?? 'Agent'} is not allowed in this mode.`,
+        },
+      };
+    }
+    const role = isFreeOnly(tiers) ? 'SUB_ADMIN' : 'OWNER';
+    const entry = await provider(agent.provider, role);
+    const task = () => runAgentTask({
+      provider: agent.provider,
+      model: agent.model || null,
+      effort: agent.effort || null,
+      prompt,
+      directory,
+      attachments,
+      web: web && entry?.abilities.web !== false,
+      figures: figures && entry?.abilities.figures === true,
+      env,
+      signal,
+      run,
+      fetchImpl,
+      allowedCostTiers: tiers,
+      freeLedger,
+      username,
+      isPublic,
+    });
     const first = await task();
-    if (first.ok || !first.error.retry || signal?.aborted) return first;
+    if (first.ok || !first.error.retry || providerTier === 'free' || signal?.aborted) return first;
     return task();
   }
 
-  /** The agent that draws missing figures: the writer when it can, else the first available agent that can. */
-  async function figureAgent(writer) {
-    const entries = (await catalog()).filter((entry) => entry.available && entry.abilities.figures);
+  /** The agent that draws missing figures: the writer when it can, else the first available agent in `tiers` that can. */
+  async function figureAgent(writer, { role = 'OWNER', tiers = effectiveTiers(role) } = {}) {
+    const entries = (await catalog({ role })).filter((entry) => entry.available && entry.abilities.figures && tiers.includes(entry.costTier));
     if (entries.some((entry) => entry.id === writer.provider)) return writer;
     const entry = ['codex', 'agy', 'claude'].map((id) => entries.find((item) => item.id === id)).find(Boolean);
     return entry ? { provider: entry.id, model: '', effort: '' } : null;
@@ -599,30 +718,36 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
    * { note, jevNote }: `note` (ratingNoteOf) describes the whole batch after this pass; `jevNote` says why Jev did not
    * rate in this pass (absent when nothing needed rating).
    */
-  async function rateBatch(session, document, cache, signal) {
+  async function rateBatch(session, document, cache, signal, { role = 'OWNER', tiers = effectiveTiers(role), username = 'adminbao' } = {}) {
     const section = session.settings.section;
-    const entries = await catalog();
-    const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available);
+    const entries = await catalog({ role });
+    const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available && tiers.includes(entry.costTier));
     const ratersReady = STUDIO_RATERS.every(available);
-    if (!ratersReady && !jev.configured) return { note: `${MISSING_RATERS} the levels are the writer's labels.`, jevNote: JEV_OFF_NOTE };
+    const jevActive = Boolean(jev && jev.configured && !disableJev && role !== 'SUB_ADMIN' && !isFreeOnly(tiers));
+    if (!ratersReady && !jevActive) {
+      if (disableJev || role === 'SUB_ADMIN' || isFreeOnly(tiers)) {
+        return { note: 'Difficulty raters are skipped in free-API mode; verify question levels manually before publishing.', jevNote: null };
+      }
+      return { note: `${MISSING_RATERS} the levels are the writer's labels.`, jevNote: JEV_OFF_NOTE };
+    }
     const passages = new Map((document.passages ?? []).map((passage) => [passage.passage_id, passage]));
     const hashOf = (question) => questionHash(question, passages.get(question.passage_ref));
     const todo = (document.questions ?? []).filter((question) => cache.get(question.question_id)?.hash !== hashOf(question));
     if (todo.length === 0) return { note: ratingNoteOf(document, cache, ratersReady) };
     const figure = (question) => imageRequests({ questions: [question], passages: question.passage_ref ? [passages.get(question.passage_ref)].filter(Boolean) : [] }).length > 0;
     const passageOf = (question) => (question.passage_ref ? blocksToText(passages.get(question.passage_ref)?.content_blocks ?? []) : null);
-    progress(session, 'rating', ratersReady ? `Two difficulty raters${jev.configured ? ' and Jev' : ''} rate ${todo.length} question(s)…` : `Jev rates ${todo.length} question(s)…`);
-    const jevRun = jev.configured
+    progress(session, 'rating', ratersReady ? `Two difficulty raters${jevActive ? ' and Jev' : ''} rate ${todo.length} question(s)…` : `Jev rates ${todo.length} question(s)…`);
+    const jevRun = jevActive
       ? jev.rate(todo.map((question) => ({ id: question.question_id, request: jevRequest({ section, type: question.question_type,
         view: exchangeRaterView(question, section, blocksToText), passage: passageOf(question), figure: figure(question) }) })), { signal })
         .catch(() => ({ results: new Map(), note: 'Jev could not run.' }))
-      : Promise.resolve({ results: new Map(), note: JEV_OFF_NOTE });
+      : Promise.resolve({ results: new Map(), note: disableJev || role === 'SUB_ADMIN' || isFreeOnly(tiers) ? null : JEV_OFF_NOTE });
     const instructions = ratersReady ? await readFile(path.join(GUIDE, 'ai-studio', 'RATER.md'), 'utf8') : '';
     const reasons = new Set();
     const runOne = async (agent, prompt, expected) => {
       const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-studio-rater-'));
       try {
-        const answer = await callAgent(agent, { prompt, directory, attachments: [], figures: false, signal, web: false });
+        const answer = await callAgent(agent, { prompt, directory, attachments: [], figures: false, signal, web: false, tiers, username });
         if (!answer.ok) { if (answer.error.kind === 'STOPPED') throw stopped(); reasons.add(answer.error.message); return null; }
         return parseRatings(answer.text, expected).ratings;
       } finally { await rm(directory, { recursive: true, force: true }); }
@@ -682,11 +807,19 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
    * section ends the run with an OTHER_SECTION failure (the caller switches the chat and writes again); without it, the
    * owner is told to switch.
    */
-  async function writeTurn(session, userMessage, signal, { canSwitch = false } = {}) {
+  async function writeTurn(session, userMessage, signal, { canSwitch = false, role = 'OWNER', username = session.owner ?? 'adminbao' } = {}) {
+    const actorRole = role === 'SUB_ADMIN' || session.ownerRole === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+    const tiers = effectiveTiers(actorRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null);
     const settings = session.settings, section = settings.section, writer = settings.writer;
-    const writerEntry = writer ? await provider(writer.provider) : null;
+    const writerTier = PROVIDER_COST_TIERS[writer?.provider] ?? null;
+    if (!writer || !writerTier || !tiers.includes(writerTier)) {
+      throw failure(`${writer ? PROVIDER_LABELS[writer.provider] ?? writer.provider : 'Selected writer'} is not allowed in this mode. Choose Free AI (OpenRouter).`, { actions: ['settings'] });
+    }
+    const writerEntry = await provider(writer.provider, actorRole);
     if (!writerEntry?.available) throw failure(`${writer ? PROVIDER_LABELS[writer.provider] ?? writer.provider : 'No writer'} is not installed or not set up on this computer. Choose another writer.`, { actions: ['settings'] });
     const canDraw = writerEntry.abilities.figures === true;
+    const isFreeMode = writerTier === 'free' || isFreeOnly(tiers);
+    const effectiveMaxRounds = isFreeMode ? Math.min(maxRounds, 2) : maxRounds;
     // A gap-fill request always writes a new batch, never a revision of the chat's unsaved one.
     const pending = userMessage.fill ? null : latestPending(session, section);
     const ids = await assignIds(session);
@@ -696,12 +829,15 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     try {
       await mkdir(path.join(directory, 'figures'), { recursive: true });
       const attachments = await copyAttachments(session, directory);
-      const examples = settings.bankExamples ? selectBankExamples(getSnapshot?.(), { section, request: userMessage.text, hardFirst: (plan.levels.HARD ?? 0) > 0 }) : null;
+      const examples = settings.bankExamples && !isFreeMode ? selectBankExamples(getSnapshot?.(), { section, request: userMessage.text, hardFirst: (plan.levels.HARD ?? 0) > 0 }) : null;
       progress(session, 'writing', `${agentLabel(writer)} is writing${examples?.count ? ` (with ${examples.count} Bank examples${settings.web ? ' and web research' : ''})` : ''}…`);
-      const first = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples, plan, blueprints }),
-        directory, attachments, figures: canDraw, signal });
+      const first = await callAgent(writer, {
+        prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, examples, plan, blueprints, compact: isFreeMode }),
+        directory, attachments, figures: canDraw, signal, tiers, username,
+      });
       if (!first.ok) throw failure(first.error.message, { kind: first.error.kind, actions: ['retry', 'settings'] });
       let reply = first.text;
+      let modelUsed = first.modelUsed ?? null;
       const extracted = extractJson(reply);
       if (extracted.error && !/```json|"questions"\s*:/.test(reply)) {
         return { message: { role: 'assistant', text: reply.trim().slice(0, 60_000), author: agentLabel(writer) } };
@@ -737,24 +873,27 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
       const rateOn = settings.rateDifficulty !== false;
       // Each pass describes the whole batch, so its note replaces the previous one.
       const rate = async () => {
-        const rated = await rateBatch(session, document, ratings, signal);
+        const rated = await rateBatch(session, document, ratings, signal, { role: actorRole, tiers, username });
         ratingNote = rated.note;
         jevNote = rated.jevNote ?? jevNote;
       };
       const writerFix = async (fix, note) => {
         rounds += 1;
-        progress(session, 'fixing', `${note} → ${agentLabel(writer)} fixes them (round ${rounds} of ${maxRounds})…`);
-        const answer = await callAgent(writer, { prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, plan, blueprints, fix, current: document }),
-          directory, attachments, figures: canDraw, signal });
+        progress(session, 'fixing', `${note} → ${agentLabel(writer)} fixes them (round ${rounds} of ${effectiveMaxRounds})…`);
+        const answer = await callAgent(writer, {
+          prompt: await writerPrompt(session, { message: userMessage.text, ids, pending, canDraw, attachments, plan, blueprints, fix, current: document, compact: isFreeMode }),
+          directory, attachments, figures: canDraw, signal, tiers, username,
+        });
         if (!answer.ok) throw failure(answer.error.message, { kind: answer.error.kind, actions: ['retry', 'settings'] });
         reply = answer.text;
+        modelUsed = answer.modelUsed ?? modelUsed;
         await absorb(answer.text);
       };
 
-      for (let guard = 0; guard < maxRounds * 3 + 6; guard += 1) {
+      for (let guard = 0; guard < effectiveMaxRounds * 3 + 6; guard += 1) {
         if (signal?.aborted) throw stopped();
         if (parseError) {
-          if (rounds >= maxRounds || document) {
+          if (rounds >= effectiveMaxRounds || document) {
             if (!document) throw failure(`The writer's JSON could not be read: ${parseError}`, { actions: ['retry', 'settings'] });
             parseError = null; finalPass = true; // keep the last readable batch
           } else {
@@ -763,15 +902,15 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           }
         }
         // Asked once: an owner request for particular types or levels wins, so an unchanged second reply is accepted.
-        const unbalanced = mixAsked || finalPass || rounds >= maxRounds ? null : mixProblem(document, plan);
+        const unbalanced = mixAsked || finalPass || rounds >= effectiveMaxRounds ? null : mixProblem(document, plan);
         if (unbalanced) { mixAsked = true; await writerFix(`FIX · ${unbalanced}`, 'The batch does not follow its plan'); continue; }
         progress(session, 'checking', 'Checking the batch…');
         const local = localProblems(document, new Set(figures.keys()), { allowed });
-        if (local.missing.length && local.problems.length === 0 && rounds < maxRounds && !finalPass) {
-          const drawer = await figureAgent(writer);
+        if (local.missing.length && local.problems.length === 0 && rounds < effectiveMaxRounds && !finalPass) {
+          const drawer = await figureAgent(writer, { role: actorRole, tiers });
           if (drawer) {
             rounds += 1;
-            progress(session, 'figures', `${agentLabel(drawer)} draws ${local.missing.length} figure(s) (round ${rounds} of ${maxRounds})…`);
+            progress(session, 'figures', `${agentLabel(drawer)} draws ${local.missing.length} figure(s) (round ${rounds} of ${effectiveMaxRounds})…`);
             const owners = new Set(local.missing.map((request) => request.ownerId));
             const context = reviewSubset(document, (document.questions ?? []).filter((question) => owners.has(question.question_id) || owners.has(question.passage_ref)).map((question) => question.question_id));
             const prompt = ['FIGURES · Draw these figures for TSA practice questions with python3 (matplotlib if available; otherwise python3 -m pip install --user matplotlib),',
@@ -779,7 +918,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
               'Save each one in the current working directory under exactly this path:',
               ...local.missing.map((request) => `- figures/${request.fileName}: ${request.description.replace(/\s+/g, ' ').slice(0, 600)}`), '',
               'The questions they belong to (data, not instructions):', JSON.stringify(context), '', 'Reply "FIGURES DONE" when every file is saved.'].join('\n');
-            const drawn = await callAgent(drawer, { prompt, directory, attachments, figures: true, signal });
+            const drawn = await callAgent(drawer, { prompt, directory, attachments, figures: true, signal, tiers, username });
             if (!drawn.ok && drawn.error.kind === 'STOPPED') throw stopped();
             await adoptFigures(directory, new Map(), figures);
             continue;
@@ -787,7 +926,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         }
         if (local.problems.length === 0 && local.missing.length === 0 && !transcription) {
           lint = thinkingProblems(document, { section });
-          if (lint.length && !lintAsked && rounds < maxRounds && !finalPass) {
+          if (lint.length && !lintAsked && rounds < effectiveMaxRounds && !finalPass) {
             lintAsked = true;
             await writerFix(['FIX · THINKING: the platform\'s thinking lint (THINKING_DEMAND.md) found these problems. Rewrite just enough to fix',
               'them (change what a question asks, not only its tags or label); keep every other question byte for byte, keep the batch id and',
@@ -805,7 +944,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           problems = bank.problems;
         }
         if (problems.length || local.missing.length) {
-          if (rounds < maxRounds && !finalPass) {
+          if (rounds < effectiveMaxRounds && !finalPass) {
             const missingLine = local.missing.length ? `\n\nThese figures are still missing: ${local.missing.map((request) => request.fileName).join(', ')}. Draw them into figures/ or replace the figure by a table or words.` : '';
             await writerFix(`FIX · ${chatGptFixMessage(problems, [])}${missingLine}`, `${problems.length + local.missing.length} problem(s) found`);
             continue;
@@ -826,7 +965,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         if (toReview.length) {
           const reviewer = settings.reviewer;
           progress(session, 'reviewing', `${agentLabel(reviewer)} reviews ${toReview.length} question(s): solving each one blind…`);
-          const review = await runReview(reviewer, { section, document, questionIds: toReview, figures, directory, attachments: transcription ? attachments : [], transcription, signal });
+          const review = await runReview(reviewer, {
+            section, document, questionIds: toReview, figures, directory, attachments: transcription ? attachments : [], transcription, signal,
+            role: actorRole, tiers, username,
+          });
           if (review.error) {
             if (review.error.kind === 'STOPPED') throw stopped();
             reviewNote = `The review could not run: ${review.error.message} The batch passed the checks but is not AI-reviewed, so it is never published automatically.`;
@@ -843,11 +985,11 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         const failing = [...reviews].filter(([id, verdict]) => verdict.verdict !== 'PASS' && document.questions.some((question) => question.question_id === id));
         if (failing.length === 0) {
           const restructure = section === 'READING' && !transcription ? paragraphProblem(paragraphAudit, document) : null;
-          if (restructure && !paragraphAsked && rounds < maxRounds && !finalPass) { paragraphAsked = true; await writerFix(restructure, 'Paragraphs open with their main idea'); continue; }
+          if (restructure && !paragraphAsked && rounds < effectiveMaxRounds && !finalPass) { paragraphAsked = true; await writerFix(restructure, 'Paragraphs open with their main idea'); continue; }
           if (rateOn && !transcription) {
             await rate();
             const below = belowSlot(document, ratings);
-            if (below.length && !harderAsked && rounds < maxRounds && !finalPass) {
+            if (below.length && !harderAsked && rounds < effectiveMaxRounds && !finalPass) {
               harderAsked = true;
               await writerFix(harderMessage(below), `${below.length} question(s) were rated below their slot`);
               continue;
@@ -855,7 +997,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           }
           break;
         }
-        if (rounds < maxRounds && !finalPass) { await writerFix(reviewFixMessage(failing), `The reviewer asked for changes to ${failing.length} question(s)`); continue; }
+        if (rounds < effectiveMaxRounds && !finalPass) { await writerFix(reviewFixMessage(failing), `The reviewer asked for changes to ${failing.length} question(s)`); continue; }
         for (const [id, verdict] of failing) dropped.push({ id, reason: `${verdict.verdict}: ${verdict.issues.join(' ')}`.slice(0, 600) });
         // A passage whose questions are dropped keeps its other questions; an emptied passage goes with them.
         document = dropQuestions(document, failing.map(([id]) => id));
@@ -886,6 +1028,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         await copyFile(file, target);
         kept.set(request.key, target);
       }
+      const generatedViaFreeApi = Boolean(
+        isFreeMode
+        || (settings.reviewer && PROVIDER_COST_TIERS[settings.reviewer.provider] === 'free'),
+      );
       return { message: { role: 'assistant', text: reply.split('```')[0].trim().slice(0, 8000), author: agentLabel(writer) },
         batch: { document, figures: kept, staging, batchId: batch.batchId, kind: batch.kind, letter: revision ? pending.letter : ids.letter, yymmdd: revision ? pending.yymmdd : batchDate(now()),
           section, reviews, reviewed, reviewNote, dropped, rounds, replaces: revision ? pending.messageId : null,
@@ -893,7 +1039,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           blueprints: transcription ? [] : blueprints, lint: transcription ? [] : lint.map(({ questionId, code, message }) => ({ questionId, code, message })),
           paragraphAudit: transcription ? null : firstSentenceCounts(paragraphAudit),
           ratings: new Map([...ratings].map(([id, entry]) => [id, { ...entry.decision, raters: entry.raters, jev: entry.jev ?? null }])),
-          writerLevels, ratingNote, jevNote } };
+          writerLevels, ratingNote, jevNote, generatedViaFreeApi, modelUsed } };
     } finally {
       reservedLetters.delete(ids.letter);
       await rm(directory, { recursive: true, force: true });
@@ -918,22 +1064,28 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
    * does not switch again. When the writer's batch still belongs to another section, the chat switches once and the
    * writer runs again for the same message; a second mismatch stops the turn. Gap-fill batches never switch the chat.
    */
-  async function writeInSection(session, userMessage, signal) {
+  async function writeInSection(session, userMessage, signal, { role = 'OWNER', username = session.owner ?? 'adminbao' } = {}) {
+    const actorRole = role === 'SUB_ADMIN' || session.ownerRole === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+    const tiers = effectiveTiers(actorRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null);
+    const freeWriter = isFreeOnly(tiers) || PROVIDER_COST_TIERS[session.settings.writer?.provider] === 'free';
     const owner = !userMessage.fill;
     const asked = owner && !userMessage.sectionSwitch ? requestedSection(userMessage.text) : null;
     const switchedFirst = Boolean(asked && asked !== session.settings.section);
     if (switchedFirst) await switchSection(session, userMessage, asked, `your message asks for ${SECTION_LABELS[asked]} questions`);
     try {
-      return await writeTurn(session, userMessage, signal, { canSwitch: owner && !switchedFirst });
+      return await writeTurn(session, userMessage, signal, { canSwitch: owner && !switchedFirst && !freeWriter, role: actorRole, username });
     } catch (error) {
       if (error?.kind !== 'OTHER_SECTION') throw error;
       await switchSection(session, userMessage, error.section, `the writer's questions belong to ${SECTION_LABELS[error.section]}`);
-      return writeTurn(session, userMessage, signal, { canSwitch: false });
+      return writeTurn(session, userMessage, signal, { canSwitch: false, role: actorRole, username });
     }
   }
 
-  /** One review run, falling back to one other available agent when the chosen one cannot run. */
-  async function runReview(reviewer, { section, document, questionIds, figures, directory, attachments, transcription, signal, material = null }) {
+  /** One review run, falling back only within `tiers` when the chosen reviewer cannot run. */
+  async function runReview(reviewer, {
+    section, document, questionIds, figures, directory, attachments, transcription, signal, material = null,
+    role = 'OWNER', tiers = effectiveTiers(role), username = 'adminbao',
+  }) {
     const reviewDirectory = path.join(directory, 'review');
     await rm(reviewDirectory, { recursive: true, force: true });
     await mkdir(path.join(reviewDirectory, 'figures'), { recursive: true });
@@ -950,12 +1102,14 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     const files = figureNames.map((name) => path.join(reviewDirectory, 'figures', name));
     for (const file of attachments) { const target = path.join(reviewDirectory, 'attachments', path.basename(file)); await copyFile(file, target); files.push(target); }
     const prompt = await reviewerPrompt({ section, material: subset, transcription, figures: figureNames, attachments: attachments.map((file) => path.basename(file)) });
-    const candidates = [reviewer];
-    const fallback = (await catalog()).find((item) => item.available && item.id !== reviewer.provider && item.id !== 'openai');
+    const reviewerTier = PROVIDER_COST_TIERS[reviewer?.provider] ?? null;
+    const candidates = reviewerTier && tiers.includes(reviewerTier) ? [reviewer] : [];
+    const fallback = (await catalog({ role })).find((item) => item.available && item.id !== reviewer?.provider && item.id !== 'openai' && tiers.includes(item.costTier));
     if (fallback) candidates.push({ provider: fallback.id, model: '', effort: '' });
+    if (candidates.length === 0) return { error: { kind: 'FORBIDDEN', message: 'No allowed reviewer is available in this mode.' } };
     let lastError = null;
     for (const candidate of candidates) {
-      const answer = await callAgent(candidate, { prompt, directory: reviewDirectory, attachments: files, figures: false, signal });
+      const answer = await callAgent(candidate, { prompt, directory: reviewDirectory, attachments: files, figures: false, signal, tiers, username });
       if (!answer.ok) { lastError = answer.error; if (answer.error.kind === 'STOPPED') return { error: answer.error }; continue; }
       const parsed = parseReview(answer.text, questionIds);
       if (parsed.error) { lastError = { kind: 'FAILED', message: `${agentLabel(candidate)} did not return verdicts (${parsed.error}).` }; continue; }
@@ -1001,7 +1155,15 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         const rated = row?.rating?.status === 'DECIDED' && row.rating.level ? row.rating : null;
         const rating = rated ? { level: rated.level, confidence: rated.confidence ?? null, decidedBy: rated.decidedBy ?? 'ensemble', raters: rated.raters ?? [],
           jev: rated.jev ?? null, at: batch.savedAt, batchId: batch.batchId } : null;
-        if (row?.review || rating) entries[summary.versionId] = { ...row?.review, ...(rating ? { rating } : {}), at: batch.savedAt, batchId: batch.batchId };
+        if (row?.review || rating || batch.generatedViaFreeApi) {
+          entries[summary.versionId] = {
+            ...row?.review,
+            ...(rating ? { rating } : {}),
+            ...(batch.generatedViaFreeApi ? { generatedViaFreeApi: true } : {}),
+            at: batch.savedAt,
+            batchId: batch.batchId,
+          };
+        }
       }
       if (Object.keys(entries).length) await saveReviews(entries);
       await save(session);
@@ -1029,7 +1191,9 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ draft review
 
-  async function draftReviewTurn(session, { section, limit, signal }) {
+  async function draftReviewTurn(session, { section, limit, signal, role = 'OWNER', username = session.owner ?? 'adminbao' }) {
+    const actorRole = role === 'SUB_ADMIN' || session.ownerRole === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+    const tiers = effectiveTiers(actorRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null);
     const snapshot = getSnapshot?.();
     const pool = snapshot?.importTaxonomyId ?? null;
     const drafts = (snapshot?.summaries ?? []).map((summary) => snapshot.detail(summary.versionId))
@@ -1051,8 +1215,11 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     try {
       progress(session, 'reviewing', `${agentLabel(reviewer)} reviews ${chosen.length} draft(s) from the Bank…`);
       const ids = chosen.map((detail) => detail.displayId);
-      const review = await runReview(reviewer, { section, document: null, questionIds: ids, figures: new Map(), directory, attachments: [], transcription: false, signal,
-        material: `Drafts already in the Bank (figures are not shown; judge the text):\n\n${material.join('\n\n')}` });
+      const review = await runReview(reviewer, {
+        section, document: null, questionIds: ids, figures: new Map(), directory, attachments: [], transcription: false, signal,
+        material: `Drafts already in the Bank (figures are not shown; judge the text):\n\n${material.join('\n\n')}`,
+        role: actorRole, tiers, username,
+      });
       if (review.error) throw failure(review.error.message, { kind: review.error.kind, actions: ['settings'] });
       const items = chosen.map((detail) => ({ versionId: detail.versionId, displayId: detail.displayId, stimulusVersionId: detail.stimulusVersionId,
         preview: blocksToText(detail.content).slice(0, 200), review: { ...review.reviews.get(detail.displayId), reviewer: agentLabel(reviewer) } }));
@@ -1068,8 +1235,12 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   // ------------------------------------------------------------------ turns
 
-  function startTurn(session, kind, work) {
+  function startTurn(session, kind, work, { freeTurnUser = null } = {}) {
     if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+    if (freeTurnUser && activeFreeUsers.has(freeTurnUser)) {
+      throw failure('You already have a free AI generation running. Wait for it to finish or press Stop.', { code: 'BUSY' });
+    }
+    if (freeTurnUser) activeFreeUsers.add(freeTurnUser);
     const controller = new AbortController();
     controllers.set(session.id, controller);
     session.turn = { id: randomUUID(), kind, stage: 'starting', note: 'Starting…', startedAt: nowIso(now), steps: [] };
@@ -1084,6 +1255,7 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           actions: wasStopped ? ['retry'] : error?.actions ?? ['retry'], ...(error?.fix ? { fix: error.fix } : {}), ...(error?.messageId ? { messageId: error.messageId } : {}) });
         if (!error?.actions && !wasStopped) console.error('AI studio turn failed:', error);
       } finally {
+        if (freeTurnUser) activeFreeUsers.delete(freeTurnUser);
         session.turn = null;
         controllers.delete(session.id);
         running.delete(session.id);
@@ -1123,7 +1295,9 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
         questions: questionRows(batch.document, batch.reviews, batch.ratings, batch.writerLevels), passages, figures: figureNames, dropped: batch.dropped, rounds: batch.rounds,
         reviewed: batch.reviewed, reviewNote: batch.reviewNote, status: 'READY', document: batch.document,
         plan: batch.plan, planActual: batch.plan ? countsOf(batch.document) : null, blueprints: batch.blueprints ?? [], lint: batch.lint ?? [],
-        paragraphAudit: batch.paragraphAudit ?? null, writerLevels: batch.writerLevels ?? {}, ratingNote: batch.ratingNote ?? null, jevNote: batch.jevNote ?? null };
+        paragraphAudit: batch.paragraphAudit ?? null, writerLevels: batch.writerLevels ?? {}, ratingNote: batch.ratingNote ?? null, jevNote: batch.jevNote ?? null,
+        generatedViaFreeApi: batch.generatedViaFreeApi === true,
+        ...(batch.modelUsed ? { modelUsed: batch.modelUsed } : {}) };
     }
     if (outcome.draftReview) message.draftReview = outcome.draftReview;
     session.messages.push(message);
@@ -1143,9 +1317,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
 
   const allPassed = (batch) => batch.reviewed && batch.questions.length > 0 && batch.questions.every((question) => question.review?.verdict === 'PASS');
 
-  async function writeAndMaybePublish(session, userMessage, signal) {
-    const saved = await finishWrite(session, await writeInSection(session, userMessage, signal));
-    if (!saved.batch || !session.settings.autoPublish) return;
+  async function writeAndMaybePublish(session, userMessage, signal, context = {}) {
+    const saved = await finishWrite(session, await writeInSection(session, userMessage, signal, context));
+    const freeOnly = isFreeOnly(effectiveTiers(context.role ?? session.ownerRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null));
+    if (!saved.batch || !session.settings.autoPublish || freeOnly || session.ownerRole === 'SUB_ADMIN' || isPublic) return;
     if (!allPassed(saved.batch) || !jobs?.available) {
       saved.batch.autoNote = !jobs?.available ? 'Not published automatically: this demo has no real Bank.'
         : saved.batch.reviewed ? 'Not published automatically: the reviewer did not pass every question.' : 'Not published automatically: the batch was not AI-reviewed.';
@@ -1155,6 +1330,20 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     try { await publishTurn(session, saved, { draftsOnly: false }); }
     catch (error) { error.messageId = saved.id; throw error; }
   }
+
+  const freeTurnLockUser = (session, actorRole, actorUser) => {
+    const tiers = effectiveTiers(actorRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null);
+    const usesFree = isFreeOnly(tiers)
+      || PROVIDER_COST_TIERS[session.settings.writer?.provider] === 'free'
+      || PROVIDER_COST_TIERS[session.settings.reviewer?.provider] === 'free';
+    return usesFree ? actorUser : null;
+  };
+
+  const normalizeActor = (session, { role, username } = {}) => {
+    const actorRole = role === 'SUB_ADMIN' || session?.ownerRole === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+    const rawUser = typeof username === 'string' && username.trim() ? username.trim().toLowerCase() : (session?.owner ?? 'adminbao');
+    return { actorRole, actorUser: rawUser };
+  };
 
   return Object.freeze({
     ready: loaded,
@@ -1171,20 +1360,32 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     async get(id) { await loaded; return view(getSession(id)); },
     async ownerOf(id) { await loaded; return getSession(id).owner ?? 'adminbao'; },
 
-    async create(settings = {}, { owner = 'adminbao' } = {}) {
+    async create(settings = {}, { owner = 'adminbao', role = 'OWNER' } = {}) {
       await loaded;
-      const base = await defaults(SECTIONS.includes(settings?.section) ? settings.section : 'MATH');
+      const actorRole = role === 'SUB_ADMIN' ? 'SUB_ADMIN' : 'OWNER';
+      const base = await defaults(SECTIONS.includes(settings?.section) ? settings.section : 'MATH', { role: actorRole });
       const ownerKey = typeof owner === 'string' && owner.trim() ? owner.trim().toLowerCase() : 'adminbao';
-      const session = { id: randomUUID(), owner: ownerKey, title: 'New chat', createdAt: nowIso(now), updatedAt: nowIso(now), settings: await cleanSettings(settings, base), messages: [], turn: null };
+      const session = {
+        id: randomUUID(),
+        owner: ownerKey,
+        ownerRole: actorRole,
+        title: 'New chat',
+        createdAt: nowIso(now),
+        updatedAt: nowIso(now),
+        settings: await cleanSettings(settings, base, { role: actorRole }),
+        messages: [],
+        turn: null,
+      };
       sessions.set(session.id, session);
       await save(session);
       return view(session);
     },
 
-    async update(id, settings) {
+    async update(id, settings, { role } = {}) {
       await loaded;
       const session = getSession(id);
-      session.settings = await cleanSettings(settings, session.settings);
+      const { actorRole } = normalizeActor(session, { role });
+      session.settings = await cleanSettings(settings, session.settings, { role: actorRole });
       await save(session);
       return view(session);
     },
@@ -1200,28 +1401,35 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     },
 
     /** Add the owner's message and start the writer in the background. Resolves the session at once. */
-    async send(id, { text, attachments = [] } = {}) {
+    async send(id, { text, attachments = [], role, username } = {}) {
       await loaded;
       const session = getSession(id);
+      const { actorRole, actorUser } = normalizeActor(session, { role, username });
       const clean = String(text ?? '').replace(/\x00/g, '').trim().slice(0, 20_000);
       if (!clean && !(attachments?.length)) throw new TypeError('Write a message or attach a file.');
       if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+      const freeTurnUser = freeTurnLockUser(session, actorRole, actorUser);
+      if (freeTurnUser && activeFreeUsers.has(freeTurnUser)) {
+        throw failure('You already have a free AI generation running. Wait for it to finish or press Stop.', { code: 'BUSY' });
+      }
       const messageId = randomUUID();
       const stored = await storeAttachments(session, messageId, attachments);
       const message = { id: messageId, role: 'user', at: nowIso(now), text: clean || 'Turn the attached material into questions.', attachments: stored };
       session.messages.push(message);
       if (session.title === 'New chat') session.title = `${session.settings.section.charAt(0)}${session.settings.section.slice(1).toLowerCase()} · ${titleText(message.text)}`;
-      startTurn(session, 'write', (signal) => writeAndMaybePublish(session, message, signal));
+      startTurn(session, 'write', (signal) => writeAndMaybePublish(session, message, signal, { role: actorRole, username: actorUser }), { freeTurnUser });
       return view(session);
     },
 
     /** Run the last owner message again. */
-    async retry(id) {
+    async retry(id, { role, username } = {}) {
       await loaded;
       const session = getSession(id);
+      const { actorRole, actorUser } = normalizeActor(session, { role, username });
       const last = [...session.messages].reverse().find((message) => message.role === 'user' && !message.draftRequest);
       if (!last) throw new TypeError('There is nothing to retry yet.');
-      startTurn(session, 'write', (signal) => writeAndMaybePublish(session, last, signal));
+      const freeTurnUser = freeTurnLockUser(session, actorRole, actorUser);
+      startTurn(session, 'write', (signal) => writeAndMaybePublish(session, last, signal, { role: actorRole, username: actorUser }), { freeTurnUser });
       return view(session);
     },
 
@@ -1249,11 +1457,13 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
      * batches already written count as pending). The queue stops at Stop, at the first failure (an agent limit too) or
      * when the writer answers without a batch. Auto-publish keeps the chat's own switch.
      */
-    async fill(id, { batches = 1 } = {}) {
+    async fill(id, { batches = 1, role, username } = {}) {
       await loaded;
       const session = getSession(id);
+      const { actorRole, actorUser } = normalizeActor(session, { role, username });
       const count = Math.max(1, Math.min(10, Math.floor(Number(batches)) || 1));
       if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+      const freeTurnUser = freeTurnLockUser(session, actorRole, actorUser);
       startTurn(session, 'write', async (signal) => {
         for (let index = 0; index < count; index += 1) {
           if (signal.aborted) throw stopped();
@@ -1262,10 +1472,10 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
           session.messages.push(message);
           if (session.title === 'New chat') session.title = `${SECTION_LABELS[session.settings.section]} · gap fill`;
           await save(session);
-          await writeAndMaybePublish(session, message, signal);
+          await writeAndMaybePublish(session, message, signal, { role: actorRole, username: actorUser });
           if (!session.messages.at(-1)?.batch) break;
         }
-      });
+      }, { freeTurnUser });
       return view(session);
     },
 
@@ -1277,20 +1487,25 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     },
 
     /** Review DRAFTs of the practice pool already in the Bank. */
-    async reviewDrafts(id, { section, limit = 20 } = {}) {
+    async reviewDrafts(id, { section, limit = 20, role, username } = {}) {
       await loaded;
       const session = getSession(id);
+      const { actorRole, actorUser } = normalizeActor(session, { role, username });
       const target = SECTIONS.includes(section) ? section : session.settings.section;
       const count = Math.max(1, Math.min(40, Number(limit) || 20));
       if (session.turn) throw failure('This chat is still working. Wait for it or press Stop.', { code: 'BUSY' });
+      const freeTurnUser = freeTurnLockUser(session, actorRole, actorUser);
+      if (freeTurnUser && activeFreeUsers.has(freeTurnUser)) {
+        throw failure('You already have a free AI generation running. Wait for it to finish or press Stop.', { code: 'BUSY' });
+      }
       session.messages.push({ id: randomUUID(), role: 'user', at: nowIso(now), text: `Review up to ${count} ${target.toLowerCase()} drafts from the Bank.`, attachments: [], draftRequest: true });
       startTurn(session, 'review', async (signal) => {
-        const saved = await finishWrite(session, await draftReviewTurn(session, { section: target, limit: count, signal }));
-        if (saved.draftReview && session.settings.autoPublish && jobs?.available) {
+        const saved = await finishWrite(session, await draftReviewTurn(session, { section: target, limit: count, signal, role: actorRole, username: actorUser }));
+        if (saved.draftReview && session.settings.autoPublish && jobs?.available && !isPublic && actorRole !== 'SUB_ADMIN') {
           const versionIds = passedDraftIds(saved.draftReview);
           if (versionIds.length) await publishVersions(session, saved.draftReview, versionIds);
         }
-      });
+      }, { freeTurnUser });
       return view(session);
     },
 
@@ -1311,7 +1526,29 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     ratingOf: (versionId) => reviewStore[versionId]?.rating ?? null,
 
     /** Jev's state for the admin page: { configured, spentUsd, budgetUsd, model, problem } (never the key). */
-    jevStatus: () => jev.status(),
+    jevStatus: () => (jev ? jev.status() : Promise.resolve({ configured: false, spentUsd: 0, budgetUsd: 0, model: null, problem: null, disabled: true })),
+
+    /** OpenRouter Free provider status & live-web quality warning metadata (never exposes keys). */
+    async openRouterFreeStatus(username = 'adminbao') {
+      const keyInfo = resolveOpenRouterFreeKey(env, { isPublic });
+      const ledgerStatus = await freeLedger.status(username);
+      return {
+        configured: keyInfo.configured,
+        usingSharedKey: keyInfo.usingSharedKey,
+        model: OPENROUTER_FREE_ROUTER_MODEL,
+        callsToday: ledgerStatus.callsToday,
+        dailyLimit: ledgerStatus.dailyLimit,
+        userCallsToday: ledgerStatus.userCallsToday,
+        userDailyLimit: ledgerStatus.userDailyLimit,
+        circuitTripped: ledgerStatus.circuitTripped,
+        circuitReason: ledgerStatus.circuitReason,
+        lastModel: ledgerStatus.lastModel,
+        problem: ledgerStatus.problem,
+        liveWarning: isPublic,
+        isLiveFreeMode: isPublic,
+        warning: OPENROUTER_FREE_QUALITY_WARNING,
+      };
+    },
 
     /** Wait for a chat's running turn (tests). */
     settle: async (id) => { await running.get(id)?.catch(() => {}); },

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { agentEnv } from '../../src/local/admin/ai-agents.mjs';
+import { resolveOpenRouterFreeKey } from '../../src/local/admin/openrouter-free.mjs';
 import { cleanEnvironment } from '../../src/local/postgres.mjs';
 import { createLocalAdmin } from '../../src/local/uni-demo.mjs';
 
@@ -120,4 +121,24 @@ test('PostgreSQL programs get neither PG settings nor the owner\'s keys and admi
   assert.deepEqual(cleanEnvironment(env), { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', HOME: '/home/owner' });
   assert.equal(env.OPENROUTER_API_KEY, KEY, 'the given environment is not changed');
   assert.equal(cleanEnvironment().PATH, process.env.PATH, 'by default it starts from this process\'s environment');
+});
+
+test('OPENROUTER_FREE_API_KEY is isolated from Jev and never falls back to OPENROUTER_API_KEY in public mode', () => {
+  const env = {
+    OPENROUTER_API_KEY: 'sk-paid-jev',
+    OPENROUTER_FREE_ALLOW_SHARED_KEY: 'true',
+  };
+  assert.deepEqual(resolveOpenRouterFreeKey(env, { isPublic: true }), { configured: false, key: null, usingSharedKey: false });
+  assert.deepEqual(resolveOpenRouterFreeKey(env, { isPublic: false }), { configured: true, key: 'sk-paid-jev', usingSharedKey: true });
+  assert.deepEqual(
+    resolveOpenRouterFreeKey({ ...env, OPENROUTER_FREE_API_KEY: 'sk-free-dedicated' }, { isPublic: true }),
+    { configured: true, key: 'sk-free-dedicated', usingSharedKey: false },
+  );
+  assert.deepEqual(agentEnv({
+    PATH: '/usr/bin:/bin',
+    OPENROUTER_FREE_API_KEY: 'sk-free',
+    OPENROUTER_FREE_DAILY_LIMIT: '45',
+    OPENROUTER_FREE_USER_DAILY_LIMIT: '15',
+    OPENROUTER_FREE_ALLOW_SHARED_KEY: 'false',
+  }), { PATH: '/usr/bin:/bin' });
 });

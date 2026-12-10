@@ -482,4 +482,12 @@ test('writable live admin refuses startup without an explicit strong password, a
   assert.equal(overview.readOnly, false);
   assert.equal(overview.liveAdminEnabled, true);
   assert.equal(overview.role, 'OWNER');
+  assert.equal(overview.jev, undefined, 'paid Jev is disabled on live public web');
+  assert.equal(overview.openRouterFree?.isLiveFreeMode, true);
+  assert.equal(overview.openRouterFree?.liveWarning, true);
+  assert.equal(overview.openRouterFree?.configured, false);
+  const catalogRes = await admin('ai/catalog', { headers: ownerHeaders });
+  assert.equal(catalogRes.status, 200);
+  assert.deepEqual(catalogRes.json().map((p) => p.id), ['openrouter-free']);
+  assert.equal((await admin('generate', { method: 'POST', headers: ownerHeaders, body: { section: 'MATH', count: 1 } })).status, 404);
 });

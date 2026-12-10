@@ -141,6 +141,7 @@ export function createAdminRoutes({
   const overview = async (session, role, permissions) => {
     const snapshot = getSnapshot();
     const isOwner = role === 'OWNER';
+    const canonicalUser = (session.canonicalUsername ?? session.username ?? 'adminbao').toLowerCase();
     const counts = filterOverviewCounts(snapshot.counts, isOwner || permissions?.canViewHiddenQuestions === true);
     const total = isOwner || permissions?.canViewHiddenQuestions === true
       ? snapshot.total
@@ -167,14 +168,18 @@ export function createAdminRoutes({
       };
     }
     if (!isOwner) {
+      const studioEnabled = studio !== null && permissions?.canUseAiStudio === true;
       return {
         ...common,
         importTaxonomyId: null,
         jobs: { available: false, running: null },
-        studio: studio !== null && permissions?.canUseAiStudio === true,
+        studio: studioEnabled,
         livePublish: false,
         generation: { configured: false, model: null, providers: [] },
         canRefresh: false,
+        ...(studioEnabled && studio?.openRouterFreeStatus
+          ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) }
+          : {}),
       };
     }
     return {
@@ -183,10 +188,11 @@ export function createAdminRoutes({
       jobs: jobs.status(),
       studio: studio !== null,
       livePublish: livePublish !== null,
-      generation: await generationStatus(env),
+      generation: liveAdminEnabled ? { configured: false, model: null, providers: [] } : await generationStatus(env),
       canRefresh: refreshSnapshot !== null,
       totpEnabled: accountStore?.isTotpEnabled() ?? false,
-      ...(studio ? { jev: await studio.jevStatus() } : {}),
+      ...(studio && !liveAdminEnabled ? { jev: await studio.jevStatus() } : {}),
+      ...(studio?.openRouterFreeStatus ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) } : {}),
     };
   };
 
@@ -382,7 +388,12 @@ export function createAdminRoutes({
 
       if (!readOnly && studio && route.startsWith('ai/')) {
         if (!isOwner && !permissions.canUseAiStudio) return forbiddenRole('AI Studio is disabled for this contributor account.');
-        if (route === 'ai/catalog') return studioCall(() => studio.catalog({ fresh: isOwner && url.searchParams.get('fresh') === '1' }));
+        if (route === 'ai/catalog') {
+          return studioCall(() => studio.catalog({
+            fresh: isOwner && !liveAdminEnabled && url.searchParams.get('fresh') === '1',
+            role,
+          }));
+        }
         if (route === 'ai/sessions') return studioCall(() => studio.list(isOwner ? {} : { owner: canonicalUser }));
         if (route === 'ai/session') {
           const chatId = url.searchParams.get('id');
@@ -597,15 +608,22 @@ export function createAdminRoutes({
     if (studio && route.startsWith('ai/session/')) {
       const id = typeof input.id === 'string' ? input.id : '';
       const action = route.slice('ai/session/'.length);
-      if (action === 'create') return studioCall(() => studio.create(input.settings ?? {}, { owner: canonicalUser }));
+      if (action === 'create') return studioCall(() => studio.create(input.settings ?? {}, { owner: canonicalUser, role }));
       if (!isOwner) {
         try { if ((await studio.ownerOf(id)) !== canonicalUser) return forbiddenRole('You can only modify your own chats.'); }
         catch (failure) { if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message); throw failure; }
       }
-      if (action === 'settings') return studioCall(() => studio.update(id, input.settings ?? {}));
+      if (action === 'settings') return studioCall(() => studio.update(id, input.settings ?? {}, { role }));
       if (action === 'delete') return studioCall(() => studio.remove(id));
-      if (action === 'send') return studioCall(() => studio.send(id, { text: input.text, attachments: Array.isArray(input.attachments) ? input.attachments : [] }));
-      if (action === 'retry') return studioCall(() => studio.retry(id));
+      if (action === 'send') {
+        return studioCall(() => studio.send(id, {
+          text: input.text,
+          attachments: Array.isArray(input.attachments) ? input.attachments : [],
+          role,
+          username: canonicalUser,
+        }));
+      }
+      if (action === 'retry') return studioCall(() => studio.retry(id, { role, username: canonicalUser }));
       if (action === 'stop') return studioCall(() => studio.stop(id));
       if (action === 'publish') {
         const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true }));
@@ -615,11 +633,14 @@ export function createAdminRoutes({
         }
         return result;
       }
-      if (action === 'fill') return studioCall(() => studio.fill(id, { batches: input.batches }));
-      if (action === 'review-drafts') return studioCall(() => studio.reviewDrafts(id, { section: input.section, limit: input.limit }));
+      if (action === 'fill') return studioCall(() => studio.fill(id, { batches: input.batches, role, username: canonicalUser }));
+      if (action === 'review-drafts') {
+        return studioCall(() => studio.reviewDrafts(id, { section: input.section, limit: input.limit, role, username: canonicalUser }));
+      }
       return error(404, 'NOT_FOUND');
     }
     if (route === 'generate') {
+      if (liveAdminEnabled) return error(404, 'NOT_FOUND');
       if (!jobs.available) return error(409, 'NO_RETAINED_BANK', 'Rehearsal mode has no real Bank to import into.');
       const provider = PROVIDERS.includes(input.provider) ? input.provider : 'openai';
       const result = await generateQuestions({ section: section(input.section), topic: input.topic, count: Number(input.count),

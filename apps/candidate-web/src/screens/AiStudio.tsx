@@ -781,8 +781,13 @@ export function AiStudio({ overview, onError, onBankChanged, draft = null, onDra
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
         </header>
 
-        {(!anyAgent || !overview.jobs.available) && (
+        {(!anyAgent || !overview.jobs.available || overview.openRouterFree?.liveWarning) && (
           <div className="shrink-0 px-3 pt-2.5 space-y-2">
+            {overview.openRouterFree?.liveWarning && (
+              <Notice tone="info" testId="studio-free-api-warning">
+                {overview.openRouterFree.warning.en}
+              </Notice>
+            )}
             {!anyAgent && (
               <Notice tone="error">No AI agent was found on this computer. Install and sign in to one of: Claude Code (<code>claude</code>), Codex (<code>codex</code>) or Antigravity (<code>agy</code>), then press <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>check again</button>.</Notice>
             )}

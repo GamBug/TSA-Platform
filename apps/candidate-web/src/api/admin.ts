@@ -144,6 +144,23 @@ export interface TotpSetupPayload {
   qrMatrix: boolean[][]
 }
 
+export interface OpenRouterFreeStatus {
+  configured: boolean
+  usingSharedKey: boolean
+  model: string
+  callsToday: number
+  dailyLimit: number
+  userCallsToday: number
+  userDailyLimit: number
+  circuitTripped: boolean
+  circuitReason: string | null
+  lastModel: string | null
+  problem: string | null
+  liveWarning: boolean
+  isLiveFreeMode: boolean
+  warning: { en: string; vi: string }
+}
+
 export interface Overview {
   /** The AI studio chat is available (local demo). */
   studio?: boolean
@@ -163,6 +180,8 @@ export interface Overview {
   totpEnabled?: boolean
   /** Jev's status on the local demo; never sent by the public site. */
   jev?: JevStatus
+  /** OpenRouter Free provider status & live-web warning contract. */
+  openRouterFree?: OpenRouterFreeStatus
 }
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
@@ -306,6 +325,9 @@ export interface StudioBatch {
   blueprints?: string[]; lint?: { questionId: string | null; code: string; message: string }[]; paragraphAudit?: Record<string, number> | null; ratingNote?: string | null
   /** Why Jev did not rate this batch (off, budget reached, key refused, failures); null when it rated. */
   jevNote?: string | null
+  /** True when generated or reviewed using the free OpenRouter tier. */
+  generatedViaFreeApi?: boolean
+  modelUsed?: string
 }
 export type Level = 'EASY' | 'MEDIUM' | 'HARD'
 export interface BatchPlan {
