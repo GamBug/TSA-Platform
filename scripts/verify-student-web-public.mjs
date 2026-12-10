@@ -214,6 +214,13 @@ async function journey(browser, viewport, label) {
   for (const [section, answers, total] of plan) {
     assert.match(await b.byId(`result-${section}`).innerText(), new RegExp(`${answers}/${total}$`));
   }
+  await b.byId('review').waitFor();
+  await b.byId('footer-feedback').click();
+  await b.byId('general-feedback-modal').waitFor();
+  await b.byId('general-choice-MOBILE_UX').click();
+  await b.byId('general-feedback-submit').click();
+  await b.byId('general-feedback-success').waitFor();
+  await b.byId('general-feedback-modal').locator('button:has-text("Đóng")').first().click();
 
   // The returning guest's home: the four cards for the same guest, its catalog read without an error. The page is
   // checked once the network is idle, so a failed catalog read has shown its message by then.

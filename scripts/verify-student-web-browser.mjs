@@ -282,12 +282,22 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
     await byId('panel-show').click();
     await byId('question-grid').waitFor();
     assert.equal(await byId('panel-hidden').count(), 0, '"Hiện" brings the board back');
-    // A reload opens the test at its first question; return to the one answered with the keyboard.
-    await byId(`question-jump-${skipped + 1}`).click();
+    // Reload persists the exact slotId in AttemptScreen too (no longer jumps back to question 1).
     assert.ok(await byId(`question-jump-${skipped + 1}`).evaluate((button) => button.getAttribute('aria-current') === 'step'),
-      'the board jumps back to the answered question');
+      'reload preserved the current question in the section test');
   }
   if (layoutOnly) {
+    // Also exercise 2-tap in-exam feedback without disturbing a dirty input, plus board filter pills.
+    await byId('flag-toggle').click();
+    await byId('board-filter-flagged').click();
+    assert.equal(await page.locator('[data-testid^="question-jump-"]').count(), 1, 'board filter Đánh dấu shows only flagged question');
+    await byId('board-filter-all').click();
+    await byId('question-feedback-btn').click();
+    await byId('question-feedback-popover').waitFor();
+    await byId('feedback-choice-UNCLEAR_PROMPT').click();
+    await byId('question-feedback-submit').click();
+    await byId('question-feedback-toast').waitFor();
+    assert.match(await byId('question-feedback-btn').innerText(), /Đã báo lỗi/);
     assert.deepEqual(problems, []);
     await page.close();
     return;
@@ -315,6 +325,21 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
     assert.equal(await grid.isVisible(), true, 'the tab brings the board back');
     assert.ok(Math.abs((await area.boundingBox()).width - before) <= 1, 'the question returns to its width beside the board');
     assert.match(await byId('panel-toggle').innerText(), /Ẩn bảng câu hỏi/, 'the top-bar toggle shows the board as open');
+  }
+  if (!layoutOnly && skipped > 0) {
+    // Exercise 2-tap in-exam feedback while an unsaved draft is typed into a numeric/cloze control.
+    await byId('question-jump-1').click();
+    const numericInput = byId('numeric-answer-input');
+    if (await numericInput.count()) {
+      await numericInput.fill('99,5');
+      await byId('question-feedback-btn').click();
+      await byId('question-feedback-popover').waitFor();
+      await byId('feedback-choice-BROKEN_FORMULA').click();
+      await byId('question-feedback-submit').click();
+      await byId('question-feedback-toast').waitFor();
+      assert.equal(await numericInput.inputValue(), '99,5', 'in-exam feedback preserves unsaved typed input');
+    }
+    await byId(`question-jump-${skipped + 1}`).click();
   }
   for (let position = skipped + 1; position < count; position += 1) {
     await byId('question-next').click();
@@ -461,10 +486,23 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
     .map((id) => document.querySelector(`[data-testid="${id}"]`) !== null));
   assert.deepEqual(shownLater, [true, true, false, false], 'the full-test result is still shown 4 s later, not the full-test home');
   await expectChrome(page, CHROME_SHOWN, 'the full-test result has the site header and footer again');
+  // All 100 full-simulation answers and explanations render post-grade via normalizeSimulationReview.
+  await byId('review').waitFor();
+  assert.ok(await byId('print-result').isVisible(), 'print / PDF button is visible on the simulation result');
+  await byId('review-section-math').click();
+  await byId('review-section-all').click();
+  await byId('review-filter-all').click();
+  await byId('review-item-1').waitFor();
+  await assertReadableMath(page, '[data-testid^="review-item-"]', { requireRenderedMath: true });
   await snap(`${label}-simulation-result`);
   await byId('simulation-home-button').click();
   await byId('simulation-home').waitFor();
   await expectChrome(page, CHROME_SHOWN, 'the site header is back on the full-test home after the test');
+  // Back on the home screen, browser-local practice history is visible and clearable in 1 click.
+  await page.goto(`${origin}/student/`);
+  await byId('local-history').waitFor();
+  await byId('clear-local-history').click();
+  assert.equal(await byId('local-history').count(), 0, '1-click clears local practice history');
   assert.deepEqual(problems, []);
   report.checks.push(`${label}: full simulation from the gate card (guest created by the click; the signed-in full-test home has 44 px targets and no horizontal scroll; no site header while in progress) returned to Mathematics with time left; 6/100 with 3/40, 2/20, 1/40, the result still shown 4 s later`);
   await page.close();

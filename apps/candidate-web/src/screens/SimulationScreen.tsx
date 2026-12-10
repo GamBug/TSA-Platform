@@ -1,20 +1,20 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { simulationApi, SimulationError, toAnswerValue, toRawValue, type SectionId, type SimulationOffer, type SimulationResult, type SimulationView, type SimulationHistoryItem } from '@/api/simulation'
+import { normalizeSimulationReview, simulationApi, SimulationError, toAnswerValue, toRawValue, type SectionId, type SimulationOffer, type SimulationResult, type SimulationView, type SimulationHistoryItem } from '@/api/simulation'
 import { ContentBlocks } from '@/content/ContentBlocks'
+import { recordPracticeHistory } from '@/attempt/history'
 import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
+import { ReviewList } from '@/attempt/ReviewList'
+import { GeneralFeedbackModal, QuestionFeedbackButton } from '@/components/FeedbackWidgets'
 import { formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight, IconClock, IconFlag, IconLock } from '@/components/Icons'
 import { DeckStatus, FullTestCard, type DeckMessage } from '@/components/MagicCards'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 
 const SECTION_NAMES: Record<SectionId, string> = { math: 'Tư duy Toán học', reading: 'Tư duy Đọc hiểu', science: 'Tư duy Khoa học' }
+const SECTION_SHORT: Record<SectionId, string> = { math: 'Toán', reading: 'Đọc hiểu', science: 'Khoa học' }
+const SECTION_TO_DOMAIN: Record<SectionId, string> = { math: 'MATH', reading: 'READING', science: 'SCIENCE' }
 const SECTION_PLAN: [SectionId, number, number][] = [['math', 40, 60], ['reading', 20, 30], ['science', 40, 60]]
-
-function FlagMark({ attemptId, slotId, render }: { attemptId: string; slotId: string; render: (flagged: boolean, toggle: () => void) => React.ReactNode }) {
-  const { flags, toggle } = useFlags(attemptId)
-  return <>{render(flags.has(slotId), () => toggle(slotId))}</>
-}
 
 /**
  * The full test for a visitor without a session: the full-test card, large, and its three clocks. Its button starts
@@ -62,9 +62,17 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   const shownAttempt = useRef<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [leaveWarned, setLeaveWarned] = useState(false)
+  const [boardFilter, setBoardFilter] = useState<'all' | 'unanswered' | 'flagged'>('all')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [resultFeedbackOpen, setResultFeedbackOpen] = useState(false)
+  const [reportedSlots, setReportedSlots] = useState<Set<string>>(() => new Set())
   const [syncedAt, setSyncedAt] = useState(() => performance.now())
   const [, setTick] = useState(0)
   const submitDialog = useRef<HTMLDialogElement>(null)
+  const { flags, toggle } = useFlags(view?.attemptId ?? '')
+  const onDirtyChange = useCallback((value: boolean) => { setDirty(value); if (!value) setLeaveWarned(false) }, [])
 
   // The parent's latest callbacks. Reading them through refs keeps fail, home and the mount effect independent of the
   // callbacks' identity, so a parent render (the header hiding while a test is in progress) never reloads the test.
@@ -149,6 +157,78 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
 
   const slots = useMemo(() => view?.slots.filter((slot) => slot.sectionId === section) ?? [], [view, section])
   const answers = useMemo(() => new Map((view?.answers ?? []).map((item) => [item.slotId, toAnswerValue(item.slotId, item.value, item.revision)])), [view])
+  const normalizedReview = useMemo(() => normalizeSimulationReview(result), [result])
+
+  useEffect(() => {
+    if (view?.state !== 'GRADED' || !result) return
+    recordPracticeHistory({
+      id: view.attemptId,
+      at: result.releasedAt ?? new Date().toISOString(),
+      mode: 'simulation',
+      title: 'Thi thử đầy đủ (100 câu)',
+      correctCount: result.correctCount,
+      totalCount: result.totalCount,
+      sections: result.sections,
+    })
+  }, [result, view?.attemptId, view?.state])
+
+  // Keyboard shortcuts during active simulation: A-D select single choice, N/P next/prev, F flag.
+  useEffect(() => {
+    if (view?.state !== 'IN_PROGRESS' || feedbackOpen || resultFeedbackOpen) return
+    const currentClock = view.sections.find((item) => item.sectionId === section)
+    const sectionLocked = !currentClock || currentClock.isLocked || (currentClock.remainingSeconds - (currentClock.isOpen ? (performance.now() - syncedAt) / 1000 : 0)) <= 0
+    const pos = Math.min(index, Math.max(0, slots.length - 1))
+    const currentSlot = slots[pos]
+
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, select, dialog, [data-feedback-popover]')) return
+      const key = event.key.toLowerCase()
+      if (key === 'n') {
+        const nextIdx = pos + 1
+        const nextSlot = slots[nextIdx]
+        if (!nextSlot) return
+        if (dirty && !leaveWarned) {
+          setLeaveWarned(true)
+          setMessage({ tone: 'info', text: 'Câu này có thay đổi chưa lưu. Bấm “Lưu câu trả lời”, hoặc chuyển câu lần nữa để bỏ thay đổi.' })
+          event.preventDefault()
+          return
+        }
+        setLeaveWarned(false); setDirty(false); setMessage(null)
+        setIndex(nextIdx)
+        try { sessionStorage.setItem(`tsa-student-web:position:${view.attemptId}`, nextSlot.slotId) } catch { /* keep in memory */ }
+      } else if (key === 'p') {
+        const prevIdx = pos - 1
+        const prevSlot = slots[prevIdx]
+        if (!prevSlot) return
+        if (dirty && !leaveWarned) {
+          setLeaveWarned(true)
+          setMessage({ tone: 'info', text: 'Câu này có thay đổi chưa lưu. Bấm “Lưu câu trả lời”, hoặc chuyển câu lần nữa để bỏ thay đổi.' })
+          event.preventDefault()
+          return
+        }
+        setLeaveWarned(false); setDirty(false); setMessage(null)
+        setIndex(prevIdx)
+        try { sessionStorage.setItem(`tsa-student-web:position:${view.attemptId}`, prevSlot.slotId) } catch { /* keep in memory */ }
+      } else if (key === 'f' && currentSlot) {
+        toggle(currentSlot.slotId)
+      } else if (!sectionLocked && !busy && currentSlot?.interaction.type === 'SINGLE_CHOICE') {
+        const option = currentSlot.interaction.options.find((item) => item.id.toLowerCase() === key)
+        if (!option) return
+        void (async () => {
+          setBusy(true); setMessage(null)
+          try {
+            const prior = view.answers.find((item) => item.slotId === currentSlot.slotId)
+            await simulationApi.save(view.attemptId, currentSlot.slotId, prior?.revision ?? 0, toRawValue(currentSlot, { optionId: option.id }))
+            await load(view.attemptId)
+          } catch (error) { fail(error) } finally { setBusy(false) }
+        })()
+      } else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, dirty, fail, feedbackOpen, index, leaveWarned, load, resultFeedbackOpen, section, slots, syncedAt, toggle, view])
 
   if (offers === null && !view) return <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang tải bài thi thử…</main>
 
@@ -226,15 +306,34 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
               ))}
             </tbody>
           </table>
-          <button type="button" className={`${buttonClass.secondary} mt-6 w-full`} data-testid="simulation-home-button"
-            onClick={() => { shownAttempt.current = null; setView(null); setResult(null); void home() }}><IconArrowLeft /> Về trang thi thử</button>
+          <div className="mt-6 grid gap-2 print:hidden">
+            <button type="button" className={`${buttonClass.ink} w-full`} onClick={() => window.print()} data-testid="print-result">
+              In / Lưu PDF phiếu chấm
+            </button>
+            <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => setResultFeedbackOpen(true)} data-testid="result-feedback-btn">
+              Góp ý bài thi
+            </button>
+            <button type="button" className={`${buttonClass.secondary} w-full`} data-testid="simulation-home-button"
+              onClick={() => { shownAttempt.current = null; setView(null); setResult(null); void home() }}><IconArrowLeft /> Về trang thi thử</button>
+          </div>
         </aside>
-        <section className="px-5 py-8 sm:px-10 max-w-[900px]">
+        <section className="px-5 py-8 sm:px-10 max-w-[980px] min-w-0">
           <p className="text-xs font-semibold text-ink-secondary">Kết quả thi thử</p>
           <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Phiếu chấm bút đỏ</h1>
           <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng theo từng phần và tổng 100 câu, chấm đúng/sai từng câu. Đây là luyện tập không chính thức, không phải điểm TSA và không quy đổi sang thang điểm nào.</p>
           <div className="mt-5"><DemoNoticePanel /></div>
+          {normalizedReview.review.length > 0 && (
+            <ReviewList
+              attemptId={view.attemptId}
+              apiVersion="v5"
+              slots={normalizedReview.slots}
+              answers={normalizedReview.answers}
+              review={normalizedReview.review}
+              sections={SECTION_PLAN.map(([id]) => ({ id, label: SECTION_NAMES[id] }))}
+            />
+          )}
         </section>
+        <GeneralFeedbackModal open={resultFeedbackOpen} onClose={() => setResultFeedbackOpen(false)} />
       </main>
     )
   }
@@ -257,19 +356,31 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   const answeredHere = slots.filter((item) => isAnswered(item, answers.get(item.slotId))).length
   const layout = testLayout(panel.open, Boolean(slot?.stimulus?.content?.length))
 
-  function goTo(target: SectionId, itemIndex: number, attempt = view) {
+  function goTo(target: SectionId, itemIndex: number, attempt = view, force = false) {
     const targetSlot = attempt?.slots.filter((item) => item.sectionId === target)[itemIndex]
     if (!attempt || !targetSlot) return
+    if (!force && dirty && !leaveWarned) {
+      setLeaveWarned(true)
+      setMessage({ tone: 'info', text: 'Câu này có thay đổi chưa lưu. Bấm “Lưu câu trả lời”, hoặc chuyển câu lần nữa để bỏ thay đổi.' })
+      return
+    }
+    setLeaveWarned(false); setDirty(false); setMessage(null)
     setSection(target)
     setIndex(itemIndex)
     try { sessionStorage.setItem(`tsa-student-web:position:${attempt.attemptId}`, targetSlot.slotId) } catch { /* Keep the position in memory. */ }
   }
 
   const switchTo = (target: SectionId) => run(async () => {
+    if (dirty && !leaveWarned) {
+      setLeaveWarned(true)
+      setMessage({ tone: 'info', text: 'Câu này có thay đổi chưa lưu. Bấm “Lưu câu trả lời”, hoặc chuyển phần lần nữa để bỏ thay đổi.' })
+      return
+    }
+    setLeaveWarned(false); setDirty(false)
     const targetClock = view.sections.find((item) => item.sectionId === target)!
     if (!targetClock.isLocked && !targetClock.isOpen) await simulationApi.switchSection(view.attemptId, target)
     const next = await load(view.attemptId)
-    goTo(target, 0, next)
+    goTo(target, 0, next, true)
   })
 
   const save = async (input: unknown) => {
@@ -335,22 +446,36 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
                   </section>
                 ) : null}
                 <article className="flex min-w-0">
-                  <div className="w-10 sm:w-12 shrink-0 notebook-margin-double pt-1 text-center tabular-figures text-xs font-bold">C.{String(position + 1).padStart(2, '0')}</div>
+                  <div className="w-10 sm:w-12 shrink-0 notebook-margin-double flex flex-col items-center pt-1 gap-3 select-none">
+                    <span className="tabular-figures text-xs font-bold text-ink">C.{String(position + 1).padStart(2, '0')}</span>
+                    {flags.has(slot.slotId) && <IconFlag size={14} className="text-ochre" />}
+                  </div>
                   <div className="flex-1 min-w-0 pl-4 sm:pl-6">
-                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-rule">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-rule">
                       <p className="text-sm text-ink-secondary"><span className="tabular-figures font-semibold text-ink">{position + 1}/{slots.length}</span> · {KIND_LABELS[slot.interaction.type]}</p>
-                      <FlagMark attemptId={view.attemptId} slotId={slot.slotId} render={(flagged, toggle) => (
-                        <button type="button" aria-pressed={flagged} onClick={toggle} className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${flagged ? 'border-ochre bg-ochre-wash' : 'border-rule-strong bg-paper-sheet text-ink-secondary'}`}>
-                          <IconFlag size={13} /> {flagged ? 'Đã đánh dấu' : 'Đánh dấu'}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <QuestionFeedbackButton
+                          attemptId={view.attemptId}
+                          slotId={slot.slotId}
+                          apiVersion="v5"
+                          section={SECTION_TO_DOMAIN[section]}
+                          scope="in_exam"
+                          reported={reportedSlots.has(slot.slotId)}
+                          onReported={(id) => setReportedSlots((prev) => new Set(prev).add(id))}
+                          onOpenChange={setFeedbackOpen}
+                        />
+                        <button type="button" aria-pressed={flags.has(slot.slotId)} onClick={() => toggle(slot.slotId)} data-testid="flag-toggle"
+                          className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${flags.has(slot.slotId) ? 'border-ochre bg-ochre-wash text-ink' : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink'}`}>
+                          <IconFlag size={13} /> {flags.has(slot.slotId) ? 'Đã đánh dấu' : 'Đánh dấu'} (F)
                         </button>
-                      )} />
+                      </div>
                     </div>
                     <section id="question-title" tabIndex={-1} aria-label={`Câu ${position + 1}`} className="mt-5 text-[17px] font-semibold leading-[1.6]">
                       <ContentBlocks blocks={slot.content} attemptId={view.attemptId} apiVersion="v5" />
                     </section>
                     <div className="mt-5">
                       <AnswerControl key={slot.slotId} slot={slot} saved={answers.get(slot.slotId)} disabled={locked} pending={busy}
-                        attemptId={view.attemptId} apiVersion="v5" onSave={save} />
+                        attemptId={view.attemptId} apiVersion="v5" onSave={save} onDirtyChange={onDirtyChange} />
                     </div>
                     <p className="mt-4 tabular-figures text-xs text-ink-secondary" role="status" data-testid="save-status">
                       {busy ? 'Đang lưu…' : isAnswered(slot, answers.get(slot.slotId)) ? 'Đã lưu' : 'Chưa có câu trả lời được lưu'}
@@ -365,20 +490,52 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
           <aside className="border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-4" aria-label="Bảng câu hỏi của phần">
             <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
             <p className="mt-1 text-xs text-ink-secondary"><span className="font-semibold text-ink">{SECTION_NAMES[section]}</span> · <span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span></p>
-            <ol className="mt-3 grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5">
+            <ol className="mt-3 grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5" data-testid="question-grid">
               {slots.map((item, itemIndex) => {
                 const done = isAnswered(item, answers.get(item.slotId))
+                const flagged = flags.has(item.slotId)
+                if (boardFilter === 'unanswered' && done) return null
+                if (boardFilter === 'flagged' && !flagged) return null
                 return (
                   <li key={item.slotId}>
                     <button type="button" onClick={() => goTo(section, itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
-                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ''}`}
-                      className={`w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
+                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flagged ? ', đã đánh dấu' : ''}`}
+                      data-testid={`question-jump-${itemIndex + 1}`}
+                      className={`relative w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
                       {String(itemIndex + 1).padStart(2, '0')}
+                      {flagged && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
                     </button>
                   </li>
                 )
               })}
             </ol>
+            {boardFilter !== 'all' && slots.every((item) => {
+              const done = isAnswered(item, answers.get(item.slotId))
+              const flagged = flags.has(item.slotId)
+              return boardFilter === 'unanswered' ? done : !flagged
+            }) && <p className="mt-2 text-[11px] text-ink-secondary">Không có câu nào trong bộ lọc này.</p>}
+            <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Lọc bảng câu hỏi">
+              {([['all', 'Tất cả'], ['unanswered', 'Chưa làm'], ['flagged', 'Đánh dấu']] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={boardFilter === key}
+                  onClick={() => setBoardFilter(key)}
+                  data-testid={`board-filter-${key}`}
+                  className={`px-2.5 min-h-[44px] min-w-[44px] text-[11px] font-semibold border rounded-[3px] cursor-pointer ${
+                    boardFilter === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink-secondary border-rule-strong hover:border-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong relative"><span className="absolute top-0 right-0 w-1.5 h-1.5 bg-ochre" /></span>Đánh dấu</li>
+              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border-2 border-pen-red" />Đang xem</li>
+            </ul>
           </aside>
         ) : <HiddenBoard summary={<span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span>} onShow={panel.show} />}
       </div>
@@ -389,9 +546,25 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
         <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => goTo(section, position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
       </footer>
 
-      <dialog ref={submitDialog} aria-labelledby="sim-submit-title" className="m-auto w-[min(440px,calc(100%-32px))] p-6 bg-paper-sheet border border-ink rounded-[4px] backdrop:bg-ink/45">
+      <dialog ref={submitDialog} aria-labelledby="sim-submit-title" className="m-auto w-[min(460px,calc(100%-32px))] p-6 bg-paper-sheet border border-ink rounded-[4px] backdrop:bg-ink/45">
         <h2 id="sim-submit-title" className="font-display text-2xl font-semibold">Nộp cả 100 câu?</h2>
         <p className="mt-2 text-sm text-ink-secondary">Bạn đã làm <span className="tabular-figures font-semibold text-ink">{answeredTotal}/100</span> câu. Sau khi nộp, mọi phần thi đều khóa và không sửa được.</p>
+        {dirty && <p className="mt-2 text-sm font-semibold text-pen-red" data-testid="submit-unsaved">Câu đang xem có thay đổi chưa lưu và sẽ không được tính.</p>}
+        <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          {SECTION_PLAN.map(([secId, secTotal]) => {
+            const secAnswered = view.slots.filter((item) => item.sectionId === secId && isAnswered(item, answers.get(item.slotId))).length
+            return (
+              <div key={secId} className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
+                <dt className="text-[11px] text-ink-secondary">{SECTION_SHORT[secId]}</dt>
+                <dd className="tabular-figures text-sm font-bold">{secAnswered}/{secTotal}</dd>
+              </div>
+            )
+          })}
+          <div className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
+            <dt className="text-[11px] text-ink-secondary">Đánh dấu</dt>
+            <dd className="tabular-figures text-sm font-bold">{flags.size}</dd>
+          </div>
+        </dl>
         <div className="mt-5 grid gap-2">
           <button type="button" className={buttonClass.primary} disabled={busy} data-testid="submit-confirm"
             onClick={() => run(async () => { await simulationApi.submit(view.attemptId); submitDialog.current?.close(); await load(view.attemptId) })}>Xác nhận nộp</button>

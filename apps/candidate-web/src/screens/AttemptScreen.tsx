@@ -4,6 +4,7 @@ import { ContentBlocks } from '@/content/ContentBlocks'
 import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
 import { TimerChip, formatClockMMSS } from '@/components/TimerChip'
 import { IconFlag, IconArrowLeft, IconArrowRight } from '@/components/Icons'
+import { QuestionFeedbackButton } from '@/components/FeedbackWidgets'
 import { BoardHeader, buttonClass, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { ResultView } from '@/screens/ResultView'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
@@ -18,7 +19,13 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   onSessionLost: (message: string) => void
 }) {
   const [attempt, setAttempt] = useState(initial)
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => {
+    try {
+      const savedSlot = sessionStorage.getItem(`tsa-student-web:practice-position:${initial.attemptId}`)
+      const pos = savedSlot ? initial.slots.findIndex((item) => item.slotId === savedSlot) : -1
+      return pos >= 0 ? pos : 0
+    } catch { return 0 }
+  })
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
@@ -26,6 +33,9 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   const [review, setReview] = useState<ReviewSlot[] | null>(null)
   const [dirty, setDirty] = useState(false)
   const [leaveWarned, setLeaveWarned] = useState(false)
+  const [boardFilter, setBoardFilter] = useState<'all' | 'unanswered' | 'flagged'>('all')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [reportedSlots, setReportedSlots] = useState<Set<string>>(() => new Set())
   const [offset, setOffset] = useState(() => Date.parse(initial.serverNow) - Date.now())
   const [now, setNow] = useState(() => Date.now())
   const { flags, toggle } = useFlags(attempt.attemptId)
@@ -41,6 +51,14 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
     setAttempt(next)
     if (next.serverNow) setOffset(Date.parse(next.serverNow) - Date.now())
   }, [])
+
+  useEffect(() => {
+    try {
+      const savedSlot = sessionStorage.getItem(`tsa-student-web:practice-position:${attempt.attemptId}`)
+      const pos = savedSlot ? attempt.slots.findIndex((item) => item.slotId === savedSlot) : -1
+      setIndex(pos >= 0 ? pos : 0)
+    } catch { setIndex(0) }
+  }, [attempt.attemptId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleError = useCallback(async (error: unknown) => {
     const failure = error as ApiError
@@ -96,15 +114,19 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
     }
     setLeaveWarned(false); setDirty(false); setMessage(null)
     setIndex(target)
+    const targetSlot = slots[target]
+    if (targetSlot) {
+      try { sessionStorage.setItem(`tsa-student-web:practice-position:${attempt.attemptId}`, targetSlot.slotId) } catch { /* Keep position in memory */ }
+    }
   }
   const onDirtyChange = useCallback((value: boolean) => { setDirty(value); if (!value) setLeaveWarned(false) }, [])
 
-  // Keyboard: A–D choose (single choice), N/P next/previous, F flag. Ignored while typing.
+  // Keyboard: A–D choose (single choice), N/P next/previous, F flag. Ignored while typing or inside feedback popover.
   useEffect(() => {
-    if (attempt.state !== 'IN_PROGRESS') return
+    if (attempt.state !== 'IN_PROGRESS' || feedbackOpen) return
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input[type="text"], textarea, select, dialog')) return
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, select, dialog, [data-feedback-popover]')) return
       const key = event.key.toLowerCase()
       if (key === 'n') go(index + 1)
       else if (key === 'p') go(index - 1)
@@ -215,11 +237,23 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
                 <div className="flex-1 min-w-0 pl-4 sm:pl-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-rule">
                     <p className="text-sm text-ink-secondary"><span className="tabular-figures font-semibold text-ink">{position + 1}/{slots.length}</span> · {KIND_LABELS[slot.interaction.type] ?? ''}</p>
-                    <button type="button" aria-pressed={flags.has(slot.slotId)} onClick={() => toggle(slot.slotId)} data-testid="flag-toggle"
-                      className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
-                        flags.has(slot.slotId) ? 'border-ochre bg-ochre-wash text-ink' : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink'}`}>
-                      <IconFlag size={13} /> {flags.has(slot.slotId) ? 'Đã đánh dấu' : 'Đánh dấu'} (F)
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <QuestionFeedbackButton
+                        attemptId={attempt.attemptId}
+                        slotId={slot.slotId}
+                        apiVersion={apiVersion}
+                        section={attempt.domain}
+                        scope="in_exam"
+                        reported={reportedSlots.has(slot.slotId)}
+                        onReported={(id) => setReportedSlots((prev) => new Set(prev).add(id))}
+                        onOpenChange={setFeedbackOpen}
+                      />
+                      <button type="button" aria-pressed={flags.has(slot.slotId)} onClick={() => toggle(slot.slotId)} data-testid="flag-toggle"
+                        className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+                          flags.has(slot.slotId) ? 'border-ochre bg-ochre-wash text-ink' : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink'}`}>
+                        <IconFlag size={13} /> {flags.has(slot.slotId) ? 'Đã đánh dấu' : 'Đánh dấu'} (F)
+                      </button>
+                    </div>
                   </div>
                   <section id="question-title" tabIndex={-1} aria-label={`Câu ${position + 1}`} className="mt-5 text-[17px] sm:text-[18px] font-semibold leading-[1.6]">
                     <ContentBlocks blocks={slot.content} attemptId={attempt.attemptId} apiVersion={apiVersion} />
@@ -248,21 +282,45 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
             <ol className="mt-3 grid grid-cols-5 gap-1.5" data-testid="question-grid">
               {slots.map((item, itemIndex) => {
                 const done = isAnswered(item, answers.get(item.slotId))
+                const flagged = flags.has(item.slotId)
+                if (boardFilter === 'unanswered' && done) return null
+                if (boardFilter === 'flagged' && !flagged) return null
                 const current = itemIndex === position
                 return (
                   <li key={item.slotId}>
                     <button type="button" onClick={() => go(itemIndex)} aria-current={current ? 'step' : undefined}
-                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flags.has(item.slotId) ? ', đã đánh dấu' : ''}`}
+                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flagged ? ', đã đánh dấu' : ''}`}
                       data-testid={`question-jump-${itemIndex + 1}`}
                       className={`relative w-full aspect-square min-h-[44px] tabular-figures text-xs font-bold border rounded-[2px] cursor-pointer ${
                         done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'} ${current ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
                       {String(itemIndex + 1).padStart(2, '0')}
-                      {flags.has(item.slotId) && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
+                      {flagged && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
                     </button>
                   </li>
                 )
               })}
             </ol>
+            {boardFilter !== 'all' && slots.every((item) => {
+              const done = isAnswered(item, answers.get(item.slotId))
+              const flagged = flags.has(item.slotId)
+              return boardFilter === 'unanswered' ? done : !flagged
+            }) && <p className="mt-2 text-[11px] text-ink-secondary">Không có câu nào trong bộ lọc này.</p>}
+            <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Lọc bảng câu hỏi">
+              {([['all', 'Tất cả'], ['unanswered', 'Chưa làm'], ['flagged', 'Đánh dấu']] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={boardFilter === key}
+                  onClick={() => setBoardFilter(key)}
+                  data-testid={`board-filter-${key}`}
+                  className={`px-2.5 min-h-[44px] min-w-[44px] text-[11px] font-semibold border rounded-[3px] cursor-pointer ${
+                    boardFilter === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink-secondary border-rule-strong hover:border-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
               <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
               <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>

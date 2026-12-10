@@ -370,6 +370,13 @@ try {
   await waitFor(`Boolean(${query('section-math')})&&Boolean(document.querySelector('#question-title'))`, 'mathematics opened');
   await waitFor(`!${query('admin-link')}&&!${query('mode-practice')}&&!document.querySelector('header a[href="/student/"]')`,
     'a full test in progress has no site header (no brand, mode links or "Quản trị")', 3_000);
+  // Submit 2-tap in-exam student feedback on Math Q1 to verify Admin Feedback Inbox + 1-click Open question.
+  await click('question-feedback-btn');
+  await waitFor(`Boolean(${query('question-feedback-popover')})`, 'in-exam feedback popover opens');
+  await click('feedback-choice-WRONG_KEY');
+  await typeInto('question-feedback-note', 'Báo lỗi kiểm thử trong bài thi');
+  await click('question-feedback-submit');
+  await waitFor(`Boolean(${query('question-feedback-toast')})`, 'in-exam feedback toast shown');
   const plan = [['math', 3, 40], ['reading', 2, 20], ['science', 1, 40]];
   let simulationId;
   for (const [sectionId, answers, total] of plan) {
@@ -382,7 +389,7 @@ try {
     assert.equal(view.slots.filter((slot) => slot.sectionId === sectionId).length, total);
     for (let position = 0; position < answers; position++) {
       if (sectionId === 'reading' && position === 1) {
-        await clickElement("document.querySelector('button[aria-label=\"Câu 7\"]')", 'reading question seven');
+        await click('question-jump-7');
         await answerOnScreen('reading question seven');
         const title = await evaluate("document.querySelector('#question-title').innerText");
         const saved = (await activeAttempt('v5')).answers;
@@ -475,7 +482,7 @@ try {
   assert.equal(overview.livePublish, false, 'a rehearsal has no live publish');
   assert.equal(overview.jobs.available, false, 'a rehearsal has no real Bank to import into or change');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-    ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai'], 'admin tabs: All questions, Coverage, AI studio (no Import & publish, no Live site)');
+    ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback'], 'admin tabs: All questions, Coverage, AI studio, Feedback (no Import & publish, no Live site)');
   assert.equal(await evaluate(`Boolean(${query('admin-question-actions')})`), false, 'the rehearsal offers no action that changes the Bank');
 
   // Difficulty: a coloured badge on every row, the server's level; the filter narrows the list to one level.
@@ -635,7 +642,7 @@ try {
   try {
     await navigate(ready.urls.admin, `Boolean(${query('admin-tab-live')})`, 'admin page with the Live site tab');
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-live'], 'with a live publish the admin tabs end with Live site');
+      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-live'], 'with a live publish the admin tabs end with Live site');
     await click('admin-tab-live');
     await waitFor(`(${query('admin-live')}?.innerText??'').includes(${JSON.stringify(LIVE_STATUS.live.release)})`, 'the Live site panel with the canned live release');
     assert.ok(liveAnswered.includes('GET /api/admin/live/status?refresh=1'), `the panel read the live status, answered in the browser: ${JSON.stringify(liveAnswered)}`);
@@ -646,6 +653,19 @@ try {
   }
   assert.deepEqual(heldProblems, [], 'every held request was answered');
   report.checks.push('With a live publish (the overview\'s flag set and every live-publish request answered in the browser) the admin tabs end with Live site, which opens on the canned live release');
+
+  // Feedback Inbox: unread badge shows 1, 1-click "Open question" jumps directly to the reported question in All questions.
+  await waitFor(`${query('admin-feedback-badge')}?.innerText?.trim()==='1'`, 'unread feedback badge shows 1');
+  await click('admin-tab-feedback');
+  await waitFor(`Boolean(${query('admin-feedback-list')}) && Boolean(${query('admin-feedback-open-question')})`, 'feedback inbox shows the student report');
+  const reportedDisplayId = await evaluate(`${query('admin-feedback-display-id')}?.innerText?.trim()??''`);
+  assert.ok(reportedDisplayId.length > 0, 'feedback report shows resolved displayId');
+  await click('admin-feedback-mark-resolved');
+  await waitFor(`(${query('admin-feedback-status')}?.innerText??'').includes('Resolved')`, 'feedback marked Resolved');
+  await click('admin-feedback-open-question');
+  await waitFor(`${query('admin-detail-id')}?.innerText?.trim()===${JSON.stringify(reportedDisplayId)}`, '1-click Open question jumps directly to the reported question');
+  report.checks.push(`Admin Feedback Inbox showed unread badge (1), displayed report for ${reportedDisplayId}, marked Resolved, and 1-click jumped straight to that question`);
+
   await click('admin-logout');
   await waitFor(`Boolean(${query('admin-login')})`, 'admin signed out');
 } catch (error) {

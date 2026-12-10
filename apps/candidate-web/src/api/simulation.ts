@@ -1,7 +1,7 @@
 // Client for the existing full-simulation API (/api/v3), following the same request rules as the
 // current app: CSRF header from the session cookie, one idempotency key per intended mutation (kept
 // for retries after an uncertain acknowledgement), and session-change detection.
-import type { AnswerValue, Slot } from './types'
+import type { AnswerValue, ContentBlock, ReviewSlot, Slot } from './types'
 
 export type SectionId = 'math' | 'reading' | 'science'
 
@@ -30,10 +30,36 @@ export type RawValue =
   | { type: 'CLOZE'; values: Record<string, string | null> }
   | { type: 'MATCHING'; assignments: Record<string, string | null> }
 
+export type SimulationCorrectAnswer =
+  | { type: 'SINGLE_CHOICE'; optionId: string }
+  | { type: 'MULTIPLE_CHOICE'; optionIds: string[] }
+  | { type: 'TRUE_FALSE_GROUP'; values: Record<string, boolean> }
+  | { type: 'NUMERIC_RESPONSE'; value: string }
+  | { type: 'CLOZE'; acceptedValues: Record<string, string[]> }
+  | { type: 'MATCHING'; answers: Record<string, string> }
+
+export interface SimulationReviewItem {
+  slotId: string
+  earned: number
+  question: Slot & { sectionId?: SectionId }
+  response: RawValue | null
+  correctAnswer: SimulationCorrectAnswer
+  explanation: ContentBlock[] | null
+}
+
 export interface SimulationResult {
+  attemptId?: string
   correctCount: number
   totalCount: number
   sections: { sectionId: SectionId; correctCount: number; totalCount: number }[]
+  releasedAt?: string
+  items?: SimulationReviewItem[]
+}
+
+export interface NormalizedSimulationReview {
+  slots: (Slot & { sectionId: SectionId })[]
+  answers: AnswerValue[]
+  review: ReviewSlot[]
 }
 
 export interface SimulationOffer { blueprintVersionId: string; name?: string }
@@ -126,4 +152,74 @@ export function toRawValue(slot: Slot, input: unknown): RawValue {
     }
     default: return value as RawValue
   }
+}
+
+function inferSectionByOrdinal(ordinal: number): SectionId {
+  if (ordinal <= 40) return 'math'
+  if (ordinal <= 60) return 'reading'
+  return 'science'
+}
+
+/**
+ * Derive slots, answers, and flattened ReviewSlot rows from GET /api/v5/attempts/{id}/result.
+ * Necessary because /api/v5/attempts/{id} returns empty slots/answers once GRADED.
+ */
+export function normalizeSimulationReview(result: SimulationResult | null | undefined): NormalizedSimulationReview {
+  const items = Array.isArray(result?.items) ? result.items : []
+  const slots: (Slot & { sectionId: SectionId })[] = []
+  const answers: AnswerValue[] = []
+  const review: ReviewSlot[] = []
+
+  for (const item of items) {
+    const sectionId = item.question.sectionId ?? inferSectionByOrdinal(item.question.ordinal)
+    const slot: Slot & { sectionId: SectionId } = {
+      ...item.question,
+      slotId: item.slotId,
+      sectionId,
+    }
+    slots.push(slot)
+
+    const answer = toAnswerValue(item.slotId, item.response ?? undefined, 0)
+    if (answer) answers.push(answer)
+
+    const base: ReviewSlot = {
+      slotId: item.slotId,
+      ordinal: item.question.ordinal,
+      type: item.question.interaction.type,
+      earned: item.earned,
+      explanation: item.explanation ?? null,
+    }
+    const key = item.correctAnswer
+    switch (key.type) {
+      case 'SINGLE_CHOICE':
+        base.correctOptionId = key.optionId
+        break
+      case 'MULTIPLE_CHOICE':
+        base.correctOptionIds = key.optionIds
+        break
+      case 'TRUE_FALSE_GROUP': {
+        const statements = item.question.interaction.type === 'TRUE_FALSE_GROUP'
+          ? item.question.interaction.statements
+          : Object.keys(key.values).map((id) => ({ id }))
+        base.correctStatementValues = statements.map(({ id }) => ({ statementId: id, value: Boolean(key.values[id]) }))
+        if (answer?.type === 'TRUE_FALSE_GROUP') base.statementValues = answer.statementValues
+        break
+      }
+      case 'NUMERIC_RESPONSE':
+        base.correctNumericValue = key.value
+        base.numericResponseValue = answer?.type === 'NUMERIC_RESPONSE' ? answer.value : null
+        break
+      case 'CLOZE':
+        base.clozeAcceptedValues = key.acceptedValues
+        if (answer?.type === 'CLOZE') base.clozeResponseValues = answer.values
+        break
+      case 'MATCHING':
+        base.correctMatchingAnswers = key.answers
+        if (answer?.type === 'MATCHING') base.matchingAssignments = answer.assignments
+        break
+    }
+    review.push(base)
+  }
+
+  return { slots, answers, review }
 }

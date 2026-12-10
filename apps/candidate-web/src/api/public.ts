@@ -68,3 +68,52 @@ export async function startGuest(guestPath: string): Promise<void> {
   }
   throw new GuestError('Chưa bắt đầu được phiên luyện tập. Hãy thử lại.', code)
 }
+
+export type FeedbackScope = 'in_exam' | 'post_review' | 'general'
+export type FeedbackPriority = 'low' | 'medium' | 'high'
+
+export interface FeedbackSubmission {
+  scope: FeedbackScope
+  choices: string[]
+  priority?: FeedbackPriority
+  note?: string
+  section?: string
+  attemptId?: string
+  slotId?: string
+  apiVersion?: string
+}
+
+export class FeedbackError extends Error {
+  constructor(message: string, public code: string, public status: number) { super(message) }
+}
+
+/** Submit choice-first student feedback (in-exam, post-review, or general). Never blocks active timers. */
+export async function submitFeedback(payload: FeedbackSubmission): Promise<{ ok: true; id: string }> {
+  const headers: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' }
+  const csrf = csrfCookie()
+  if (csrf) headers['x-csrf-token'] = csrf
+  let response: Response
+  try {
+    response = await fetch('/local/feedback', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+  } catch {
+    throw new FeedbackError('Chưa gửi được góp ý do lỗi mạng. Vui lòng thử lại.', 'NETWORK', 0)
+  }
+  const body = await response.json().catch(() => null) as { ok?: boolean; id?: string; error?: string; message?: string } | null
+  if (response.ok && body?.ok && typeof body.id === 'string') {
+    return { ok: true, id: body.id }
+  }
+  const code = typeof body?.error === 'string' ? body.error : 'REQUEST_FAILED'
+  if (response.status === 429 || code === 'RATE_LIMITED') {
+    throw new FeedbackError('Bạn đã gửi quá nhiều góp ý trong một giờ. Vui lòng đợi một chút rồi thử lại.', code, 429)
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new FeedbackError('Phiên làm bài chưa sẵn sàng để gửi góp ý câu hỏi này.', code, response.status)
+  }
+  throw new FeedbackError('Chưa ghi nhận được góp ý. Vui lòng kiểm tra lại và thử gửi lại.', code, response.status)
+}

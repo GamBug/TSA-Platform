@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AnswerValue, Slot } from '@/api/types'
 
 export function isAnswered(slot: Slot, value: AnswerValue | undefined): boolean {
@@ -16,13 +16,18 @@ export function isAnswered(slot: Slot, value: AnswerValue | undefined): boolean 
 
 export function useFlags(attemptId: string) {
   const key = `tsa-student-web:flags:${attemptId}`
-  const [flags, setFlags] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(sessionStorage.getItem(key) ?? '[]')) } catch { return new Set() }
-  })
+  const read = () => {
+    if (!attemptId) return new Set<string>()
+    try { return new Set<string>(JSON.parse(sessionStorage.getItem(key) ?? '[]')) } catch { return new Set<string>() }
+  }
+  const [flags, setFlags] = useState<Set<string>>(read)
+  useEffect(() => { setFlags(read()) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (slotId: string) => setFlags((current) => {
     const next = new Set(current)
     if (next.has(slotId)) next.delete(slotId); else next.add(slotId)
-    try { sessionStorage.setItem(key, JSON.stringify([...next])) } catch { /* flags stay in memory */ }
+    if (attemptId) {
+      try { sessionStorage.setItem(key, JSON.stringify([...next])) } catch { /* flags stay in memory */ }
+    }
     return next
   })
   return { flags, toggle }

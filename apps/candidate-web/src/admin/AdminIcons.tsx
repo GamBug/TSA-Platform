@@ -65,3 +65,6 @@ export const IconSend = (props: IconProps) => (
 export const IconUsers = (props: IconProps) => (
   <Icon {...props}><circle cx="6" cy="5.2" r="2.2" /><path d="M2 13.2c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" /><circle cx="11.5" cy="5.8" r="1.6" /><path d="M11 9.8c1.5.2 2.7 1.2 3 3" /></Icon>
 )
+export const IconMessage = (props: IconProps) => (
+  <Icon {...props}><path d="M2.5 3.5h11v7.5h-6l-3.2 2.5V11H2.5Z" /></Icon>
+)

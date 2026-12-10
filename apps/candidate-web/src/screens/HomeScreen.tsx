@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import type { CatalogProfile, Domain } from '@/api/types'
 import { modeHref } from '@/api/mode'
+import { clearPracticeHistory, readPracticeHistory } from '@/attempt/history'
 import { DeckHero, DeckStatus, FullTestCard, SectionCards, type DeckMessage } from '@/components/MagicCards'
-import { DemoNoticePanel } from '@/ui/Shell'
+import { buttonClass, DemoNoticePanel } from '@/ui/Shell'
 
 /** Which server the visitor is on: the public site, the local demo with one-click guests, or synthetic accounts. */
 export type HomeIntro = 'public' | 'guest' | 'accounts'
@@ -40,6 +41,9 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
   onOpenSection: (domain: Domain) => void
   onOpenFullTest: (event: React.MouseEvent<HTMLElement>) => void
 }) {
+  const [history, setHistory] = useState(() => readPracticeHistory())
+  const clearHistory = () => { clearPracticeHistory(); setHistory([]) }
+
   return (
     <main className="flex-1">
       <section className="mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14" data-testid="home">
@@ -52,6 +56,33 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
           <FullTestCard index={4} total={4} busy={busy} opening={opening === 'FULL'} closed={fullTestClosed} href={modeHref('simulation')}
             onSelect={onOpenFullTest} />
         </ol>
+        {history.length > 0 && (
+          <section className="mt-10 border border-rule-strong rounded-[4px] bg-paper-sheet p-4 sm:p-5" data-testid="local-history" aria-label="Lịch sử luyện tập trên máy này">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rule">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-ink">Lịch sử luyện tập trên máy này</h2>
+                <p className="text-xs text-ink-secondary">Lưu tạm trên trình duyệt của bạn (tối đa 50 lượt gần nhất).</p>
+              </div>
+              <button type="button" onClick={clearHistory} data-testid="clear-local-history" className={buttonClass.secondary}>
+                Xóa lịch sử trên máy này
+              </button>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {history.slice(0, 6).map((item) => (
+                <li key={item.id} className="border border-rule bg-paper rounded-[3px] px-3 py-2.5 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-ink truncate">{item.title}</span>
+                    <span className="tabular-figures font-bold text-pen-red shrink-0">{item.correctCount}/{item.totalCount}</span>
+                  </div>
+                  <p className="tabular-figures text-[11px] text-ink-secondary">
+                    {new Date(item.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
+                    {item.sections?.length ? ` · ${item.sections.map((s) => `${s.correctCount}/${s.totalCount}`).join(' · ')}` : ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="mt-14 grid gap-6 border-t border-rule pt-8 lg:grid-cols-2 lg:gap-10 items-start">
           <div>
             <h2 className="font-display text-xl font-semibold text-ink">Về trang luyện tập này</h2>

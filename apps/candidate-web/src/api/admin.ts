@@ -187,6 +187,7 @@ export interface Overview {
   /** Live-web reload metadata when DEMO_LIVE_ADMIN_ENABLED=true. */
   pendingLiveReload?: { count: number; lastChangedAt: string | null }
   activeExamSessions?: number
+  feedbackNewCount?: number
 }
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
@@ -316,6 +317,47 @@ export const submitDraft = (payload: {
   document?: Record<string, any>
   imageAttachment?: { name: string; base64: string } | null
 }) => call<{ ok: true; batchId?: string; versionIds?: string[]; session?: StudioSession }>('drafts/submit', { method: 'POST', body: payload })
+
+export type FeedbackStatus = 'NEW' | 'REVIEWED' | 'RESOLVED'
+export type FeedbackScope = 'in_exam' | 'post_review' | 'general'
+export type FeedbackPriority = 'low' | 'medium' | 'high'
+
+export interface AdminFeedbackItem {
+  id: string
+  at: string
+  scope: FeedbackScope
+  choices: string[]
+  priority: FeedbackPriority
+  note: string | null
+  status: FeedbackStatus
+  section: Section | null
+  questionRef: {
+    versionId: string | null
+    displayId: string | null
+    preview: string | null
+    ordinal: number | null
+    apiVersion: string | null
+  } | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+}
+
+export interface AdminFeedbackResponse {
+  items: AdminFeedbackItem[]
+  counts: { total: number; NEW: number; REVIEWED: number; RESOLVED: number }
+}
+
+export const loadFeedback = (filters: { status?: string; priority?: string; scope?: string } = {}) => {
+  const params = new URLSearchParams()
+  if (filters.status) params.set('status', filters.status)
+  if (filters.priority) params.set('priority', filters.priority)
+  if (filters.scope) params.set('scope', filters.scope)
+  const qs = params.toString()
+  return call<AdminFeedbackResponse>(`feedback${qs ? `?${qs}` : ''}`)
+}
+
+export const updateFeedbackStatus = (id: string, status: FeedbackStatus) =>
+  call<{ ok: true; item: AdminFeedbackItem }>('feedback/status', { method: 'POST', body: { id, status } })
 
 
 // ---------------------------------------------------------------- AI studio

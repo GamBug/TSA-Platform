@@ -10,11 +10,12 @@ import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
 import { CreateQuestionPanel, DraftsPanel } from './CreateQuestionPanel'
+import { FeedbackPanel } from './FeedbackPanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
+  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
 import {
   ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
@@ -46,7 +47,7 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'live'
+type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'feedback' | 'live'
 type WorkspaceView = NavTab | 'accounts'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
@@ -55,6 +56,7 @@ const TAB_ICONS: Record<NavTab, typeof IconList> = {
   drafts: IconList,
   coverage: IconChart,
   ai: IconSpark,
+  feedback: IconMessage,
   live: IconGlobe,
 }
 
@@ -229,6 +231,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const [draft, setDraft] = useState<StudioDraft | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [sectionFilter, setSectionFilter] = useState<'' | Section>('')
+  const [jumpVersionId, setJumpVersionId] = useState<string | null>(null)
   const [liveReloading, setLiveReloading] = useState(false)
   const [liveApplyConfirm, setLiveApplyConfirm] = useState<ConfirmModalState | null>(null)
 
@@ -247,12 +250,14 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const canViewBank = isOwner || permissions?.canViewBank !== false
   const canUseAi = isOwner || (permissions?.canUseAiStudio === true && overview?.studio === true)
   const canCreateManual = writable && hasWritableBank && (isOwner || permissions?.canCreateManual !== false)
+  const canViewFeedback = writable && (isOwner || permissions?.canViewFeedback === true)
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
     ...(canCreateManual ? ['create' as const] : []),
     ...(writable && hasWritableBank ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
+    ...(canViewFeedback ? ['feedback' as const] : []),
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
   ]
   const activeTab: WorkspaceView = tab === 'accounts' && writable && isOwner
@@ -366,6 +371,12 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[38px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{c.tabs[key]}
               {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
+              {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
+                <span data-testid="admin-feedback-badge"
+                  className="tabular-figures px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-pen-red text-paper-sheet leading-none">
+                  {overview?.feedbackNewCount}
+                </span>
+              )}
             </button>
           )
         })}
@@ -382,6 +393,8 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             liveAdminEnabled={Boolean(overview?.liveAdminEnabled)}
             hideAnswerKeys={!isOwner && permissions?.canViewAnswerKeys === false}
             section={sectionFilter}
+            jumpVersionId={jumpVersionId}
+            onJumpHandled={() => setJumpVersionId(null)}
             onSectionChange={setSectionFilter}
             onError={fail}
             onBankChanged={bankChanged}
@@ -409,6 +422,22 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         {activeTab === 'ai' && writable && canUseAi && (overview?.studio
           ? <AiStudio lang={lang} overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
           : <Notice tone="info" testId="admin-ai-unavailable">{lang === 'vi' ? 'Công cụ AI không khả dụng trên bản thử nghiệm này.' : 'The AI studio is not available in this demo.'}</Notice>)}
+        {activeTab === 'feedback' && canViewFeedback && (
+          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+            <FeedbackPanel
+              lang={lang}
+              isOwner={isOwner}
+              canViewBank={canViewBank}
+              onError={fail}
+              onOpenQuestion={(versionId) => {
+                setSectionFilter('')
+                setJumpVersionId(versionId)
+                open('questions')
+              }}
+              onStatusChanged={reloadOverview}
+            />
+          </div>
+        )}
         {activeTab === 'live' && writable && isOwner && overview?.livePublish && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll">
             <PublishLivePanel lang={lang} onError={fail} />
@@ -521,9 +550,9 @@ const QuestionListRow = React.memo(function QuestionListRow({
   )
 })
 
-function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnswerKeys, section, onSectionChange, onError, onBankChanged }: {
+function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnswerKeys, section, jumpVersionId, onJumpHandled, onSectionChange, onError, onBankChanged }: {
   lang: AdminLang; bankVersion: number; canChange: boolean; liveAdminEnabled: boolean; hideAnswerKeys: boolean
-  section: '' | Section; onSectionChange: (section: '' | Section) => void
+  section: '' | Section; jumpVersionId: string | null; onJumpHandled: () => void; onSectionChange: (section: '' | Section) => void
   onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
   const c = ADMIN_COPY[lang]
@@ -641,6 +670,27 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
     setSelected(versionId)
     focusRow(versionId, false)
   }, [focusRow])
+
+  useEffect(() => {
+    if (!jumpVersionId || !items) return
+    const idx = items.findIndex((item) => item.versionId === jumpVersionId)
+    if (idx < 0) {
+      onJumpHandled()
+      return
+    }
+    onSectionChange('')
+    setStateName('')
+    setLevel('')
+    setType('')
+    setSearch('')
+    setMissingExplanation(false)
+    setAuthorOrBatch('')
+    setPage(Math.floor(idx / pageSize))
+    setSelected(jumpVersionId)
+    onJumpHandled()
+    const id = jumpVersionId
+    window.requestAnimationFrame(() => focusRow(id, false))
+  }, [focusRow, items, jumpVersionId, onJumpHandled, onSectionChange, pageSize])
 
   const prevId = useMemo(() => stepQuestionId(shown, selected, -1), [shown, selected])
   const nextId = useMemo(() => stepQuestionId(shown, selected, 1), [shown, selected])

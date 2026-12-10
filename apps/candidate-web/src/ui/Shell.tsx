@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { loadDemoNotice, type DemoNotice } from '@legacy/demo-notice.js'
 import { HOME_HREF, MODES, modeHref, type PracticeMode, type StudentPage } from '@/api/mode'
 import { IconChevronRight, IconGrid, IconKey } from '@/components/Icons'
+import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 
 export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath, adminCurrent = false }: {
   mode: StudentPage
@@ -14,7 +15,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
   adminCurrent?: boolean
 }) {
   return (
-    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink`}>
+    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink print:hidden`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 py-3">
         <div className="flex items-baseline gap-3 min-w-0">
           <a href={HOME_HREF} className="inline-flex items-center min-h-[44px] font-display text-lg sm:text-xl font-bold text-ink tracking-tight">TSA Practice</a>
@@ -91,11 +92,22 @@ export function DemoNoticePanel() {
 }
 
 export function PageFooter() {
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   return (
-    <footer className="mt-auto border-t border-rule bg-paper px-4 sm:px-8 py-4 flex flex-wrap justify-between gap-2 text-xs text-ink-secondary">
-      <span>TSA Practice — bản luyện tập không chính thức cho học sinh THPT tự ôn tập. <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] px-1">Giới thiệu</a></span>
-      <span className="tabular-figures text-ink-muted">Phím tắt khi làm bài: A–D chọn · N câu sau · P câu trước · F đánh dấu</span>
-    </footer>
+    <>
+      <footer className="mt-auto border-t border-rule bg-paper px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary print:hidden">
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span>TSA Practice — bản luyện tập không chính thức cho học sinh THPT tự ôn tập.</span>
+          <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1">Giới thiệu</a>
+          <button type="button" onClick={() => setFeedbackOpen(true)} data-testid="footer-feedback"
+            className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1 cursor-pointer">
+            Góp ý
+          </button>
+        </span>
+        <span className="tabular-figures text-ink-muted">Phím tắt khi làm bài: A–D chọn · N câu sau · P câu trước · F đánh dấu</span>
+      </footer>
+      <GeneralFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+    </>
   )
 }
 
