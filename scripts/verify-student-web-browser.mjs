@@ -338,6 +338,7 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
       await byId('question-feedback-submit').click();
       await byId('question-feedback-toast').waitFor();
       assert.equal(await numericInput.inputValue(), '99,5', 'in-exam feedback preserves unsaved typed input');
+      await numericInput.fill('');
     }
     await byId(`question-jump-${skipped + 1}`).click();
   }
@@ -351,6 +352,8 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
     if (position > 0) await byId('question-previous').click();
   }
   await snap(`${label}-question`);
+  await byId('submit-open').click();
+  await byId('submit-cancel').click();
   await byId('submit-open').click();
   await byId('submit-confirm').click();
   await byId('result').waitFor({ timeout: 30_000 });
