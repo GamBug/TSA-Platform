@@ -190,50 +190,59 @@ async function groupOf(client, target, reviewerId) {
  * owner connection. Both versions must be IN_REVIEW or APPROVED. Nothing is deleted or edited; the relation becomes
  * CONFIRMED, the two questions share one canonical group and every selection gate then treats them as one.
  */
-export async function ownerConfirmTwin(ownerPool, relationId, { reviewerId = OWNER_REVIEWER_ID, reason = TWIN_REASON } = {}) {
+export async function ownerConfirmTwin(ownerPool, relationId, options = {}) {
   return withTransaction(ownerPool, async (client) => {
     const privileged = (await client.query(`SELECT r.rolsuper OR d.datdba=r.oid AS ok FROM pg_roles r
       JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`)).rows[0]?.ok;
     if (privileged !== true) throw new Error('Twin confirmation requires the migration owner connection');
-    const relation = (await client.query(`SELECT id, left_version_id, right_version_id, kind::text AS kind, resolution::text AS resolution
-      FROM tsa.duplicate_relations WHERE id=$1 FOR UPDATE`, [relationId])).rows[0];
-    if (!relation || relation.resolution !== 'OPEN' || relation.kind !== 'EXACT') throw new Error(`Relation ${relationId} is not an OPEN exact twin`);
-    const targets = [];
-    for (const versionId of [relation.left_version_id, relation.right_version_id].sort()) {
-      const target = await loadWorkflowTarget(client, versionId);
-      if (!['IN_REVIEW', 'APPROVED'].includes(target.state)) throw new Error(`Version ${versionId} is ${target.state}; twins are confirmed only between IN_REVIEW or APPROVED versions`);
-      const attribution = await resolveOriginalImportAttribution(client, target);
-      if (reviewerId === attribution.created_by || reviewerId === attribution.operator_id) {
-        throw new Error('The confirming account must differ from the author and import operator');
-      }
-      targets.push(target);
-    }
-    const [first, second] = targets;
-    if (first.question_id === second.question_id) throw new Error('A relation between two versions of one question cannot be confirmed as a twin');
-    const evidence = { reason, leftVersionId: relation.left_version_id, rightVersionId: relation.right_version_id, reviewerId,
-      leftContentHash: targets.find((t) => t.id === relation.left_version_id).content_hash,
-      rightContentHash: targets.find((t) => t.id === relation.right_version_id).content_hash };
-    const updated = await client.query(`UPDATE tsa.duplicate_relations SET resolution='CONFIRMED', resolved_by=$2, resolution_evidence=$3::jsonb
-      WHERE id=$1 AND resolution='OPEN' RETURNING id`, [relationId, reviewerId, JSON.stringify(evidence)]);
-    if (updated.rowCount !== 1) throw new Error(`Relation ${relationId} changed during confirmation`);
-    const firstGroup = await groupOf(client, first, reviewerId);
-    const secondGroup = await groupOf(client, second, reviewerId);
-    let merged = false;
-    if (firstGroup !== secondGroup) {
-      const [canonicalId, retiredId] = [firstGroup, secondGroup].sort();
-      await recordEquivalenceIncidents(client, { canonicalGroupId: canonicalId, retiredGroupId: retiredId, actorId: reviewerId });
-      const alias = await client.query('UPDATE tsa.duplicate_groups SET merged_into_id=$2 WHERE id=$1 AND merged_into_id IS NULL RETURNING id', [retiredId, canonicalId]);
-      if (alias.rowCount !== 1) throw new Error('Equivalence groups could not be merged');
-      await client.query('UPDATE tsa.duplicate_group_members SET group_id=$2 WHERE group_id=$1', [retiredId, canonicalId]);
-      merged = true;
-    }
-    for (const target of targets) {
-      const bumped = await client.query(`UPDATE tsa.question_workflow SET revision=revision+1, updated_at=clock_timestamp()
-        WHERE question_version_id=$1 AND revision=$2 AND state IN ('IN_REVIEW','APPROVED') RETURNING revision`, [target.id, target.revision]);
-      if (bumped.rowCount !== 1) throw new Error(`Version ${target.id} changed during twin confirmation`);
-      await appendWorkflowAudit(client, { userId: reviewerId }, target, 'BANK_EQUIVALENCE_CONFIRMED', Number(bumped.rows[0].revision), reason);
-    }
-    await client.query('UPDATE tsa.bank_state SET eligibility_revision=eligibility_revision+1, updated_at=clock_timestamp() WHERE id=1');
-    return { merged };
+    return confirmTwinInTransaction(client, relationId, options);
   });
+}
+
+/**
+ * In-transaction form of ownerConfirmTwin for callers that already hold the owner transaction
+ * (e.g. the CONTENT-105 explanation backfill, which confirms the OPEN exact relations that draft
+ * creation auto-creates against fingerprint twins before approving the new version).
+ */
+export async function confirmTwinInTransaction(client, relationId, { reviewerId = OWNER_REVIEWER_ID, reason = TWIN_REASON } = {}) {
+  const relation = (await client.query(`SELECT id, left_version_id, right_version_id, kind::text AS kind, resolution::text AS resolution
+    FROM tsa.duplicate_relations WHERE id=$1 FOR UPDATE`, [relationId])).rows[0];
+  if (!relation || relation.resolution !== 'OPEN' || relation.kind !== 'EXACT') throw new Error(`Relation ${relationId} is not an OPEN exact twin`);
+  const targets = [];
+  for (const versionId of [relation.left_version_id, relation.right_version_id].sort()) {
+    const target = await loadWorkflowTarget(client, versionId);
+    if (!['IN_REVIEW', 'APPROVED'].includes(target.state)) throw new Error(`Version ${versionId} is ${target.state}; twins are confirmed only between IN_REVIEW or APPROVED versions`);
+    const attribution = await resolveOriginalImportAttribution(client, target);
+    if (reviewerId === attribution.created_by || reviewerId === attribution.operator_id) {
+      throw new Error('The confirming account must differ from the author and import operator');
+    }
+    targets.push(target);
+  }
+  const [first, second] = targets;
+  if (first.question_id === second.question_id) throw new Error('A relation between two versions of one question cannot be confirmed as a twin');
+  const evidence = { reason, leftVersionId: relation.left_version_id, rightVersionId: relation.right_version_id, reviewerId,
+    leftContentHash: targets.find((t) => t.id === relation.left_version_id).content_hash,
+    rightContentHash: targets.find((t) => t.id === relation.right_version_id).content_hash };
+  const updated = await client.query(`UPDATE tsa.duplicate_relations SET resolution='CONFIRMED', resolved_by=$2, resolution_evidence=$3::jsonb
+    WHERE id=$1 AND resolution='OPEN' RETURNING id`, [relationId, reviewerId, JSON.stringify(evidence)]);
+  if (updated.rowCount !== 1) throw new Error(`Relation ${relationId} changed during confirmation`);
+  const firstGroup = await groupOf(client, first, reviewerId);
+  const secondGroup = await groupOf(client, second, reviewerId);
+  let merged = false;
+  if (firstGroup !== secondGroup) {
+    const [canonicalId, retiredId] = [firstGroup, secondGroup].sort();
+    await recordEquivalenceIncidents(client, { canonicalGroupId: canonicalId, retiredGroupId: retiredId, actorId: reviewerId });
+    const alias = await client.query('UPDATE tsa.duplicate_groups SET merged_into_id=$2 WHERE id=$1 AND merged_into_id IS NULL RETURNING id', [retiredId, canonicalId]);
+    if (alias.rowCount !== 1) throw new Error('Equivalence groups could not be merged');
+    await client.query('UPDATE tsa.duplicate_group_members SET group_id=$2 WHERE group_id=$1', [retiredId, canonicalId]);
+    merged = true;
+  }
+  for (const target of targets) {
+    const bumped = await client.query(`UPDATE tsa.question_workflow SET revision=revision+1, updated_at=clock_timestamp()
+      WHERE question_version_id=$1 AND revision=$2 AND state IN ('IN_REVIEW','APPROVED') RETURNING revision`, [target.id, target.revision]);
+    if (bumped.rowCount !== 1) throw new Error(`Version ${target.id} changed during twin confirmation`);
+    await appendWorkflowAudit(client, { userId: reviewerId }, target, 'BANK_EQUIVALENCE_CONFIRMED', Number(bumped.rows[0].revision), reason);
+  }
+  await client.query('UPDATE tsa.bank_state SET eligibility_revision=eligibility_revision+1, updated_at=clock_timestamp() WHERE id=1');
+  return { merged };
 }

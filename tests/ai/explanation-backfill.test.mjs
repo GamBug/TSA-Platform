@@ -49,3 +49,21 @@ test('extractJsonObject parses both raw and fenced JSON replies', () => {
   assert.throws(() => extractJsonObject('No JSON here'));
   assert.equal(explainConfirmationPhrase(12), 'EXPLAIN 12 QUESTIONS');
 });
+
+test('extractJsonObject repairs unescaped LaTeX backslashes without corrupting valid JSON escapes', () => {
+  // Raw (invalid-JSON) reply: \frac, \sqrt, \text and \times use JSON-valid escape letters, \alpha and
+  // \Rightarrow do not, and $$...$$ holds a \begin{cases} system. Every backslash must survive verbatim.
+  const rawReply = '{"items":[{"versionId":"1","explanation":[{"type":"text","text":"Ta có $\\frac{1}{2} + \\sqrt{x} \\alpha \\Rightarrow \\text{đúng}$ và $3 \\times 2 = 6$. $$\\begin{cases} a &= 1 \\\\ b &= 2 \\end{cases}$$ Vậy đáp án đúng."}]}]}';
+  const parsed = extractJsonObject(rawReply);
+  const text = parsed.items[0].explanation[0].text;
+  assert.ok(text.includes('$\\frac{1}{2} + \\sqrt{x} \\alpha \\Rightarrow \\text{đúng}$'), text);
+  assert.ok(text.includes('$3 \\times 2 = 6$'), text);
+  assert.ok(text.includes('$$\\begin{cases} a &= 1 \\ b &= 2 \\end{cases}$$'), text);
+
+  // Already-valid JSON keeps its semantics: \\ stays a literal backslash, \n stays a newline, \" stays a quote.
+  const validReply = '{"items":[{"versionId":"1","explanation":[{"type":"text","text":"Dòng một $\\\\frac{1}{2}$ có \\"dấu ngoặc\\" kèm theo.\\nDòng hai tiếp nối."}]}]}';
+  const validText = extractJsonObject(validReply).items[0].explanation[0].text;
+  assert.ok(validText.includes('$\\frac{1}{2}$'), validText);
+  assert.ok(validText.includes('"dấu ngoặc"'), validText);
+  assert.ok(validText.includes('.\nDòng hai'), validText);
+});

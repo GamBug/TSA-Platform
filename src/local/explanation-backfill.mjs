@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { buildRevisionDraft, loadCorrectionTarget } from './bank-correction.mjs';
 import { backupLocalDatabase } from './database-backup.mjs';
 import { appendDifficultyRating, readLatestRatings } from './difficulty-store.mjs';
-import { approveInTransaction, confirmSingletonInTransaction, OWNER_REVIEWER_ID, OWNER_SECTIONS } from './owner-publication.mjs';
+import { approveInTransaction, confirmSingletonInTransaction, confirmTwinInTransaction, listOpenTwins, OWNER_REVIEWER_ID, OWNER_SECTIONS } from './owner-publication.mjs';
 import { startPersistentPostgres } from './postgres.mjs';
 import { readStock } from './uni-demo-seed.mjs';
 import { runAgentTask } from './admin/ai-agents.mjs';
@@ -75,6 +75,105 @@ export function validateExplanationBlocks(blocks) {
   return { ok: true, blocks: normalized };
 }
 
+// LaTeX commands whose first letter is a valid JSON escape letter (b, f, n, r, t, u): a model that writes them
+// unescaped inside a JSON string would silently corrupt the text (e.g. \frac -> form-feed + "rac") or break parsing.
+const LATEX_ESCAPE_COLLISION_COMMANDS = new Set([
+  'bar', 'beta', 'begin', 'big', 'Big', 'bigg', 'Bigg', 'binom', 'boldsymbol', 'boxed', 'bmod', 'bot', 'bowtie',
+  'frac', 'forall', 'phi', 'varphi', 'flat', 'fbox',
+  'nu', 'ne', 'neq', 'nabla', 'neg', 'nmid', 'not', 'notin',
+  'rho', 'sqrt', 'right', 'Rightarrow', 'rightarrow', 'rangle', 'rvert', 'rgroup',
+  'text', 'textbf', 'textit', 'textrm', 'textsf', 'texttt', 'textnormal', 'times', 'theta', 'Theta', 'tau', 'tan', 'tanh',
+  'to', 'top', 'triangle', 'tfrac',
+  'underline', 'upsilon', 'Upsilon', 'uparrow', 'Uparrow', 'underbrace',
+]);
+
+/**
+ * Repair JSON string literals that contain raw LaTeX backslashes or literal control characters.
+ * The JSON is scanned string-aware and math-aware ($...$ / $$...$$): inside math, a backslash starting a known
+ * LaTeX command (or any invalid JSON escape) is doubled so it parses back to a literal backslash, while valid
+ * JSON escapes (\\, \", \n, \uXXXX, ...) keep their meaning. Pure and idempotent on already-valid JSON.
+ */
+export function repairJsonEscapes(raw) {
+  const text = String(raw);
+  let out = '';
+  let inString = false;
+  let inMath = false;
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (!inString) {
+      out += ch;
+      if (ch === '"') inString = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '$') {
+      if (text[i + 1] === '$') {
+        inMath = !inMath;
+        out += '$$';
+        i += 2;
+      } else {
+        inMath = !inMath;
+        out += ch;
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '\\') {
+      const next = text[i + 1];
+      if (next === undefined) {
+        out += '\\\\';
+        i += 1;
+        continue;
+      }
+      let end = i + 1;
+      while (end < text.length && /[A-Za-z]/.test(text[end])) end += 1;
+      const command = text.slice(i + 1, end);
+      if (inMath && LATEX_ESCAPE_COLLISION_COMMANDS.has(command)) {
+        out += `\\\\${command}`;
+        i = end;
+        continue;
+      }
+      if ('"/\\bfnrt'.includes(next)) {
+        out += `\\${next}`;
+        i += 2;
+        continue;
+      }
+      if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
+        out += text.slice(i, i + 6);
+        i += 6;
+        continue;
+      }
+      if (next === '$') {
+        out += '\\\\$';
+        i += 2;
+        continue;
+      }
+      // Invalid JSON escape (raw LaTeX such as \alpha or \Rightarrow): keep a literal backslash and
+      // reprocess the following character as ordinary string content.
+      out += '\\\\';
+      i += 1;
+      continue;
+    }
+    const code = ch.charCodeAt(0);
+    if (code < 0x20) {
+      out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch === '\t' ? '\\t'
+        : `\\u${code.toString(16).padStart(4, '0')}`;
+      i += 1;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
 /** Extract the first JSON object from an LLM reply (supports raw JSON or fenced ```json blocks). Pure. */
 export function extractJsonObject(text) {
   const raw = String(text ?? '').trim();
@@ -83,7 +182,12 @@ export function extractJsonObject(text) {
   const start = candidate.indexOf('{');
   const end = candidate.lastIndexOf('}');
   if (start === -1 || end === -1 || end <= start) throw new Error('Model reply did not contain a JSON object');
-  return JSON.parse(candidate.slice(start, end + 1));
+  const jsonText = candidate.slice(start, end + 1);
+  try {
+    return JSON.parse(repairJsonEscapes(jsonText));
+  } catch {
+    return JSON.parse(jsonText);
+  }
 }
 
 /** Load resumable state file from `stateFile`. */
@@ -269,14 +373,35 @@ export async function generateExplanationDrafts({
   for (let offset = 0; offset < selected.length; offset += batchSize) {
     const batch = selected.slice(offset, offset + batchSize);
     log(`Batch ${Math.floor(offset / batchSize) + 1}: generating ${batch.length} explanation(s) via ${writer.provider}...`);
-    const written = await runModelJson({
-      provider: writer.provider,
-      model: writer.model ?? null,
-      effort: writer.effort ?? null,
-      prompt: buildWriterPrompt(batch),
-      env,
-      runAgent,
-    });
+    let written;
+    try {
+      written = await runModelJson({
+        provider: writer.provider,
+        model: writer.model ?? null,
+        effort: writer.effort ?? null,
+        prompt: buildWriterPrompt(batch),
+        env,
+        runAgent,
+      });
+    } catch (error) {
+      // Isolate batch failures: mark every item retryable and keep the campaign moving.
+      rejected += batch.length;
+      for (const item of batch) {
+        state.items[item.version_id] = {
+          versionId: item.version_id,
+          questionId: item.question_id,
+          contentHash: item.content_hash,
+          section: item.section,
+          status: 'NEEDS_OWNER',
+          reason: `Writer batch failed: ${String(error.message).slice(0, 300)}`,
+          writer: writer.provider,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      await saveBackfillState(stateFile, state);
+      log(`Batch ${Math.floor(offset / batchSize) + 1}: writer failed (${error.message}); items marked for retry.`);
+      continue;
+    }
     const byId = new Map((Array.isArray(written?.items) ? written.items : []).map((entry) => [entry.versionId, entry.explanation]));
 
     const validForReview = [];
@@ -302,14 +427,37 @@ export async function generateExplanationDrafts({
 
     if (validForReview.length > 0) {
       log(`Batch ${Math.floor(offset / batchSize) + 1}: blind-reviewing ${validForReview.length} draft(s) via ${reviewer.provider}...`);
-      const reviewed = await runModelJson({
-        provider: reviewer.provider,
-        model: reviewer.model ?? null,
-        effort: reviewer.effort ?? null,
-        prompt: buildReviewerPrompt(validForReview),
-        env,
-        runAgent,
-      });
+      let reviewed;
+      try {
+        reviewed = await runModelJson({
+          provider: reviewer.provider,
+          model: reviewer.model ?? null,
+          effort: reviewer.effort ?? null,
+          prompt: buildReviewerPrompt(validForReview),
+          env,
+          runAgent,
+        });
+      } catch (error) {
+        // Keep the drafts but leave them retryable: the next run regenerates and re-reviews them.
+        rejected += validForReview.length;
+        for (const { item, explanation } of validForReview) {
+          state.items[item.version_id] = {
+            versionId: item.version_id,
+            questionId: item.question_id,
+            contentHash: item.content_hash,
+            section: item.section,
+            status: 'NEEDS_OWNER',
+            explanation,
+            writer: writer.provider,
+            reviewer: reviewer.provider,
+            reason: `Reviewer batch failed: ${String(error.message).slice(0, 300)}`,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        await saveBackfillState(stateFile, state);
+        log(`Batch ${Math.floor(offset / batchSize) + 1}: blind review failed (${error.message}); items marked for retry.`);
+        continue;
+      }
       const reviewById = new Map((Array.isArray(reviewed?.reviews) ? reviewed.reviews : []).map((entry) => [entry.versionId, entry]));
       for (const { item, explanation } of validForReview) {
         const verdict = reviewById.get(item.version_id);
@@ -469,15 +617,27 @@ export async function applyExplanationBackfill({
         await submitDraftForReview(client, principal, newVersionId, 1, store, options);
         await client.query('RESET ROLE');
         if (isMultiMemberGroup) {
-          const target = await loadWorkflowTarget(client, newVersionId);
-          await appendWorkflowAudit(
-            client,
-            { userId: OWNER_REVIEWER_ID },
-            target,
-            'BANK_EQUIVALENCE_CONFIRMED',
-            target.revision,
-            'Explanation-only revision inherits its question’s confirmed canonical equivalence group (CONTENT-105).',
-          );
+          // Draft creation auto-creates OPEN EXACT relations against every fingerprint twin version;
+          // confirm them in this transaction (ownerConfirmTwin would open its own) so approval can pass
+          // the open-flag gate. Each confirmation also records BANK_EQUIVALENCE_CONFIRMED for the new version.
+          let confirmedTwins = 0;
+          for (const twin of await listOpenTwins(client, [newVersionId])) {
+            await confirmTwinInTransaction(client, twin.id, {
+              reason: 'Explanation-only revision inherits its question’s confirmed canonical equivalence group (CONTENT-105).',
+            });
+            confirmedTwins += 1;
+          }
+          if (confirmedTwins === 0) {
+            const target = await loadWorkflowTarget(client, newVersionId);
+            await appendWorkflowAudit(
+              client,
+              { userId: OWNER_REVIEWER_ID },
+              target,
+              'BANK_EQUIVALENCE_CONFIRMED',
+              target.revision,
+              'Explanation-only revision inherits its question’s confirmed canonical equivalence group (CONTENT-105).',
+            );
+          }
         } else {
           await confirmSingletonInTransaction(client, newVersionId, { recordExisting: true });
         }

@@ -207,3 +207,137 @@ test('CONTENT-105 explanation backfill generates, blind-reviews, and applies sta
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('CONTENT-105 explanation backfill applies to confirmed exact twins in a multi-member equivalence group', { timeout: 180_000 }, async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'explain-backfill-twins-'));
+  try {
+    const dataDirectory = path.join(dir, 'bank');
+    const inbox = path.join(dir, 'inbox');
+    const imageStoreDirectory = path.join(dir, 'images');
+    const stateFile = path.join(dir, 'state', 'backfill.json');
+
+    await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
+    await setupPracticePool({ dataDirectory, confirm: 'REGISTER TAXONOMY', log: silent });
+
+    const singleBase = JSON.parse(await readFile(SINGLE_EXAMPLE, 'utf8')).questions[0];
+    const mkQuestion = (questionId, suffix) => ({
+      ...structuredClone(singleBase),
+      question_id: questionId,
+      content_blocks: [{ type: 'text', content: `${singleBase.content_blocks[0].content} ${suffix}` }],
+      explanation: [{ type: 'text', content: 'No explanation retained in the source capture. Owner review required.' }],
+    });
+    // Two exact twins (identical content, hence identical duplicate fingerprint) plus one unique question.
+    // The inbox validator rejects identical prompts within one run, so the twins arrive in sequential runs.
+    const writeInboxFile = async (name, questions) => {
+      await mkdir(path.join(inbox, 'math'), { recursive: true });
+      await writeFile(
+        path.join(inbox, 'math', name),
+        JSON.stringify({ format: 'tsa-question-set/1', batch_id: `GPT-EB-${name}`, passages: [], questions }),
+      );
+    };
+    await writeInboxFile('twins-a.json', [
+      mkQuestion('MATH-EB-90001', '(bài twin)'),
+      mkQuestion('MATH-EB-90003', '(bài duy nhất)'),
+    ]);
+    await runInbox({ dataDirectory, inbox, imageStoreDirectory, confirm: 'IMPORT 2', log: silent });
+    await writeInboxFile('twins-b.json', [mkQuestion('MATH-EB-90002', '(bài twin)')]);
+    await runInbox({ dataDirectory, inbox, imageStoreDirectory, confirm: 'IMPORT 1', log: silent });
+
+    let db = await startPersistentPostgres(dataDirectory);
+    let versionIds;
+    try {
+      versionIds = (await db.ownerPool.query(
+        'SELECT id, question_id FROM tsa.question_versions ORDER BY id',
+      )).rows;
+    } finally {
+      await db.stop();
+    }
+    assert.equal(versionIds.length, 3);
+
+    const preview = await ownerPublish({
+      dataDirectory, imageStoreDirectory, versionIds: versionIds.map((row) => row.id), keepOneOfTwins: true, log: silent,
+    });
+    assert.ok(preview.phrase);
+    await ownerPublish({
+      dataDirectory, imageStoreDirectory, versionIds: versionIds.map((row) => row.id),
+      keepOneOfTwins: true, confirm: preview.phrase, log: silent,
+    });
+
+    let beforeKeys;
+    db = await startPersistentPostgres(dataDirectory);
+    try {
+      beforeKeys = await withTransaction(db.ownerPool, (client) => servedAnswerKeyDigest(client));
+    } finally {
+      await db.stop();
+    }
+
+    const fakeRunAgent = async ({ provider, prompt }) => {
+      if (provider === 'agy') {
+        const marker = prompt.indexOf('Dữ liệu câu hỏi:\n');
+        const items = JSON.parse(prompt.slice(marker + 'Dữ liệu câu hỏi:\n'.length));
+        return {
+          ok: true,
+          text: JSON.stringify({
+            items: items.map((item) => ({
+              versionId: item.versionId,
+              explanation: [{
+                type: 'text',
+                text: 'Lời giải chi tiết bằng tiếng Việt cho câu hỏi: phân tích từng bước theo dữ kiện đã cho để suy ra đáp án chính xác.',
+              }],
+            })),
+          }),
+          figures: [],
+        };
+      }
+      const marker = prompt.indexOf('Items:\n');
+      const items = JSON.parse(prompt.slice(marker + 'Items:\n'.length));
+      return {
+        ok: true,
+        text: JSON.stringify({
+          reviews: items.map((item) => ({ versionId: item.versionId, verdict: 'PASS', agreesWithKey: true, reason: 'Consistent with key' })),
+        }),
+        figures: [],
+      };
+    };
+
+    const gen = await generateExplanationDrafts({
+      dataDirectory,
+      stateFile,
+      limit: 3,
+      batchSize: 5,
+      writer: { provider: 'agy', model: 'fake' },
+      reviewer: { provider: 'claude', model: 'fake' },
+      runAgent: fakeRunAgent,
+      log: silent,
+    });
+    assert.equal(gen.ready, 3);
+
+    const dry = await applyExplanationBackfill({ dataDirectory, stateFile, imageStoreDirectory, log: silent });
+    assert.equal(dry.applied, 0);
+    const applied = await applyExplanationBackfill({
+      dataDirectory, stateFile, imageStoreDirectory, confirm: dry.phrase, log: silent,
+    });
+    assert.equal(applied.ok, true);
+    assert.equal(applied.applied, 3, 'both twins and the unique question must receive explanations');
+
+    db = await startPersistentPostgres(dataDirectory);
+    try {
+      await withTransaction(db.ownerPool, async (client) => {
+        assert.deepEqual(await servedAnswerKeyDigest(client), beforeKeys);
+        assert.equal((await listMissingExplanations(client)).length, 0);
+        const groups = (await client.query(`
+          SELECT m.question_id, m.group_id FROM tsa.duplicate_group_members m
+          WHERE m.question_id = ANY($1::uuid[])`, [versionIds.map((row) => row.question_id)])).rows;
+        assert.equal(groups.length, 3);
+        const byGroup = new Map();
+        for (const row of groups) byGroup.set(row.group_id, [...(byGroup.get(row.group_id) ?? []), row.question_id]);
+        const sizes = [...byGroup.values()].map((members) => members.length).sort();
+        assert.deepEqual(sizes, [1, 2], 'the twin pair shares one canonical group and the unique question stays separate');
+      });
+    } finally {
+      await db.stop();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
