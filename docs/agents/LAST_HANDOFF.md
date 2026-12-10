@@ -1,45 +1,35 @@
-# Handoff — Phase 3 fail-closed OpenRouter Free provider and live quality warning (`AI-106`)
+# Handoff — Phase 4 (`WEB-110`): Live-Parity Non-Technical Admin & Sub-Admin Workbench
 
-- Date/time and agent identity/role: 2026-12-10 07:38 – 07:50 Asia/Bangkok (UTC+7). Antigravity, Gemini 4 Hydrogen (High), implementer.
-- Task ID / status / accountable implementer: `AI-106` (Phase 3 of [post-pitch plan](../../plans/261209-1005-post-pitch-improvements/phase-03-openrouter-free-provider.md)), `DONE`, Antigravity / Gemini 4 Hydrogen.
-- Scope and exclusions:
-  - Implemented `src/local/admin/openrouter-free.mjs`: dedicated `OPENROUTER_FREE_API_KEY` resolution (with `OPENROUTER_FREE_ALLOW_SHARED_KEY` ignored when `isPublic` is true), strict `isZeroPrice` (`/^(?:0(?:\.0+)?)$/`) & `isZeroPricing` validation across all required pricing fields (`prompt`, `completion`, `request`, `image`, `web_search`, `internal_reasoning`) plus any extra own pricing fields, cached `fetchFreeModels` failing closed to `'openrouter/free'` on catalog failure, atomic `0600` `createFreeUsageLedger` (`openrouter-free-usage.json`) with synchronous `reserve(username)` and persisted `circuitTripped` on `usage.cost > 0`, and `askOpenRouterFree` with `HTTP-Referer` / `X-Title` headers, single `404`/`429`/`503` fallback to `'openrouter/free'`, and `error.retry = false`.
-  - Registered `'openrouter-free'` (`costTier: 'free'`) in `src/local/admin/ai-agents.mjs`, tagged existing providers (`claude`/`codex`/`agy` as `'subscription'`, `openai`/`endpoint` as `'paid'`), and enforced `allowedCostTiers` before CLI spawns or `OPENAI_API_KEY` checks in `agentCatalog` and `runAgentTask`.
-  - Updated `src/local/admin/ai-studio.mjs` to enforce `effectiveTiers` across `catalog`, `defaults`, `cleanSettings`, `callAgent`, `figureAgent`, `runReview`, `rateBatch`, and `writeTurn`; added `disableJev`, per-user active free-turn lock (`activeFreeUsers`), compact writer prompt (>=55% smaller for free-model context limits), `maxRounds = 2` cap, `OTHER_SECTION` second-write rerun skip, `generatedViaFreeApi: true` batch flag, and `openRouterFreeStatus()`.
-  - Wired `openRouterFree` in `src/local/admin/admin-routes.mjs` (`overview` + role/live-mode guards on `ai/catalog`, `ai/session/*`, and `generate`) and wired live free AI Studio (`allowedCostTiers: ['free']`, `disableJev: true`, `isPublic: true`) in `src/local/uni-demo.mjs`; added `OpenRouterFreeStatus` and persistent `studio-free-api-warning` notice in `apps/candidate-web/src/api/admin.ts` and `AiStudio.tsx`.
-  - Excluded: Phase 4 (`WEB-110` full live Bank `adminJobs`, rolling backups, inline/manual editors, VI Admin UI), Phase 5 (`WEB-111`), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), `packages/contracts`, `db/migrations`, `.local/track-b`, and `git push` / `npm run publish:live`.
-- Starting repository state: branch `main` at `fccf0c6` (clean working tree).
-- Current Git reference: branch `main`, implementation commit `3c91894`, followed by tracking/handoff commit on local `main`.
-- Files changed:
-  - Provider & Studio backend: `src/local/admin/openrouter-free.mjs`, `src/local/admin/ai-agents.mjs`, `src/local/admin/ai-studio.mjs`, `src/local/admin/admin-routes.mjs`, `src/local/uni-demo.mjs`.
-  - Admin frontend: `apps/candidate-web/src/api/admin.ts`, `apps/candidate-web/src/screens/AiStudio.tsx`.
-  - Tests: `tests/ai/openrouter-free.test.mjs`, `tests/ai/child-environment.test.mjs`, `tests/integration/local/ai-studio.test.mjs`, `tests/integration/local/uni-demo-public.test.mjs`.
-  - Tracking: `docs/tasks/TASK_BACKLOG.md`, `plans/261209-1005-post-pitch-improvements/{plan.md,phase-03-openrouter-free-provider.md}`, `docs/agents/LAST_HANDOFF.md`, `tools/progress-board/index.html` (gitignored, rebuilt).
-- Decisions: followed approved `ADR-011` (`Status: APPROVED`, 2026-12-10); kept `reviews.json` entries backwards-compatible with existing `ai-studio.test.mjs` deepEqual checks while stamping `generatedViaFreeApi: true` on free batches.
-- Implementation or documentation outcome: `AI-106` / Phase 3 complete with fail-closed zero-cost OpenRouter `:free` provider, CLI/Jev isolation, quota ledger, persisted circuit breaker, and live-web warning contract verified locally using injected `fetchImpl` and fake CLIs (zero paid API calls).
+- Date/time and agent identity/role: 2026-12-10 08:40 +07:00, Antigravity (Gemini 4 Hydrogen, High), coding agent.
+- Task ID / status / accountable implementer: `WEB-110` / DONE (Phase 4 of [post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md)) / Antigravity.
+- Scope and exclusions: live-web `AdminBao` parity (`DEMO_LIVE_ADMIN_ENABLED=true`), rolling backups, live-vs-local Bank divergence guard (`bank-generation.json` + `npm run bank:pull-live`), pre-body cookie+CSRF gate (`server.mjs`), interactive bulk publish/withhold (`admin-jobs.mjs`, `owner-publish.mjs`, `question-change.mjs`), unified `drafts/submit` + `drafts` + inline `editQuestion` (`ai-studio.mjs`, `admin-routes.mjs`, `uni-demo.mjs`), Vietnamese-default non-technical Admin & Sub-Admin UI (`admin-i18n.ts`, `BatchQuestionEditor.tsx`, `CreateQuestionPanel.tsx`, `AdminScreen.tsx`, `AiStudio.tsx`, `CoveragePanel.tsx`, `AccountsPanel.tsx`, `PublishLivePanel.tsx`), and infra/docs updates (`nginx-tsa.conf`, `tsa-demo.service`, `install.sh`, `ADMIN_PAGE.md`, `PUBLIC_DEMO_RUNBOOK.md`). Excluded: student exam UX/feedback (`WEB-111`), live deployment (owner-only), `packages/contracts`, `db/migrations`, and student `/api/v1`–`/api/v5` routes.
+- Starting repository state: clean `main` at `b09f1c7` (after Phases 1–3).
+- Current Git reference: local `main` ahead of `origin/main` with Phase 4 commits `09fee92` (backend/sync/tests), `f8c88bf` (web admin UI & browser checks), `b9f416a` (infra/docs), plus this tracking commit.
+- Files changed: see commits `09fee92`, `f8c88bf`, `b9f416a`, and updated tracking (`docs/tasks/TASK_BACKLOG.md`, `plans/261209-1005-post-pitch-improvements/{plan.md,phase-04-subadmin-workbench-and-staging.md}`, `docs/agents/LAST_HANDOFF.md`, `tools/progress-board/index.html` regenerated).
+- Decisions: executed approved [ADR-011](../decisions/OPEN_DECISIONS.md#adr-011--live-web-adminbao-parity-configurable-sub_admin-rbac-openrouter-free-provider-in-exam-feedback-and-waiting-room-approved-2026-12-10) and owner choices `Q1`–`Q3` (Vietnamese default with EN toggle).
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs tests/integration/local/ai-studio.test.mjs` | Node.js 24.18.0, 2026-12-10 | PASS: 37/37 tests, 0 failures | Uses fake `fetchImpl` and fake CLI binaries |
-| `npm run verify` | Node.js 24.18.0, 2026-12-10 | PASS: typecheck, build, test:built, test:consumers, npm test, test:b0, test:offline, test:docs, test:progress-board, contracts:check, contracts:consumer-check, docs:check (0 errors) | Offline CI gate |
-| `npm run verify:student` | Node.js 24.18.0, 2026-12-10 | PASS: tsc, Vite build, 22/22 unit tests | Unit tests only |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | PostgreSQL 18.7, 2026-12-10 | PASS: 42/42 tests, 0 failures | Rehearsal archive + mock studio |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | PostgreSQL 18.7, 2026-12-10 | PASS: 16/16 tests, 0 failures | Loopback proxy simulation |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni` | PostgreSQL 18.7, 2026-12-10 | PASS: 21/21 tests, 0 failures | — |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:auth` | PostgreSQL 18.7, 2026-12-10 | PASS: 5/5 tests, 0 failures | — |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium + PG 18.7, 2026-12-10 | PASS: 12 browser checks, 0 leftovers | Owner UI tested on rehearsal |
-| `npm run progress:build` | Node.js 24.18.0, 2026-12-10 | PASS: rebuilt `tools/progress-board/index.html` | Local static artifact |
+| `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/ai/backup-retention.test.mjs tests/ai/live-sync.test.mjs` | Node 24.18.0, 2026-12-10 | PASS (5/5) | SSH/tar in `live-sync.test.mjs` mocked |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:question-change` | Node 24.18.0, PG 18.7, 2026-12-10 | PASS (4/4) | Synthetic fixtures only |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | Node 24.18.0, PG 18.7, 2026-12-10 | PASS (17/17) | Live apply callback & PNG upload tested against loopback `startUniDemo` |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | Node 24.18.0, PG 18.7, 2026-12-10 | PASS (42/42) | Fake agent/OpenRouter stubs |
+| `npm run verify:student` | Node 24.18.0, Vite 8.3.8, 2026-12-10 | PASS (typecheck + build + 23/23) | Unit tests + build inspection |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Node 24.18.0, PG 18.7, Chromium, 2026-12-10 | PASS (`status: PASS`, clean cleanup) | Rehearsal Bank mode |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` | Node 24.18.0, PG 18.7, Chromium, 2026-12-10 | PASS (`status: PASS`) | Public view-only admin + student flows |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:critical:privacy` | Node 24.18.0, PG 18.7, 2026-12-10 | PASS (2/2, 159 responses) | None |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify` | Node 24.18.0, 2026-12-10 | PASS (all offline, contracts, docs 0 errors) | CI jobs run offline checks only |
 
-Tests not executed: full `npm run verify:db` (28 PG suites), `npm run test:student-web:browser`, `npm run test:student-web:public`, Firefox suites, `test:corpus:private`, and real OpenRouter `:free` network calls (zero live HTTP calls made in tests).
-Independent review: NOT PERFORMED (recommended before pushing/deploying).
+Tests not executed: live VPS deployment (`DEMO_LIVE_ADMIN_ENABLED=true` on production host), live OpenRouter `:free` API network calls, legacy `test:student:*` UI journeys.
+Independent review: NOT PERFORMED (self-verified via full test and browser suites).
 
 ## Continuation
 
-- Known issues / blockers: local `main` is ahead of `origin/main` and live `tsa.smartnovi.tech`; live VPS `/etc/tsa/demo.env` will need `OPENROUTER_FREE_API_KEY` (a `$0`-limit OpenRouter key) and an explicit strong `DEMO_ADMIN_PASSWORD` before enabling live admin/AI Studio.
-- Remaining work: Phase 4 (`WEB-110` live Bank `adminJobs`, rolling backups, inline/manual editors, VI Admin UI), Phase 5 (`WEB-111`), Phase 6 (`AI-101`, `TEST-101`, `OPS-103`, `CONTENT-104`), and Phase 7 (`OPS-108`, `OPS-106`, `WEB-105`).
-- Recommended next action: start Phase 4 (`WEB-110`, now unblocked after Phase 2 `AUTH-101` and Phase 3 `AI-106`) or Phase 6 (`AI-101`/`TEST-101`). Recommended agent: Antigravity PRO (Gemini 4 Hydrogen, High) or Codex Plus (GPT-5.3 Codex, High) for Phase 4 live-parity backend (`adminJobs`, rolling backups, `server.mjs` pre-auth body limits, `bank:pull-live`), with a separate read-only reviewer before merge.
-- Ownership transfer: all files released.
-- State updates: updated `docs/tasks/TASK_BACKLOG.md` (`AI-106` DONE), `plans/261209-1005-post-pitch-improvements/{plan.md,phase-03-openrouter-free-provider.md}`, `docs/agents/LAST_HANDOFF.md`, and rebuilt `tools/progress-board/index.html` via `npm run progress:build`.
-- Recovery notes: all Phase 3 changes are committed locally on `main` (`3c91894` + tracking commit); `origin/main` remains untouched until the owner pushes.
+- Known issues / blockers: none on local `main`. An external demo process on `pts/2` (PID 27012, port `4180`) was already running outside this session and left untouched.
+- Remaining work: Phase 5 (`WEB-111` — Student 100-question review, choice-first in-exam feedback, Admin Feedback Inbox, browser-local history & print sheet) and Phases 6–8 of [post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md).
+- Recommended next action: start `WEB-111` ([phase 5](../../plans/261209-1005-post-pitch-improvements/phase-05-ux-convenience-and-review.md)) in Antigravity (`Gemini 4 Hydrogen`, High reasoning) or Claude Code (`Opus`, high reasoning) — strong fit for end-to-end React UI state + student API DTO integration; alternatively run an independent review of Phase 4 (`09fee92..HEAD`) first.
+- Ownership transfer: no files reserved or locked; all Phase 4 work committed locally on `main`.
+- State updates: `WEB-110` moved to `Done`, `plan.md` & `phase-04-subadmin-workbench-and-staging.md` marked Done, `tools/progress-board/index.html` rebuilt with `npm run progress:build`, and `LAST_HANDOFF.md` replaced cleanly.
+- Recovery notes: `main` is ahead of `origin/main` cleanly; `git push`, `nginx` config reload, and live service enablement remain owner-only operations.

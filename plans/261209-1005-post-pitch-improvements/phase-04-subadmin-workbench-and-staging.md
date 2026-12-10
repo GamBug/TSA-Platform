@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: Live-Parity Non-Technical Admin & Sub-Admin Workbench"
-status: todo
+status: done
 priority: P1
 effort: "12h"
 dependencies: [2, 3]
@@ -158,13 +158,13 @@ Deliver **full local-to-live parity for `AdminBao`** and a **create-only workben
 
 ## Todo
 
-- [ ] Implement rolling backup retention in `database-backup.mjs` and `tests/ai/backup-retention.test.mjs`
-- [ ] Implement `live-sync.mjs`, `scripts/pull-live-bank.mjs`, and live-vs-local divergence guard in `live-publish.mjs`
-- [ ] Add pre-body `authorizeLargePost` public body-limit gate in `server.mjs` and `track-b.mjs`
-- [ ] Implement interactive bulk publish (whole-passage + restored versions) and multi-protocol bulk withhold
-- [ ] Wire `DEMO_LIVE_ADMIN_ENABLED=true`, `drafts/submit`, `edit-question` dual sync, `live-apply`, and unconditional author attribution
-- [ ] Overhaul Admin & Sub-Admin UI for non-technical users (`admin-i18n.ts`, Free-API warning banner, 1-click modals, hidden dev logs, AI presets, `BatchQuestionEditor`, `CreateQuestionPanel`)
-- [ ] Update `nginx-tsa.conf`, `install.sh`, runbook, and add PG + browser integration tests
+- [x] Implement rolling backup retention in `database-backup.mjs` and `tests/ai/backup-retention.test.mjs`
+- [x] Implement `live-sync.mjs`, `scripts/pull-live-bank.mjs`, and live-vs-local divergence guard in `live-publish.mjs`
+- [x] Add pre-body `authorizeLargePost` public body-limit gate in `server.mjs` and `track-b.mjs`
+- [x] Implement interactive bulk publish (whole-passage + restored versions) and multi-protocol bulk withhold
+- [x] Wire `DEMO_LIVE_ADMIN_ENABLED=true`, `drafts/submit`, `edit-question` dual sync, `live-apply`, and unconditional author attribution
+- [x] Overhaul Admin & Sub-Admin UI for non-technical users (`admin-i18n.ts`, Free-API warning banner, 1-click modals, hidden dev logs, AI presets, `BatchQuestionEditor`, `CreateQuestionPanel`)
+- [x] Update `nginx-tsa.conf`, `install.sh`, runbook, and add PG + browser integration tests
 
 ## Verification & Success Criteria
 

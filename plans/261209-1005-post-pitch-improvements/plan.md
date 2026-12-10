@@ -59,7 +59,7 @@ Confirmed across two intake rounds on 2026-12-09:
 | 1 | [Baseline Stabilization, Branch Merges & Release Parity](./phase-01-start.md) | P1 | 2.5h | None | In Progress (owner push pending) |
 | 2 | [Multi-Account RBAC, Security Hardening, TOTP 2FA & Audit Trail](./phase-02-subadmin-auth-and-roster.md) | P1 | 10.5h | Phase 1 | Done (2026-12-10) |
 | 3 | [OpenRouter Free API Provider (`:free`-Only Guard & Live Warning)](./phase-03-openrouter-free-provider.md) | P1 | 6.5h | Phase 1 | Done (2026-12-10) |
-| 4 | [Live-Parity Non-Technical Admin & Sub-Admin Workbench](./phase-04-subadmin-workbench-and-staging.md) | P1 | 12h | Phases 2, 3 | Pending |
+| 4 | [Live-Parity Non-Technical Admin & Sub-Admin Workbench](./phase-04-subadmin-workbench-and-staging.md) | P1 | 12h | Phases 2, 3 | Done (2026-12-10) |
 | 5 | [Student Exam UX, Choice-First In-Exam Feedback & Print/History](./phase-05-ux-convenience-and-review.md) | P1 | 13.5h | Phases 1, 2 | Pending |
 | 6 | [Remaining Backlog Bug Fixes, Jev Verification & CI Hardening](./phase-06-remaining-bugs-and-ci.md) | P1 | 7.5h | Phase 1 | Pending |
 | 7 | [Capacity Load Test, Static Waiting Room & Performance Optimization](./phase-07-capacity-waiting-room-and-optimization.md) | P1 | 10.5h | Phases 1, 4, 6 | Pending |
@@ -135,8 +135,8 @@ Small, single-concern PRs with explicit branch names, file boundaries, dependenc
 ## Success Criteria
 
 - [x] Phase 1 merges clean `main` with PG 18.6+ support, progress board, fixture-based `progress-board.test.mjs`, and approved `ADR-011`.
-- [ ] `AdminBao` has full parity on both local and live web (plain non-technical UI, rolling backups, one-click apply-to-live-students, live-vs-local sync guard, persistent Free-API quality warning), protected by mandatory strong password, active-session revocation, and audit log.
-- [ ] `SUB_ADMIN` creates `DRAFT` questions strictly via OpenRouter `:free` / manual composer / inline editor with zero CLI/Jev/publish/live-apply access.
+- [x] `AdminBao` has full parity on both local and live web (plain non-technical UI, rolling backups, one-click apply-to-live-students, live-vs-local sync guard, persistent Free-API quality warning), protected by mandatory strong password, active-session revocation, and audit log.
+- [x] `SUB_ADMIN` creates `DRAFT` questions strictly via OpenRouter `:free` / manual composer / inline editor with zero CLI/Jev/publish/live-apply access.
 - [ ] Students can review all 100 full-simulation answers & explanations, see flag dots & shortcuts, and submit 2-tap choice-first feedback per question DURING active tests or site-wide into the Admin Feedback Inbox.
 - [ ] Capacity benchmark establishes a safe concurrent device limit, excess visitors see the lightweight static Vietnamese `waiting-room.html` without kicking active exams, student JS initial bundle drops below 280 kB, and legacy screens/docs/backups (`OPS-106`, `WEB-105`) plus `AI-101`/`TEST-101`/`CONTENT-104`/`OPS-103` are complete.
 

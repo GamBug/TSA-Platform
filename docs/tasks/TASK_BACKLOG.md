@@ -31,14 +31,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## WEB-110 Live-parity non-technical AdminBao and Sub-Admin workbench
-
-- Status: READY (after AUTH-101 and AI-106) · Priority: P1 · Source: owner post-pitch direction A1, A3, A6 and Q2 of 2026-12-09 ([phase 4](../../plans/261209-1005-post-pitch-improvements/phase-04-subadmin-workbench-and-staging.md))
-- Problem: live admin is read-only (`DEMO_PUBLIC=true`), Admin UI exposes technical terms/UUIDs/typed confirmation phrases in English only, and contributors have no inline batch editor, 6-type manual question composer, or staging queue.
-- Scope: writable live `AdminBao` parity on `/var/lib/tsa/track-b` with rolling backup retention, 1-click "Update live exams" reload, and live-vs-local Bank sync guard (`bank:pull-live`); Vietnamese-default Admin UI with 1-click English toggle (`admin-i18n.ts`); persistent Free-API quality warning banner; inline question editor, 6-type manual composer, dry-run bulk publish/withhold, and pre-body auth gate in `server.mjs`.
-- Acceptance: `AdminBao` manages Bank, accounts, AI Studio (Free API), and live exam updates from live web without CLI jargon; `SUB_ADMIN` drafts save only as `GPT-` `DRAFT` items; live/local Bank sync refuses silent overwrite.
-- Verify: `npm run verify:student`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni:browser`, `npm run verify`.
-
 ## WEB-111 Student 100-question review, choice-first in-exam feedback and print sheet
 
 - Status: READY (after AUTH-101) · Priority: P1 · Source: owner post-pitch direction A6 and Q3 of 2026-12-09 ([phase 5](../../plans/261209-1005-post-pitch-improvements/phase-05-ux-convenience-and-review.md))
@@ -336,6 +328,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## WEB-110 Live-parity non-technical AdminBao and Sub-Admin workbench
+
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Hydrogen, High; commits `09fee92`, `f8c88bf`, `b9f416a`; `backup-retention.test.mjs`, `live-sync.test.mjs`, `test:question-change` 4/4, `test:demo:public` 17/17, `test:admin` 42/42, `verify:student` 23/23, `test:demo:uni:browser`, `test:student-web:public`, `test:critical:privacy` 2/2, and `npm run verify` all PASS) · Priority: P1 · Source: owner post-pitch direction A1, A3, A6 and Q2 of 2026-12-09 ([phase 4](../../plans/261209-1005-post-pitch-improvements/phase-04-subadmin-workbench-and-staging.md))
+- Done 2026-12-10: implemented rolling backup retention (`keepLast=20`, `keepDays=7`) in `database-backup.mjs`, `bank-generation.json` sync watermark + divergence guard in `live-sync.mjs`/`live-publish.mjs` + `npm run bank:pull-live` (`scripts/pull-live-bank.mjs`), pre-body cookie+CSRF `authorizeLargePost` gate & `Connection: close` on 413 in `apps/practice-prototype/server.mjs`/`track-b.mjs`, interactive whole-passage publish + multi-protocol `--versions` bulk withhold in `owner-publish.mjs`/`question-change.mjs`/`admin-jobs.mjs`, unified `POST /local/admin/drafts/submit` + `GET /local/admin/drafts` + inline `editQuestion` dual sync + `live-apply` in `ai-studio.mjs`/`admin-routes.mjs`/`uni-demo.mjs`, and Vietnamese-default (`vi`) + 1-click EN Admin workbench (`admin-i18n.ts`, `AdminScreen.tsx`, `AiStudio.tsx`, `BatchQuestionEditor.tsx`, `CreateQuestionPanel.tsx`, `CoveragePanel.tsx`, `AccountsPanel.tsx`, `PublishLivePanel.tsx`, `nginx-tsa.conf`, `tsa-demo.service`, `install.sh`, `ADMIN_PAGE.md`, `PUBLIC_DEMO_RUNBOOK.md`). Zero contract or DB migration changes.
+- Problem: live admin is read-only (`DEMO_PUBLIC=true`), Admin UI exposes technical terms/UUIDs/typed confirmation phrases in English only, and contributors have no inline batch editor, 6-type manual question composer, or staging queue.
+- Scope: writable live `AdminBao` parity on `/var/lib/tsa/track-b` with rolling backup retention, 1-click "Update live exams" reload, and live-vs-local Bank sync guard (`bank:pull-live`); Vietnamese-default Admin UI with 1-click English toggle (`admin-i18n.ts`); persistent Free-API quality warning banner; inline question editor, 6-type manual composer, dry-run bulk publish/withhold, and pre-body auth gate in `server.mjs`.
+- Acceptance: `AdminBao` manages Bank, accounts, AI Studio (Free API), and live exam updates from live web without CLI jargon; `SUB_ADMIN` drafts save only as `GPT-` `DRAFT` items; live/local Bank sync refuses silent overwrite.
+- Verify: `npm run verify:student`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni:browser`, `npm run verify`.
 
 ## AI-106 Fail-closed OpenRouter free provider and live quality warning
 
