@@ -75,6 +75,75 @@ export function difficultyLine(detail: Pick<QuestionDetail, 'difficulty' | 'rati
   return `${target} · AI-rated ${rating.level}, ${rating.confidence.toLowerCase()} confidence`
 }
 
+export type AdminRole = 'OWNER' | 'SUB_ADMIN'
+
+export interface SubAdminPermissions {
+  canUseAiStudio: boolean
+  canCreateManual: boolean
+  canViewBank: boolean
+  canViewAnswerKeys: boolean
+  canViewHiddenQuestions: boolean
+  canViewFeedback: boolean
+  dailyAiLimit: number | null
+}
+
+export interface AdminSessionInfo {
+  authenticated: boolean
+  username?: string
+  canonicalUsername?: string
+  displayName?: string
+  role?: AdminRole
+  csrf?: string
+  permissions?: SubAdminPermissions
+}
+
+export interface SubAdminAccount {
+  username: string
+  canonicalUsername: string
+  displayName: string
+  role: 'SUB_ADMIN'
+  active: boolean
+  permissions: SubAdminPermissions
+  createdAt: string
+  updatedAt: string
+  lastLoginAt: string | null
+}
+
+export interface AdminActiveSession {
+  id: string
+  username: string
+  canonicalUsername: string
+  displayName: string
+  role: AdminRole
+  ip: string
+  createdAt: string
+  lastSeenAt: string
+  expiresAt: string
+  isCurrent: boolean
+}
+
+export interface AdminAuditEntry {
+  at: string
+  actor: string | null
+  role: string | null
+  ip: string
+  action: string
+  targetId: string | null
+  outcome: string
+  detail: Record<string, unknown> | string | null
+}
+
+export interface TotpStatus {
+  enabled: boolean
+  recoveryRemaining: number
+}
+
+export interface TotpSetupPayload {
+  secret: string
+  otpauthUri: string
+  qrMatrix: boolean[][]
+}
+
 export interface Overview {
   /** The AI studio chat is available (local demo). */
   studio?: boolean
@@ -86,6 +155,12 @@ export interface Overview {
   generation: { configured: boolean; model: string | null; providers: GenerationProvider[] }
   /** The public site: the Bank can be viewed, nothing can be changed. */
   readOnly: boolean
+  liveAdminEnabled?: boolean
+  role?: AdminRole
+  username?: string
+  displayName?: string
+  permissions?: SubAdminPermissions
+  totpEnabled?: boolean
   /** Jev's status on the local demo; never sent by the public site. */
   jev?: JevStatus
 }
@@ -131,26 +206,55 @@ async function call<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unk
     const code = typeof data?.error === 'string' ? data.error : 'REQUEST_FAILED'
     const message = typeof data?.message === 'string' ? data.message
       : response.status === 404 ? 'The admin page exists only on the local demo (npm start on this computer).'
+      : code === 'ROLE_FORBIDDEN' ? 'You do not have permission for this action.'
       : response.status === 401 || response.status === 403 ? 'Your admin session ended. Sign in again.' : `Request failed (${code}).`
     throw new AdminError(message, code, response.status)
   }
   return data as T
 }
 
-export async function adminSession(): Promise<boolean> {
-  const data = await call<{ authenticated: boolean; csrf?: string }>('session')
+export async function adminSession(): Promise<AdminSessionInfo> {
+  const data = await call<AdminSessionInfo>('session')
   csrf = data.csrf ?? ''
-  return data.authenticated
+  return data
 }
 
-export async function adminLogin(username: string, password: string): Promise<void> {
-  const data = await call<{ csrf: string }>('login', { method: 'POST', body: { username, password } })
-  csrf = data.csrf
+export async function adminLogin(username: string, password: string, totpCode?: string): Promise<AdminSessionInfo> {
+  const data = await call<AdminSessionInfo>('login', {
+    method: 'POST',
+    body: { username, password, ...(totpCode ? { totpCode } : {}) },
+  })
+  csrf = data.csrf ?? ''
+  return data
 }
 
 export async function adminLogout(): Promise<void> {
   try { await call('logout', { method: 'POST' }) } finally { csrf = '' }
 }
+
+export const loadAccounts = () => call<{ accounts: SubAdminAccount[]; defaultPermissions: SubAdminPermissions }>('accounts')
+export const createAccount = (payload: { username: string; displayName?: string; password: string; permissions?: Partial<SubAdminPermissions> }) =>
+  call<{ account: SubAdminAccount }>('accounts/create', { method: 'POST', body: payload })
+export const updateAccount = (payload: { username: string; displayName?: string; permissions?: Partial<SubAdminPermissions> }) =>
+  call<{ account: SubAdminAccount }>('accounts/update', { method: 'POST', body: payload })
+export const setAccountActive = (username: string, active: boolean) =>
+  call<{ account: SubAdminAccount }>(active ? 'accounts/enable' : 'accounts/disable', { method: 'POST', body: { username } })
+export const resetAccountPassword = (username: string, password: string) =>
+  call<{ account: SubAdminAccount }>('accounts/reset-password', { method: 'POST', body: { username, password } })
+
+export const loadTotpStatus = () => call<TotpStatus>('security/totp')
+export const beginTotpSetup = () => call<TotpSetupPayload>('security/totp/setup', { method: 'POST' })
+export const verifyTotpSetup = (code: string) => call<{ enabled: true; recoveryCodes: string[] }>('security/totp/verify', { method: 'POST', body: { code } })
+export const disableTotp = (password: string) => call<{ enabled: false }>('security/totp/disable', { method: 'POST', body: { password } })
+
+export const loadAdminSessions = () => call<{ items: AdminActiveSession[] }>('sessions')
+export const revokeAdminSession = (id: string) => call<{ ok: true; revoked: number }>('sessions/revoke', { method: 'POST', body: { id } })
+export async function revokeAllAdminSessions(keepCurrent = false): Promise<{ ok: true; revoked: number; signedOut: boolean }> {
+  const res = await call<{ ok: true; revoked: number; signedOut: boolean }>('sessions/revoke-all', { method: 'POST', body: { keepCurrent } })
+  if (res.signedOut) csrf = ''
+  return res
+}
+export const loadAuditLog = (limit = 100) => call<{ items: AdminAuditEntry[] }>(`audit?limit=${limit}`)
 
 export const loadOverview = () => call<Overview>('overview')
 export const loadQuestions = () => call<{ readAt: string; items: QuestionSummary[] }>('questions')

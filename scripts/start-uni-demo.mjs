@@ -91,12 +91,14 @@ export function formatDemoSummary(demo) {
     `Cloze/matching:    ${demo.urls.clozeMatching}`,
     `Full simulation:   ${demo.urls.simulation}`,
     ...(demo.publicOrigin ? [`Reverse proxy target: ${demo.urls.listen} (forward the original Host header; health check: ${demo.urls.listen}/healthz)`,
-      `Admin (AdminBao):  ${demo.urls.admin}   (view only: the Bank this server serves, with keys; nothing can be changed)`]
-      : [`Admin (AdminBao):  ${demo.urls.admin}   (this computer only: full Bank, publication, coverage, AI studio)`]),
+      `Admin (AdminBao):  ${demo.urls.admin}   (${demo.liveAdminEnabled ? 'writable live admin + contributor accounts' : 'view only: the Bank this server serves, with keys; nothing can be changed'})`]
+      : [`Admin (AdminBao):  ${demo.urls.admin}   (this computer only: full Bank, publication, coverage, AI studio, accounts)`]),
     '',
     'Student links open the React student app (npm run build:student). Topic practice is paused until it is rebuilt.',
     '',
-    ...(demo.publicOrigin ? ['PUBLIC MODE: student app, candidate APIs and the view-only admin page. Every visitor browser gets its own synthetic guest; staff paths answer 404.']
+    ...(demo.publicOrigin ? [demo.liveAdminEnabled
+      ? 'PUBLIC MODE (live admin enabled): student app, candidate APIs, and multi-account admin workbench. Every visitor browser gets its own synthetic guest; staff paths answer 404.'
+      : 'PUBLIC MODE: student app, candidate APIs and the view-only admin page. Every visitor browser gets its own synthetic guest; staff paths answer 404.']
       : ['Students click a card (Toán học, Đọc hiểu, Khoa học or Thi thử đầy đủ) and get their own guest; only the admin page asks for a password.']),
     `Keep this terminal running. Ctrl+C stops the server and database and deletes the demo copy${mode === 'PUBLISHED' ? '; the private Bank gets no schema or data change' : ''}.`,
     'Guide: docs/guides/TRACK_B_SUPERVISOR_RUN_OF_SHOW.md',
@@ -107,18 +109,23 @@ export function formatDemoSummary(demo) {
 export async function startUniDemoFromEnvironment({ env = process.env, rehearsal = false } = {}) {
   const port = parsePort(env.DEMO_UNI_PORT);
   const publicDemo = parsePublicDemoEnvironment(env);
+  if (env.DEMO_LIVE_ADMIN_ENABLED !== undefined && !['true', 'false'].includes(env.DEMO_LIVE_ADMIN_ENABLED)) {
+    throw new Error('DEMO_LIVE_ADMIN_ENABLED must be true or false');
+  }
+  const liveAdminEnabled = publicDemo !== null && env.DEMO_LIVE_ADMIN_ENABLED === 'true';
   const offeringDays = parseBoundedInteger('DEMO_OFFERING_DAYS', env.DEMO_OFFERING_DAYS, 1, 30);
-  const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour } : {};
+  const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled } : {};
   if (!rehearsal) {
     return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),
-      imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images') });
+      imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),
+      adminEnv: env });
   }
   // The fixture builder lives with the tests; it is loaded only for an explicit rehearsal.
   const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
   const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
   try {
-    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, ...publicOptions, sourceArchive: source });
+    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, ...publicOptions, sourceArchive: source, adminEnv: env });
   } finally {
     await source.close();
   }

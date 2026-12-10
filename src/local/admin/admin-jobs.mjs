@@ -11,7 +11,7 @@ import { extractJson } from '../../../scripts/questions-inbox.mjs';
 import { sniffMediaType } from '../../modules/bank/image-library.mjs';
 import { FIGURE_EXTENSIONS, imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { readZip, ZipError } from '../zip-reader.mjs';
-import { JEV_ENV } from './jev-rater.mjs';
+import { scrubEnv } from './secret-env.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const INBOX_FOLDERS = Object.freeze({ MATH: 'math', READING: 'reading', SCIENCE: 'science' });
@@ -298,10 +298,10 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
 /** Run one repository script with Node; output (stdout and stderr) is capped. API keys are not passed on. */
 export function runNodeScript(args, extraEnv) {
   return new Promise((resolve) => {
-    const env = { ...process.env, ...extraEnv };
-    delete env.OPENAI_API_KEY;
-    delete env.DEMO_ADMIN_PASSWORD;
-    for (const name of JEV_ENV) delete env[name];
+    const keep = extraEnv && typeof extraEnv.TRACK_B_DATA_DIRECTORY === 'string' && extraEnv.TRACK_B_DATA_DIRECTORY.length > 0
+      ? ['TRACK_B_DATA_DIRECTORY']
+      : [];
+    const env = scrubEnv({ ...process.env, ...extraEnv }, { keep });
     const child = spawn(process.execPath, args, { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false });
     let output = '';
     const append = (chunk) => { if (output.length < MAX_OUTPUT) output += chunk; };

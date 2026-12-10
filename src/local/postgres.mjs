@@ -4,6 +4,7 @@ import { constants as fsConstants } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDatabasePool } from '../modules/database/pool.mjs';
+import { scrubEnv } from './admin/secret-env.mjs';
 
 /** 18.6 or any later 18.x: minor releases share one on-disk format, and the OS updates them on its own. */
 const SUPPORTED_VERSION = /^18\.(?:[6-9]|[1-9]\d+)(?:\s|$)/;
@@ -11,14 +12,9 @@ const OWNER_ROLE = 'tsa_local_owner';
 const OWNER_MARKER = '.tsa-track-b-cluster';
 const OWNER_MARKER_CONTENT = 'track-b-local-cluster/1\n';
 const COMMAND_TIMEOUT_MS = 8_000;
-/** The owner's keys, Jev's budget and the admin password: no PostgreSQL program needs them. */
-const SECRET_ENVIRONMENT = Object.freeze(['OPENROUTER_API_KEY', 'JEV_BUDGET_USD', 'OPENAI_API_KEY', 'AI_ENDPOINT_KEY', 'DEMO_ADMIN_PASSWORD']);
-
-/** The environment of a PostgreSQL program: a copy of `env` (this process's by default) without PG* settings or the secrets above. */
+/** The environment of a PostgreSQL program: a copy of `env` (this process's by default) without PG* settings or secrets. */
 export function cleanEnvironment(env = process.env) {
-  const clean = { ...env };
-  for (const key of Object.keys(clean)) if (/^PG/i.test(key) || SECRET_ENVIRONMENT.includes(key)) delete clean[key];
-  return clean;
+  return scrubEnv(env, { caseInsensitivePrefixes: ['PG'] });
 }
 
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }

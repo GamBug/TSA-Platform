@@ -82,7 +82,7 @@ const STUDENT_ASSET_TYPES = {
   ".png": "image/png",
 };
 
-async function studentAppResponse(pathname) {
+async function studentAppResponse(pathname, searchParams = null) {
   if (pathname === "/student") return result(308, { Location: "/student/", "Cache-Control": "no-store" }, "");
   let filePath;
   let contentType;
@@ -96,12 +96,20 @@ async function studentAppResponse(pathname) {
     if (!contentType || match[1].includes("..")) return notFound();
     filePath = resolve(STUDENT_APP_ROOT, "assets", match[1]);
   }
+  const isAdminPage = contentType === "text/html; charset=utf-8" && searchParams?.get("page") === "admin";
+  const adminPageHeaders = isAdminPage
+    ? {
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    }
+    : {};
   try {
     const content = await readFile(filePath);
-    return result(200, { "Content-Type": contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, content);
+    return result(200, { "Content-Type": contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...adminPageHeaders }, content);
   } catch {
     if (contentType.startsWith("text/html")) {
-      return result(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+      return result(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...adminPageHeaders },
         "The student app is not built. Run: npm run build:student");
     }
     return notFound();
@@ -124,7 +132,7 @@ export function createPrototypeHandler({ mockService = createMockApiService(), s
     }
     if (method !== "GET") return notFound();
     if (parsedUrl.pathname === "/student" || parsedUrl.pathname.startsWith("/student/")) {
-      return studentAppResponse(parsedUrl.pathname);
+      return studentAppResponse(parsedUrl.pathname, parsedUrl.searchParams);
     }
     const relativePath = PUBLIC_FILES.get(parsedUrl.pathname);
     if (relativePath === undefined) return notFound();

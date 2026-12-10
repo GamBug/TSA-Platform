@@ -7,7 +7,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
+import { createAdminAccounts } from '../../../src/local/admin/admin-accounts.mjs';
+import { createAdminAudit } from '../../../src/local/admin/admin-audit.mjs';
 import { ADMIN_USERNAME, createAdminAuth, hashPassword, verifyPassword } from '../../../src/local/admin/admin-auth.mjs';
+import { totpAt } from '../../../src/local/admin/admin-totp.mjs';
 import { blocksText, questionPreview } from '../../../src/local/admin/admin-bank.mjs';
 import { confirmationFromOutput, createAdminJobs, inboxFileName, runNodeScript } from '../../../src/local/admin/admin-jobs.mjs';
 import { createAdminRoutes } from '../../../src/local/admin/admin-routes.mjs';
@@ -26,7 +29,7 @@ test('the admin account checks the password, origin, session and CSRF, and locks
   const auth = createAdminAuth({ trustedOrigin: ORIGIN, env: { DEMO_ADMIN_PASSWORD: 'test-secret' }, now: () => clock });
   assert.throws(() => createAdminAuth({ trustedOrigin: 'https://tsa.example' }), /loopback/);
   assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: ADMIN_USERNAME, password: 'nope' }).code, 'INVALID_CREDENTIALS');
-  assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: 'adminbao', password: 'test-secret' }).ok, false, 'the name is exact');
+  assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: 'adminbao', password: 'test-secret' }).ok, true, 'username is canonicalized');
   assert.equal(auth.login(new Request(`${ORIGIN}/x`, { method: 'POST', headers: { origin: 'http://evil.example' } }),
     { username: ADMIN_USERNAME, password: 'test-secret' }).code, 'ORIGIN_REJECTED');
   assert.equal(auth.login(post('http://127.0.0.1:9999/local/admin/login'), { username: ADMIN_USERNAME, password: 'test-secret' }).code,
@@ -52,9 +55,10 @@ test('the admin account checks the password, origin, session and CSRF, and locks
     'wrong passwords from one address do not lock out the owner elsewhere');
   clock += 16 * 60 * 1000;
   assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: ADMIN_USERNAME, password: 'test-secret' }, '203.0.113.9').ok, true, 'the lock ends');
-  for (let attempt = 0; attempt < 50; attempt++) auth.login(post(`${ORIGIN}/local/admin/login`), { username: ADMIN_USERNAME, password: 'bad' }, `10.0.${attempt >> 2}.${attempt}`);
-  assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: ADMIN_USERNAME, password: 'test-secret' }, '198.51.100.7').code, 'LOCKED',
-    'many addresses together lock every sign-in');
+  // 10 failures across distinct IPs lock the canonical username, without a global '*' DoS.
+  for (let attempt = 0; attempt < 10; attempt++) auth.login(post(`${ORIGIN}/local/admin/login`), { username: 'AdminBao', password: 'bad' }, `10.0.${attempt >> 2}.${attempt}`);
+  assert.equal(auth.login(post(`${ORIGIN}/local/admin/login`), { username: 'adminbao', password: 'test-secret' }, '198.51.100.8').code, 'LOCKED',
+    'ten wrong passwords across addresses lock that username');
   assert.doesNotMatch(auth.cookie('t', clock + 1000), /Secure/);
   assert.match(createAdminAuth({ trustedOrigin: ORIGIN, secureCookie: true }).cookie('t', clock + 1000), /; Secure/);
 
@@ -526,4 +530,183 @@ test('admin jobs unpack one ZIP of an answer and its figures into the subject in
     assert.equal((await jobs.saveArchive({ section: 'MATH', base64: Buffer.from('not a zip file at all, just text').toString('base64') })).code, 'ZIP_INVALID');
     assert.equal((await jobs.saveArchive({ section: 'MATH', base64: '***' })).code, 'EMPTY_FILE');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, session revocation, and audit trail', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-rbac-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  let clock = 1_700_000_000_000;
+  const accountStore = createAdminAccounts({
+    filePath: path.join(root, 'admin-accounts.json'),
+    env: { DEMO_ADMIN_PASSWORD: 'owner-strong-password-123' },
+    now: () => clock,
+  });
+  await accountStore.ready;
+  const auditLog = createAdminAudit({ filePath: path.join(root, 'admin-audit.jsonl'), now: () => new Date(clock) });
+  const auth = createAdminAuth({ trustedOrigin: ORIGIN, accountStore, now: () => clock });
+
+  const qPub = '11111111-1111-4111-8111-111111111111';
+  const qHeld = '22222222-2222-4222-8222-222222222222';
+  const details = {
+    [qPub]: {
+      versionId: qPub, questionId: qPub, versionNo: 1, displayId: 'Q-11111111', section: 'MATH', state: 'APPROVED',
+      eligible: true, answerKey: { type: 'SINGLE_CHOICE', optionId: 'A' }, explanation: [{ type: 'text', text: 'Key A' }],
+      sources: ['Secret Source'], quarantineReason: null, effectiveDifficulty: { level: 'MEDIUM', source: 'AI', confidence: 'HIGH' },
+    },
+    [qHeld]: {
+      versionId: qHeld, questionId: qHeld, versionNo: 1, displayId: 'Q-22222222', section: 'MATH', state: 'QUARANTINED',
+      eligible: false, answerKey: { type: 'SINGLE_CHOICE', optionId: 'B' }, explanation: [{ type: 'text', text: 'Held' }],
+      sources: ['Secret Source'], quarantineReason: 'Bad key', effectiveDifficulty: { level: 'HARD', source: 'AI', confidence: 'HIGH' },
+    },
+  };
+  const snapshot = {
+    readAt: '2026-12-10T00:00:00.000Z',
+    total: 2,
+    counts: { MATH: { APPROVED: 1, QUARANTINED: 1 } },
+    importTaxonomyId: 'pool-1',
+    summaries: [
+      { versionId: qPub, displayId: 'Q-11111111', section: 'MATH', state: 'APPROVED', eligible: true, difficulty: details[qPub].effectiveDifficulty },
+      { versionId: qHeld, displayId: 'Q-22222222', section: 'MATH', state: 'QUARANTINED', eligible: false, difficulty: details[qHeld].effectiveDifficulty },
+    ],
+    detail: (id) => details[id] ?? null,
+    image: () => null,
+  };
+  const chats = new Map([['00000000-0000-4000-8000-000000000001', { id: '00000000-0000-4000-8000-000000000001', owner: 'adminbao', title: 'Owner chat' }]]);
+  const studio = {
+    catalog: async () => [],
+    list: async ({ owner = null } = {}) => [...chats.values()].filter((c) => !owner || c.owner === owner),
+    get: async (id) => chats.get(id),
+    ownerOf: async (id) => { if (!chats.has(id)) throw Object.assign(new Error('missing'), { code: 'NOT_FOUND' }); return chats.get(id).owner; },
+    create: async (_settings, { owner = 'adminbao' } = {}) => {
+      const id = '00000000-0000-4000-8000-000000000002';
+      const c = { id, owner, title: 'Sub chat' };
+      chats.set(id, c);
+      return c;
+    },
+    update: async (id) => chats.get(id),
+    remove: async () => ({ ok: true }),
+    reviewOf: () => null,
+    ratingOf: () => null,
+    jevStatus: async () => ({ configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null }),
+  };
+  const livePublish = { status: async () => ({ live: null, job: null }), start: () => ({ status: 202 }) };
+  const handler = createAdminRoutes({
+    auth,
+    jobs: { available: false, status: () => ({ available: false, running: null }) },
+    studio,
+    livePublish,
+    getSnapshot: () => snapshot,
+    contentMode: 'REHEARSAL',
+    inboxDirectory: null,
+    env: { PATH: '' },
+    accountStore,
+    auditLog,
+  });
+
+  const callRoute = (pathname, { method = 'GET', cookie = '', csrf = '', body = undefined } = {}) =>
+    handler(new Request(`${ORIGIN}${pathname}`, {
+      method,
+      headers: {
+        ...(cookie ? { cookie } : {}),
+        ...(method !== 'GET' ? { origin: ORIGIN, 'content-type': 'application/json', ...(csrf ? { 'x-admin-csrf': csrf } : {}) } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    }), { clientIp: '127.0.0.1' });
+
+  // Owner logs in and receives both /local/admin/ and /api/admin/live/ cookies.
+  const ownerLogin = await callRoute('/local/admin/login', { method: 'POST', body: { username: 'AdminBao', password: 'owner-strong-password-123' } });
+  assert.equal(ownerLogin.status, 200);
+  assert.equal(ownerLogin.headers.get('x-frame-options'), 'DENY');
+  assert.equal(ownerLogin.headers.get('referrer-policy'), 'no-referrer');
+  const ownerCookies = ownerLogin.headers.getSetCookie();
+  assert.ok(ownerCookies.some((c) => c.includes('Path=/api/admin/live/')));
+  const ownerCookie = ownerCookies[0].split(';')[0];
+  const ownerCsrf = (await ownerLogin.json()).csrf;
+
+  // Owner creates contributor account.
+  const created = await callRoute('/local/admin/accounts/create', {
+    method: 'POST', cookie: ownerCookie, csrf: ownerCsrf,
+    body: { username: 'Teacher.Lan', displayName: 'Cô Lan', password: 'lan-strong-password-1' },
+  });
+  assert.equal(created.status, 201);
+
+  // Sub-admin logs in: NEVER receives /api/admin/live/ cookie.
+  const subLogin = await callRoute('/local/admin/login', { method: 'POST', body: { username: 'teacher.lan', password: 'lan-strong-password-1' } });
+  assert.equal(subLogin.status, 200);
+  const subCookies = subLogin.headers.getSetCookie();
+  assert.equal(subCookies.some((c) => c.includes('Path=/api/admin/live/')), false, 'SUB_ADMIN never gets live-publish cookie');
+  const subCookie = subCookies[0].split(';')[0];
+  const subJson = await subLogin.json();
+  assert.equal(subJson.role, 'SUB_ADMIN');
+  assert.equal(subJson.permissions.canViewAnswerKeys, false);
+
+  // Sub-admin gets 403 ROLE_FORBIDDEN on every OWNER-only route.
+  for (const getRoute of ['/local/admin/coverage', '/local/admin/inbox', '/local/admin/accounts', '/local/admin/sessions',
+    '/local/admin/audit', '/local/admin/security/totp', '/local/admin/feedback', '/api/admin/live/status']) {
+    const res = await callRoute(getRoute, { cookie: subCookie });
+    assert.equal(res.status, 403, `GET ${getRoute}`);
+    assert.equal((await res.json()).error, 'ROLE_FORBIDDEN');
+  }
+  for (const postRoute of ['publish', 'question/change', 'inbox/run', 'pool/setup', 'refresh', 'generate', 'bulk-change',
+    'live-apply', 'feedback/status', 'accounts/create', 'accounts/update', 'accounts/disable', 'security/totp/setup',
+    'sessions/revoke-all', 'ai/session/publish', 'ai/session/fill', 'ai/session/review-drafts']) {
+    const res = await callRoute(`/local/admin/${postRoute}`, { method: 'POST', cookie: subCookie, csrf: subJson.csrf, body: {} });
+    assert.equal(res.status, 403, `POST ${postRoute}`);
+    assert.equal((await res.json()).error, 'ROLE_FORBIDDEN');
+  }
+  assert.equal((await callRoute('/api/admin/live/publish', { method: 'POST', cookie: subCookie, csrf: subJson.csrf, body: { mode: 'check' } })).status, 403);
+
+  // Sub-admin Bank projection hides QUARANTINED rows and strips answerKey/explanation/sources/quarantineReason.
+  const subList = await (await callRoute('/local/admin/questions', { cookie: subCookie })).json();
+  assert.deepEqual(subList.items.map((i) => i.versionId), [qPub]);
+  assert.equal((await callRoute(`/local/admin/question?id=${qHeld}`, { cookie: subCookie })).status, 403);
+  const subDetail = await (await callRoute(`/local/admin/question?id=${qPub}`, { cookie: subCookie })).json();
+  assert.equal(subDetail.answerKey, null);
+  assert.deepEqual(subDetail.explanation, []);
+  assert.deepEqual(subDetail.sources, []);
+
+  // Sub-admin AI Studio sees only own chats.
+  assert.equal((await callRoute('/local/admin/ai/session?id=00000000-0000-4000-8000-000000000001', { cookie: subCookie })).status, 403);
+  const ownChat = await callRoute('/local/admin/ai/session/create', { method: 'POST', cookie: subCookie, csrf: subJson.csrf, body: {} });
+  assert.equal(ownChat.status, 200);
+  assert.equal((await (await callRoute('/local/admin/ai/sessions', { cookie: subCookie })).json()).length, 1);
+
+  // Owner toggles permissions live: sub-admin sees answerKey on next request without re-login.
+  await callRoute('/local/admin/accounts/update', {
+    method: 'POST', cookie: ownerCookie, csrf: ownerCsrf,
+    body: { username: 'teacher.lan', permissions: { canViewAnswerKeys: true, canViewHiddenQuestions: true } },
+  });
+  const subDetailAfter = await (await callRoute(`/local/admin/question?id=${qPub}`, { cookie: subCookie })).json();
+  assert.deepEqual(subDetailAfter.answerKey, { type: 'SINGLE_CHOICE', optionId: 'A' });
+  assert.equal((await callRoute(`/local/admin/question?id=${qHeld}`, { cookie: subCookie })).status, 200);
+
+  // Disabling sub-admin immediately invalidates active session.
+  await callRoute('/local/admin/accounts/disable', { method: 'POST', cookie: ownerCookie, csrf: ownerCsrf, body: { username: 'teacher.lan' } });
+  assert.equal((await callRoute('/local/admin/questions', { cookie: subCookie })).status, 401);
+
+  // Owner sets up TOTP 2FA via HTTP and signs out all devices.
+  const setup = await (await callRoute('/local/admin/security/totp/setup', { method: 'POST', cookie: ownerCookie, csrf: ownerCsrf, body: {} })).json();
+  assert.ok(setup.secret && Array.isArray(setup.qrMatrix));
+  const verified = await callRoute('/local/admin/security/totp/verify', {
+    method: 'POST', cookie: ownerCookie, csrf: ownerCsrf, body: { code: totpAt(setup.secret, clock) },
+  });
+  assert.equal(verified.status, 200);
+
+  const auditItems = (await (await callRoute('/local/admin/audit', { cookie: ownerCookie })).json()).items;
+  assert.ok(auditItems.some((e) => e.action === 'ACCOUNT_CREATE' && e.targetId === 'teacher.lan'));
+  assert.ok(auditItems.some((e) => e.action === 'TOTP_ENABLE'));
+
+  const revokeAll = await callRoute('/local/admin/sessions/revoke-all', { method: 'POST', cookie: ownerCookie, csrf: ownerCsrf, body: {} });
+  assert.equal(revokeAll.status, 200);
+  assert.equal((await callRoute('/local/admin/overview', { cookie: ownerCookie })).status, 401);
+
+  // Next owner login requires TOTP.
+  const needTotp = await callRoute('/local/admin/login', { method: 'POST', body: { username: 'AdminBao', password: 'owner-strong-password-123' } });
+  assert.equal(needTotp.status, 401);
+  assert.equal((await needTotp.json()).error, 'TOTP_REQUIRED');
+  clock += 30_000;
+  const withTotp = await callRoute('/local/admin/login', {
+    method: 'POST', body: { username: 'AdminBao', password: 'owner-strong-password-123', totpCode: totpAt(setup.secret, clock) },
+  });
+  assert.equal(withTotp.status, 200);
 });

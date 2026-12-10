@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { extractJson } from '../../../scripts/questions-inbox.mjs';
 import { validateExchange } from '../../../tools/question-bank/validate.mjs';
 import { INBOX_FOLDERS } from './admin-jobs.mjs';
+import { scrubEnv } from './secret-env.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const GUIDE = path.join(ROOT, 'docs', 'guides', 'chatgpt-projects');
@@ -168,7 +169,7 @@ async function askAgent({ id, system, message, env, run = runAgent }) {
   if (!provider.stdin && Buffer.byteLength(prompt) > MAX_ARGUMENT_BYTES) return { error: { ok: false, code: 'PROMPT_TOO_LARGE' } };
   const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-ai-generate-'));
   try {
-    const result = await run(executable, provider.args(directory, prompt), { cwd: directory, env, stdin: provider.stdin ? prompt : null });
+    const result = await run(executable, provider.args(directory, prompt), { cwd: directory, env: scrubEnv(env), stdin: provider.stdin ? prompt : null });
     if (result.timedOut) return { error: { ok: false, code: 'PROVIDER_TIMEOUT', message: `${provider.label} did not finish in ${AGENT_TIMEOUT_MS / 60000} minutes.` } };
     if (result.exitCode !== 0) {
       return { error: { ok: false, code: 'PROVIDER_ERROR', status: result.exitCode,

@@ -2,17 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, changeQuestion, difficultyLine, loadOverview, loadQuestion,
   loadQuestions, refreshBank, SECTION_NAMES, SECTIONS,
-  type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction, type QuestionDetail, type QuestionSummary,
-  type Section, type StudioRating,
+  type AdminSessionInfo, type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction, type QuestionDetail,
+  type QuestionSummary, type Section, type StudioRating,
 } from '@/api/admin'
 import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
+import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconX,
+  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
 import { DifficultyBadge, LEVELS, LevelWord, levelOf, percent, raterName } from '@/admin/DifficultyBadge'
 import { SECTION_DOT } from '@/admin/SectionChip'
@@ -25,7 +26,10 @@ import { StateBadge } from '@/admin/StateBadge'
 // studio scroll independently without outer-page grind scrolling. On the public site it stays read-only.
 
 const messageOf = (error: unknown) => (error as AdminError)?.message || 'The request did not complete.'
-const sessionLost = (error: unknown) => [401, 403].includes((error as AdminError)?.status)
+const sessionLost = (error: unknown) => {
+  const err = error as AdminError
+  return err?.status === 401 || (err?.status === 403 && err?.code !== 'ROLE_FORBIDDEN')
+}
 const fieldClass = 'h-9 px-2 text-xs sm:text-[13px] bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink'
 const selectClass = `${fieldClass} admin-select w-full min-w-0 truncate`
 const STATES = ADMIN_STATES
@@ -38,8 +42,9 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type Tab = 'questions' | 'coverage' | 'ai' | 'live'
-const TABS: Record<Tab, { label: string; Icon: typeof IconList }> = {
+type NavTab = 'questions' | 'coverage' | 'ai' | 'live'
+type WorkspaceView = NavTab | 'accounts'
+const TABS: Record<NavTab, { label: string; Icon: typeof IconList }> = {
   questions: { label: 'All questions', Icon: IconList },
   coverage: { label: 'Coverage', Icon: IconChart },
   ai: { label: 'AI studio', Icon: IconSpark },
@@ -48,28 +53,40 @@ const TABS: Record<Tab, { label: string; Icon: typeof IconList }> = {
 
 export function AdminScreen() {
   const [state, setState] = useState<'loading' | 'login' | 'in'>('loading')
+  const [sessionInfo, setSessionInfo] = useState<AdminSessionInfo | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   useEffect(() => {
     document.title = 'TSA Practice · Admin'
-    adminSession().then((ok) => setState(ok ? 'in' : 'login'), (error) => { setMessage(messageOf(error)); setState('login') })
+    adminSession().then((info) => {
+      setSessionInfo(info.authenticated ? info : null)
+      setState(info.authenticated ? 'in' : 'login')
+    }, (error) => { setMessage(messageOf(error)); setState('login') })
   }, [])
-  const lost = useCallback((text = 'Your admin session ended. Sign in again.') => { setMessage(text); setState('login') }, [])
+  const lost = useCallback((text = 'Your admin session ended. Sign in again.') => { setSessionInfo(null); setMessage(text); setState('login') }, [])
   if (state === 'loading') return <main lang="en" className="flex-1 px-8 py-16 text-center text-sm text-ink-secondary" role="status">Opening the admin page…</main>
-  if (state === 'login') return <AdminLogin message={message} onSignedIn={() => { setMessage(null); setState('in') }} />
-  return <AdminWorkspace onSessionLost={lost} onSignedOut={() => { setMessage('Signed out.'); setState('login') }} />
+  if (state === 'login') return <AdminLogin message={message} onSignedIn={(info) => { setSessionInfo(info); setMessage(null); setState('in') }} />
+  return <AdminWorkspace initialSession={sessionInfo} onSessionLost={lost} onSignedOut={() => { setSessionInfo(null); setMessage('Signed out.'); setState('login') }} />
 }
 
-function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedIn: () => void }) {
+function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedIn: (info: AdminSessionInfo) => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [totpCode, setTotpCode] = useState('')
+  const [needsTotp, setNeedsTotp] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true); setError(null)
-    try { await adminLogin(username, password); setPassword(''); onSignedIn() }
-    catch (failure) { setError(messageOf(failure)) }
-    finally { setBusy(false) }
+    try {
+      const info = await adminLogin(username, password, needsTotp ? totpCode : undefined)
+      setPassword(''); setTotpCode(''); setNeedsTotp(false)
+      onSignedIn(info)
+    } catch (failure) {
+      const adminErr = failure as AdminError
+      if (adminErr?.code === 'TOTP_REQUIRED' || adminErr?.code === 'INVALID_TOTP') setNeedsTotp(true)
+      setError(messageOf(failure))
+    } finally { setBusy(false) }
   }
   return (
     <main lang="en" className="flex-1 min-h-0 overflow-y-auto grid place-items-center px-4 py-8 sm:py-12">
@@ -79,13 +96,13 @@ function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedI
           <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-ink text-paper-sheet shrink-0"><IconShield size={18} /></span>
           <span className="grid leading-tight">
             <span className="font-display text-lg font-bold text-ink tracking-tight">TSA Practice</span>
-            <span className="text-xs font-medium text-ink-secondary">Owner workbench</span>
+            <span className="text-xs font-medium text-ink-secondary">Admin workbench</span>
           </span>
         </div>
         <h1 id="admin-sign-in-title" className="mt-6 font-display text-[28px] leading-[1.12] font-semibold text-ink">Admin sign-in</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-secondary">For the site owner only. Students do not need an account.</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-secondary">For AdminBao and invited contributors. Students do not need an account.</p>
         <p className="mt-3 border border-rule border-l-[3px] border-l-ochre bg-ochre-wash rounded-[4px] px-3 py-2 text-[13px] leading-snug text-ink" data-testid="admin-login-note">
-          On the public site this page is view-only: it shows the questions, and edits run on the owner's machine.
+          On the public site this page is view-only unless live editing is enabled by the owner.
         </p>
         {(error || message) && <div className="mt-4"><Notice tone={error ? 'error' : 'info'} testId="admin-login-message">{error ?? message}</Notice></div>}
         <form onSubmit={submit} className="mt-5 grid gap-3.5" data-testid="admin-login">
@@ -97,6 +114,12 @@ function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedI
             <input className="min-h-[42px] px-3 text-sm bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink w-full"
               type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="admin-password" required />
           </label>
+          {needsTotp && (
+            <label className="grid gap-1 text-sm font-semibold">Authenticator or recovery code
+              <input className="min-h-[42px] px-3 text-sm font-mono bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink w-full"
+                autoComplete="one-time-code" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} data-testid="admin-totp" required autoFocus />
+            </label>
+          )}
           <button type="submit" disabled={busy} className={`${buttonClass.ink} w-full mt-1`} data-testid="admin-submit">{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </section>
@@ -104,8 +127,10 @@ function AdminLogin({ message, onSignedIn }: { message: string | null; onSignedI
   )
 }
 
-function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?: string) => void; onSignedOut: () => void }) {
-  const [tab, setTab] = useState<Tab>('questions')
+function AdminWorkspace({ initialSession, onSessionLost, onSignedOut }: {
+  initialSession: AdminSessionInfo | null; onSessionLost: (text?: string) => void; onSignedOut: () => void
+}) {
+  const [tab, setTab] = useState<WorkspaceView>('questions')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [bankVersion, setBankVersion] = useState(0)
@@ -119,9 +144,24 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
   }, [fail])
   useEffect(() => { void reloadOverview() }, [reloadOverview])
 
+  const role = overview?.role ?? initialSession?.role ?? 'OWNER'
+  const isOwner = role === 'OWNER'
+  const permissions = overview?.permissions ?? initialSession?.permissions
+  const username = overview?.username ?? initialSession?.username ?? 'AdminBao'
   const writable = overview !== null && !overview.readOnly
-  const tabs: Tab[] = writable ? ['questions', 'coverage', 'ai', ...(overview.livePublish ? ['live' as const] : [])] : ['questions']
-  const open = (next: Tab) => { setError(null); setTab(next) }
+  const canViewBank = isOwner || permissions?.canViewBank !== false
+  const canUseAi = isOwner || (permissions?.canUseAiStudio === true && overview?.studio === true)
+  const tabs: NavTab[] = [
+    ...(canViewBank ? ['questions' as const] : []),
+    ...(writable && isOwner ? ['coverage' as const] : []),
+    ...(writable && canUseAi ? ['ai' as const] : []),
+    ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
+  ]
+  const activeTab: WorkspaceView = tab === 'accounts' && writable && isOwner
+    ? 'accounts'
+    : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
+
+  const open = (next: WorkspaceView) => { setError(null); setTab(next) }
   const toStudio = (next: StudioDraft) => { setDraft(next); open('ai') }
   const bankChanged = useCallback(async () => { await reloadOverview(); setBankVersion((value) => value + 1) }, [reloadOverview])
   const refresh = async () => {
@@ -130,8 +170,8 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
   }
   const signOut = async () => { try { await adminLogout() } catch { /* the session ends either way */ } onSignedOut() }
   const pickSection = (section: Section) => {
-    setSectionFilter((current) => (tab === 'questions' && current === section ? '' : section))
-    if (tab !== 'questions') open('questions')
+    setSectionFilter((current) => (activeTab === 'questions' && current === section ? '' : section))
+    if (activeTab !== 'questions') open('questions')
   }
   const toolButton = 'inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
@@ -140,6 +180,10 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
           <h1 className="font-display text-[22px] leading-tight font-semibold text-ink tracking-tight">Admin</h1>
+          <span data-testid="admin-role-pill"
+            className={`text-[11px] font-semibold px-2 py-0.5 rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
+            {isOwner ? 'Owner' : 'Contributor'}
+          </span>
           {overview && (
             <p className="text-xs text-ink-secondary tabular-figures" data-testid="admin-overview">
               {number.format(overview.total)} question versions · {overview.contentMode === 'REHEARSAL' ? 'rehearsal content' : 'real Bank'} · read {new Date(overview.readAt).toLocaleString()}
@@ -148,30 +192,37 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {writable && overview.canRefresh && (
+          {writable && isOwner && overview.canRefresh && (
             <button type="button" onClick={refresh} disabled={refreshing} data-testid="admin-refresh"
               title="Read the Bank again after a change made outside this page"
               className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
               <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? 'Re-reading…' : 'Re-read Bank'}
             </button>
           )}
+          {writable && isOwner && (
+            <button type="button" onClick={() => open(activeTab === 'accounts' ? (tabs[0] ?? 'questions') : 'accounts')}
+              aria-pressed={activeTab === 'accounts'} data-testid="admin-accounts-button"
+              className={`${toolButton} ${activeTab === 'accounts' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}>
+              <IconUsers size={13} />Accounts & security
+            </button>
+          )}
           <button type="button" onClick={signOut} data-testid="admin-logout"
             className={`${toolButton} text-pen-red border-pen-red/60 bg-paper-sheet hover:bg-pen-red-wash hover:border-pen-red`}>
-            <IconSignOut size={13} />Sign out · AdminBao
+            <IconSignOut size={13} />Sign out · {username}
           </button>
         </div>
       </header>
 
-      {overview && (tab === 'questions' || tab === 'coverage') && (
-        <SectionStats overview={overview} activeSection={tab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
+      {overview && (activeTab === 'questions' || activeTab === 'coverage') && canViewBank && (
+        <SectionStats overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
       )}
 
       <nav aria-label="Admin sections" className="shrink-0 mt-2 flex flex-wrap gap-x-1 border-b border-rule-strong">
         {tabs.map((key) => {
           const { label, Icon } = TABS[key]
           return (
-            <button key={key} type="button" aria-pressed={tab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
-              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[38px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${tab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
+            <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
+              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[38px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{label}
               {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
             </button>
@@ -182,28 +233,37 @@ function AdminWorkspace({ onSessionLost, onSignedOut }: { onSessionLost: (text?:
       {error && <div className="shrink-0 mt-3"><Notice tone="error">{error}</Notice></div>}
 
       <div className="mt-3 flex-1 lg:min-h-0 flex flex-col">
-        {tab === 'questions' && (
+        {activeTab === 'questions' && canViewBank && (
           <QuestionsTab
             bankVersion={bankVersion}
-            canChange={overview?.jobs.available === true && !overview.readOnly}
+            canChange={isOwner && overview?.jobs.available === true && !overview.readOnly}
+            hideAnswerKeys={!isOwner && permissions?.canViewAnswerKeys === false}
             section={sectionFilter}
             onSectionChange={setSectionFilter}
             onError={fail}
             onBankChanged={bankChanged}
           />
         )}
-        {tab === 'coverage' && writable && (
+        {activeTab === 'questions' && !canViewBank && (
+          <Notice tone="info">Bank search and question browsing are disabled for your contributor account.</Notice>
+        )}
+        {activeTab === 'coverage' && writable && isOwner && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
             <CoveragePanel bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
               onQueue={(section, batches) => toStudio({ section, batches })} />
           </div>
         )}
-        {tab === 'ai' && writable && (overview.studio
+        {activeTab === 'ai' && writable && canUseAi && (overview?.studio
           ? <AiStudio overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
           : <Notice tone="info" testId="admin-ai-unavailable">The AI studio is not available in this demo.</Notice>)}
-        {tab === 'live' && writable && overview.livePublish && (
+        {activeTab === 'live' && writable && isOwner && overview?.livePublish && (
           <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll">
             <PublishLivePanel onError={fail} />
+          </div>
+        )}
+        {activeTab === 'accounts' && writable && isOwner && (
+          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+            <AccountsPanel onError={fail} onSignedOut={onSignedOut} />
           </div>
         )}
       </div>
@@ -286,8 +346,8 @@ const QuestionListRow = React.memo(function QuestionListRow({ item, selected, on
   )
 })
 
-function QuestionsTab({ bankVersion, canChange, section, onSectionChange, onError, onBankChanged }: {
-  bankVersion: number; canChange: boolean; section: '' | Section; onSectionChange: (section: '' | Section) => void
+function QuestionsTab({ bankVersion, canChange, hideAnswerKeys, section, onSectionChange, onError, onBankChanged }: {
+  bankVersion: number; canChange: boolean; hideAnswerKeys: boolean; section: '' | Section; onSectionChange: (section: '' | Section) => void
   onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
   const [items, setItems] = useState<QuestionSummary[] | null>(null)
@@ -426,6 +486,7 @@ function QuestionsTab({ bankVersion, canChange, section, onSectionChange, onErro
             versionId={selected}
             bankVersion={bankVersion}
             canChange={canChange}
+            hideAnswerKeys={hideAnswerKeys}
             position={selectedIndex >= 0 ? `${selectedIndex + 1} / ${shown.length}` : null}
             onPrev={prevId ? () => selectAndReveal(prevId) : undefined}
             onNext={nextId ? () => selectAndReveal(nextId) : undefined}
@@ -544,8 +605,8 @@ function StudioRatingLine({ rating }: { rating: StudioRating }) {
   )
 }
 
-function QuestionPanel({ versionId, bankVersion, canChange, position, onPrev, onNext, onError, onBankChanged }: {
-  versionId: string; bankVersion: number; canChange: boolean; position: string | null
+function QuestionPanel({ versionId, bankVersion, canChange, hideAnswerKeys, position, onPrev, onNext, onError, onBankChanged }: {
+  versionId: string; bankVersion: number; canChange: boolean; hideAnswerKeys: boolean; position: string | null
   onPrev?: () => void; onNext?: () => void; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
 }) {
   const [detail, setDetail] = useState<QuestionDetail | null>(null)
@@ -645,12 +706,14 @@ function QuestionPanel({ versionId, bankVersion, canChange, position, onPrev, on
             <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">Question</h2>
             <div lang="vi" className="text-[15.5px] leading-[1.68]">{blocks(detail.content)}</div>
           </section>
-          <AnswerView detail={detail} />
+          <AnswerView detail={detail} hideAnswerKeys={hideAnswerKeys} />
           <section className="pt-3 border-t border-rule">
             <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">Explanation</h2>
-            {detail.explanation?.length
-              ? <div lang="vi" className="text-sm leading-[1.65]">{blocks(detail.explanation)}</div>
-              : <p className="text-sm text-ink-secondary">No explanation saved for this version.</p>}
+            {hideAnswerKeys
+              ? <p className="text-sm text-ink-secondary">Explanations are hidden for contributor accounts.</p>
+              : detail.explanation?.length
+                ? <div lang="vi" className="text-sm leading-[1.65]">{blocks(detail.explanation)}</div>
+                : <p className="text-sm text-ink-secondary">No explanation saved for this version.</p>}
           </section>
         </div>
       </div>
@@ -658,8 +721,8 @@ function QuestionPanel({ versionId, bankVersion, canChange, position, onPrev, on
   )
 }
 
-function AnswerView({ detail }: { detail: QuestionDetail }) {
-  const key = detail.answerKey
+function AnswerView({ detail, hideAnswerKeys }: { detail: QuestionDetail; hideAnswerKeys: boolean }) {
+  const key = hideAnswerKeys ? null : detail.answerKey
   const interaction = detail.interaction
   const options: { id: string; content: ContentBlock[] }[] = Array.isArray(interaction.options) ? interaction.options : []
   const blocks = (value: ContentBlock[]) => <ContentBlocks blocks={labelImages(value, detail.imageCodes)} attemptId="" apiVersion="v1" imageSource={adminImageUrl} />
@@ -667,7 +730,9 @@ function AnswerView({ detail }: { detail: QuestionDetail }) {
   const formattedLines = useMemo(() => formatBankAnswerLines(interaction, key), [interaction, key])
   return (
     <section className="pt-3 border-t border-rule" data-testid="admin-answer">
-      <h2 className="text-xs font-semibold text-ink-secondary mb-2">Answer {key ? '' : '(no key stored)'}</h2>
+      <h2 className="text-xs font-semibold text-ink-secondary mb-2">
+        Answer {hideAnswerKeys ? '(hidden for contributor accounts)' : key ? '' : '(no key stored)'}
+      </h2>
       {options.length > 0 && (
         <ol className="grid gap-1.5">
           {options.map((option) => (

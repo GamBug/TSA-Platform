@@ -427,3 +427,59 @@ test('the launcher refuses public mode without a valid origin before any databas
   assert.notEqual(result.code, 0);
   assert.match(result.stderr, /DEMO_PUBLIC=true requires DEMO_PUBLIC_ORIGIN/);
 });
+
+test('writable live admin refuses startup without an explicit strong password, and enforces RBAC + strict headers when enabled', { timeout: 180_000 }, async (t) => {
+  const source = await buildRehearsalSource({ counts: { MATH: 6, READING: 3, SCIENCE: 5 } });
+  t.after(() => source.close());
+
+  await assert.rejects(
+    startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source, publicOrigin: PUBLIC_ORIGIN, liveAdminEnabled: true, adminEnv: {} }),
+    /explicit DEMO_ADMIN_PASSWORD/,
+  );
+  await assert.rejects(
+    startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source, publicOrigin: PUBLIC_ORIGIN, liveAdminEnabled: true, adminEnv: { DEMO_ADMIN_PASSWORD: 'short' } }),
+    /12-200/,
+  );
+
+  const demo = await startUniDemo({
+    mode: 'REHEARSAL',
+    port: 0,
+    sourceArchive: source,
+    publicOrigin: PUBLIC_ORIGIN,
+    liveAdminEnabled: true,
+    adminEnv: {
+      DEMO_ADMIN_PASSWORD: 'live-owner-strong-password',
+      DEMO_SUBADMIN_USERNAME: 'LiveHelper',
+      DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
+    },
+  });
+  t.after(() => demo.close());
+
+  const adminPage = await call(demo, '/student/?page=admin');
+  assert.equal(adminPage.headers['referrer-policy'], 'no-referrer');
+  assert.equal(adminPage.headers['x-frame-options'], 'DENY');
+  assert.ok(adminPage.headers['permissions-policy']);
+
+  const admin = (pathname, options = {}) => call(demo, `/local/admin/${pathname}`, options);
+  const subLogin = await admin('login', { method: 'POST', body: { username: 'livehelper', password: 'helper-strong-password' } });
+  assert.equal(subLogin.status, 200, subLogin.text);
+  const subCookie = subLogin.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
+  const subHeaders = { cookie: subCookie, 'x-admin-csrf': subLogin.json().csrf };
+
+  // Live publish routes stay 404 on public VPS even when liveAdminEnabled is true.
+  assert.equal((await call(demo, '/api/admin/live/status', { headers: subHeaders })).status, 404);
+  assert.equal((await admin('accounts', { headers: subHeaders })).status, 403);
+  assert.equal((await admin('accounts/create', { method: 'POST', headers: subHeaders, body: { username: 'x', password: '1234567890' } })).status, 403);
+
+  const ownerLogin = await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'live-owner-strong-password' } });
+  assert.equal(ownerLogin.status, 200);
+  const ownerCookie = ownerLogin.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
+  const ownerHeaders = { cookie: ownerCookie, 'x-admin-csrf': ownerLogin.json().csrf };
+  const accounts = await admin('accounts', { headers: ownerHeaders });
+  assert.equal(accounts.status, 200);
+  assert.equal(accounts.json().accounts[0].canonicalUsername, 'livehelper');
+  const overview = (await admin('overview', { headers: ownerHeaders })).json();
+  assert.equal(overview.readOnly, false);
+  assert.equal(overview.liveAdminEnabled, true);
+  assert.equal(overview.role, 'OWNER');
+});

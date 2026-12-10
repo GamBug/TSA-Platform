@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
-import { JEV_ENV } from './jev-rater.mjs';
+import { scrubEnv } from './secret-env.mjs';
 
 export const AGENT_TIMEOUT_MS = 20 * 60 * 1000;
 const MAX_OUTPUT = 8 * 1024 * 1024;
@@ -15,8 +15,6 @@ const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
-// Jev's OpenRouter key is used by the demo itself, never by an agent.
-const SECRET_ENV = Object.freeze(['DEMO_ADMIN_PASSWORD', 'OPENAI_API_KEY', 'AI_ENDPOINT_KEY', 'TRACK_B_DATA_DIRECTORY', 'PGPASSWORD', ...JEV_ENV]);
 
 export const PROVIDER_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', openai: 'OpenAI API', endpoint: 'Self-hosted endpoint' });
 const COMMANDS = Object.freeze({ claude: 'claude', codex: 'codex', agy: 'agy' });
@@ -32,9 +30,7 @@ export async function onPath(command, env) {
 
 /** The environment an agent CLI gets: the owner's, minus the demo's secrets. Pure. */
 export function agentEnv(env) {
-  const copy = { ...env };
-  for (const name of SECRET_ENV) delete copy[name];
-  return copy;
+  return scrubEnv(env);
 }
 
 // Agent processes still running; they are stopped when the demo exits, so none is left behind.

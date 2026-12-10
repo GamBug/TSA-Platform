@@ -12,12 +12,14 @@ import { startPersistentPostgres } from './postgres.mjs';
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
 import { DEMO_SECTIONS, seedUniDemoOfferings } from './uni-demo-seed.mjs';
-import { createAdminAuth } from './admin/admin-auth.mjs';
+import { createAdminAccounts } from './admin/admin-accounts.mjs';
+import { createAdminAudit } from './admin/admin-audit.mjs';
+import { createAdminAuth, resolveOwnerPasswordHash } from './admin/admin-auth.mjs';
 import { readBankSnapshot } from './admin/admin-bank.mjs';
 import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
-import { withoutJevEnv } from './admin/jev-rater.mjs';
+import { livePublishEnv, scrubEnv } from './admin/secret-env.mjs';
 import { ADMIN_POST_BODY_LIMITS, ADMIN_ROUTE_PREFIX, createAdminRoutes } from './admin/admin-routes.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH, createLivePublishJob } from './admin/admin-publish.mjs';
 
@@ -137,19 +139,39 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  * owner's .local folder. `createRoutes` is injectable for tests.
  */
 export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
-  inboxDirectory, aiStudioDirectory = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
+  inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null,
+  adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
   const ownerInbox = path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)));
   const studioDirectory = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY
     || (ownerInbox ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio')));
   const studio = createAiStudio({ rootDirectory: studioDirectory, inboxDirectory, jobs, getSnapshot, env: adminEnv });
-  const withoutJev = withoutJevEnv(adminEnv);
+  const baseDir = retained ? path.dirname(path.resolve(retained)) : null;
+  const store = accountStore ?? createAdminAccounts({
+    filePath: accountsFile ?? adminEnv.TSA_ADMIN_ACCOUNTS_FILE ?? (baseDir ? path.join(baseDir, 'admin-accounts.json') : null),
+    env: adminEnv,
+  });
+  const audit = auditLog ?? createAdminAudit({
+    filePath: auditFile ?? adminEnv.TSA_ADMIN_AUDIT_FILE ?? (baseDir ? path.join(baseDir, 'admin-audit.jsonl') : null),
+  });
+  const routesEnv = scrubEnv(adminEnv, { keep: ['OPENAI_API_KEY', 'OPENAI_MODEL'] });
   const livePublish = imageStore && retained ? createLivePublishJob({ ...adminPublishOptions,
-    env: { ...withoutJev, TRACK_B_DATA_DIRECTORY: retained, TSA_IMAGE_STORE_DIRECTORY: path.resolve(imageStoreDirectory),
-      ...(pgBin ? { PG_BIN: pgBin } : {}) } }) : null;
-  return createRoutes({ auth: createAdminAuth({ trustedOrigin: origin, env: adminEnv }), jobs, studio, livePublish,
-    getSnapshot, refreshSnapshot, imageStore, contentMode: mode, inboxDirectory, env: withoutJev });
+    env: livePublishEnv(adminEnv, { retained, imageStoreDirectory, pgBin }) }) : null;
+  return createRoutes({
+    auth: createAdminAuth({ trustedOrigin: origin, env: adminEnv, accountStore: store }),
+    jobs,
+    studio,
+    livePublish,
+    getSnapshot,
+    refreshSnapshot,
+    imageStore,
+    contentMode: mode,
+    inboxDirectory,
+    env: routesEnv,
+    accountStore: store,
+    auditLog: audit,
+  });
 }
 
 /**
@@ -181,6 +203,7 @@ export async function startUniDemo({
   // Difficulty ratings folder: while its gold set is not fully labelled, the admin page hides those questions' ratings.
   difficultyDirectory = process.env.TSA_DIFFICULTY_DIRECTORY ?? fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
   adminEnv = process.env,
+  liveAdminEnabled = adminEnv.DEMO_LIVE_ADMIN_ENABLED === 'true',
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
   adminPublishOptions,
@@ -195,6 +218,11 @@ export async function startUniDemo({
   }
   if (publicOrigin !== undefined && (typeof publicOrigin !== 'string' || !/^https:\/\//.test(publicOrigin))) {
     throw new TypeError('The public demo origin must be an https origin');
+  }
+  const liveAdmin = publicOrigin !== undefined && liveAdminEnabled === true;
+  if (liveAdmin) {
+    // Fail fast before touching Bank archives or PostgreSQL if writable live admin lacks an explicit strong password.
+    resolveOwnerPasswordHash({ env: adminEnv, requireExplicitOwnerPassword: true });
   }
   const exported = mode === 'PUBLISHED' ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin }) : sourceArchive;
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
@@ -245,6 +273,16 @@ export async function startUniDemo({
         : Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 }),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },
     });
+    const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
+    const accountsFile = adminEnv.TSA_ADMIN_ACCOUNTS_FILE || path.join(adminStateDir, 'admin-accounts.json');
+    const auditFile = adminEnv.TSA_ADMIN_AUDIT_FILE || path.join(adminStateDir, 'admin-audit.jsonl');
+    const accountStore = createAdminAccounts({
+      filePath: accountsFile,
+      env: adminEnv,
+      requireExplicitOwnerPassword: liveAdmin,
+    });
+    await accountStore.ready;
+    const auditLog = createAdminAudit({ filePath: auditFile });
     if (local) {
       // Admin jobs write the owner's retained Bank (PUBLISHED mode only); this demo keeps serving its start-time copy.
       const retained = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
@@ -253,11 +291,37 @@ export async function startUniDemo({
         try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
       adminHandler = createLocalAdmin({ origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
-        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, adminEnv, adminRunCommand, adminPublishOptions });
+        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog,
+        adminEnv, adminRunCommand, adminPublishOptions });
     } else {
-      // Public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
-      adminHandler = createAdminRoutes({ auth: createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true }),
-        getSnapshot: () => snapshot, imageStore, contentMode: mode, env: adminEnv, readOnly: true });
+      const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
+      if (liveAdmin) {
+        adminHandler = createAdminRoutes({
+          auth,
+          jobs: { available: false, status: () => ({ available: false, running: null }) },
+          getSnapshot: () => snapshot,
+          imageStore,
+          contentMode: mode,
+          env: scrubEnv(adminEnv),
+          readOnly: false,
+          liveAdminEnabled: true,
+          accountStore,
+          auditLog,
+        });
+      } else {
+        // Default public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
+        adminHandler = createAdminRoutes({
+          auth,
+          getSnapshot: () => snapshot,
+          imageStore,
+          contentMode: mode,
+          env: scrubEnv(adminEnv),
+          readOnly: true,
+          liveAdminEnabled: false,
+          accountStore,
+          auditLog,
+        });
+      }
     }
   } catch (error) {
     // A failed database stop may leave a live postmaster; keep its directory for inspection then.
@@ -268,6 +332,7 @@ export async function startUniDemo({
     mode,
     origin: runtime.origin,
     publicOrigin: publicOrigin ?? null,
+    liveAdminEnabled: liveAdmin,
     port: runtime.port,
     report: runtime.prepared,
     notice,

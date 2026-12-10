@@ -1,5 +1,8 @@
-// HTTP routes of the admin page, all under /local/admin/. The loopback demo serves every route; the public demo serves
-// them read-only (`readOnly`): sign-in, sign-out and the GET views of the Bank, nothing that changes or imports.
+// HTTP routes of the admin page, all under /local/admin/ (plus loopback-only /api/admin/live/*).
+// Enforces fail-closed OWNER vs SUB_ADMIN RBAC, live-evaluated sub-admin permissions, TOTP 2FA, session controls,
+// audit logging, and strict security headers.
+import { ADMIN_USERNAME, OWNER_PERMISSIONS } from './admin-auth.mjs';
+import { cleanPermissions, DEFAULT_SUB_ADMIN_PERMISSIONS } from './admin-accounts.mjs';
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES } from './ai-studio.mjs';
@@ -20,6 +23,19 @@ const BODY_LIMITS = Object.freeze({ [FIGURE_ROUTE]: MAX_FIGURE_BODY_BYTES, [ARCH
   [STUDIO_SEND_ROUTE]: Math.ceil(MAX_MESSAGE_BYTES / 3) * 4 + 256 * 1024 });
 const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf' });
 
+const OWNER_ONLY_POST_ROUTES = new Set([
+  'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
+  'question/change', 'pool/setup', 'publish', 'refresh', 'generate',
+  'bulk-change', 'live-apply', 'feedback/status',
+  'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
+  'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
+  'sessions/revoke', 'sessions/revoke-all',
+]);
+
+const OWNER_ONLY_GET_ROUTES = new Set([
+  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp',
+]);
+
 /** The AI studio's answer for one call: its value, or a readable error with a status. */
 async function studioCall(work) {
   try { return json(200, await work()); }
@@ -32,10 +48,18 @@ async function studioCall(work) {
   }
 }
 export const ADMIN_POST_BODY_LIMITS = Object.freeze(Object.fromEntries(Object.entries(BODY_LIMITS).map(([route, limit]) => [`${ADMIN_ROUTE_PREFIX}${route}`, limit])));
-const HEADERS = Object.freeze({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+export const ADMIN_SECURITY_HEADERS = Object.freeze({
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+});
+const HEADERS = Object.freeze({ 'content-type': 'application/json; charset=utf-8', ...ADMIN_SECURITY_HEADERS });
 
 const json = (status, payload, extra = {}) => new Response(JSON.stringify(payload), { status, headers: { ...HEADERS, ...extra } });
 const error = (status, code, message) => json(status, { error: code, ...(message ? { message } : {}) });
+const forbiddenRole = (message = 'This action is restricted to AdminBao.') => error(403, 'ROLE_FORBIDDEN', message);
 
 /**
  * A list row with what the AI studio recorded when it saved the version: the reviewer's verdict, and the level its
@@ -62,45 +86,143 @@ async function readBody(request, limit = MAX_BODY_BYTES) {
 
 const section = (value) => (Object.hasOwn(INBOX_FOLDERS, value) ? value : null);
 
+function resolveRole(session) {
+  if (session?.role === 'OWNER' || session?.role === 'SUB_ADMIN') return session.role;
+  // Legacy mock sessions in tests omit `role`: normalize ONLY for AdminBao, fail closed otherwise.
+  if (session?.username === ADMIN_USERNAME) return 'OWNER';
+  return null;
+}
+
+function resolvePermissions(session, role, accountStore) {
+  if (role === 'OWNER') return OWNER_PERMISSIONS;
+  if (role !== 'SUB_ADMIN') return null;
+  if (accountStore) return accountStore.getLivePermissions(session.canonicalUsername ?? session.username);
+  if (session?.permissions && typeof session.permissions === 'object') return cleanPermissions(session.permissions);
+  return null;
+}
+
+function filterOverviewCounts(counts, includeHidden) {
+  if (includeHidden) return counts;
+  const filtered = {};
+  for (const [sec, map] of Object.entries(counts ?? {})) {
+    const copy = { ...map };
+    delete copy.QUARANTINED;
+    filtered[sec] = copy;
+  }
+  return filtered;
+}
+
 /**
- * One handler for every /local/admin/ path. `getSnapshot()` returns the current Bank snapshot; `refreshSnapshot()`
- * re-reads it from the retained Bank (null in rehearsal). `imageStore` reads library images for the question view.
+ * One handler for every /local/admin/ path (and loopback-only /api/admin/live/*).
  */
-export function createAdminRoutes({ auth, jobs = null, studio = null, livePublish = null, getSnapshot, refreshSnapshot = null, imageStore = null, contentMode,
-  inboxDirectory, env = process.env, readOnly = false }) {
+export function createAdminRoutes({
+  auth,
+  jobs = null,
+  studio = null,
+  livePublish = null,
+  getSnapshot,
+  refreshSnapshot = null,
+  imageStore = null,
+  contentMode,
+  inboxDirectory,
+  env = process.env,
+  readOnly = false,
+  liveAdminEnabled = false,
+  accountStore = null,
+  auditLog = null,
+} = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
-  const overview = async () => {
-    const snapshot = getSnapshot();
-    const common = { contentMode, readAt: snapshot.readAt, total: snapshot.total, counts: snapshot.counts, readOnly };
-    if (readOnly) return { ...common, importTaxonomyId: null, jobs: { available: false, running: null },
-      generation: { configured: false, model: null, providers: [] }, canRefresh: false };
-    return { ...common, importTaxonomyId: snapshot.importTaxonomyId, jobs: jobs.status(), studio: studio !== null, livePublish: livePublish !== null,
-      generation: await generationStatus(env), canRefresh: refreshSnapshot !== null, ...(studio ? { jev: await studio.jevStatus() } : {}) };
+
+  const audit = async (context, entry) => {
+    if (!auditLog) return;
+    await auditLog.append({ ip: context?.clientIp ?? 'local', ...entry }).catch(() => {});
   };
-  const sessionResponse = (payload, cookieFor) => {
+
+  const overview = async (session, role, permissions) => {
+    const snapshot = getSnapshot();
+    const isOwner = role === 'OWNER';
+    const counts = filterOverviewCounts(snapshot.counts, isOwner || permissions?.canViewHiddenQuestions === true);
+    const total = isOwner || permissions?.canViewHiddenQuestions === true
+      ? snapshot.total
+      : Object.values(counts).reduce((sum, sec) => sum + Object.values(sec).reduce((a, b) => a + b, 0), 0);
+    const common = {
+      contentMode,
+      readAt: snapshot.readAt,
+      total,
+      counts,
+      readOnly,
+      liveAdminEnabled,
+      role,
+      username: session.username,
+      displayName: session.displayName ?? session.username,
+      permissions,
+    };
+    if (readOnly) {
+      return {
+        ...common,
+        importTaxonomyId: null,
+        jobs: { available: false, running: null },
+        generation: { configured: false, model: null, providers: [] },
+        canRefresh: false,
+      };
+    }
+    if (!isOwner) {
+      return {
+        ...common,
+        importTaxonomyId: null,
+        jobs: { available: false, running: null },
+        studio: studio !== null && permissions?.canUseAiStudio === true,
+        livePublish: false,
+        generation: { configured: false, model: null, providers: [] },
+        canRefresh: false,
+      };
+    }
+    return {
+      ...common,
+      importTaxonomyId: snapshot.importTaxonomyId,
+      jobs: jobs.status(),
+      studio: studio !== null,
+      livePublish: livePublish !== null,
+      generation: await generationStatus(env),
+      canRefresh: refreshSnapshot !== null,
+      totpEnabled: accountStore?.isTotpEnabled() ?? false,
+      ...(studio ? { jev: await studio.jevStatus() } : {}),
+    };
+  };
+
+  const sessionResponse = (payload, cookieFor, includeLiveCookie = false) => {
     const response = json(200, payload, { 'set-cookie': cookieFor() });
-    if (livePublish) response.headers.append('set-cookie', cookieFor('/api/admin/live/'));
+    if (livePublish && includeLiveCookie) response.headers.append('set-cookie', cookieFor('/api/admin/live/'));
     return response;
   };
 
   return async function handleAdmin(request, context = {}) {
+    if (accountStore?.ready) await accountStore.ready;
     const url = new URL(request.url);
     const route = url.pathname.slice(ADMIN_ROUTE_PREFIX.length);
     const method = request.method;
 
+    // Loopback-only live publish routes: strictly OWNER only.
     if (url.pathname === LIVE_STATUS_PATH || url.pathname === LIVE_PUBLISH_PATH) {
       if (readOnly || !livePublish) return error(404, 'NOT_FOUND');
       if (url.pathname === LIVE_STATUS_PATH && method === 'GET') {
-        if (!auth.session(request)) return error(401, 'UNAUTHENTICATED');
+        const liveSession = auth.session(request);
+        if (!liveSession) return error(401, 'UNAUTHENTICATED');
+        if (resolveRole(liveSession) !== 'OWNER') return forbiddenRole('Only AdminBao can check live publishing.');
         return json(200, await livePublish.status({ refresh: url.searchParams.get('refresh') === '1' }));
       }
       if (url.pathname === LIVE_PUBLISH_PATH && method === 'POST') {
-        if (!auth.mutation(request)) return error(403, 'FORBIDDEN');
+        const liveSession = auth.mutation(request);
+        if (!liveSession) return error(403, 'FORBIDDEN');
+        if (resolveRole(liveSession) !== 'OWNER') return forbiddenRole('Only AdminBao can publish to live.');
         const body = await readBody(request);
         if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
         if (!body.ok) return error(400, 'INVALID_REQUEST');
         const result = livePublish.start(body.value);
-        if (result.status === 202) return json(202, { started: true });
+        if (result.status === 202) {
+          await audit(context, { actor: liveSession.username, role: 'OWNER', action: 'LIVE_PUBLISH', targetId: body.value?.mode ?? null, outcome: 'STARTED' });
+          return json(202, { started: true });
+        }
         return error(result.status, result.status === 409 ? 'BUSY' : 'INVALID_REQUEST', result.message);
       }
       return error(405, 'METHOD_NOT_ALLOWED');
@@ -108,74 +230,313 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
 
     if (route === 'session' && method === 'GET') {
       const session = auth.session(request);
-      return json(200, session ? { authenticated: true, username: session.username, csrf: session.csrf } : { authenticated: false });
+      if (!session) return json(200, { authenticated: false });
+      const role = resolveRole(session);
+      const permissions = resolvePermissions(session, role, accountStore);
+      if (!role || !permissions) return json(200, { authenticated: false });
+      return json(200, {
+        authenticated: true,
+        username: session.username,
+        canonicalUsername: session.canonicalUsername ?? session.username.toLowerCase(),
+        displayName: session.displayName ?? session.username,
+        role,
+        csrf: session.csrf,
+        permissions,
+      });
     }
+
     if (route === 'login' && method === 'POST') {
       const body = await readBody(request);
       if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
       if (!body.ok) return error(400, 'INVALID_REQUEST');
-      const result = auth.login(request, { username: body.value.username, password: body.value.password }, context.clientIp);
+      const attemptUser = typeof body.value.username === 'string' ? body.value.username.trim().slice(0, 64) : null;
+      const result = auth.login(request, {
+        username: body.value.username,
+        password: body.value.password,
+        totpCode: body.value.totpCode,
+      }, context.clientIp);
       if (!result.ok) {
-        if (result.code === 'LOCKED') return json(429, { error: 'LOCKED', message: 'Too many wrong passwords. Try again later.' }, { 'retry-after': String(result.retryAfterSeconds) });
+        if (result.code === 'LOCKED') {
+          await audit(context, { actor: attemptUser, role: null, action: 'AUTH_LOGIN', outcome: 'LOCKED' });
+          return json(429, { error: 'LOCKED', message: 'Too many wrong passwords. Try again later.' }, { 'retry-after': String(result.retryAfterSeconds) });
+        }
         if (result.code === 'ORIGIN_REJECTED') return error(403, 'ORIGIN_REJECTED');
+        if (result.code === 'TOTP_REQUIRED' || result.code === 'INVALID_TOTP') {
+          await audit(context, { actor: attemptUser, role: 'OWNER', action: 'AUTH_LOGIN', outcome: result.code });
+          return json(401, {
+            error: result.code,
+            totpRequired: true,
+            message: result.code === 'TOTP_REQUIRED'
+              ? 'Enter the 6-digit code from your authenticator app or a recovery code.'
+              : 'Invalid authenticator or recovery code.',
+          });
+        }
+        await audit(context, { actor: attemptUser, role: null, action: 'AUTH_LOGIN', outcome: 'FAILED' });
         return error(401, 'INVALID_CREDENTIALS', 'Wrong username or password.');
       }
-      return sessionResponse({ authenticated: true, csrf: result.csrf }, (cookiePath) => auth.cookie(result.token, result.expiresAt, cookiePath));
+      await audit(context, { actor: result.username, role: result.role, action: 'AUTH_LOGIN', outcome: 'SUCCESS' });
+      return sessionResponse(
+        {
+          authenticated: true,
+          username: result.username,
+          canonicalUsername: result.canonicalUsername,
+          displayName: result.displayName,
+          role: result.role,
+          csrf: result.csrf,
+          permissions: result.permissions,
+        },
+        (cookiePath) => auth.cookie(result.token, result.expiresAt, cookiePath),
+        result.role === 'OWNER',
+      );
     }
 
     // Everything else needs the admin session; state changes also need the same origin and the CSRF header.
     const session = method === 'GET' ? auth.session(request) : auth.mutation(request);
     if (!session) return error(method === 'GET' ? 401 : 403, method === 'GET' ? 'UNAUTHENTICATED' : 'FORBIDDEN');
+    const role = resolveRole(session);
+    const permissions = resolvePermissions(session, role, accountStore);
+    if (!role || !permissions) return forbiddenRole('Your account does not have active permissions.');
+    const isOwner = role === 'OWNER';
+    const canonicalUser = (session.canonicalUsername ?? session.username).toLowerCase();
 
     if (method === 'GET') {
-      if (route === 'overview') return json(200, await overview());
+      if (route === 'overview') return json(200, await overview(session, role, permissions));
+
+      if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) return forbiddenRole();
+
       if (route === 'questions') {
-        const items = studio ? getSnapshot().summaries.map((summary) => withStudioRecord(summary, studio.reviewOf(summary.versionId))) : getSnapshot().summaries;
-        return json(200, { readAt: getSnapshot().readAt, items });
+        if (!isOwner && !permissions.canViewBank) return forbiddenRole('Bank search is disabled for this contributor account.');
+        const snapshot = getSnapshot();
+        const rawItems = (isOwner || permissions.canViewHiddenQuestions)
+          ? snapshot.summaries
+          : snapshot.summaries.filter((summary) => summary.state !== 'QUARANTINED');
+        const items = studio && isOwner
+          ? rawItems.map((summary) => withStudioRecord(summary, studio.reviewOf(summary.versionId)))
+          : rawItems;
+        return json(200, { readAt: snapshot.readAt, items });
       }
-      // Coverage and deficits drive the studio, so they exist only where the studio can run (never on the public site).
-      if (!readOnly && route === 'coverage') {
-        return studio ? studioCall(() => studio.coverage()) : json(200, { readAt: getSnapshot().readAt, sections: coverageReport(getSnapshot()) });
-      }
-      if (!readOnly && studio && route === 'ai/catalog') return studioCall(() => studio.catalog({ fresh: url.searchParams.get('fresh') === '1' }));
-      if (!readOnly && studio && route === 'ai/sessions') return studioCall(() => studio.list());
-      if (!readOnly && studio && route === 'ai/session') return studioCall(() => studio.get(url.searchParams.get('id')));
-      if (!readOnly && studio && route === 'ai/file') {
-        const name = url.searchParams.get('name') ?? '';
-        const type = FIGURE_TYPES[(name.match(/\.[A-Za-z]+$/)?.[0] ?? '').toLowerCase()];
-        const found = type ? await studio.file(url.searchParams.get('session'), { kind: url.searchParams.get('kind'), owner: url.searchParams.get('owner'), name }).catch(() => null) : null;
-        if (!found) return error(404, 'NOT_FOUND');
-        return new Response(found.bytes, { status: 200, headers: { 'content-type': type, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; sandbox" } });
-      }
+
       if (route === 'question') {
+        if (!isOwner && !permissions.canViewBank) return forbiddenRole('Bank access is disabled for this contributor account.');
         const detail = getSnapshot().detail(url.searchParams.get('id'));
-        return detail ? json(200, { ...detail, studioRating: studio?.ratingOf(detail.versionId) ?? null }) : error(404, 'NOT_FOUND');
+        if (!detail) return error(404, 'NOT_FOUND');
+        if (!isOwner && detail.state === 'QUARANTINED' && !permissions.canViewHiddenQuestions) {
+          return forbiddenRole('Hidden questions are restricted.');
+        }
+        if (!isOwner) {
+          return json(200, {
+            ...detail,
+            ...(permissions.canViewAnswerKeys ? {} : { answerKey: null, explanation: [] }),
+            sources: [],
+            quarantineReason: null,
+            studioRating: null,
+          });
+        }
+        return json(200, { ...detail, studioRating: studio?.ratingOf(detail.versionId) ?? null });
       }
+
       if (route === 'image') {
+        if (!isOwner && !permissions.canViewBank && !permissions.canUseAiStudio) return forbiddenRole();
         const meta = getSnapshot().image(url.searchParams.get('id'));
         if (!meta || !imageStore) return error(404, 'NOT_FOUND');
         try {
           const object = await imageStore.read({ contentHash: meta.contentHash, mediaType: meta.mediaType, byteSize: meta.byteSize });
-          return new Response(object.bytes, { status: 200, headers: { 'content-type': meta.mediaType, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' } });
+          return new Response(object.bytes, {
+            status: 200,
+            headers: {
+              'content-type': meta.mediaType,
+              ...ADMIN_SECURITY_HEADERS,
+              'cache-control': 'private, max-age=300',
+            },
+          });
         } catch { return error(404, 'NOT_FOUND'); }
       }
-      if (route === 'inbox' && !readOnly) return json(200, await jobs.listInbox());
+
+      // Coverage and deficits drive the studio, so they exist only when writable (never on read-only public site).
+      if (!readOnly && route === 'coverage') {
+        return studio ? studioCall(() => studio.coverage()) : json(200, { readAt: getSnapshot().readAt, sections: coverageReport(getSnapshot()) });
+      }
+      if (!readOnly && route === 'inbox') return json(200, await jobs.listInbox());
+
+      if (!readOnly && accountStore && route === 'accounts') {
+        return json(200, { accounts: accountStore.listAccounts(), defaultPermissions: DEFAULT_SUB_ADMIN_PERMISSIONS });
+      }
+      if (!readOnly && route === 'sessions') {
+        return json(200, { items: auth.listSessions ? auth.listSessions(session.token) : [] });
+      }
+      if (!readOnly && route === 'audit') {
+        return json(200, { items: auditLog ? await auditLog.list({ limit: url.searchParams.get('limit') }) : [] });
+      }
+      if (!readOnly && accountStore && route === 'security/totp') {
+        return json(200, { enabled: accountStore.isTotpEnabled(), recoveryRemaining: accountStore.recoveryRemainingCount() });
+      }
+
+      if (!readOnly && route === 'feedback') {
+        if (!isOwner && !permissions.canViewFeedback) return forbiddenRole('Student feedback is restricted.');
+        return error(404, 'NOT_FOUND');
+      }
+      if (!readOnly && route === 'drafts') {
+        if (!isOwner && !permissions.canUseAiStudio && !permissions.canCreateManual) return forbiddenRole('Draft access is disabled for this account.');
+        return error(404, 'NOT_FOUND');
+      }
+
+      if (!readOnly && studio && route.startsWith('ai/')) {
+        if (!isOwner && !permissions.canUseAiStudio) return forbiddenRole('AI Studio is disabled for this contributor account.');
+        if (route === 'ai/catalog') return studioCall(() => studio.catalog({ fresh: isOwner && url.searchParams.get('fresh') === '1' }));
+        if (route === 'ai/sessions') return studioCall(() => studio.list(isOwner ? {} : { owner: canonicalUser }));
+        if (route === 'ai/session') {
+          const chatId = url.searchParams.get('id');
+          if (!isOwner) {
+            try { if ((await studio.ownerOf(chatId)) !== canonicalUser) return forbiddenRole('You can only open your own chats.'); }
+            catch (failure) { if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message); throw failure; }
+          }
+          return studioCall(() => studio.get(chatId));
+        }
+        if (route === 'ai/file') {
+          const chatId = url.searchParams.get('session');
+          if (!isOwner) {
+            try { if ((await studio.ownerOf(chatId)) !== canonicalUser) return forbiddenRole('You can only view files from your own chats.'); }
+            catch { return error(404, 'NOT_FOUND'); }
+          }
+          const name = url.searchParams.get('name') ?? '';
+          const type = FIGURE_TYPES[(name.match(/\.[A-Za-z]+$/)?.[0] ?? '').toLowerCase()];
+          const found = type ? await studio.file(chatId, { kind: url.searchParams.get('kind'), owner: url.searchParams.get('owner'), name }).catch(() => null) : null;
+          if (!found) return error(404, 'NOT_FOUND');
+          return new Response(found.bytes, {
+            status: 200,
+            headers: {
+              'content-type': type,
+              ...ADMIN_SECURITY_HEADERS,
+              'cache-control': 'private, max-age=300',
+              'content-security-policy': "default-src 'none'; sandbox",
+            },
+          });
+        }
+      }
       return error(404, 'NOT_FOUND');
     }
 
     if (method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED');
     if (route === 'logout') {
       auth.logout(session);
-      return sessionResponse({ authenticated: false }, auth.clearedCookie);
+      await audit(context, { actor: session.username, role, action: 'AUTH_LOGOUT', outcome: 'SUCCESS' });
+      return sessionResponse({ authenticated: false }, auth.clearedCookie, true);
     }
-    // The public site only shows the Bank: every route that writes, imports, publishes or generates is absent there.
+
+    // Default public mode (when DEMO_LIVE_ADMIN_ENABLED is off): every write route is absent.
     if (readOnly) return error(404, 'NOT_FOUND');
+
+    // Enforce hard OWNER-only ceiling before touching any body or job.
+    if (OWNER_ONLY_POST_ROUTES.has(route) && !isOwner) {
+      await audit(context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
+      return forbiddenRole();
+    }
+    if (route.startsWith('ai/session/')) {
+      const action = route.slice('ai/session/'.length);
+      if (['publish', 'fill', 'review-drafts'].includes(action) && !isOwner) {
+        await audit(context, { actor: session.username, role, action: `DENIED_AI_${action.toUpperCase()}`, outcome: 'DENIED' });
+        return forbiddenRole('Only AdminBao can publish batches, queue gap-fills, or review Bank drafts.');
+      }
+      if (!isOwner && !permissions.canUseAiStudio) return forbiddenRole('AI Studio is disabled for this contributor account.');
+    }
+    if (route === 'drafts/submit' && !isOwner && !permissions.canUseAiStudio && !permissions.canCreateManual) {
+      return forbiddenRole('Draft submission is disabled for this contributor account.');
+    }
+
     const body = await readBody(request, BODY_LIMITS[route] ?? MAX_BODY_BYTES);
     if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
     if (!body.ok) return error(400, 'INVALID_REQUEST');
     const input = body.value;
     const confirm = typeof input.confirm === 'string' ? input.confirm : undefined;
+
+    if (accountStore && route === 'accounts/create') {
+      try {
+        const account = await accountStore.createAccount({
+          username: input.username,
+          displayName: input.displayName,
+          password: input.password,
+          permissions: input.permissions,
+        });
+        await audit(context, { actor: session.username, role, action: 'ACCOUNT_CREATE', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
+        return json(201, { account });
+      } catch (failure) {
+        if (failure?.message === 'ACCOUNT_EXISTS') return error(409, 'ACCOUNT_EXISTS', 'An account with that username already exists.');
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
+    if (accountStore && route === 'accounts/update') {
+      try {
+        const account = await accountStore.updateAccount(input.username, { displayName: input.displayName, permissions: input.permissions });
+        if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
+        await audit(context, { actor: session.username, role, action: 'ACCOUNT_UPDATE', targetId: account.canonicalUsername, outcome: 'SUCCESS',
+          detail: { permissions: account.permissions } });
+        return json(200, { account });
+      } catch (failure) {
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
+    if (accountStore && (route === 'accounts/disable' || route === 'accounts/enable')) {
+      const enable = route === 'accounts/enable';
+      const account = await accountStore.setAccountActive(input.username, enable);
+      if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
+      if (!enable) auth.revokeUser?.(account.canonicalUsername);
+      await audit(context, { actor: session.username, role, action: enable ? 'ACCOUNT_ENABLE' : 'ACCOUNT_DISABLE',
+        targetId: account.canonicalUsername, outcome: 'SUCCESS' });
+      return json(200, { account });
+    }
+    if (accountStore && route === 'accounts/reset-password') {
+      try {
+        const account = await accountStore.resetPassword(input.username, input.password);
+        if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
+        auth.revokeUser?.(account.canonicalUsername);
+        await audit(context, { actor: session.username, role, action: 'ACCOUNT_RESET_PASSWORD', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
+        return json(200, { account });
+      } catch (failure) {
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
+    if (accountStore && route === 'security/totp/setup') {
+      const setup = accountStore.beginTotpSetup();
+      await audit(context, { actor: session.username, role, action: 'TOTP_SETUP', outcome: 'SUCCESS' });
+      return json(200, setup);
+    }
+    if (accountStore && route === 'security/totp/verify') {
+      try {
+        const enabled = await accountStore.verifyAndEnableTotp(input.code);
+        await audit(context, { actor: session.username, role, action: 'TOTP_ENABLE', outcome: 'SUCCESS' });
+        return json(200, enabled);
+      } catch (failure) {
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
+    if (accountStore && route === 'security/totp/disable') {
+      try {
+        const disabled = await accountStore.disableTotp(input.password);
+        await audit(context, { actor: session.username, role, action: 'TOTP_DISABLE', outcome: 'SUCCESS' });
+        return json(200, disabled);
+      } catch (failure) {
+        if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
+        throw failure;
+      }
+    }
+    if (route === 'sessions/revoke') {
+      let revoked = 0;
+      if (typeof input.id === 'string' && input.id) revoked = auth.revokeSessionById?.(input.id) ? 1 : 0;
+      else if (typeof input.username === 'string' && input.username) revoked = auth.revokeUser?.(input.username) ?? 0;
+      await audit(context, { actor: session.username, role, action: 'SESSION_REVOKE', targetId: input.id || input.username || null, outcome: 'SUCCESS' });
+      return json(200, { ok: true, revoked });
+    }
+    if (route === 'sessions/revoke-all') {
+      const keepCurrent = input.keepCurrent === true;
+      const revoked = auth.revokeAll ? auth.revokeAll({ exceptToken: keepCurrent ? session.token : null }) : 0;
+      await audit(context, { actor: session.username, role, action: 'AUTH_REVOKE_ALL', outcome: 'SUCCESS', detail: { revoked, keepCurrent } });
+      if (!keepCurrent) return sessionResponse({ ok: true, revoked, signedOut: true }, auth.clearedCookie, true);
+      return json(200, { ok: true, revoked, signedOut: false });
+    }
 
     if (route === 'inbox/file') {
       if (!jobs.available) return error(409, 'NO_RETAINED_BANK', 'Rehearsal mode has no real Bank to import into.');
@@ -195,30 +556,65 @@ export function createAdminRoutes({ auth, jobs = null, studio = null, livePublis
       return result.ok ? json(201, result) : error(400, result.code);
     }
     if (route === 'question/change') {
-      return json(200, await jobs.change({ versionId: input.versionId, action: input.action, section: input.section ?? null,
-        reason: typeof input.reason === 'string' ? input.reason : null, confirm }));
+      const result = await jobs.change({
+        versionId: input.versionId,
+        action: input.action,
+        section: input.section ?? null,
+        reason: typeof input.reason === 'string' ? input.reason : null,
+        confirm,
+      });
+      if (confirm && result.ok) {
+        await audit(context, { actor: session.username, role, action: `QUESTION_${String(input.action || 'CHANGE')}`,
+          targetId: input.versionId ?? null, outcome: 'SUCCESS', detail: { section: input.section ?? null, reason: input.reason ?? null } });
+      }
+      return json(200, result);
     }
-    if (route === 'inbox/run') return json(200, await jobs.inbox({ confirm }));
-    if (route === 'pool/setup') return json(200, await jobs.setupPool({ confirm }));
+    if (route === 'inbox/run') {
+      const result = await jobs.inbox({ confirm });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS' });
+      return json(200, result);
+    }
+    if (route === 'pool/setup') {
+      const result = await jobs.setupPool({ confirm });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'POOL_SETUP', outcome: 'SUCCESS' });
+      return json(200, result);
+    }
     if (route === 'publish') {
-      return json(200, await jobs.publish({ taxonomyVersionId: getSnapshot().importTaxonomyId,
-        section: input.section ? section(input.section) ?? 'INVALID' : null, keepOneOfTwins: input.keepOneOfTwins === true, confirm }));
+      const result = await jobs.publish({
+        taxonomyVersionId: getSnapshot().importTaxonomyId,
+        section: input.section ? section(input.section) ?? 'INVALID' : null,
+        keepOneOfTwins: input.keepOneOfTwins === true,
+        confirm,
+      });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS' });
+      return json(200, result);
     }
     if (route === 'refresh') {
       if (!refreshSnapshot) return error(409, 'NO_RETAINED_BANK');
       await refreshSnapshot();
-      return json(200, await overview());
+      return json(200, await overview(session, role, permissions));
     }
     if (studio && route.startsWith('ai/session/')) {
       const id = typeof input.id === 'string' ? input.id : '';
       const action = route.slice('ai/session/'.length);
-      if (action === 'create') return studioCall(() => studio.create(input.settings ?? {}));
+      if (action === 'create') return studioCall(() => studio.create(input.settings ?? {}, { owner: canonicalUser }));
+      if (!isOwner) {
+        try { if ((await studio.ownerOf(id)) !== canonicalUser) return forbiddenRole('You can only modify your own chats.'); }
+        catch (failure) { if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message); throw failure; }
+      }
       if (action === 'settings') return studioCall(() => studio.update(id, input.settings ?? {}));
       if (action === 'delete') return studioCall(() => studio.remove(id));
       if (action === 'send') return studioCall(() => studio.send(id, { text: input.text, attachments: Array.isArray(input.attachments) ? input.attachments : [] }));
       if (action === 'retry') return studioCall(() => studio.retry(id));
       if (action === 'stop') return studioCall(() => studio.stop(id));
-      if (action === 'publish') return studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true }));
+      if (action === 'publish') {
+        const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true }));
+        if (result.status === 200) {
+          await audit(context, { actor: session.username, role, action: input.draftsOnly ? 'STUDIO_SAVE_DRAFTS' : 'STUDIO_PUBLISH',
+            targetId: id, outcome: 'SUCCESS' });
+        }
+        return result;
+      }
       if (action === 'fill') return studioCall(() => studio.fill(id, { batches: input.batches }));
       if (action === 'review-drafts') return studioCall(() => studio.reviewDrafts(id, { section: input.section, limit: input.limit }));
       return error(404, 'NOT_FOUND');

@@ -1160,13 +1160,22 @@ export function createAiStudio({ rootDirectory, inboxDirectory, jobs, getSnapsho
     ready: loaded,
     catalog: async (options) => { await loaded; return catalog(options); },
 
-    async list() { await loaded; return [...sessions.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(summaryOf); },
+    async list({ owner = null } = {}) {
+      await loaded;
+      const target = typeof owner === 'string' && owner.trim() ? owner.trim().toLowerCase() : null;
+      return [...sessions.values()]
+        .filter((session) => !target || (session.owner ?? 'adminbao') === target)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map(summaryOf);
+    },
     async get(id) { await loaded; return view(getSession(id)); },
+    async ownerOf(id) { await loaded; return getSession(id).owner ?? 'adminbao'; },
 
-    async create(settings = {}) {
+    async create(settings = {}, { owner = 'adminbao' } = {}) {
       await loaded;
       const base = await defaults(SECTIONS.includes(settings?.section) ? settings.section : 'MATH');
-      const session = { id: randomUUID(), title: 'New chat', createdAt: nowIso(now), updatedAt: nowIso(now), settings: await cleanSettings(settings, base), messages: [], turn: null };
+      const ownerKey = typeof owner === 'string' && owner.trim() ? owner.trim().toLowerCase() : 'adminbao';
+      const session = { id: randomUUID(), owner: ownerKey, title: 'New chat', createdAt: nowIso(now), updatedAt: nowIso(now), settings: await cleanSettings(settings, base), messages: [], turn: null };
       sessions.set(session.id, session);
       await save(session);
       return view(session);

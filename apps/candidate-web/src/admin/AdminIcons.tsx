@@ -62,3 +62,6 @@ export const IconPaperclip = (props: IconProps) => (
 export const IconSend = (props: IconProps) => (
   <Icon {...props}><path d="m13.5 2.5-11 4.8 4.6 1.6 1.6 4.6 4.8-11Z" /><path d="m7.1 8.9 6.4-6.4" /></Icon>
 )
+export const IconUsers = (props: IconProps) => (
+  <Icon {...props}><circle cx="6" cy="5.2" r="2.2" /><path d="M2 13.2c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" /><circle cx="11.5" cy="5.8" r="1.6" /><path d="M11 9.8c1.5.2 2.7 1.2 3 3" /></Icon>
+)
