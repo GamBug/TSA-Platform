@@ -179,10 +179,10 @@ export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
     }
     if (server && server.exitCode === null && server.signalCode === null) {
       server.kill('SIGTERM');
-      let closed = await waitForChildClose(server, 2_500);
+      let closed = await waitForChildClose(server, 10_000);
       if (!closed) {
         server.kill('SIGKILL');
-        closed = await waitForChildClose(server, 1_500);
+        closed = await waitForChildClose(server, 5_000);
       }
       if (!closed) throw new Error('Could not confirm exit of the owned PostgreSQL process; preserving its cluster and socket directory');
     }
