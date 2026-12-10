@@ -9,11 +9,13 @@ bare address `http://127.0.0.1:4180/` opens the student app. Decision:
 Open `http://127.0.0.1:4180/student/?page=admin`: the terminal prints it, and every student page outside a test has
 a **Quản trị** button in its header.
 
-On the public site the same page is **view only**: the header's **Quản trị** button (or
-`https://tsa.smartnovi.tech/student/?page=admin`) signs AdminBao in (same password) and shows every question of the
-Bank the server serves, with keys and explanations, but has only the **All questions** tab and no change box. Every
-route that imports, publishes, changes or generates answers 404 there.
-Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24).
+On the public site the page is **view only** by default (`DEMO_LIVE_ADMIN_ENABLED=false`). When the owner opts in
+with `DEMO_LIVE_ADMIN_ENABLED=true` on staging/live, the workbench unlocks full `AdminBao` live editing (publish,
+withhold, move, bulk actions, **New question** composer, **AI studio** with `GPT-` draft creation, inline batch
+question editor, and 1-click **Update live exams** reload) and contributor (`SUB_ADMIN`) draft creation without any
+local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle.
+Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
+and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-non-technical-admin-and-contributor-workbench--2026-12-10).
 
 ## What the admin can do
 

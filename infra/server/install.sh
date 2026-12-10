@@ -76,6 +76,10 @@ DEMO_GUESTS_PER_HOUR=300
 TRACK_B_DATA_DIRECTORY=/var/lib/tsa/track-b
 TSA_IMAGE_STORE_DIRECTORY=/var/lib/tsa/track-b-images
 PG_BIN=/usr/lib/postgresql/18/bin
+# Live-web editing (owner opt-in only, keeps read-only when omitted or false; see ADR-011):
+# DEMO_LIVE_ADMIN_ENABLED=false
+# OPENROUTER_FREE_API_KEY=<free-tier key if enabling web AI studio>
+# DEMO_ADMIN_PASSWORD=<strong AdminBao password>
 # Required before the service can start. The text is shown to every student and must be Vietnamese:
 # DEMO_UNI_SOURCE_CREDIT="Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."
 EOF

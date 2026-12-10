@@ -68,10 +68,11 @@ the PC for inspection. Remove old `publish-*` snapshots when they are no longer 
 ## Upload the Bank manually
 
 Run on the PC with the local demo and Bank server stopped: `bash infra/server/upload-bank.sh`. It refuses if
-`.local/track-b` is open, keeps a local copy in `.local/track-b-backups/pre-upload-*`, uploads, stops the service,
-keeps the previous server Bank as `/var/lib/tsa/track-b.previous`, installs the new one and starts the service.
-The Bank is published by the owner on the PC (see [BANK_CORRECTIONS](BANK_CORRECTIONS.md) and the question-bank guides);
-the server never publishes anything.
+`.local/track-b` is open, keeps a local copy in `.local/track-b-backups/pre-upload-*`, checks `bank-generation.json`
+to avoid overwriting edits made directly on the live server (pull first with `npm run bank:pull-live` or pass
+`--force-overwrite-live`), uploads, stops the service, keeps the previous server Bank as `/var/lib/tsa/track-b.previous`,
+installs the new one, records `.local/live-bank-sync.json`, and starts the service. Unless `DEMO_LIVE_ADMIN_ENABLED=true`
+is explicitly enabled in `/etc/tsa/demo.env` (ADR-011), the server never edits the Bank directly.
 
 ## Daily operation
 
@@ -82,9 +83,10 @@ the server never publishes anything.
 | Restart (clears every guest attempt) | `ssh vps 'sudo systemctl restart tsa-demo'` |
 | Health | `curl -fsS https://tsa.smartnovi.tech/healthz` |
 | Disk | `ssh vps 'df -h / ; sudo du -sh /var/lib/tsa/*'` |
+| Pull live edits back to local PC | `npm run bank:pull-live` |
 
-`track-b-backups/before-start-*` grows by about 4 MB per start. Delete old ones with
-`sudo find /var/lib/tsa/track-b-backups -maxdepth 1 -name 'before-start-*' -mtime +7 -exec rm -rf {} +`.
+`track-b-backups/before-start-*` grows by about 4 MB per start and is automatically pruned by rolling retention
+(keep last `20` and last `7` days via `TSA_BACKUP_KEEP_LAST` / `TSA_BACKUP_KEEP_DAYS`).
 
 ## Live checks
 

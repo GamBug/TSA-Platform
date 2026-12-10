@@ -18,7 +18,7 @@ KillMode=mixed
 KillSignal=SIGTERM
 TimeoutStopSec=60
 Restart=always
-RestartSec=5
+RestartSec=2
 
 NoNewPrivileges=true
 ProtectSystem=strict
