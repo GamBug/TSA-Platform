@@ -5,14 +5,10 @@ import * as realFs from 'node:fs';
 import * as path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
+import { runDocsCheck } from '../../scripts/check-docs.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const strategy = readFileSync(path.join(root, 'docs/quality/TEST_STRATEGY.md'), 'utf8');
-const blocks = [...strategy.matchAll(/^```javascript\n([\s\S]*?)^```$/gm)];
-assert.equal(blocks.length, 1, 'the npm/sed entrypoint must select exactly one checker');
-const checker = blocks[0][1];
 const authored = ['agents', 'architecture', 'decisions', 'guides', 'quality', 'reviews', 'specifications', 'tasks'].map((name) => `docs/${name}`);
 const archiveFiles = ['docs/archive/2026-11-08/PROJECT_STATE.md','docs/archive/2026-11-08/LAST_HANDOFF.md','docs/archive/2026-11-08/TASK_BACKLOG.md'];
 const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
@@ -63,20 +59,18 @@ function run({ entries = {}, untracked = [], gitFails = false, trackedExtra = []
   };
   let output, exitCode = 0;
   const fakeProcess = { get exitCode() { return exitCode; }, set exitCode(value) { exitCode = value; } };
-  runInNewContext(checker, {
-    Buffer, process: fakeProcess, console: { log(value) { output = JSON.parse(value); } },
-    require(name) {
-      if (name === 'fs') return fakeFs;
-      if (name === 'path') return path;
-      if (name === 'crypto') return crypto;
-      if (name === 'child_process') return { execFileSync(command, args) {
-        assert.equal(command, 'git'); gitCalls.push([...args]);
-        if (gitFails) throw new Error('Synthetic unavailable Git');
-        return `${(args.includes('--others') ? [...baselineUntracked,...untracked] : [...tracked, ...trackedExtra]).join('\0')}\0`;
-      } };
-      throw new Error('Unexpected checker dependency');
+  runDocsCheck({
+    fs: fakeFs,
+    path,
+    crypto,
+    execFileSync(command, args) {
+      assert.equal(command, 'git'); gitCalls.push([...args]);
+      if (gitFails) throw new Error('Synthetic unavailable Git');
+      return `${(args.includes('--others') ? [...baselineUntracked, ...untracked] : [...tracked, ...trackedExtra]).join('\0')}\0`;
     },
-  }, { filename: 'embedded-docs-checker.cjs', timeout: 5000 });
+    proc: fakeProcess,
+    log(value) { output = JSON.parse(value); },
+  });
   assert.ok(output, 'checker emits structured evidence');
   return { output, exitCode, reads, walks, gitCalls };
 }
