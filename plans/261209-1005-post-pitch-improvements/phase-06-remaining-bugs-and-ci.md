@@ -51,9 +51,9 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
   - Treat `UNKNOWN_SUBJECT_TOPIC` warnings as fixable problems inside `src/local/admin/ai-studio.mjs` (`localProblems`) and `src/local/admin/staging-queue.mjs` (Phase 4) so new studio/manual questions cannot slip through with invalid topics (`CreateQuestionPanel.tsx` / `BatchQuestionEditor.tsx` also updated with per-section topic selects).
   - Update invalid example files under `docs/question-bank/examples/valid/` (e.g. `GEOMETRY` in `image-needed.json`) so every tracked example validates with 0 errors and 0 `UNKNOWN_SUBJECT_TOPIC` warnings.
   - Add a unit test confirming or disproving `F-05-05` (`isTranscription` relying on `SRC-` prefix alone in `src/local/practice-pool.mjs`); if confirmed, record an owner decision request on `AI-101` without unilaterally changing content-rights policy.
-- [ ] **`TEST-101` (PostgreSQL CI job)**:
+- [x] **`TEST-101` (PostgreSQL CI job)**:
   - [x] Add a `verify-db` job to `.github/workflows/contracts.yml` provisioning PostgreSQL 18.x (`PG_BIN=/usr/lib/postgresql/18/bin`) and running `npm run verify:db` (verified locally: 28/28 suites, 864 tests, `11m 38s`).
-  - [ ] Keep the job non-blocking until it passes twice consecutively on GitHub pushes; record CI run duration in `TASK_BACKLOG.md`.
+  - [x] Keep the job non-blocking until it passes twice consecutively on GitHub pushes; record CI run duration in `TASK_BACKLOG.md` (passed runs `4847569` `14m27s` and `4848926` `17m57s`).
 - [x] **`CONTENT-104` (Withhold 8 held corpus Math questions)**:
   - Rehearse `npm run bank:correct` (`WITHHOLD`, zero key edits) on a `cp -a` copy of `.local/track-b`, confirm Math served drops by 8 while test pool stays 392 and `verify-simulation-capacity.mjs` still commits 6 full tests, back up `.local/track-b`, and apply under the owner's 2026-12-07 approval.
 - [x] **`OPS-103` (Extract `docs:check` to `scripts/check-docs.mjs`)**:
@@ -106,7 +106,7 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
 - [x] Complete `AI-101` (topic warnings in `validate.mjs`, fixable check in `ai-studio.mjs`, example fixes, `F-05-05` test & owner note)
 - [x] Fix stale `outsideTests` message in `AiStudio.tsx` and retired `Cloze/matching` output in `start-uni-demo.mjs`
 - [x] Complete `OPS-103` (`scripts/check-docs.mjs` two-step golden verification)
-- [ ] Complete `TEST-101` (CI workflow added & verified locally 28/28; awaiting owner push for 2 consecutive green runs on GitHub)
+- [x] Complete `TEST-101` (CI workflow passed two consecutive GitHub Actions runs `4847569` `14m27s` and `4848926` `17m57s`)
 - [x] Complete `CONTENT-104` (rehearse on copy, back up `.local/track-b`, withhold 8 held Math questions)
 - [ ] Run owner-approved 5-question live Jev studio verification batch locally and update `PROJECT_STATE.md`
 - [x] Update `TASK_BACKLOG.md` and `PROJECT_STATE.md` with exact verification evidence

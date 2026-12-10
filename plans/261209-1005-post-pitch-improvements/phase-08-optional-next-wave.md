@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Phase 8: Next-Wave Proposals (Content Campaign & Migration Tracks)"
-status: todo
+status: in-progress
 priority: P2
 effort: "Modular (4h-8h per track)"
 dependencies: [1, 2, 3, 4, 5, 6, 7]
@@ -33,13 +33,14 @@ All zero-migration product, security, UX, feedback, waiting-room, and optimizati
 
 ## Requirements
 
-- [ ] Execute Track 8A in reviewed batches after Phase 4 bulk-approval tools are live (never altering any published answer key).
-- [ ] Author and get owner approval on the `EXAM-102` ADR before implementing Track 8B's database migration.
+- [x] Build, test, and rehearse Track 8A resumable explanation backfill (`scripts/backfill-explanations.mjs`, `src/local/explanation-backfill.mjs`) on a `cp -a` Bank copy (never altering any published answer key or served stock; bulk 825-question retained-Bank batches ready for resumable execution).
+- [x] Author and execute owner-approved `ADR-012` (`EXAM-102`) + append-only migration `037_difficulty_shaped_assembly.sql` + 4:3:3 difficulty-shaped assembly with per-section automatic unshaped fallback (`DEMO_SHAPED_TESTS`).
 
 ## Todo
 
-- [ ] Run Track 8A explanation backfill campaign (rehearsed on copy, owner-approved per batch)
-- [ ] Balance Math EASY / Reading HARD stock and submit `EXAM-102` ADR for Track 8B
+- [x] Build & rehearse Track 8A explanation backfill pipeline (`npm run bank:backfill-explanations`, unit + PG tests + real `agy`/`claude` copy rehearsal)
+- [ ] Run bulk Track 8A explanation backfill batches across remaining 825 served placeholder questions in `.local/track-b`
+- [x] Record approved `ADR-012`, add migration `037_difficulty_shaped_assembly.sql`, and enable 4:3:3 shaped tests with automatic unshaped fallback (`EXAM-102`)
 
 ## Verification & Success Criteria
 

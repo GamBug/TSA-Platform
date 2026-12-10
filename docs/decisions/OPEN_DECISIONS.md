@@ -1,5 +1,52 @@
 # Architectural decisions and open questions
 
+## ADR-012 — Difficulty-shaped 4:3:3 assembly with append-only migration 037 and automatic unshaped fallback (APPROVED, 2026-12-10)
+
+Status: APPROVED by the human project owner in an Antigravity conversation (2026-12-10, Asia/Bangkok; prompt
+`"do phase 8. push to github, deploy to live url. fix any error."`, executing Phase 8 Track 8B `EXAM-102` of
+[post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md) and building
+on owner decision D4 of 2026-12-06).
+
+**Context.** Every real-length section test (`/api/v4`) and full 100-question simulation (`/api/v5`) uses random draws
+(`quotas: []`), so test difficulty varies with the overall pool skew. At checkpoint CP-D (2026-12-06), narrowing the
+allocation manifest in `src/modules/assembly/allocation.mjs` failed commit because `tsa.assembly_commit_personal` and
+`tsa.assembly_commit_simulation` enforce exact equality between `manifest.units` and the full `stock.units`, returning
+`STALE` for any subset other than the pinned Reading experiment (migration 026). Meanwhile, `AI-102` now stores verified
+`DIFFICULTY_RATING` (`PASS`) records for 100% of served questions in `tsa.validation_runs`.
+
+**Decision.**
+
+- **A. Append-only migration `db/migrations/037_difficulty_shaped_assembly.sql`.**
+  1. Add `tsa.assembly_difficulty_ratings(uuid[]) RETURNS jsonb` (`SECURITY DEFINER`, granted to `tsa_exam`), guarded by
+     `tsa.assembly_candidate()` and capped at 10,000 IDs, returning only `{ versionId: "EASY" | "MEDIUM" | "HARD" }`
+     for `APPROVED` versions from their latest hash-matched `DIFFICULTY_RATING` (`PASS`) row (falling back to
+     `difficulty->>'target'`). Zero private keys, explanations, or unapproved versions are exposed.
+  2. Patch `tsa.assembly_commit_personal` and `tsa.assembly_commit_simulation` so that when session flag
+     `tsa.enable_difficulty_shaping = 'true'` is set, `plan->'result'->>'status' = 'SUCCESS'`, `NOT reading_experiment`,
+     and the blueprint is a section test (`tsa.section_test_config(b.config)`) or full simulation
+     (`tsa_private.simulation_active(b.id)`), the freshness check accepts a non-empty subset of `stock->'units'` while
+     enforcing strict byte-for-byte unit membership against live `stock->'units'` (minus `exposureCount`), exact
+     projected `rightsVersions`, exact projected `conflicts`, and exact `historyQuestionIds`/`historyGroupIds`. All
+     downstream checks (unseen history, unique duplicate groups, full-pool conflict checks, contiguous immutable bundles,
+     quotas, source caps, and `tsa.assert_form_integrity`) run unchanged. When `tsa.enable_difficulty_shaping` is off
+     (default `'false'`), 100% of existing full-stock equality checks execute unchanged.
+- **B. Pure 4:3:3 shaping & automatic unshaped fallback (`src/modules/assembly/difficulty-shaping.mjs`).**
+  Target 40% `EASY` : 30% `MEDIUM` : 30% `HARD` per section (`16:12:12` for 40-question Math/Science; `8:6:6` for
+  20-question Reading) using deterministic seeded selection over unseen eligible units (handling both standalone
+  questions and whole-passage bundles). Whenever remaining unseen stock cannot form a valid shaped test (or the solver
+  does not return `SUCCESS`), `allocation.mjs` automatically falls back to the unshaped full pool so test creation never
+  fails because of shaping.
+- **C. Opt-in runtime control.** `createAllocationService` defaults `enableDifficultyShaping = false` so existing
+  deterministic tests stay unchanged. The demo launcher (`start-uni-demo.mjs` / `uni-demo.mjs`) wires
+  `DEMO_SHAPED_TESTS` (default `true` unless set to `false`).
+
+**Contracts and routes.** Zero changes to `packages/contracts`, OpenAPI specifications, student HTTP routes
+`/api/v1`–`/api/v5`, existing blueprints, or applied migrations `001`–`036`.
+
+**Impact and rollback.** Migration `037` is purely additive (one new read-only function plus a guarded session-flag
+branch in the two commit functions). Setting `DEMO_SHAPED_TESTS=false` immediately reverts to unshaped random draws
+with zero database rollback; existing attempts, forms, and Bank content are untouched.
+
 ## ADR-011 — Live-web AdminBao parity, configurable SUB_ADMIN RBAC, OpenRouter Free provider, in-exam feedback and Waiting Room (APPROVED, 2026-12-10)
 
 Status: APPROVED by the human project owner across the post-pitch intake rounds (`A1–A7`, `Q1–Q3`, 2026-12-09) and

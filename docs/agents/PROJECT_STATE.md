@@ -82,24 +82,25 @@ Measured at the 2026-12-08 content freeze on a `cp -a` copy ([report](../../plan
   agents and a fake Jev in `tests/integration/local/ai-studio.test.mjs`.
 - 4 served Math questions with a doubtful key were withheld on the owner's decision of 2026-12-06
   ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
-  833 served questions have no explanation (counted 2026-12-06). Corpus rights are owner-attested (2026-11-11).
+  825 of 1,047 served questions (555 in the test pool; counted 2026-12-10 after `CONTENT-104`) still carry the source-capture placeholder explanation (`npm run bank:backfill-explanations` pipeline built, tested, and rehearsed on a copy). Corpus rights are owner-attested (2026-11-11).
 
 ## Verified baseline
 
-Commands run on 2026-12-10 on local `main` (Phases 1–7, including `OPS-108` Phase 7 bundle splitting, PG speedups/pool tuning, benchmark, static waiting room, active-device gate; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`):
+Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` ADR-012 + migration `037_difficulty_shaped_assembly.sql` + 4:3:3 shaping, `CONTENT-105` resumable explanation backfill pipeline & copy rehearsal, and `OPS-108` Phase 7 bundle splitting, PG speedups/pool tuning, benchmark, static waiting room, active-device gate; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`):
 
 | Gate | Result |
 |---|---|
-| `npm run verify` (identical to the `verify` CI job; run 2026-12-10 on `main`) | PASS (`npm test`, `test:built`, `test:consumers`, `test:b0`, `test:offline`, `test:docs`, `test:progress-board`, `contracts:check`, `contracts:consumer-check`, `docs:check` 0 errors) |
+| `npm run verify` (identical to the `verify` CI job; run 2026-12-10 on `main`) | PASS (`npm test`, `test:built`, `test:consumers`, `test:b0`, `test:offline` including `difficulty-shaping` 5/5 & `explanation-backfill` 3/3, `test:docs`, `test:progress-board`, `contracts:check`, `contracts:consumer-check`, `docs:check` 0 errors) |
 | `npm run verify:student` (run 2026-12-10 on `main`) | PASS (typecheck, `vite build` with `251.77 kB` initial JS and `0` `>500 kB` warnings, 26/26 unit tests) |
 | `node --test tests/ai/capacity-gate.test.mjs` (run 2026-12-10 on `main`) | PASS (2/2 tests, `waiting-room.html` `2,636 bytes`) |
 | `npm run progress:build` (run 2026-12-10 on `main`) | PASS (`tools/progress-board/index.html` built cleanly, SVG rendered) |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` (28 PostgreSQL suites; run 2026-12-10 on `main`, PG 18.7) | PASS (`11m 4s`: 28/28 suites, 0 failures; includes `test:demo:uni` 21/21 and `test:demo:public` 18/18 with waiting-room capacity gate) |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` (28 PostgreSQL suites; run 2026-12-10 on `main`, PG 18.7) | PASS (28/28 suites green including `test:assembly` 86/86 with ADR-012 / migration `037`, `test:bank` 190/190, `test:local` 163/163 with `explanation-backfill`, `test:demo:uni` 21/21, `test:demo:public` 18/18) |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` (run 2026-12-10 on `main`) | PASS (cards, guest start, mixed v4 40/40, full simulation 6/100, admin tabs, feedback inbox, AI Studio, Live site tab; `cleanup.listening: false`) |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:browser` (run 2026-12-10 on `main`) | PASS (desktop + mobile 40/40 + 6/100, `submit-cancel` check, reload restore, in-exam feedback, 100-item review, local history) |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` (run 2026-12-10 on `main`) | PASS (`1280`/`768`/`360`, general feedback, view-only `AdminBao`, static `/waiting-room.html` check) |
+| Shaped 6-full-test verification on `cp -a` Bank copy (run 2026-12-10) | PASS (migration `037` applied on copy; 6 full tests committed, 600 unique questions; Test 1 Math `16/12/12`, Reading `8/7/5`, Science `16/12/12`; Test 2 Science `16/12/12`; per-section unshaped fallback on remaining tests) |
 | `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
-| GitHub CI | PASS on pull request 27 at `8b8e13d` (runs 48075897862 and 48075951425, both jobs), merged into `main` as `b8ebad4` on 2026-12-08; Phase 6 `verify-db` job (`TEST-101`) runs upon `git push` |
+| GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites) |
 
 Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The live site was checked from outside only (see Deployed).
@@ -112,8 +113,8 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`); the live VPS Bank
   still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
-- Tests are random draws, not shaped 4:3:3 by level; shaping needs a migration and its own ADR (EXAM-102).
-- CI `verify-db` workflow job is added locally (`TEST-101`) and awaits owner push and two consecutive green GitHub runs.
+- Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
+- 825 served questions (555 in the test pool) still carry the placeholder explanation; `npm run bank:backfill-explanations` (`CONTENT-105`) is ready to run resumable batches against `.local/track-b` whenever the owner wants to backfill them.
 - The old student and staff screens in `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain because `test:b0` (`npm run verify`), `fixture-demo.test.mjs` (`test:student`), and `review-demo.test.mjs` (`test:bank`) still import them (`WEB-105` parity audit & `submit-cancel` port done in Phase 7). Pinned legacy docs in `scripts/check-docs.mjs` remain under `OPS-106` (Phase 7 pruned `.local/track-b-backups/` `2.7 GB -> 1.3 GB`). Removing those files awaits owner sign-off to retire the legacy tests and unpin `docs:check`.
 - The campaign scripts in `.local/pitch-261207` are ad-hoc and untracked; read them before use.
 

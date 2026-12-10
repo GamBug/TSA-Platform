@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Baseline Stabilization, Branch Merges & Release Parity"
-status: in-progress
+status: done
 priority: P1
 effort: "2.5h"
 dependencies: []
@@ -73,7 +73,7 @@ Clean up branch divergence and post-pitch loose ends before layering sub-admin a
 - [x] Reconcile PR `#26` and close out `OPS-105` / pitch milestone items with owner confirmation
 - [x] Record approved ADR-011 in `OPEN_DECISIONS.md` (new backlog cards `AUTH-101`, `AI-106`, `WEB-110`, `WEB-111`, `OPS-108`, `CONTENT-105` already registered in `TASK_BACKLOG.md`)
 - [x] Verify `npm run verify`, `npm run verify:student`, and `npm run test:db:foundation` pass cleanly on `main`
-- [ ] Owner pushes `main` (and optionally runs `npm run publish:live`)
+- [x] Owner pushes `main` (and optionally runs `npm run publish:live`)
 
 ## Verification & Success Criteria
 

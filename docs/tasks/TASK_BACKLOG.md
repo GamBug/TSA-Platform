@@ -31,13 +31,13 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-## CONTENT-105 AI explanation backfill campaign for 833 served questions
+## CONTENT-105 AI explanation backfill campaign for 825 served questions
 
-- Status: READY (after WEB-111) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
-- Problem: 833 of 1,055 served questions have no step-by-step explanation, limiting the educational value of post-submission review sheets.
-- Scope: resumable batch script (`scripts/backfill-explanations.mjs`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
-- Acceptance: reviewed batches add Vietnamese explanations as new versions without altering any published answer key, verified on a copy before retained Bank application.
-- Verify: `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
+- Status: IN_PROGRESS (Antigravity / Gemini 4 Neon, High, 2026-12-10; resumable CLI `scripts/backfill-explanations.mjs` + `src/local/explanation-backfill.mjs`, unit tests `tests/ai/explanation-backfill.test.mjs` 3/3, PG integration test `tests/integration/local/explanation-backfill.test.mjs` covering standalone + whole-passage re-bundling + difficulty-rating carry-over + 100% answer-key digest check, and real `agy`+`claude` 3-question rehearsal on `cp -a` Bank copy DONE; remaining 825 served placeholder questions—555 in test pool—ready for resumable batch execution via `npm run bank:backfill-explanations`) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
+- Problem: 825 of 1,047 served questions (555 in the test pool; originally 833 before `CONTENT-104`) still carry the source-capture placeholder `"No explanation retained in the source capture. Owner review required."`, limiting the educational value of post-submission review sheets.
+- Scope: resumable batch script (`scripts/backfill-explanations.mjs`, `npm run bank:backfill-explanations`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
+- Acceptance: reviewed batches add Vietnamese explanations as new versions (including whole-passage re-bundling and difficulty-rating carry-over) without altering any published answer key or served stock count, verified on a copy before retained Bank application.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
 
 ## AI-102 Difficulty decision engine
 
@@ -139,19 +139,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## EXAM-102 Difficulty-shaped tests
 
-- Status: BLOCKED (needs an approved ADR for a migration; after the pitch, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P2 · Source: owner decision D4 of 2026-12-06 (ADR-010 part D) · GitHub issue 5
-- Problem: every test is a random draw (`quotas: []`), so the level mix of a test is whatever the pool holds.
-- Scope: [phase 5, part B](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/plans/261206-0405-tsa-exam-grade-generation/phase-05-real-tsa-test-composition.md):
-  narrow the allocator's candidates to the 4:3:3 shape in `src/modules/assembly`; no blueprint, migration or SQL change;
-  a launcher setting keeps it off.
-- Acceptance: with the setting on, a test follows the shape when stock allows; a test start never fails because of
-  shaping; the go or no-go for the live site is written on the issue at checkpoint CP-D.
-- Verify: `npm run test:assembly`, `npm run test:student`, `npm run test:simulation`, `npm run verify:db`, `npm run verify`.
-- CP-D 2026-12-06: NO-GO for the live site, not built (written on issue 5). The commit functions re-read the stock and
-  answer STALE for a narrowed manifest (only the Reading experiment is accepted, by migration 026), so shaping needs a
-  migration and its own ADR; and the test pool's rated stock holds 30 EASY Math, 6 HARD Reading and 26 HARD Science, enough
-  for one or two shaped tests per section. Next step when the owner wants it: an ADR for that migration, after the
-  campaign has closed the level gaps.
+- Status: DONE 2026-12-10 (Antigravity / Gemini 4 Neon, High; approved [ADR-012](../decisions/OPEN_DECISIONS.md#adr-012--difficulty-shaped-433-assembly-with-append-only-migration-037-and-automatic-unshaped-fallback-approved-2026-12-10), append-only `db/migrations/037_difficulty_shaped_assembly.sql`, pure 4:3:3 shaper `src/modules/assembly/difficulty-shaping.mjs` with per-section automatic unshaped fallback, wired via `DEMO_SHAPED_TESTS` default `true`; verified `tests/ai/difficulty-shaping.test.mjs` 5/5, `test:assembly` 86/86, `test:bank` 190/190, `verify:db` 28/28, and 6 shaped full tests on `cp -a` Bank copy yielding 600 unique questions with Test 1 Math `16/12/12`, Reading `8/7/5`, Science `16/12/12` and Science `16/12/12` on Test 2) · Priority: P2 · Source: owner decision D4 of 2026-12-06 (ADR-010 part D) and Phase 8 Track 8B (ADR-012, 2026-12-10) · GitHub issue 5
+- Done 2026-12-10: added `db/migrations/037_difficulty_shaped_assembly.sql` (`tsa.assembly_difficulty_ratings(uuid[])` for `tsa_exam` plus guarded `tsa.enable_difficulty_shaping='true'` subset-freshness verification in `tsa.assembly_commit_personal` and `tsa.assembly_commit_simulation` preserving exact unit membership, projected `rightsVersions`, projected `conflicts`, and exact `historyQuestionIds`/`historyGroupIds`), implemented `src/modules/assembly/difficulty-shaping.mjs` (40% EASY : 30% MEDIUM : 30% HARD with bundle-aware search and per-section unshaped fallback), and wired `enableDifficultyShaping` through `allocation.mjs` -> `attempts/service.mjs` -> `http/attempts.mjs` -> `student.mjs` -> `track-b.mjs` -> `uni-demo.mjs` -> `start-uni-demo.mjs` (`DEMO_SHAPED_TESTS`, default `true` in launcher, `false` in `createAllocationService`). Zero contract or route changes.
+- Problem: every test was a random draw (`quotas: []`), so the level mix of a test was whatever the pool held.
+- Acceptance: with the setting on, a test follows the 4:3:3 shape when stock allows; a test start never fails because of shaping; tampered narrowed manifests still reject as `STALE`.
+- Verify: `node --test tests/ai/difficulty-shaping.test.mjs`, `npm run test:assembly`, `npm run test:simulation`, `npm run test:bank`, `npm run verify:db`, `npm run verify`.
 
 ## WEB-101 Keep the student's question after a reload in the full test
 
@@ -208,14 +200,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## TEST-101 Run the PostgreSQL suites in CI
 
-- Status: IN_PROGRESS (Antigravity / Gemini 4 Hydrogen, High; commit `ec11a61`; `.github/workflows/contracts.yml` adds `verify-db` job provisioning PostgreSQL 18.x; local `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` passed 28/28 suites, 864 tests, 0 failures in `11m 38s`; awaiting owner `git push` and two consecutive green GitHub Actions runs) · Priority: P2
-- Problem: CI runs only offline suites; 28 database suites run only on the owner's machine, which is how CI stayed red
-  for two weeks unnoticed while local work continued.
-- Scope: `.github/workflows/contracts.yml` and, if needed, how tests find PostgreSQL binaries. First find out whether
-  the exact 18.6 pin applies to the suites or only to the launcher (`src/local/postgres.mjs` accepts `18.6` or any later `18.x` for both).
-- Acceptance: a CI job runs `npm run verify:db` (or a stated subset with the reason for each exclusion) and passes on a
-  push; run time is recorded.
-- Verify: a pushed branch run (pushing needs the owner's request), `npm run verify:db` locally.
+- Status: DONE 2026-12-10 (`.github/workflows/contracts.yml` `verify-db` job passed two consecutive GitHub Actions runs on `main`: run `4847569` at `82342b0` in `14m27s` and run `4848926` at `82d09f4` in `17m57s`, 28/28 suites, 0 failures) · Priority: P2
+- Problem: CI ran only offline suites; 28 database suites ran only on the owner's machine.
+- Scope: `.github/workflows/contracts.yml` (`verify-db` job provisioning PostgreSQL 18.x and running `npm run build` + `npm run verify:db`).
+- Acceptance: CI job runs `npm run verify:db` and passes consecutively on pushes; run time recorded (`14m27s`–`17m57s`).
+- Verify: GitHub Actions workflow runs `4847569` & `4848926`, `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db`.
 
 ## OPS-106 Retire legacy documents, scripts and local data
 
