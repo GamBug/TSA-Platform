@@ -154,6 +154,8 @@ export interface OpenRouterFreeStatus {
   dailyLimit: number
   userCallsToday: number
   userDailyLimit: number
+  /** Free calls this user can still make today; 0 while free AI is paused. */
+  remainingToday: number
   circuitTripped: boolean
   circuitReason: string | null
   lastModel: string | null

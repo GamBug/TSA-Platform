@@ -52,22 +52,23 @@ const EXAMPLE_FILES = Object.freeze(['single-choice.json', 'multiple-choice.json
   'matching.json', 'reading-passage.json', 'image-needed.json']);
 const COMPACT_EXAMPLE_FILES = Object.freeze({
   CHOICE: Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json']),
-  MIX: Object.freeze(['single-choice.json', 'numeric.json', 'matching.json', 'reading-passage.json']),
+  MIX: Object.freeze(['single-choice.json', 'multiple-choice.json', 'true-false-group.json', 'numeric.json', 'cloze.json',
+    'matching.json', 'reading-passage.json']),
 });
 const ALL_COST_TIERS = Object.freeze(['free', 'subscription', 'paid']);
 const COMPACT_SCHEMA_NOTE = [
   'Return exactly one ```json code block with top-level keys:',
   '- format: "tsa-question-set/1", batch_id, passages (array, empty for standalone), questions (non-empty array).',
   '- Each passage: { passage_id, title, content_blocks: [{ type: "text", content }] }.',
-  '- Each question: { question_id, subject ("MATH"|"READING"|"SCIENCE"), question_type, difficulty ("EASY"|"MEDIUM"|"HARD"), topic, passage_ref (or null), content_blocks, response_config, answer, explanation: [{ type: "text", content }], tags: ["ai-original", ...] }.',
-  '- Supported question_type values & answer shapes:',
-  '  1) SINGLE_CHOICE: options [{ id: "A".."D", content_blocks }], answer: { option_id: "A" }.',
-  '  2) MULTIPLE_CHOICE: options [{ id: "A".., content_blocks }], answer: { option_ids: ["A", "C"] }.',
-  '  3) TRUE_FALSE_GROUP: response_config: { rows: [{ row_id: "r1", label: "plain text" }] }, answer: { items: [{ row_id: "r1", correct: true }] }.',
-  '  4) NUMERIC: response_config: { label: "plain text", unit: "" }, answer: { accepted_numbers: [42], tolerance: 0 }.',
-  '  5) CLOZE: response_config: { fields: [{ field_id: "f1", label: "plain text" }] }, answer: { fields: { f1: ["ans"] } }.',
-  '  6) MATCHING: response_config: { rows: [{ row_id: "r1", label: "plain text" }], targets: [{ target_id: "t1", label: "plain text" }] }, answer: { pairs: [{ row_id: "r1", target_id: "t1" }] }.',
-  '- Keep labels in NUMERIC/CLOZE/MATCHING/TRUE_FALSE_GROUP plain Unicode (no $...$ or TeX commands). Put LaTeX formulas in content_blocks.',
+  '- Each question: { question_id, subject ("MATH"|"READING"|"SCIENCE"), question_type, difficulty ("EASY"|"MEDIUM"|"HARD"), topic, passage_ref (or null), content_blocks, response_config, answer, answer_validation, explanation: [{ type: "text", content }], tags: ["ai-original", ...] }.',
+  '- Supported question_type values, with their exact shapes (no other field names are accepted):',
+  '  1) SINGLE_CHOICE: options: [{ option_id: "A".."D", content_blocks }], response_config: { selection: "SINGLE" }, answer: { option_id: "A" }, answer_validation: { match: "EXACT_SELECTION" }.',
+  '  2) MULTIPLE_CHOICE: options: [{ option_id: "A".."D", content_blocks }], response_config: { selection: "MULTIPLE", min_selections: 1, max_selections: 4 }, answer: { option_ids: ["A", "C"] }, answer_validation: { match: "EXACT_SELECTION" }.',
+  '  3) TRUE_FALSE_GROUP: response_config: { statements: [{ statement_id: "a", content_blocks }] }, answer: { values: { "a": true, "b": false } }, answer_validation: { match: "ALL_STATEMENTS_CORRECT" }.',
+  '  4) NUMERIC: response_config: { label: "plain text", format: "DECIMAL" }, answer: { value: "0.46" } (a string with a dot and no trailing zeros: "11", never "11.0"), answer_validation: { match: "EXACT_DECIMAL" }.',
+  '  5) CLOZE: response_config: { fields: [{ field_id: "f1", label: "plain text" }], max_length: 20 }, answer: { accepted_values: { "f1": ["14"] } }, answer_validation: { match: "EXACT_AFTER_NFC_TRIM", case_sensitive: true, diacritics: "PRESERVE" }.',
+  '  6) MATCHING: response_config: { rows: [{ row_id: "r1", label: "plain text" }], targets: [{ target_id: "t1", label: "plain text", max_uses: 1 }] }, answer: { assignments: { "r1": "t1" } }, answer_validation: { match: "EXACT_ASSIGNMENT" }.',
+  '- Keep labels in NUMERIC/CLOZE/MATCHING plain Unicode (no $...$ or TeX commands). Put LaTeX formulas in content_blocks.',
 ].join('\n');
 /** Curated hard exemplars, shown to the writer of their section only. */
 export const HARD_EXEMPLARS = Object.freeze({ READING: 'reading-passage-inductive.json' });
@@ -1813,7 +1814,12 @@ export function createAiStudio({
     async openRouterFreeStatus(username = 'adminbao') {
       const keyInfo = resolveOpenRouterFreeKey(env, { isPublic });
       const ledgerStatus = await freeLedger.status(username);
+      // The smaller of the shared and the user's own allowance; nothing while the ledger or the cost breaker stops calls.
+      const remainingToday = ledgerStatus.circuitTripped || ledgerStatus.problem ? 0
+        : Math.max(0, Math.min(ledgerStatus.dailyLimit - ledgerStatus.callsToday,
+          ledgerStatus.userDailyLimit - ledgerStatus.userCallsToday));
       return {
+        remainingToday,
         configured: keyInfo.configured,
         usingSharedKey: keyInfo.usingSharedKey,
         model: OPENROUTER_FREE_ROUTER_MODEL,

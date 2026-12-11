@@ -26,14 +26,8 @@ export const OPENROUTER_FREE_QUALITY_WARNING = Object.freeze({
   vi: 'Trang web trực tuyến dùng AI miễn phí (OpenRouter Free) — chất lượng có thể chưa ổn định. Bắt buộc kiểm tra kỹ đề bài, công thức, lời giải và đáp án trước khi xuất bản!',
 });
 
-export const REQUIRED_PRICING_FIELDS = Object.freeze([
-  'prompt',
-  'completion',
-  'request',
-  'image',
-  'web_search',
-  'internal_reasoning',
-]);
+/** The two prices the live catalog lists for every free model; any further price it adds must be zero too. */
+export const REQUIRED_PRICING_FIELDS = Object.freeze(['prompt', 'completion']);
 
 const ZERO_PRICE_PATTERN = /^0(?:\.0+)?$/;
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
@@ -59,8 +53,8 @@ export function isZeroPrice(value) {
 }
 
 /**
- * True when `pricing` is a plain object whose required fields (`prompt`, `completion`, `request`, `image`,
- * `web_search`, `internal_reasoning`) AND every other own field are explicitly zero. Pure.
+ * True when `pricing` is a plain object that lists `prompt` and `completion` and every price it lists is explicitly
+ * zero. OpenRouter leaves out the prices that do not apply to a model (checked against the real catalog). Pure.
  */
 export function isZeroPricing(pricing) {
   if (!pricing || typeof pricing !== 'object' || Array.isArray(pricing)) return false;
@@ -207,6 +201,8 @@ export function createFreeUsageLedger({
     day: dayKey(),
     callsToday: 0,
     byUser: {},
+    // What OpenRouter reported for today's calls (usage.cost, in dollars); anything above 0 also trips the breaker.
+    costToday: 0,
     circuitTripped: false,
     circuitReason: null,
     circuitTrippedAt: null,
@@ -221,6 +217,7 @@ export function createFreeUsageLedger({
       state.day = today;
       state.callsToday = 0;
       state.byUser = {};
+      state.costToday = 0;
     }
   };
 
@@ -237,6 +234,7 @@ export function createFreeUsageLedger({
     state.byUser = Object.fromEntries(
       Object.entries(stored.byUser).filter(([, count]) => Number.isInteger(count) && count >= 0),
     );
+    state.costToday = Number.isFinite(stored.costToday) && stored.costToday >= 0 ? stored.costToday : 0;
     state.circuitTripped = stored.circuitTripped === true;
     state.circuitReason = typeof stored.circuitReason === 'string' ? stored.circuitReason : null;
     state.circuitTrippedAt = typeof stored.circuitTrippedAt === 'string' ? stored.circuitTrippedAt : null;
@@ -256,6 +254,7 @@ export function createFreeUsageLedger({
       day: state.day,
       callsToday: state.callsToday,
       byUser: { ...state.byUser },
+      costToday: state.costToday,
       circuitTripped: state.circuitTripped,
       circuitReason: state.circuitReason,
       circuitTrippedAt: state.circuitTrippedAt,
@@ -299,6 +298,13 @@ export function createFreeUsageLedger({
       await writeDone;
       return { ok: true, callsToday: state.callsToday, userCallsToday: state.byUser[user] };
     },
+    async recordCost(cost) {
+      await ready;
+      if (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0) return;
+      rolloverIfNeeded();
+      state.costToday += cost;
+      await persist();
+    },
     async tripCircuit(reason) {
       await ready;
       state.circuitTripped = true;
@@ -324,6 +330,7 @@ export function createFreeUsageLedger({
         dailyLimit: globalCfg.value,
         userCallsToday: user ? (state.byUser[user] ?? 0) : 0,
         userDailyLimit: userCfg.value,
+        costToday: state.costToday,
         circuitTripped: state.circuitTripped,
         circuitReason: state.circuitReason,
         circuitTrippedAt: state.circuitTrippedAt,
@@ -457,6 +464,7 @@ export async function askOpenRouterFree({
 
     const body = await response.json().catch(() => null);
     const reportedCost = body?.usage?.cost;
+    await ledger?.recordCost(reportedCost);
     if (typeof reportedCost === 'number' && Number.isFinite(reportedCost) && reportedCost > 0) {
       await ledger?.tripCircuit(`Non-zero cost $${reportedCost} reported by ${body?.model ?? targetModel}`);
       return {

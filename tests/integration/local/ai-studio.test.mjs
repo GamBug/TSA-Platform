@@ -1188,6 +1188,19 @@ test('free-tier studio mode enforces zero CLI spawns, zero Jev calls, compact pr
   const freePromptLength = openRouterRequests[0].body.messages[0].content[0].text.length;
   assert.ok(freePromptLength <= normalPromptLength * 0.45, `compact prompt (${freePromptLength}) must be >=55% smaller than normal (${normalPromptLength})`);
   assert.equal(openRouterRequests.length, 3, '1 initial write + 2 fix rounds (maxRounds=2)');
+  // The short prompt shows all six types, and its format note names the fields the example files really use: a free
+  // model given other names spends both repair rounds on the format before any review.
+  const freePrompt = openRouterRequests[0].body.messages[0].content[0].text;
+  const formatNote = freePrompt.split('===== JSON format & schema')[1].split('\n=====')[0];
+  for (const name of ['single-choice', 'multiple-choice', 'true-false-group', 'numeric', 'cloze', 'matching']) {
+    const example = JSON.parse(await readFile(new URL(`../../../docs/question-bank/examples/valid/${name}.json`, import.meta.url), 'utf8'));
+    assert.ok(freePrompt.includes(`===== examples/valid/${name}.json =====`), `the short prompt shows ${name}.json`);
+    const [question] = example.questions;
+    const line = formatNote.split('\n').find((item) => item.includes(`) ${question.question_type}:`));
+    for (const field of [...Object.keys(question.response_config), ...Object.keys(question.answer), question.answer_validation.match]) {
+      assert.ok(line.includes(field), `${question.question_type} note names ${field}`);
+    }
+  }
 
   // 2. OTHER_SECTION skips second-write rerun on free tier.
   const beforeOther = openRouterRequests.length;
@@ -1240,6 +1253,8 @@ test('free-tier studio mode enforces zero CLI spawns, zero Jev calls, compact pr
   assert.equal(status.isLiveFreeMode, true);
   assert.equal(status.liveWarning, true);
   assert.equal(status.callsToday, 3);
+  assert.equal(status.remainingToday, Math.min(status.dailyLimit - 3, status.userDailyLimit - status.userCallsToday));
+  assert.ok(status.remainingToday > 0);
 
   // 4. Per-user active-turn lock blocks concurrent free runs for the same user.
   let releaseHang;

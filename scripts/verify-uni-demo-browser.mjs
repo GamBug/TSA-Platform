@@ -864,6 +864,8 @@ try {
     assert.equal(await evaluate(`Boolean(${query('studio-jev-live-off')})`), true, 'the Jev-off line shows in the live studio settings');
     assert.equal(await evaluate(`Boolean(${query('studio-web')})`), false, 'no web research toggle on live');
     assert.equal(await evaluate(`Boolean(${query('studio-autoPublish')})`), false, 'no auto-publish toggle on live');
+    assert.equal(await evaluate(`${query('studio-free-left')}.innerText`), 'Còn 15 lượt AI miễn phí hôm nay',
+      'the studio header says how many free calls are left');
     await capture('13-live-admin-ai-studio');
     for (const setting of ['studio-rateDifficulty', 'studio-bankExamples']) {
       assert.deepEqual(await evaluate(`[${query(setting)}.checked,${query(setting)}.disabled]`), [false, true], `${setting} is off and locked on live`);
