@@ -102,8 +102,11 @@ Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` A
 | `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
 | GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites) |
 
-Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
+Not run: `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The live site was checked from outside only (see Deployed).
+
+Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18, disposable clusters): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser` all passed
+(`verify:db`: `test:bank` 188, `test:local` 164, `test:student` 74).
 
 ## Known gaps
 
@@ -114,7 +117,9 @@ Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `
   still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
 - Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
 - 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; attaching them needs an owner-approved ADR for manual revision of factory-imported passages (`CONTENT-106`).
-- The old student and staff screens in `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain because `test:b0` (`npm run verify`), `fixture-demo.test.mjs` (`test:student`), and `review-demo.test.mjs` (`test:bank`) still import them (`WEB-105` parity audit & `submit-cancel` port done in Phase 7). Pinned legacy docs in `scripts/check-docs.mjs` remain under `OPS-106` (Phase 7 pruned `.local/track-b-backups/` `2.7 GB -> 1.3 GB`). Removing those files awaits owner sign-off to retire the legacy tests and unpin `docs:check`.
+- The old student and staff screens, their journeys and the legacy documents are removed (`WEB-105`, `OPS-106`,
+  2026-12-11) on the local branch `chore/retire-legacy-screens-docs`; they are in Git history at `a85ab42`. The live site
+  is unchanged until the owner publishes. No manual accessibility check of the student app has been executed.
 - The campaign scripts in `.local/pitch-261207` are ad-hoc and untracked; read them before use.
 
 ## Open owner decisions
