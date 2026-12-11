@@ -97,6 +97,12 @@ async function writeLiveStudioFixture(directory) {
       reviewer: { provider: 'openrouter-free', model: '', effort: '' },
       questionTypes: 'MIX', gapFill: true, rateDifficulty: true, web: false, bankExamples: true, autoPublish: false },
     messages: [{ id: randomUUID(), role: 'user', at, text: 'Kiểm thử giao diện quản trị trực tuyến', attachments: [] }] };
+  // A ready batch, so the studio's Publish button can be pressed without calling any AI.
+  const messageId = randomUUID();
+  session.messages.push({ id: messageId, role: 'assistant', at, author: 'OpenRouter Free', text: '',
+    batch: { messageId, batchId: 'LIVE-NOTICE', kind: 'CREATE', section: 'MATH', status: 'READY', reviewed: false, generatedViaFreeApi: true,
+      questions: [{ id: 'LIVE-NOTICE-Q1', type: 'SINGLE_CHOICE', passageRef: null, preview: 'Câu hỏi kiểm thử', review: null }],
+      passages: {}, figures: [], dropped: [], document: { questions: [] } } });
   const folder = path.join(directory, 'sessions', session.id);
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, 'session.json'), JSON.stringify(session), 'utf8');
@@ -784,10 +790,17 @@ try {
       assert.equal(await evaluate(`Boolean(${query('admin-detail-jev-off')})`), true, 'an unrated live question says it was not rated by Jev');
       assert.match(await evaluate(`${query('admin-detail-jev-off')}?.innerText ?? ''`), /chưa chấm độ khó bằng Jev/);
     }
+    // Every live publish step shows the red notice, and its confirm button waits for the one checkbox.
+    const assertLiveNotice = async (label, text = /QUAN TRỌNG/) => {
+      await waitFor(`Boolean(${query('admin-live-notice')})&&Boolean(${query('admin-live-check')})`, `${label}: live notice`, 30_000);
+      assert.match(await evaluate(`${query('admin-live-notice')}.innerText`), text, `${label}: notice text`);
+      assert.equal(await evaluate(`${query('admin-action-confirm')}.disabled`), true, `${label}: confirm waits for the checkbox`);
+    };
     await click('admin-action-publish');
-    await waitFor(`Boolean(${query('admin-confirm-modal')})&&Boolean(${query('admin-free-api-check')})`, 'live publish confirm with the free-AI checkbox', 30_000);
-    assert.equal(await evaluate(`${query('admin-action-confirm')}.disabled`), true, 'live publish confirm stays disabled until the checkbox is ticked');
-    await click('admin-free-api-check');
+    await assertLiveNotice('single publish');
+    assert.doesNotMatch(await evaluate(`${query('admin-live-notice')}.innerText`), /OpenRouter Free/, 'no Free AI sentence for a Bank question');
+    await capture('12b-live-publish-notice');
+    await click('admin-live-check');
     await click('admin-action-confirm');
     await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='APPROVED')`,
       'the live publish approved the question on the copy', 60_000);
@@ -796,6 +809,7 @@ try {
     await typeInto('admin-action-reason', 'Kiểm thử live parity trên bản sao');
     await click('admin-action-withhold');
     await waitFor(`Boolean(${query('admin-confirm-modal')})`, 'live withhold confirm', 30_000);
+    assert.equal(await evaluate(`Boolean(${query('admin-live-notice')})`), false, 'withhold carries no publish notice');
     await click('admin-action-confirm');
     await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='QUARANTINED')`,
       'the live withhold quarantined the question on the copy', 60_000);
@@ -803,9 +817,18 @@ try {
     await waitFor(`Boolean(${query('admin-live-apply-btn')})`, 'Update live exams banner after the live writes', 30_000);
     assert.match(await evaluate(`${query('admin-live-apply-btn')}.parentElement.innerText`), /Cập nhật đề thi trực tuyến/);
     await click('admin-live-apply-btn');
-    await waitFor(`Boolean(${query('admin-confirm-modal')})`, 'Update live exams confirm', 30_000);
+    await assertLiveNotice('Update live exams');
+    assert.match(await evaluate(`${query('admin-confirm-modal')}.innerText`), /\d+ thí sinh đang làm bài/, 'Update live exams states who is mid-test');
+    await click('admin-live-check');
     await click('admin-action-confirm');
     await waitFor(`!${query('admin-live-apply-btn')}?.disabled`, 'Update live exams finished', 30_000);
+
+    await click('admin-lang-toggle');
+    await clickElement(`document.querySelector('[data-testid="admin-bulk-bar"] button')`, 'select the draft page');
+    await click('admin-bulk-publish');
+    await assertLiveNotice('bulk publish (EN)', /IMPORTANT/);
+    await click('admin-confirm-cancel');
+    await click('admin-lang-toggle');
 
     await click('admin-tab-ai');
     await waitFor(`Boolean(${query('admin-ai')})&&Boolean(${query('studio-settings')})`, 'live AI studio settings', 90_000);
@@ -819,6 +842,11 @@ try {
     assert.equal(await evaluate(`Boolean(${query('studio-web')})`), false, 'no web research toggle on live');
     assert.equal(await evaluate(`Boolean(${query('studio-autoPublish')})`), false, 'no auto-publish toggle on live');
     await capture('13-live-admin-ai-studio');
+    await waitFor(`Boolean(${query('studio-publish')})`, 'the fixture batch in the live studio', 30_000);
+    await click('studio-publish');
+    await assertLiveNotice('studio publish', /QUAN TRỌNG[\s\S]*OpenRouter Free/);
+    assert.equal(await evaluate(`Boolean(${query('studio-publish-confirm')})`), false, 'live studio publish uses the shared confirm');
+    await click('admin-confirm-cancel');
 
     const subCheck = await evaluate(`(async()=>{const login=await fetch('/local/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'LiveHelper',password:'helper-strong-password'})});
       const info=await login.json();
@@ -829,7 +857,7 @@ try {
     assert.equal(subCheck.body?.error, 'ROLE_FORBIDDEN', 'the contributor publish refusal names the role');
     await click('admin-logout');
     await waitFor(`Boolean(${query('admin-login')})`, 'live admin signed out');
-    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, publishes one draft (free-AI checkbox gates the confirm) and withholds it through the UI, confirms Update live exams, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
+    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, shows the red publish notice with its one checkbox on single, bulk (EN), AI studio and Update live exams confirms, publishes one draft and withholds it through the UI, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
   } finally {
     if (liveProxy) await new Promise((resolve) => liveProxy.close(() => resolve()));
     liveProxy = null;

@@ -11,6 +11,7 @@ import type { ContentBlock } from '@/api/types'
 import { IconChevronDown, IconChevronRight, IconPaperclip, IconPlus, IconSend, IconTrash, IconX } from '@/admin/AdminIcons'
 import { ADMIN_COPY, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT, type AdminLang } from '@/admin/admin-i18n'
 import { BatchQuestionEditor } from '@/admin/BatchQuestionEditor'
+import { ConfirmModal, publishCheck } from '@/admin/ConfirmModal'
 import { CHIP, JevBadge, LEVELS, LevelBadge, LevelWord, levelOf, NEUTRAL_CHIP, percent, raterRole } from '@/admin/DifficultyBadge'
 import { JevLine } from '@/admin/JevLine'
 import { formatBankAnswerLines, formatInteractionType } from '@/admin/question-labels'
@@ -410,9 +411,9 @@ function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; ac
 }
 
 function BatchCard({
-  lang = 'en', isSubAdmin = false, liveFreeWarning = false, session, message, busy, onPublish, onSubAdminSave, onEditQuestion,
+  lang = 'en', isSubAdmin = false, liveAdmin = false, liveFreeWarning = false, session, message, busy, onPublish, onSubAdminSave, onEditQuestion,
 }: {
-  lang?: AdminLang; isSubAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
+  lang?: AdminLang; isSubAdmin?: boolean; liveAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
   onPublish: (draftsOnly: boolean) => void
   onSubAdminSave: (messageId: string) => void
   onEditQuestion: (messageId: string, questionId: string, patch: Record<string, any>) => Promise<void>
@@ -546,7 +547,7 @@ function BatchCard({
           ) : (
             <>
               <button type="button" className={buttonClass.primary} disabled={busy}
-                onClick={() => { setVerifiedFreeCheck(false); setConfirmPublishOpen(true) }} data-testid="studio-publish">
+                onClick={() => { if (liveAdmin) { onPublish(false); return } setVerifiedFreeCheck(false); setConfirmPublishOpen(true) }} data-testid="studio-publish">
                 {isVi ? `Xuất bản ${batch.questions.length} câu` : `Publish ${batch.questions.length} question(s)`}
               </button>
               {batch.status === 'READY' && (
@@ -618,9 +619,9 @@ function DraftReviewCard({ lang = 'en', review, busy, onPublish }: { lang?: Admi
 // ---------------------------------------------------------------- messages
 
 function MessageItem({
-  lang = 'en', isSubAdmin = false, liveFreeWarning = false, session, message, busy, onAction, onSubAdminSave, onEditQuestion,
+  lang = 'en', isSubAdmin = false, liveAdmin = false, liveFreeWarning = false, session, message, busy, onAction, onSubAdminSave, onEditQuestion,
 }: {
-  lang?: AdminLang; isSubAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
+  lang?: AdminLang; isSubAdmin?: boolean; liveAdmin?: boolean; liveFreeWarning?: boolean; session: StudioSession; message: StudioMessage; busy: boolean
   onAction: (action: string, message: StudioMessage, draftsOnly?: boolean) => void
   onSubAdminSave: (messageId: string) => void
   onEditQuestion: (messageId: string, questionId: string, patch: Record<string, any>) => Promise<void>
@@ -660,7 +661,7 @@ function MessageItem({
     <li className="w-full min-w-0 max-w-[96%] self-start" data-testid="studio-assistant-message">
       <p className="text-[11px] font-medium text-ink-secondary mb-1">{message.author ?? 'AI'}</p>
       {message.text && <div className="bg-paper-sheet border border-rule rounded-[6px] px-3.5 py-2.5"><ReportText text={message.text} /></div>}
-      {message.batch && <BatchCard lang={lang} isSubAdmin={isSubAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />}
+      {message.batch && <BatchCard lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />}
       {message.draftReview && <DraftReviewCard lang={lang} review={message.draftReview} busy={busy} onPublish={() => onAction('publish-batch', message)} />}
     </li>
   )
@@ -697,6 +698,9 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   const isVi = lang === 'vi'
   const isSubAdmin = overview.role === 'SUB_ADMIN'
   const liveFreeWarning = Boolean(overview.openRouterFree?.liveWarning)
+  const liveAdmin = Boolean(overview.liveAdminEnabled)
+  /** A publish waiting for the live site's notice and checkbox. */
+  const [heldPublish, setHeldPublish] = useState<{ action: string; message: StudioMessage } | null>(null)
   const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const [providers, setProviders] = useState<AgentProvider[] | null>(null)
   const [chats, setChats] = useState<StudioSummary[]>([])
@@ -783,6 +787,11 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   }
 
   const onAction = (action: string, message: StudioMessage, draftsOnly = false) => {
+    const publishes = (action === 'publish' && Boolean(message.messageId)) || (action === 'publish-batch' && !draftsOnly)
+    if (liveAdmin && publishes) setHeldPublish({ action, message })
+    else runAction(action, message, draftsOnly)
+  }
+  const runAction = (action: string, message: StudioMessage, draftsOnly = false) => {
     if (!session) return
     if (action === 'retry') void act(() => retryChat(session.id))
     else if (action === 'fix' && message.fix) void send(message.fix)
@@ -815,6 +824,13 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   const anyAgent = providers.some((provider) => provider.available)
   const busy = Boolean(session?.turn) || sending
   const section = session?.settings.section ?? 'MATH'
+  // "Publish again" on a notice points at the message that holds the batch or the draft review.
+  const heldMessage = heldPublish?.action === 'publish'
+    ? session?.messages.find((item) => item.id === heldPublish.message.messageId)
+    : heldPublish?.message
+  const heldBatch = heldMessage?.batch
+  const heldCount = heldBatch?.questions.length
+    ?? heldMessage?.draftReview?.items.filter((item) => item.review?.verdict === 'PASS').length ?? 0
 
   // Three columns on xl (1280px+) using xl:contents so Chats, Conversation, and Chat settings sit side-by-side.
   // The conversation column grows the page: its thread has a tall minimum and keeps its own scroll, composer below it.
@@ -960,7 +976,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
           ) : (
             <ol ref={listRef} className="flex flex-col gap-3" data-testid="studio-messages">
               {session.messages.map((message) => (
-                <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
+                <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
               ))}
               {session.turn && <TurnStatus session={session} onStop={() => act(() => stopChat(session.id))} />}
             </ol>
@@ -1003,6 +1019,16 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
           </div>
         </div>
       </div>
+
+      {heldPublish && (
+        <ConfirmModal lang={lang} busy={busy} onClose={() => setHeldPublish(null)} modal={{
+          title: ADMIN_COPY[lang].publish,
+          body: isVi ? `Xác nhận xuất bản ${heldCount} câu hỏi này vào ngân hàng đề?` : `Confirm publishing ${heldCount} question(s) to the live Bank?`,
+          confirmLabel: ADMIN_COPY[lang].confirmBtn,
+          check: publishCheck(true, liveFreeWarning || Boolean(heldBatch?.generatedViaFreeApi)),
+          onConfirm: async () => { setHeldPublish(null); runAction(heldPublish.action, heldPublish.message) },
+        }} />
+      )}
     </section>
   )
 }
