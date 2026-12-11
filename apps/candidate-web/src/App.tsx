@@ -263,7 +263,7 @@ export default function App() {
   const adminPath = publicDemo?.adminPath
   if (adminPage) {
     return (
-      <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-paper text-ink">
+      <div className="min-h-dvh flex flex-col bg-paper text-ink">
         <Masthead mode={page} sticky={false} adminPath={adminPath} adminCurrent />
         <Suspense fallback={<ScreenFallback label="Đang mở trang quản trị…" />}>
           <AdminScreen />

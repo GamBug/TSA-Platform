@@ -10,13 +10,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 // page numbers, the question list's difficulty filter, the student page an address opens, the darker amber of MEDIUM
 // and DRAFT texts, Jev's settings line and the question panel's difficulty line.
 describe('admin helpers', () => {
-  let server, pageItems, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
+  let server, pageItems, Pagination, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
   let formatInteractionType, stepQuestionId, formatBankAnswerLines, SectionChip, SECTION_ACCENT, SECTION_DOT
   let readStoredAdminLang, ADMIN_STATE_LABELS, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
       server: { middlewareMode: true }, logLevel: 'silent' })
-    ;({ pageItems } = await server.ssrLoadModule('/src/admin/Pagination.tsx'))
+    ;({ pageItems, Pagination } = await server.ssrLoadModule('/src/admin/Pagination.tsx'))
     ;({ filterQuestions } = await server.ssrLoadModule('/src/admin/question-filters.ts'))
     ;({ formatInteractionType, stepQuestionId, formatBankAnswerLines } = await server.ssrLoadModule('/src/admin/question-labels.ts'))
     ;({ readMode, modeHref } = await server.ssrLoadModule('/src/api/mode.ts'))
@@ -44,6 +44,19 @@ describe('admin helpers', () => {
     assert.deepEqual(pageItems(5, 31), [1, 2, 3, 4, 5, 6, 7, null, 31], 'a gap of a single page shows that page')
     assert.deepEqual(pageItems(27, 31), [1, null, 25, 26, 27, 28, 29, 30, 31], 'and so does one before the last page')
     assert.deepEqual(pageItems(6, 31, 1), [1, null, 5, 6, 7, null, 31], 'a narrower window')
+  })
+
+  it('prefixes every pagination test id so the copy above the list stays unique', () => {
+    const props = { page: 1, pageSize: 25, total: 100, onPage: () => {}, onPageSize: () => {}, lang: 'en' }
+    const plain = render(Pagination, props)
+    const prefixed = render(Pagination, { ...props, testIdPrefix: 'top-' })
+    assert.match(plain, /data-testid="admin-next-page"/)
+    assert.match(plain, /data-testid="admin-page-range"/)
+    assert.doesNotMatch(plain, /admin-top-/)
+    assert.match(prefixed, /data-testid="admin-top-next-page"/)
+    assert.match(prefixed, /data-testid="admin-top-page-2"/)
+    assert.match(prefixed, /data-testid="admin-top-page-range"/)
+    assert.doesNotMatch(prefixed, /data-testid="admin-next-page"/)
   })
 
   it('filters the question list by EASY, MEDIUM, HARD or UNRATED, in any case and together with the other filters', () => {

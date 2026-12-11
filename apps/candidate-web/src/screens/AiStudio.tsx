@@ -16,8 +16,8 @@ import { JevLine } from '@/admin/JevLine'
 import { formatBankAnswerLines, formatInteractionType } from '@/admin/question-labels'
 import { SectionChip } from '@/admin/SectionChip'
 
-// The AI studio: 3-column workbench on xl (1280px+) with independently scrolling chat history, message thread +
-// composer, and compact settings rail so no outer page grind-scroll is needed.
+// The AI studio: 3-column workbench on xl (1280px+) with independently scrolling chat history and settings rail.
+// On desktop the page scrolls: the message thread has a tall minimum (70dvh) with the composer pinned at its bottom.
 
 const fieldClass = 'h-8 px-2 text-xs bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink'
 const selectClass = `${fieldClass} admin-select w-full min-w-0 truncate`
@@ -805,8 +805,8 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   const busy = Boolean(session?.turn) || sending
   const section = session?.settings.section ?? 'MATH'
 
-  // Three independently scrolling columns on xl (1280px+) using xl:contents so Chats, Conversation, and Chat settings
-  // sit side-by-side inside the viewport without pushing the page into vertical scroll.
+  // Three columns on xl (1280px+) using xl:contents so Chats, Conversation, and Chat settings sit side-by-side.
+  // The conversation column grows the page: its thread has a tall minimum and keeps its own scroll, composer below it.
   return (
     <section
       className="flex-1 lg:min-h-0 grid gap-3 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[236px_minmax(0,1fr)_304px] 2xl:grid-cols-[256px_minmax(0,1fr)_336px] items-stretch"
@@ -918,7 +918,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
           </div>
         )}
 
-        <div className="flex-1 min-h-[340px] lg:min-h-0 overflow-y-auto overflow-x-hidden admin-scroll bg-paper-recessed/50 px-3.5 py-3">
+        <div className="flex-1 min-h-[340px] lg:min-h-[70dvh] overflow-y-auto overflow-x-hidden admin-scroll bg-paper-recessed/50 px-3.5 py-3">
           {!session || session.messages.length === 0 ? (
             <div className="grid gap-3 text-sm text-ink-secondary p-2 max-w-[60ch]" data-testid="studio-empty">
               <p className="text-ink font-semibold">{isVi ? 'Yêu cầu AI tạo câu hỏi TSA bằng Tiếng Việt hoặc Tiếng Anh.' : 'Ask for TSA questions in Vietnamese or English.'}</p>
