@@ -57,10 +57,32 @@ while the tag history stays. A newer live change queues the question again. See
 | **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
+| **Lịch sử thay đổi** | The audit log in plain language with undo (below). Owner only. |
 
 The **Import & publish** tab is gone (owner decision of 2026-12-08: the AI studio replaces the ChatGPT inbox). Files
 from the ChatGPT Projects still import from the terminal with `npm run questions:inbox`
 ([guide](CHATGPT_QUESTION_INBOX.md)); its routes stay on the server for that path and for the tests.
+
+## Health strip and change history
+
+Under the admin header the owner sees one read-only health line, refreshed whenever the overview reloads. Each item
+appears only where this demo can measure it: Bank changes waiting for **Cập nhật đề thi trực tuyến** and students
+currently in an exam (live-writable demo), live publishes not yet rechecked on the PC, OpenRouter Free requests left
+today, and the time of the last Bank backup (rolling retention keeps the newest 20 backups and one per day for 7 days).
+
+The **Lịch sử thay đổi** tab (owner only) reads the append-only audit log as plain sentences — who did what to which
+question and when — filterable by actor and by kind of change. Undo works two ways, always behind the red important
+notice with one checkbox, and every undo is itself logged and (on the live site) tagged for the PC recheck:
+
+- **Newest Bank change:** restore the backup the change took right before it ran (recorded for changes made from the
+  question page, bulk actions, whole-pool publish, inbox import and pool setup). Because it is the newest change,
+  nothing made afterwards is lost. The button disappears when that backup has been pruned.
+- **Older single-question changes:** the reverse action — publish becomes withhold, withhold becomes restore (the
+  question returns as a draft awaiting publication), restore becomes withhold, and a move goes back when the old
+  section was recorded. Bulk changes and AI-studio publishes record no single-question reverse, so they offer none.
+
+When a **Cập nhật đề thi trực tuyến** reload already happened after the change, the confirmation says students will
+see the undone state only after the next reload.
 
 ## Publish to the public demo
 

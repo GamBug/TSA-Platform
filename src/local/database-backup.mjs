@@ -81,6 +81,20 @@ export async function pruneOldBackups({
   return plan;
 }
 
+/** List the `before-start-*` backup folders in `directory`, newest first; an absent directory lists as empty. */
+export async function listBackups({ directory } = {}) {
+  const root = resolve(directory);
+  const dirents = await readdir(root, { withFileTypes: true }).catch((error) => (error.code === 'ENOENT' ? [] : Promise.reject(error)));
+  const entries = [];
+  for (const dirent of dirents) {
+    if (!dirent.name.startsWith(BACKUP_PREFIX) || dirent.isSymbolicLink()) continue;
+    const info = await lstat(join(root, dirent.name)).catch(() => null);
+    if (!info?.isDirectory()) continue;
+    entries.push({ name: dirent.name, mtimeMs: info.mtimeMs });
+  }
+  return entries.sort((a, b) => (b.mtimeMs - a.mtimeMs) || b.name.localeCompare(a.name));
+}
+
 function run(binary, args, env) {
   return new Promise((resolveResult, reject) => {
     const child = spawn(binary, args, { env, stdio: ['ignore', 'pipe', 'pipe'], shell: false });
@@ -141,4 +155,28 @@ export async function backupLocalDatabase({
     await Promise.allSettled([unlink(archive), unlink(roles)]);
     throw error;
   }
+}
+
+/**
+ * Restore one backup archive into the owned cluster it was taken from: other client backends on the database are
+ * terminated first, then `pg_restore --clean` replaces every object. Roles are untouched (they already exist here).
+ */
+export async function restoreLocalDatabase({ connectionConfig, archive, pgBin = process.env.PG_BIN } = {}) {
+  if (!connectionConfig || !String(connectionConfig.host).startsWith('/') || connectionConfig.database !== 'postgres') {
+    throw new TypeError('An owned Unix-socket development database is required');
+  }
+  if (typeof archive !== 'string' || !archive) throw new TypeError('A backup archive path is required');
+  const info = await lstat(archive).catch(() => null);
+  if (!info?.isFile() || info.isSymbolicLink()) throw new Error('The backup archive is gone');
+  const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8' };
+  const binaries = pgBin ? resolve(pgBin) : await run('pg_config', ['--bindir'], env);
+  const connection = ['--host', connectionConfig.host, '--port', String(connectionConfig.port),
+    '--username', connectionConfig.user, '--no-password'];
+  await run(join(binaries, 'psql'), [...connection, '--dbname', 'postgres', '--no-psqlrc', '--quiet',
+    '--set', 'ON_ERROR_STOP=1', '--command',
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'postgres' AND pid <> pg_backend_pid() AND backend_type = 'client backend'"], env)
+    .catch(() => {});
+  await run(join(binaries, 'pg_restore'), [...connection, '--dbname', 'postgres',
+    '--clean', '--if-exists', '--exit-on-error', archive], env);
+  return Object.freeze({ archive });
 }

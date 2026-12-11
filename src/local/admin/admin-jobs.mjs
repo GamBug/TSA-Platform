@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { extractJson } from '../../../scripts/questions-inbox.mjs';
 import { sniffMediaType } from '../../modules/bank/image-library.mjs';
 import { FIGURE_EXTENSIONS, imageRequests, parseFigureName } from '../inbox-figures.mjs';
+import { listBackups } from '../database-backup.mjs';
 import { readZip, ZipError } from '../zip-reader.mjs';
 import { scrubEnv } from './secret-env.mjs';
 
@@ -94,10 +95,22 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     try { return await work(); } finally { running = null; }
   }
 
+  // The owner commands back the Bank up before they write; diffing the backup folders around a confirmed,
+  // Bank-changing run names the folder taken right before that change (the undo point recorded in the audit log).
+  const backupsDirectory = available ? `${dataDirectory}-backups` : null;
+
   async function run(script, args, { changesBank }) {
+    const before = changesBank && backupsDirectory
+      ? new Set((await listBackups({ directory: backupsDirectory }).catch(() => [])).map((entry) => entry.name))
+      : null;
     const result = await runCommand([path.join(ROOT, 'scripts', script), ...args], childEnv());
     if (changesBank && result.exitCode === 0) await onBankChanged();
-    return { ok: result.exitCode === 0, exitCode: result.exitCode, output: result.output, confirmation: confirmationFromOutput(result.output) };
+    let backupName = null;
+    if (before && result.exitCode === 0) {
+      const after = await listBackups({ directory: backupsDirectory }).catch(() => []);
+      backupName = after.find((entry) => !before.has(entry.name))?.name ?? null;
+    }
+    return { ok: result.exitCode === 0, exitCode: result.exitCode, output: result.output, confirmation: confirmationFromOutput(result.output), backupName };
   }
 
   /**

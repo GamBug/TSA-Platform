@@ -15,7 +15,7 @@ import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
+  IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
 import {
   ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
@@ -28,6 +28,7 @@ import { filterQuestions } from '@/admin/question-filters'
 import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
 import { ConfirmModal, publishCheck, type ConfirmModalState } from '@/admin/ConfirmModal'
+import { HistoryView } from '@/admin/HistoryView'
 
 // The owner's & contributor's admin workbench. On desktop (lg+), the page itself scrolls (about three screen heights
 // for the question list): the list flows in the page up to a 300dvh cap, the detail pane stays pinned beside it with
@@ -49,7 +50,7 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'feedback' | 'live'
+type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
 type WorkspaceView = NavTab | 'accounts'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
@@ -60,6 +61,7 @@ const TAB_ICONS: Record<NavTab, typeof IconList> = {
   ai: IconSpark,
   feedback: IconMessage,
   live: IconGlobe,
+  history: IconClock,
 }
 
 export function AdminScreen() {
@@ -212,6 +214,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
+    ...(writable && isOwner ? ['history' as const] : []),
   ]
   const activeTab: WorkspaceView = tab === 'accounts' && writable && isOwner
     ? 'accounts'
@@ -303,6 +306,30 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           </button>
         </div>
       </header>
+
+      {isOwner && overview?.health && Object.values(overview.health).some((value) => value !== undefined) && (
+        <div className="shrink-0 mt-2 border border-rule bg-paper-recessed rounded-[4px] px-3 py-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-ink-secondary tabular-figures" data-testid="admin-health-strip">
+          {overview.health.pendingLiveReload !== undefined && (
+            <span>{c.healthPendingReload}: <strong className="text-ink">{overview.health.pendingLiveReload.count}</strong></span>
+          )}
+          {overview.health.unrecheckedLivePublishes !== undefined && (
+            <span>{c.healthUnrechecked}: <strong className="text-ink">{number.format(overview.health.unrecheckedLivePublishes)}</strong></span>
+          )}
+          {overview.health.freeAiRemainingToday !== undefined && (
+            <span>{c.healthFreeAiLeft}: <strong className="text-ink">{number.format(overview.health.freeAiRemainingToday)}</strong></span>
+          )}
+          {overview.health.lastBackupAt !== undefined && (
+            <span>{c.healthLastBackup}:{' '}
+              <strong className="text-ink">{overview.health.lastBackupAt
+                ? new Date(overview.health.lastBackupAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')
+                : c.healthNoBackup}</strong>
+            </span>
+          )}
+          {overview.health.activeStudentSessions !== undefined && (
+            <span>{c.healthActiveSessions}: <strong className="text-ink">{number.format(overview.health.activeStudentSessions)}</strong></span>
+          )}
+        </div>
+      )}
 
       {overview?.openRouterFree?.liveWarning && (
         <div className="shrink-0 mt-2 border border-ochre bg-ochre-wash rounded-[4px] px-3 py-1.5 text-xs text-ink" data-testid="admin-free-api-banner">
@@ -409,6 +436,9 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           <div className="flex-1 admin-scroll pr-0.5">
             <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>
+        )}
+        {activeTab === 'history' && writable && isOwner && overview && (
+          <HistoryView lang={lang} overview={overview} onChanged={bankChanged} onError={fail} />
         )}
       </div>
 
