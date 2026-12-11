@@ -74,6 +74,32 @@ to avoid overwriting edits made directly on the live server (pull first with `np
 installs the new one, records `.local/live-bank-sync.json`, and starts the service. Unless `DEMO_LIVE_ADMIN_ENABLED=true`
 is explicitly enabled in `/etc/tsa/demo.env` (ADR-011), the server never edits the Bank directly.
 
+## Live and PC both publish
+
+Owner decision of 2026-12-11 (Q2): the PC and the live site may both publish, and every change made on the live site
+is tagged so the PC can recheck it. This applies once the owner switches the live admin on (`OPS-112`, phase 7); until
+then the server is view-only and writes no tags.
+
+- **Tag file.** Every confirmed live change through the admin jobs — single and bulk publish, AI-studio and pool
+  publish, withhold, restore and move — appends one JSONL line to `/var/lib/tsa/live-publish-tags.jsonl` (0600, beside
+  `bank-generation.json`): version id, display id, action (plus `bulk`, plus the target section for a move), username,
+  time, and whether the version came from the free AI API. Publishes from the PC are not tagged. If a tag write fails,
+  the job still succeeds (the Bank already changed) and the server log prints `Live publish tag write failed:` — that
+  change then has no tag; check `journalctl -u tsa-demo` if the PC queue looks short.
+- **Pull.** `npm run bank:pull-live` fetches the tag file like the generation watermark and merges it into
+  `.local/live-publish-tags.jsonl`, by tag identity and oldest first. Re-pulling adds nothing, and local rechecks are
+  preserved. The merge runs only after the Bank swap succeeds, and an older server release without the file pulls as
+  empty. The tags are sibling state, not part of the Bank cluster: a `cp -a` Bank copy does not carry them, and
+  restoring the Bank from a backup does not restore them — pull after a restore.
+- **PC recheck queue.** The PC admin's **All questions** list has a **Đăng trên web — cần kiểm tra lại** filter and a
+  **Đăng trên web** badge on rows changed on live. The detail line names who changed it, when, and whether it is
+  free-AI output; **Đã kiểm tra lại** appends a recheck entry (the tag history stays, and a newer live change queues
+  the question again).
+- **Divergence guard unchanged.** `publish:live` from the PC still refuses to overwrite newer live edits: when the
+  server generation is ahead it stops and asks for `npm run bank:pull-live` first (or `--force-overwrite-live`).
+
+Implemented in phase 5 (`CONTENT-107`) with unit tests for the tag file, the merge and the jobs; no schema change.
+
 ## Daily operation
 
 | Task | Command |

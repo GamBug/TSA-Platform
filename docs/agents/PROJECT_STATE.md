@@ -129,7 +129,10 @@ recorded in [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-a
 the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `WEB-112`, `OPS-109`, `WEB-113`,
 `AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–3 implemented: phase 1 (`WEB-112`) is
 merged into `main` by pull request 34; phases 2–3 (`OPS-109` commit `3901952`, `WEB-113` commit `a617b18`) are on
-`feat/live-admin-parity` in pull request 35, not yet merged or published. The live-writable admin is proven end to end in a
+`feat/live-admin-parity` in pull request 35, not yet merged or published; phase 5 (`CONTENT-107`, live-publish tags
+and the PC recheck queue) is implemented on `feat/live-publish-tags` stacked on that branch (built in parallel with
+phase 4 in a separate worktree) with `test:admin`, `verify`, `verify:student` and `verify:db` passing, also not yet
+merged or published. The live-writable admin is proven end to end in a
 browser on a Bank copy ([parity report](../../plans/reports/live-admin-parity-261211-1741.md)), and every live publish
 there waits for an important notice and one checkbox. The live admin is still view-only on the server until the
 owner's phase 7 switch-on (`OPS-112`).

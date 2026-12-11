@@ -41,11 +41,19 @@ Contributors (`SUB_ADMIN`) get the same create/draft/studio tools in both places
 withhold, move or use **Update live exams** — the server answers 403. Evidence:
 [live admin parity audit](../../plans/reports/live-admin-parity-261211-1741.md).
 
+**Rechecking live publishes on the PC.** Every question changed on the live site (publish, withhold, restore or move)
+carries a live-publish tag — who changed it, when, and whether it came from the free AI API — that travels to the PC
+with `npm run bank:pull-live`. On the PC, the **All questions** list filter **Đăng trên web — cần kiểm tra lại** shows
+exactly those questions, each row carries a **Đăng trên web** badge, and the open question shows a
+**Đã kiểm tra lại** button: pressing it records the recheck (by you, at that time) and clears the row from the queue,
+while the tag history stays. A newer live change queues the question again. See
+[runbook](PUBLIC_DEMO_RUNBOOK.md#live-and-pc-both-publish).
+
 ## What the admin can do
 
 | Tab | What it does |
 |---|---|
-| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type and difficulty; search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
+| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type, difficulty, author/batch, missing explanation, and live-published questions awaiting a PC recheck (**Đăng trên web — cần kiểm tra lại**); search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
 | **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |

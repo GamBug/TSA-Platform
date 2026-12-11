@@ -1,44 +1,64 @@
-# Handoff — important publish notice on the live admin (phase 3, WEB-113)
+# Handoff — live-publish tags and the PC recheck queue (phase 5, CONTENT-107)
 
-- Date/time and agent identity/role: 2026-12-11 18:25 +07:00, Claude Code (Claude Opus 5.5, then Claude Sonnet 5.5),
-  implementer in the main session.
-- Task ID / status / accountable implementer: `WEB-113` DONE on branch `feat/live-admin-parity` (commit `a617b18`, plus
-  tracking commits), with review fixes in `16d67a5`. The branch also holds `OPS-109` (`3901952`). Pushed with the owner's approval as pull request 35
-  into `main`; not merged or published.
-- Scope and exclusions: the phase-3 file only. No route, contract, migration or student-app change; no server switch-on.
-- Starting repository state: clean `feat/live-admin-parity` at `672d16c`.
-- Files changed: `apps/candidate-web/src/admin/ConfirmModal.tsx` (new, moved out of `AdminScreen.tsx`),
-  `screens/AdminScreen.tsx`, `screens/AiStudio.tsx`, `admin/admin-i18n.ts`, `scripts/verify-uni-demo-browser.mjs`;
-  docs: `docs/guides/ADMIN_PAGE.md`, backlog, phase-3 and plan status, project state, this handoff.
-- Decisions: none new.
-- Outcome: on the live site every publish and **Update live exams** shows a red Vietnamese notice (English under the EN
-  toggle) and waits for one checkbox. The studio's **Publish again** and **Publish passed passages** buttons had no
-  confirmation; on the live site they now use the same dialog. The PC is unchanged.
+- Date/time and agent identity/role: 2026-12-11 20:45 +07:00, GitHub Copilot CLI (Muse Ember 1.1), implementer in the main session of a dedicated worktree.
+- Task ID / status / accountable implementer: `CONTENT-107` DONE on branch `feat/live-publish-tags`, stacked on
+  `feat/live-admin-parity` at `24a6e91` (pull request 35 tip). Built in worktree
+  `/home/wolfleo/Documents/Projects/TSA-Platform-phase5-live-tags` in parallel with phase 4 (`AI-107`), which ran in
+  the main checkout and was not touched. Not merged, pushed or published.
+- Scope and exclusions: the phase-5 file only. No contracts, migration or student-route change; no schema change (the
+  tag file stays consistent as sibling state next to `bank-generation.json`, fetched by the pull like the watermark);
+  no server switch-on (`OPS-112` stays the owner's phase 7).
+- Starting repository state: clean worktree at `24a6e91`; the main checkout concurrently held phase-4 work on
+  `feat/live-admin-parity` (uncommitted when this session started, committed by that session during it).
+- Current Git reference: commits on `feat/live-publish-tags` (feat + docs/tracking, see git log); worktree node_modules
+  are local symlinks to the main checkout and were removed before committing — re-run `npm install` (or re-symlink
+  locally, never commit) to re-verify inside this worktree.
+- Files changed: new `src/local/admin/live-publish-tags.mjs` (tag store, parse/merge, recheck summary) and
+  `tests/ai/live-publish-tags.test.mjs`; `src/local/admin/admin-jobs.mjs` (tag writer on change, bulkChange,
+  publishVersions, publishVersionsInteractive, pool publish), `admin-routes.mjs` (actor threading, `liveTag` list/detail
+  enrichment, owner-only `question/recheck`), `ai-studio.mjs` (actor threaded to publishVersions),
+  `src/local/uni-demo.mjs` (live store + snapshot resolvers; PC read/recheck store), `scripts/pull-live-bank.mjs`
+  (fetch + idempotent merge after the Bank swap); frontend `api/admin.ts`, `admin/question-filters.ts`,
+  `admin/admin-i18n.ts`, `screens/AdminScreen.tsx` (filter, badge, recheck line/button) and one filter test case in
+  `apps/candidate-web/test/admin-helpers.test.mjs`; docs: runbook section "Live and PC both publish", admin guide,
+  backlog, phase-5 and plan status, project state, this handoff.
+- Decisions: none new (owner answer Q2 of 2026-12-11). Design choices within the phase: RESTORE is tagged as well as
+  publish/withhold/move so the queue is complete; the recheck endpoint is available wherever a tag store is configured
+  (the PC is the intended surface); pool publish tags the DRAFT versions captured from the snapshot before the run.
+- Implementation or documentation outcome: every confirmed live Bank change appends a tag (version id, display id,
+  action/bulk/section, username, time, `generatedViaFreeApi`) to `live-publish-tags.jsonl` beside
+  `bank-generation.json`; `bank:pull-live` merges it into `.local/` without duplicates and preserves local rechecks;
+  the PC admin shows the **Đăng trên web — cần kiểm tra lại** filter and badge, and **Đã kiểm tra lại** appends a
+  recheck entry. PC publishes stay untagged; the `publish:live` divergence guard is unchanged.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium headless, 2026-12-11, after the review fixes | PASS, no orphans or leftovers; covers every live publish button and the admin layout at 1280 x 720 and 1920 x 1080 | |
-| Same script with its proxy port held by another process | same | Failed with `EADDRINUSE` and left no process, folder or port behind | |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` | same | PASS | |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | same | PASS (42/42) | |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | same | PASS (18/18) | |
-| `npm run verify` | same | PASS | |
-| `npm run verify:student` | same | PASS (27/27) | |
+| `node --test tests/ai/live-publish-tags.test.mjs` | Node 24.18.0, 2026-12-11 | PASS 5/5 (store, merge, jobs tagging incl. dry-run/failure no-tag, two-copy pull rehearsal, routes recheck) | fake job commands and ssh/tar; no real PostgreSQL Bank in the rehearsal |
+| `npm run test:admin` | same | PASS 42/42 | |
+| `npm run verify:student` | same | PASS (typecheck, build, 27/27 unit incl. new liveNeedsRecheck case) | |
+| `npm run verify` | same | PASS (exit 0; contracts, offline suites incl. existing pull-live test, docs/progress-board checks) | first run failed only on a symlinked contracts `dist/` (boundary realpath check); fixed with a real local build, then PASS |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` | PostgreSQL 18.7, 2026-12-11 | PASS 28/28 suites, exit 0 | |
+| `npm run docs:check` | same | PASS, 0 errors/warnings | |
 
-`test:admin` and `test:demo:public` ran before the review fixes; those fixes touch no server code, and CI reruns them.
-Tests not executed: `test:real-pool:browser`, `test:corpus:private`.
-Independent review: `/code-review 35` ran as a separate agent started by the owner in the implementer's session; seven
-minor findings, all fixed. The fixes have not been reviewed again.
+Tests not executed: browser suites (`test:demo:uni:browser`, `test:student-web:browser`, `test:student-web:public`) —
+the phase gate (PR-A4) lists `test:admin`, `verify:db`, `verify`; the rehearsal Bank has no tag store, so the new UI is
+covered by typecheck + unit tests only. `test:real-pool:browser`, `test:corpus:private` not run.
+Independent review: NOT PERFORMED (the plan recommends a separate `/code-review` for PR-A4).
 
 ## Continuation
 
-- Known issues / blockers: arrow-key and Prev/Next row visibility (`WEB-112`) has no automated check.
-- Remaining work: merge pull request 35 when the owner asks; then phases 4–6.
-- Recommended next action: after the merge, phase 4 (`AI-107`), which needs the owner's free OpenRouter key on the PC.
-  Agent: Claude Code, Claude Sonnet 5.5, medium effort. Fallback: Antigravity, Gemini 4 Hydrogen, High (availability
-  unverified).
-- Ownership transfer: no files reserved.
-- State updates: backlog, plan, project state and handoff updated; progress board rebuilt.
-- Recovery notes: all demo writes used disposable copies; the retained Bank was not written.
+- Known issues / blockers: none in phase 5. Merge overlap to expect against phase 4 (`AI-107`, separate session in the
+  main checkout): `ai-studio.mjs` (disjoint hunks expected), `docs/guides/ADMIN_PAGE.md`, backlog, `PROJECT_STATE.md`,
+  `plan.md` and this handoff.
+- Remaining work: merge pull request 35, then this branch (retarget or rebase onto `main`); phase 6 (`OPS-110`,
+  `OPS-111`) depends on `CONTENT-107` and is now unblocked on that card; `OPS-110` also waits for `AI-107`.
+- Recommended next action: owner reviews/merges, then phase 6. Agent per plan: Claude Code, Claude Opus 5.5, high
+  effort (live-write safety, sync and undo semantics). Fallback: Antigravity, Gemini 4 Neon, High (availability unverified).
+- Ownership transfer: worktree `/home/wolfleo/Documents/Projects/TSA-Platform-phase5-live-tags` reserved until merge;
+  no other files reserved. The phase-4 session owns the main checkout.
+- State updates: backlog `CONTENT-107`, phase-5 checkboxes/status, plan table, project state and this handoff updated
+  by this session; progress board rebuilt with `npm run progress:build`.
+- Recovery notes: all writes used disposable tmp copies; the retained Bank was not written. To resume: work in the
+  worktree above, restore deps (`npm install` or local symlinks), and re-run the gates in the table.
