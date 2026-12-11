@@ -255,7 +255,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
     ...(canCreateManual ? ['create' as const] : []),
-    ...(writable && hasWritableBank ? ['drafts' as const] : []),
+    ...(writable && hasWritableBank && (isOwner || permissions?.canUseAiStudio === true || permissions?.canCreateManual === true) ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
@@ -811,7 +811,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
         )}
 
         <ul ref={listRef} onKeyDown={onListKeyDown}
-          className="flex-1 min-h-0 overflow-y-auto admin-scroll divide-y divide-rule lg:flex-none lg:max-h-[300dvh]" data-testid="admin-question-list">
+          className={`flex-1 min-h-0 overflow-y-auto admin-scroll divide-y divide-rule lg:flex-none ${pageSize > 50 ? 'lg:max-h-[300dvh]' : ''}`} data-testid="admin-question-list">
           {shown.map((item) => (
             <QuestionListRow
               key={item.versionId}
@@ -1076,7 +1076,10 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
           <div className="sm:col-span-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
             <dt className="font-semibold text-ink-secondary">{c.difficulty}</dt>
             <dd className="grid gap-1 min-w-0" data-testid="admin-detail-difficulty">
-              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span></span>
+              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span>
+                {liveAdminEnabled && !detail.studioRating && !detail.rating && (
+                  <span className="text-ink-secondary" data-testid="admin-detail-jev-off">{lang === 'vi' ? '(chưa chấm độ khó bằng Jev)' : '(not rated by Jev)'}</span>
+                )}</span>
               {detail.studioRating && <StudioRatingLine lang={lang} rating={detail.studioRating} />}
             </dd>
           </div>

@@ -3,17 +3,27 @@
 // saves screenshots, then stops the launcher the way Ctrl+C does and checks that
 // nothing it started is left behind.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import https from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { restoreArchive, startUniDemo } from '../src/local/uni-demo.mjs';
+import { buildRehearsalSource } from './uni-demo-rehearsal-source.mjs';
+import { setupPracticePool } from './questions-inbox.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artifacts = path.resolve(process.env.UNI_DEMO_ARTIFACT_DIR ?? '/tmp/tsa-uni-demo-evidence');
 const port = process.env.UNI_DEMO_VERIFY_PORT ?? '4181';
+// The live-writable pass stands a throwaway TLS proxy in front of its demo (the real server sits behind nginx
+// the same way), so the public https origin the demo trusts is the one the browser actually uses.
+const liveProxyPort = process.env.UNI_DEMO_VERIFY_PROXY_PORT ?? '4444';
+const liveOrigin = `https://127.0.0.1:${liveProxyPort}`;
+const LIVE_ADMIN_PASSWORD = `live-browser-${process.pid}-${Date.now()}`;
 const OWNED_PROCESS = /tsa-uni-demo|tsa-bank-core-|tsa-track-b-socket/;
 const report = { engine: 'chromium', mode: 'REHEARSAL', checks: [], screenshots: [] };
 const query = (id) => `document.querySelector(${JSON.stringify(`[data-testid="${id}"]`)})`;
@@ -78,10 +88,45 @@ async function writeStudioFixture(directory) {
   return session;
 }
 
+// The live pass's studio holds one empty chat whose writer and reviewer are the free provider, in the shape
+// ai-studio.mjs saves, so opening the tab needs no fixture batch and makes no AI call.
+async function writeLiveStudioFixture(directory) {
+  const at = new Date().toISOString();
+  const session = { id: randomUUID(), title: 'Live parity chat', createdAt: at, updatedAt: at, turn: null,
+    settings: { section: 'MATH', writer: { provider: 'openrouter-free', model: '', effort: '' },
+      reviewer: { provider: 'openrouter-free', model: '', effort: '' },
+      questionTypes: 'MIX', gapFill: true, rateDifficulty: true, web: false, bankExamples: true, autoPublish: false },
+    messages: [{ id: randomUUID(), role: 'user', at, text: 'Kiểm thử giao diện quản trị trực tuyến', attachments: [] }] };
+  const folder = path.join(directory, 'sessions', session.id);
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, 'session.json'), JSON.stringify(session), 'utf8');
+  return session;
+}
+
+/** A throwaway TLS proxy in front of the live-writable demo, standing in for the server's reverse proxy. */
+async function startLiveTlsProxy(upstreamPort) {
+  const privateKey = path.join(liveWork, 'proxy-private.pem');
+  const certificate = path.join(liveWork, 'proxy-public.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=127.0.0.1', '-days', '1',
+    '-keyout', privateKey, '-out', certificate], { stdio: 'ignore' });
+  const server = https.createServer({ key: await readFile(privateKey), cert: await readFile(certificate) }, (req, res) => {
+    const headers = { ...req.headers, 'x-forwarded-for': req.socket.remoteAddress };
+    const upstream = http.request({ host: '127.0.0.1', port: upstreamPort, method: req.method, path: req.url, headers }, (answer) => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    });
+    upstream.on('error', () => { res.writeHead(502); res.end(); });
+    req.pipe(upstream);
+  });
+  await new Promise((resolve) => server.listen(Number(liveProxyPort), '127.0.0.1', resolve));
+  return server;
+}
+
 await mkdir(artifacts, { recursive: true });
 const baselineProcesses = ownedProcesses();
 const baselineDirectories = await demoDirectories();
 let launcher, browser, socket, profile, studioDirectory, launcherLog = '', browserLog = '', sequence = 0;
+let liveDemo = null, liveProxy = null, liveWork = null;
 const pending = new Map();
 const consoleErrors = [];
 
@@ -207,7 +252,7 @@ try {
   report.checks.push('One command printed the stock report and the student, full-simulation and admin URLs');
 
   profile = await mkdtemp(path.join(tmpdir(), 'tsa-uni-demo-chromium-'));
-  browser = spawn(process.env.STUDENT_BROWSER ?? '/snap/bin/chromium', ['--headless', '--disable-gpu', '--disable-background-networking',
+  browser = spawn(process.env.STUDENT_BROWSER ?? '/snap/bin/chromium', ['--headless', '--disable-gpu', '--disable-background-networking', '--ignore-certificate-errors',
     '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
     ...(process.env.STUDENT_BROWSER_NO_SANDBOX === 'true' ? ['--no-sandbox'] : []),
     `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -680,6 +725,119 @@ try {
 
   await click('admin-logout');
   await waitFor(`Boolean(${query('admin-login')})`, 'admin signed out');
+
+  // 5b. Live admin parity: the same workbench served as the public site with DEMO_LIVE_ADMIN_ENABLED=true, a
+  // fake free key and a disposable Bank copy behind a TLS proxy. AdminBao sees every PC tab except Live site;
+  // one publish (through the free-AI checkbox) and one withhold go through the UI on the copy, the Update live
+  // exams banner confirms, the AI studio lists only OpenRouter Free, and a contributor publish is refused.
+  try {
+    liveWork = await mkdtemp(path.join(tmpdir(), 'tsa-live-browser-'));
+    const liveSource = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
+    const liveBankDir = path.join(liveWork, 'track-b');
+    await mkdir(liveBankDir, { recursive: true, mode: 0o700 });
+    const restoreWork = path.join(liveWork, 'restore-work');
+    await mkdir(restoreWork, { recursive: true, mode: 0o700 });
+    await restoreArchive({ archive: liveSource.archive, roles: liveSource.roles, clusterDirectory: liveBankDir, workDirectory: restoreWork });
+    await liveSource.close();
+    await setupPracticePool({ dataDirectory: liveBankDir, confirm: 'REGISTER TAXONOMY', log: () => {} });
+    const liveImages = path.join(liveWork, 'track-b-images');
+    await mkdir(liveImages, { recursive: true, mode: 0o700 });
+    const liveStudioDir = path.join(liveWork, 'ai-studio');
+    await writeLiveStudioFixture(liveStudioDir);
+    liveDemo = await startUniDemo({ mode: 'PUBLISHED', sourceDataDirectory: liveBankDir, imageStoreDirectory: liveImages, port: 0,
+      publicOrigin: liveOrigin, sourceCredit: 'Câu hỏi kiểm thử trình duyệt phi lợi nhuận.', liveAdminEnabled: true,
+      aiStudioDirectory: liveStudioDir,
+      adminEnv: { DEMO_ADMIN_PASSWORD: LIVE_ADMIN_PASSWORD, DEMO_SUBADMIN_USERNAME: 'LiveHelper', DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
+        OPENROUTER_FREE_API_KEY: 'fake-free-key-browser-check' },
+      onLiveApply: async () => ({ scheduled: true }) });
+    liveProxy = await startLiveTlsProxy(liveDemo.port);
+
+    const liveAdminUrl = `${liveOrigin}/student/?page=admin`;
+    await navigate(liveAdminUrl, `Boolean(${query('admin-login')})`, 'live admin sign-in');
+    await typeInto('admin-username', 'AdminBao');
+    await typeInto('admin-password', LIVE_ADMIN_PASSWORD);
+    await click('admin-submit');
+    await waitFor(`Boolean(${query('admin-workspace')})`, 'live admin workspace', 30_000);
+    await waitFor(`Boolean(${query('admin-tab-coverage')})&&Boolean(${query('admin-free-api-banner')})`, 'live overview loaded with its writable tabs', 30_000);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
+      ['admin-tab-questions', 'admin-tab-create', 'admin-tab-drafts', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback'],
+      'live admin tabs: every PC tab except Live site');
+    assert.equal(await evaluate(`Boolean(${query('admin-free-api-banner')})`), true, 'the live free-AI banner shows');
+    assert.equal(await evaluate(`Boolean(${query('admin-counts')})`), true, 'the section strip shows on live');
+    const liveOverview = await evaluate("fetch('/local/admin/overview',{cache:'no-store'}).then(r=>r.json())");
+    assert.equal(liveOverview.readOnly, false, 'live overview is writable');
+    assert.equal(liveOverview.liveAdminEnabled, true, 'live overview marks the live admin');
+    assert.equal('jev' in liveOverview, false, 'live overview sends no Jev status');
+    assert.equal(liveOverview.jobs.available, true, 'live Bank jobs are available');
+    assert.equal(liveOverview.canRefresh, true, 'live refresh is available');
+    assert.equal(liveOverview.livePublish, false, 'live overview has no PC live publish');
+    await capture('12-live-admin-questions');
+
+    await chooseOption('admin-filter-state', 'DRAFT');
+    await waitFor(`document.querySelectorAll('[data-testid="admin-question-item"]').length>0`, 'live draft list');
+    const liveVersionId = await evaluate(`document.querySelector('[data-testid="admin-question-item"]').dataset.versionId`);
+    assert.ok(liveVersionId, 'a draft version id on live');
+    await clickElement(`document.querySelector('[data-testid="admin-question-item"]')`, 'the first live draft');
+    await waitFor(`Boolean(${query('admin-action-publish')})`, 'publish button on the live draft', 30_000);
+    const liveDetail = await evaluate(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json())`);
+    if (!liveDetail.rating && !liveDetail.studioRating) {
+      assert.equal(await evaluate(`Boolean(${query('admin-detail-jev-off')})`), true, 'an unrated live question says it was not rated by Jev');
+      assert.match(await evaluate(`${query('admin-detail-jev-off')}?.innerText ?? ''`), /chưa chấm độ khó bằng Jev/);
+    }
+    await click('admin-action-publish');
+    await waitFor(`Boolean(${query('admin-confirm-modal')})&&Boolean(${query('admin-free-api-check')})`, 'live publish confirm with the free-AI checkbox', 30_000);
+    assert.equal(await evaluate(`${query('admin-action-confirm')}.disabled`), true, 'live publish confirm stays disabled until the checkbox is ticked');
+    await click('admin-free-api-check');
+    await click('admin-action-confirm');
+    await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='APPROVED')`,
+      'the live publish approved the question on the copy', 60_000);
+
+    await waitFor(`Boolean(${query('admin-action-withhold')})`, 'withhold on the published live question', 30_000);
+    await typeInto('admin-action-reason', 'Kiểm thử live parity trên bản sao');
+    await click('admin-action-withhold');
+    await waitFor(`Boolean(${query('admin-confirm-modal')})`, 'live withhold confirm', 30_000);
+    await click('admin-action-confirm');
+    await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='QUARANTINED')`,
+      'the live withhold quarantined the question on the copy', 60_000);
+
+    await waitFor(`Boolean(${query('admin-live-apply-btn')})`, 'Update live exams banner after the live writes', 30_000);
+    assert.match(await evaluate(`${query('admin-live-apply-btn')}.parentElement.innerText`), /Cập nhật đề thi trực tuyến/);
+    await click('admin-live-apply-btn');
+    await waitFor(`Boolean(${query('admin-confirm-modal')})`, 'Update live exams confirm', 30_000);
+    await click('admin-action-confirm');
+    await waitFor(`!${query('admin-live-apply-btn')}?.disabled`, 'Update live exams finished', 30_000);
+
+    await click('admin-tab-ai');
+    await waitFor(`Boolean(${query('admin-ai')})&&Boolean(${query('studio-settings')})`, 'live AI studio settings', 90_000);
+    const liveCatalog = await evaluate("fetch('/local/admin/ai/catalog',{cache:'no-store'}).then(r=>r.json())");
+    assert.deepEqual(liveCatalog.map((p) => p.id), ['openrouter-free'], 'the live AI catalog lists only OpenRouter Free');
+    await waitFor(`[...(${query('studio-writer')}?.querySelectorAll('option')??[])].some(o=>o.value==='openrouter-free')`,
+      'the free provider in the writer select', 90_000);
+    const writerValues = await evaluate(`[...${query('studio-writer')}.querySelector('select').querySelectorAll('option')].map(o=>o.value)`);
+    assert.deepEqual(writerValues.filter(Boolean), ['openrouter-free'], 'the writer select offers only OpenRouter Free on live');
+    assert.equal(await evaluate(`Boolean(${query('studio-jev-live-off')})`), true, 'the Jev-off line shows in the live studio settings');
+    assert.equal(await evaluate(`Boolean(${query('studio-web')})`), false, 'no web research toggle on live');
+    assert.equal(await evaluate(`Boolean(${query('studio-autoPublish')})`), false, 'no auto-publish toggle on live');
+    await capture('13-live-admin-ai-studio');
+
+    const subCheck = await evaluate(`(async()=>{const login=await fetch('/local/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'LiveHelper',password:'helper-strong-password'})});
+      const info=await login.json();
+      const res=await fetch('/local/admin/question/change',{method:'POST',headers:{'content-type':'application/json','x-admin-csrf':info.csrf},body:JSON.stringify({versionId:${JSON.stringify(liveVersionId)},action:'PUBLISH'})});
+      return{loginStatus:login.status,status:res.status,body:await res.json().catch(()=>null)};})()`);
+    assert.equal(subCheck.loginStatus, 200, 'the contributor signs in on live');
+    assert.equal(subCheck.status, 403, `the contributor publish is refused (got ${subCheck.status})`);
+    assert.equal(subCheck.body?.error, 'ROLE_FORBIDDEN', 'the contributor publish refusal names the role');
+    await click('admin-logout');
+    await waitFor(`Boolean(${query('admin-login')})`, 'live admin signed out');
+    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, publishes one draft (free-AI checkbox gates the confirm) and withholds it through the UI, confirms Update live exams, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
+  } finally {
+    if (liveProxy) await new Promise((resolve) => liveProxy.close(() => resolve()));
+    liveProxy = null;
+    if (liveDemo) await liveDemo.close().catch(() => {});
+    liveDemo = null;
+    if (liveWork) await rm(liveWork, { recursive: true, force: true }).catch(() => {});
+    liveWork = null;
+  }
 } catch (error) {
   process.stderr.write(`${error.stack}\n--- launcher\n${launcherLog.slice(-3000)}\n--- browser\n${browserLog.slice(-1500)}\n`);
   process.exitCode = 1;

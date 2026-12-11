@@ -495,6 +495,21 @@ test('writable live admin refuses startup without an explicit strong password, a
   assert.equal(catalogRes.status, 200);
   assert.deepEqual(catalogRes.json().map((p) => p.id), ['openrouter-free']);
   assert.equal((await admin('generate', { method: 'POST', headers: ownerHeaders, body: { section: 'MATH', count: 1 } })).status, 404);
+
+  // A largest valid studio message (two 2 MB images, base64) fits the live send body limit: an oversized
+  // attachment to a missing chat is refused by the studio's own validation, never with 413, while the same
+  // unauthenticated POST is stopped before its body is read (413).
+  const bigSendBody = { id: 'missing-session', text: 'parity', attachments: [{ name: 'big.png', base64: 'A'.repeat(4_500_000) }] };
+  const ownerBigSend = await admin('ai/session/send', { method: 'POST', headers: ownerHeaders, body: bigSendBody });
+  assert.notEqual(ownerBigSend.status, 413, ownerBigSend.text);
+  let unauthBigSendStatus = null;
+  try {
+    unauthBigSendStatus = (await admin('ai/session/send', { method: 'POST', body: bigSendBody })).status;
+  } catch (error) {
+    if (error?.code === 'ECONNRESET') unauthBigSendStatus = 413;
+    else throw error;
+  }
+  assert.equal(unauthBigSendStatus, 413);
 });
 
 test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- only), pre-body 413 gate, bulk publish, and live-apply', { timeout: 240_000 }, async (t) => {

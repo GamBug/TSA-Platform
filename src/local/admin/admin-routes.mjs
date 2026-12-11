@@ -5,7 +5,7 @@ import { ADMIN_USERNAME, OWNER_PERMISSIONS } from './admin-auth.mjs';
 import { cleanPermissions, DEFAULT_SUB_ADMIN_PERMISSIONS } from './admin-accounts.mjs';
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
-import { MAX_MESSAGE_BYTES } from './ai-studio.mjs';
+import { MAX_MESSAGE_BYTES, MAX_PUBLIC_IMAGE_BYTES } from './ai-studio.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
 import { coverageReport } from './bank-coverage.mjs';
 
@@ -21,6 +21,9 @@ const ARCHIVE_ROUTE = 'inbox/archive';
 const STUDIO_SEND_ROUTE = 'ai/session/send';
 const DRAFTS_SUBMIT_ROUTE = 'drafts/submit';
 const MAX_LIVE_ADMIN_BODY_BYTES = 4 * 1024 * 1024;
+// The live studio accepts two maximum images per message (MAX_PUBLIC_IMAGE_BYTES each), sent base64-encoded:
+// the body limit must fit that plus the message text, or a largest valid message would be refused as too large.
+const MAX_LIVE_STUDIO_SEND_BODY_BYTES = Math.ceil((MAX_PUBLIC_IMAGE_BYTES * 2) / 3) * 4 + 256 * 1024;
 const BODY_LIMITS = Object.freeze({
   [FIGURE_ROUTE]: MAX_FIGURE_BODY_BYTES,
   [ARCHIVE_ROUTE]: MAX_ARCHIVE_BODY_BYTES,
@@ -28,7 +31,7 @@ const BODY_LIMITS = Object.freeze({
   [DRAFTS_SUBMIT_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
 });
 export const ADMIN_LIVE_BODY_LIMITS = Object.freeze({
-  [STUDIO_SEND_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
+  [STUDIO_SEND_ROUTE]: MAX_LIVE_STUDIO_SEND_BODY_BYTES,
   [DRAFTS_SUBMIT_ROUTE]: MAX_LIVE_ADMIN_BODY_BYTES,
 });
 export const ADMIN_LIVE_POST_BODY_LIMITS = Object.freeze(Object.fromEntries(

@@ -175,7 +175,8 @@ function SettingsPanel({
 }) {
   const isVi = lang === 'vi'
   const sectionLabels = ADMIN_SECTION_LABELS[lang]
-  const hideAutoPublish = isSubAdmin || Boolean(openRouterFree?.isLiveFreeMode)
+  const liveFree = Boolean(openRouterFree?.isLiveFreeMode)
+  const hideAutoPublish = isSubAdmin || liveFree
   const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint?: string, tooltip?: string) => (
     <label className="flex gap-2 items-start text-xs cursor-pointer min-w-0" title={tooltip ?? hint ?? text}>
       <input type="checkbox" className="mt-0.5 shrink-0 accent-pen-red" checked={settings[key] !== false} disabled={disabled}
@@ -220,11 +221,21 @@ function SettingsPanel({
         )}
       </SettingsGroup>
       <SettingsGroup title={isVi ? 'Chất lượng & quy trình' : 'Quality & workflow'}>
-        {toggle('rateDifficulty', isVi ? 'Đánh giá độ khó' : 'Rate difficulty', 'Sonnet, Hydrogen + Jev', RATE_TOOLTIP)}
+        {toggle('rateDifficulty', isVi ? 'Đánh giá độ khó' : 'Rate difficulty',
+          liveFree ? (isVi ? 'Không chạy trên bản trực tuyến' : 'Not run on the live site') : 'Sonnet, Hydrogen + Jev',
+          liveFree
+            ? (isVi ? 'Trên bản trực tuyến không chạy Sonnet, Hydrogen hay Jev để chấm độ khó; mức độ khó là nhãn của người viết.' : "On the live site Sonnet, Hydrogen and Jev do not rate difficulty; levels are the writer's labels.")
+            : RATE_TOOLTIP)}
         {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
+        {liveFree && !jev && (
+          <p className="pl-5 text-[11px] text-ink-secondary" data-testid="studio-jev-live-off">
+            <span className="font-semibold text-ink">Jev: {isVi ? 'tắt' : 'off'}</span>
+            {isVi ? ' — bản trực tuyến không chấm độ khó bằng Jev; mức độ khó là nhãn của người viết.' : " — the live site does not rate difficulty with Jev; levels are the writer's labels."}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-0.5">
           {toggle('gapFill', isVi ? 'Bù lỗ hổng' : 'Fill gaps', undefined, 'Plan each batch from what the Bank is missing (types and levels).')}
-          {toggle('web', isVi ? 'Tìm nguồn web' : 'Web research', undefined, 'Search the web for TSA style and facts.')}
+          {!liveFree && toggle('web', isVi ? 'Tìm nguồn web' : 'Web research', undefined, 'Search the web for TSA style and facts.')}
           {toggle('bankExamples', isVi ? 'Câu mẫu từ kho' : 'Bank examples', undefined, 'Show matching approved Bank questions as style examples.')}
           {!hideAutoPublish && toggle('autoPublish', isVi ? 'Tự động xuất bản' : 'Auto-publish', undefined, 'Publish automatically as soon as all questions pass validation and AI review.')}
         </div>
