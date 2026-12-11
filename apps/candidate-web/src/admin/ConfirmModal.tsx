@@ -17,6 +17,8 @@ export interface ConfirmModalState {
   confirmLabel: string
   danger?: boolean
   check?: PublishCheck
+  /** The live site's checkbox speaks of several questions. */
+  many?: boolean
   onConfirm: () => Promise<void>
 }
 
@@ -49,7 +51,7 @@ export function ConfirmModal({
         {modal.check && (
           <label className={`flex items-start gap-2.5 p-3 border rounded-[4px] text-ink cursor-pointer ${live ? 'border-pen-red text-sm font-semibold leading-snug' : 'border-ochre bg-ochre-wash text-xs leading-snug'}`}>
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 shrink-0" data-testid={live ? 'admin-live-check' : 'admin-free-api-check'} />
-            <span>{live ? c.liveNoticeCheck : c.freeApiVerifyCheck}</span>
+            <span>{!live ? c.freeApiVerifyCheck : modal.many ? c.liveNoticeCheckMany : c.liveNoticeCheck}</span>
           </label>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">

@@ -237,6 +237,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
       body: c.liveApplyModalBody(changes, activeStudents),
       confirmLabel: c.liveApplyBtn,
       check: publishCheck(true, false),
+      many: changes > 1,
       onConfirm: async () => {
         setLiveReloading(true)
         try {
@@ -585,6 +586,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
       confirmLabel: c.confirmBtn,
       danger: action === 'WITHHOLD',
       check,
+      many: versionIds.length > 1,
       onConfirm: async () => {
         setBulkBusy(true)
         try {
@@ -1030,7 +1032,8 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
             <dt className="font-semibold text-ink-secondary">{c.difficulty}</dt>
             <dd className="grid gap-1 min-w-0" data-testid="admin-detail-difficulty">
               <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span>
-                {liveAdminEnabled && !detail.studioRating && !detail.rating && (
+                {/* Only the owner receives the studio's rating record, so only the owner can be told there is none. */}
+                {liveAdminEnabled && canChange && !detail.studioRating && !detail.rating && (
                   <span className="text-ink-secondary" data-testid="admin-detail-jev-off">{lang === 'vi' ? '(chưa chấm độ khó bằng Jev)' : '(not rated by Jev)'}</span>
                 )}</span>
               {detail.studioRating && <StudioRatingLine lang={lang} rating={detail.studioRating} />}

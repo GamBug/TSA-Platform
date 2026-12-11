@@ -103,6 +103,15 @@ async function writeLiveStudioFixture(directory) {
     batch: { messageId, batchId: 'LIVE-NOTICE', kind: 'CREATE', section: 'MATH', status: 'READY', reviewed: false, generatedViaFreeApi: true,
       questions: [{ id: 'LIVE-NOTICE-Q1', type: 'SINGLE_CHOICE', passageRef: null, preview: 'Câu hỏi kiểm thử', review: null }],
       passages: {}, figures: [], dropped: [], document: { questions: [] } } });
+  // A draft review of one passage that did not wholly pass and one lone question that did, plus a notice asking to
+  // publish it again: the server would publish one question from it.
+  const reviewId = randomUUID();
+  const draft = (number, stimulusVersionId, verdict) => ({ versionId: randomUUID(), displayId: `Q-NOTICE${number}`, stimulusVersionId,
+    preview: 'Bản nháp kiểm thử', review: { verdict, issues: [] } });
+  const passage = randomUUID();
+  session.messages.push({ id: reviewId, role: 'assistant', at, author: 'OpenRouter Free', text: '',
+    draftReview: { section: 'READING', status: 'READY', items: [draft(1, passage, 'PASS'), draft(2, passage, 'FIX'), draft(3, null, 'PASS')] } });
+  session.messages.push({ id: randomUUID(), role: 'notice', at, tone: 'error', text: 'Publishing stopped.', actions: ['publish'], messageId: reviewId });
   const folder = path.join(directory, 'sessions', session.id);
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, 'session.json'), JSON.stringify(session), 'utf8');
@@ -124,7 +133,8 @@ async function startLiveTlsProxy(upstreamPort) {
     upstream.on('error', () => { res.writeHead(502); res.end(); });
     req.pipe(upstream);
   });
-  await new Promise((resolve) => server.listen(Number(liveProxyPort), '127.0.0.1', resolve));
+  // A busy port rejects, so the clean-up below still runs.
+  await new Promise((resolve, reject) => server.once('error', reject).listen(Number(liveProxyPort), '127.0.0.1', resolve));
   return server;
 }
 
@@ -598,21 +608,29 @@ try {
   await waitFor(`${query('admin-page-range')}?.innerText===${JSON.stringify(range(1, Math.min(total, 25)))}`, '25 per page');
   await chooseOption('admin-page-size', String(pageSize));
   await waitFor(onPage(1), `${pageSize} per page again`);
-  const questionsShell = await evaluate(`(()=>{const list=${query('admin-question-list')};
-    const rows=list.querySelectorAll('[data-testid="admin-question-item"]');
-    const detail=document.querySelector('section[aria-label="Question"]');
-    const before={scrollHeight:document.documentElement.scrollHeight,innerHeight,listScrollHeight:list.scrollHeight,listClientHeight:list.clientHeight,rows:rows.length,topNext:Boolean(${query('admin-top-next-page')})};
-    rows[rows.length-1]?.scrollIntoView({block:'end'});
-    const rect=detail?.getBoundingClientRect();
-    return{...before,detailTop:rect?.top??null,detailBottom:rect?.bottom??null}})()`);
-  assert.ok(questionsShell.scrollHeight > questionsShell.innerHeight,
-    `All questions scrolls the page at ${pageSize} per page (document taller than the viewport): ${JSON.stringify(questionsShell)}`);
-  assert.ok(questionsShell.listScrollHeight <= questionsShell.listClientHeight + 2,
-    `All questions list does not scroll inside at ${pageSize} per page: ${JSON.stringify(questionsShell)}`);
-  assert.ok(questionsShell.topNext,
-    `All questions has the top pagination copy with its own next-page button: ${JSON.stringify(questionsShell)}`);
-  assert.ok(questionsShell.detailTop >= 0 && questionsShell.detailBottom <= questionsShell.innerHeight + 2,
-    `question detail stays inside the viewport after scrolling the last row into view: ${JSON.stringify(questionsShell)}`);
+  // The scrolling layout, at the two desktop sizes it was asked for.
+  for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const questionsShell = await evaluate(`(()=>{const list=${query('admin-question-list')};
+      const rows=list.querySelectorAll('[data-testid="admin-question-item"]');
+      const detail=document.querySelector('section[aria-label="Question"]');
+      scrollTo(0,0);
+      const before={scrollHeight:document.documentElement.scrollHeight,innerHeight,listScrollHeight:list.scrollHeight,listClientHeight:list.clientHeight,rows:rows.length,topNext:Boolean(${query('admin-top-next-page')})};
+      rows[rows.length-1]?.scrollIntoView({block:'end'});
+      const rect=detail?.getBoundingClientRect();
+      return{...before,detailTop:rect?.top??null,detailBottom:rect?.bottom??null}})()`);
+    assert.ok(questionsShell.scrollHeight > questionsShell.innerHeight,
+      `All questions scrolls the page at ${pageSize} per page (document taller than the viewport): ${JSON.stringify(questionsShell)}`);
+    assert.ok(questionsShell.listScrollHeight <= questionsShell.listClientHeight + 2,
+      `All questions list does not scroll inside at ${pageSize} per page: ${JSON.stringify(questionsShell)}`);
+    assert.ok(questionsShell.topNext,
+      `All questions has the top pagination copy with its own next-page button: ${JSON.stringify(questionsShell)}`);
+    assert.ok(questionsShell.detailTop >= 0 && questionsShell.detailBottom <= questionsShell.innerHeight + 2,
+      `question detail stays inside the viewport after scrolling the last row into view: ${JSON.stringify(questionsShell)}`);
+    await capture(`08b-admin-scroll-${width}x${height}`);
+    await evaluate('scrollTo(0,0)');
+  }
+  await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work; on desktop the page scrolls with the ${pageSize} rows in page flow (no inner list scroll) and the question detail stays in view at the last row`);
 
   // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
@@ -796,8 +814,11 @@ try {
       assert.match(await evaluate(`${query('admin-live-notice')}.innerText`), text, `${label}: notice text`);
       assert.equal(await evaluate(`${query('admin-action-confirm')}.disabled`), true, `${label}: confirm waits for the checkbox`);
     };
+    const checkboxText = () => evaluate(`${query('admin-live-check')}.parentElement.innerText`);
     await click('admin-action-publish');
     await assertLiveNotice('single publish');
+    assert.match(await checkboxText(), /câu hỏi này/);
+    assert.doesNotMatch(await checkboxText(), /các câu/, 'one question is spoken of in the singular');
     assert.doesNotMatch(await evaluate(`${query('admin-live-notice')}.innerText`), /OpenRouter Free/, 'no Free AI sentence for a Bank question');
     await capture('12b-live-publish-notice');
     await click('admin-live-check');
@@ -818,6 +839,7 @@ try {
     assert.match(await evaluate(`${query('admin-live-apply-btn')}.parentElement.innerText`), /Cập nhật đề thi trực tuyến/);
     await click('admin-live-apply-btn');
     await assertLiveNotice('Update live exams');
+    assert.match(await checkboxText(), /các câu hỏi này/, 'two live edits are spoken of in the plural');
     assert.match(await evaluate(`${query('admin-confirm-modal')}.innerText`), /\d+ thí sinh đang làm bài/, 'Update live exams states who is mid-test');
     await click('admin-live-check');
     await click('admin-action-confirm');
@@ -827,6 +849,7 @@ try {
     await clickElement(`document.querySelector('[data-testid="admin-bulk-bar"] button')`, 'select the draft page');
     await click('admin-bulk-publish');
     await assertLiveNotice('bulk publish (EN)', /IMPORTANT/);
+    assert.match(await checkboxText(), /these questions/);
     await click('admin-confirm-cancel');
     await click('admin-lang-toggle');
 
@@ -842,11 +865,24 @@ try {
     assert.equal(await evaluate(`Boolean(${query('studio-web')})`), false, 'no web research toggle on live');
     assert.equal(await evaluate(`Boolean(${query('studio-autoPublish')})`), false, 'no auto-publish toggle on live');
     await capture('13-live-admin-ai-studio');
+    for (const setting of ['studio-rateDifficulty', 'studio-bankExamples']) {
+      assert.deepEqual(await evaluate(`[${query(setting)}.checked,${query(setting)}.disabled]`), [false, true], `${setting} is off and locked on live`);
+    }
+    assert.equal(await evaluate(`${query('studio-file')}.accept`), '.png,.jpg,.jpeg,.webp', 'the live studio asks for pictures only');
+    await evaluate(`(()=>{const files=new DataTransfer();files.items.add(new File(['x'],'de-thi.pdf',{type:'application/pdf'}));
+      const input=${query('studio-file')};input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await waitFor(`${query('admin-ai')}.innerText.includes('de-thi.pdf: bản trực tuyến chỉ nhận ảnh')`, 'a PDF is refused before it is sent');
     await waitFor(`Boolean(${query('studio-publish')})`, 'the fixture batch in the live studio', 30_000);
     await click('studio-publish');
     await assertLiveNotice('studio publish', /QUAN TRỌNG[\s\S]*OpenRouter Free/);
     assert.equal(await evaluate(`Boolean(${query('studio-publish-confirm')})`), false, 'live studio publish uses the shared confirm');
     await click('admin-confirm-cancel');
+    for (const button of ['studio-publish-passed', 'studio-publish-again']) {
+      await click(button);
+      await assertLiveNotice(button);
+      assert.match(await evaluate(`${query('admin-confirm-modal')}.innerText`), /xuất bản 1 câu hỏi/, `${button}: only the wholly passed question counts`);
+      await click('admin-confirm-cancel');
+    }
 
     const subCheck = await evaluate(`(async()=>{const login=await fetch('/local/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'LiveHelper',password:'helper-strong-password'})});
       const info=await login.json();
@@ -857,7 +893,7 @@ try {
     assert.equal(subCheck.body?.error, 'ROLE_FORBIDDEN', 'the contributor publish refusal names the role');
     await click('admin-logout');
     await waitFor(`Boolean(${query('admin-login')})`, 'live admin signed out');
-    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, shows the red publish notice with its one checkbox on single, bulk (EN), AI studio and Update live exams confirms, publishes one draft and withholds it through the UI, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
+    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, shows the red publish notice with its one checkbox on single, bulk (EN), AI studio batch, passed-drafts, publish-again and Update live exams confirms, locks the studio settings the live server does not run, refuses a PDF, publishes one draft and withholds it through the UI, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
   } finally {
     if (liveProxy) await new Promise((resolve) => liveProxy.close(() => resolve()));
     liveProxy = null;
