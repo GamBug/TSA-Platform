@@ -835,7 +835,10 @@ try {
     await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='QUARANTINED')`,
       'the live withhold quarantined the question on the copy', 60_000);
 
-    await waitFor(`Boolean(${query('admin-live-apply-btn')})`, 'Update live exams banner after the live writes', 30_000);
+    // The server holds a change before the page does: wait until the withhold dialog has closed and the banner counts
+    // both writes, or the click lands on the dialog or reads the count of one.
+    await waitFor(`!${query('admin-confirm-modal')}&&Boolean(${query('admin-live-apply-btn')})&&${query('admin-live-apply-btn')}.parentElement.innerText.includes('(2)')`,
+      'Update live exams banner counting both live writes', 30_000);
     assert.match(await evaluate(`${query('admin-live-apply-btn')}.parentElement.innerText`), /Cập nhật đề thi trực tuyến/);
     await click('admin-live-apply-btn');
     await assertLiveNotice('Update live exams');
