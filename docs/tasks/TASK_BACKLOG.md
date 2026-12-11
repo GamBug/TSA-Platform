@@ -37,7 +37,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-112 Roomier admin page: page scroll with a pinned question detail
 
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: IN_PROGRESS (GitHub Copilot, starting commit `043a592`) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the admin is viewport-locked since `WEB-108` (`App.tsx` `lg:h-dvh lg:overflow-hidden`); at 1853 x 878 the
   question list shows about two and a half questions and the detail pane is mostly empty.
 - Scope: [phase 1](../../plans/261211-1233-roomy-admin-and-live-admin/phase-01-roomier-admin-page.md): `apps/candidate-web` admin layout (`App.tsx`,
