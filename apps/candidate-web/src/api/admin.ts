@@ -17,6 +17,14 @@ export interface QuestionSummary {
   author?: string; batchId?: string; generatedViaFreeApi?: boolean
   /** The effective difficulty (absent from servers that do not send it yet). */
   difficulty?: EffectiveDifficulty
+  /** The latest live-site change tag for this version, when it was changed on the live site (phase 5). */
+  liveTag?: LivePublishTag
+}
+
+/** One live-publish tag as the routes summarize it: the latest live change and its recheck state on the PC. */
+export interface LivePublishTag {
+  action: string; username: string; at: string; generatedViaFreeApi: boolean; bulk: boolean; section?: Section
+  needsRecheck: boolean; recheckedAt: string | null; recheckedBy: string | null
 }
 
 /** The rating's level, else the author's target, else unrated; `source` says which. */
@@ -291,6 +299,8 @@ export const changeQuestion = (options: { versionId: string; action: QuestionAct
 export const bulkChangeQuestions = (options: {
   versionIds: string[]; action: 'PUBLISH' | 'WITHHOLD' | 'RESTORE'; reason?: string; keepOneOfTwins?: boolean; confirm?: string
 }) => call<JobResult>('questions/bulk-change', { method: 'POST', body: options })
+export const recheckQuestion = (versionId: string) =>
+  call<{ ok: true }>('question/recheck', { method: 'POST', body: { versionId } })
 export const applyLiveChanges = () => call<{ reloading: true; scheduled?: boolean }>('live-apply', { method: 'POST', body: {} })
 export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
 

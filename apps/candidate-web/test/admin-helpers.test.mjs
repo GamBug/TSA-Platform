@@ -99,6 +99,21 @@ describe('admin helpers', () => {
       ['M2'],
       'authorOrBatch matches batch id case-insensitively',
     )
+
+    const liveTag = (needsRecheck, recheckedAt = null) => ({
+      action: 'PUBLISH', username: 'AdminBao', at: '2026-12-11T00:00:00Z', generatedViaFreeApi: false, bulk: false,
+      needsRecheck, recheckedAt, recheckedBy: recheckedAt ? 'AdminBao' : null,
+    })
+    const withLiveTag = [
+      version('L1', rated('MEDIUM'), { liveTag: liveTag(true) }),
+      version('L2', rated('MEDIUM'), { liveTag: liveTag(false, '2026-12-11T01:00:00Z') }),
+      version('L3', rated('MEDIUM')),
+    ]
+    assert.deepEqual(
+      filterQuestions(withLiveTag, { section: '', stateName: '', level: '', type: '', search: '', liveNeedsRecheck: true }).map((i) => i.displayId),
+      ['L1'],
+      'liveNeedsRecheck keeps only live-published versions still waiting for a PC recheck',
+    )
   })
 
   it('defaults Admin UI language to Vietnamese and keeps plain human labels for both VI and EN', () => {

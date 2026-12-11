@@ -1193,7 +1193,7 @@ export function createAiStudio({
   // ------------------------------------------------------------------ publish
 
   /** Import a ready batch as DRAFTs and, unless `draftsOnly`, publish exactly its versions. */
-  async function publishTurn(session, message, { draftsOnly, allowEnsurePool = true }) {
+  async function publishTurn(session, message, { draftsOnly, allowEnsurePool = true, actor = null }) {
     const batch = message.batch;
     if (!jobs?.available) throw failure('This demo runs on rehearsal content. Start the real demo with npm start to save questions.', { actions: [] });
     if (batch.status === 'READY') {
@@ -1248,11 +1248,11 @@ export function createAiStudio({
       await save(session);
     }
     if (draftsOnly) return;
-    await publishVersions(session, batch, batch.versionIds ?? [], batch.twinVersionIds ?? []);
+    await publishVersions(session, batch, batch.versionIds ?? [], batch.twinVersionIds ?? [], actor);
   }
 
   /** Publish versions whose whole passage can be published; a twin holds its passage back. Updates `target`. */
-  async function publishVersions(session, target, versionIds, twinVersionIds = []) {
+  async function publishVersions(session, target, versionIds, twinVersionIds = [], actor = null) {
     const snapshot = getSnapshot?.();
     const twins = new Set(twinVersionIds);
     const groups = groupByPassage(versionIds, (id) => snapshot?.detail(id)?.stimulusVersionId ?? id);
@@ -1260,7 +1260,7 @@ export function createAiStudio({
     target.heldBack = versionIds.filter((id) => !publishable.includes(id));
     if (publishable.length === 0) throw failure('Nothing could be published: every question is an exact copy of one already in the Bank. They stay as drafts.', { actions: [] });
     progress(session, 'publishing', `Publishing ${publishable.length} question(s) (a backup is taken first)…`);
-    const result = await jobs.publishVersions({ versionIds: publishable });
+    const result = await jobs.publishVersions({ versionIds: publishable, actor });
     if (!result.ok) throw failure(`Publishing stopped. ${tail(result.output)} The questions stay as drafts.`, { actions: ['publish'] });
     target.status = 'PUBLISHED';
     target.publishedAt = nowIso(now);
@@ -1522,7 +1522,7 @@ export function createAiStudio({
     async stop(id) { await loaded; const session = getSession(id); controllers.get(id)?.abort(); return view(session); },
 
     /** Save a ready batch as drafts, or save and publish it; publish the passed drafts of a draft review. */
-    async publish(id, { messageId, draftsOnly = false, allowEnsurePool = true } = {}) {
+    async publish(id, { messageId, draftsOnly = false, allowEnsurePool = true, actor = null } = {}) {
       await loaded;
       const session = getSession(id);
       const message = session.messages.find((item) => item.id === messageId);
@@ -1530,14 +1530,14 @@ export function createAiStudio({
         if (message.draftReview.status !== 'READY') throw new TypeError('These drafts were already published.');
         const versionIds = passedDraftIds(message.draftReview);
         if (versionIds.length === 0) throw new TypeError('No reviewed passage passed completely, so nothing can be published.');
-        startTurn(session, 'publish', () => publishVersions(session, message.draftReview, versionIds));
+        startTurn(session, 'publish', () => publishVersions(session, message.draftReview, versionIds, [], actor));
         return view(session);
       }
       if (!message?.batch || !['READY', 'SAVED'].includes(message.batch.status)) throw new TypeError('That batch cannot be saved or published any more.');
       if (draftsOnly && session.ownerRole === 'SUB_ADMIN') {
         recordSubmitQuota(session.owner ?? 'adminbao');
       }
-      startTurn(session, 'publish', () => publishTurn(session, message, { draftsOnly: session.ownerRole === 'SUB_ADMIN' ? true : draftsOnly, allowEnsurePool }));
+      startTurn(session, 'publish', () => publishTurn(session, message, { draftsOnly: session.ownerRole === 'SUB_ADMIN' ? true : draftsOnly, allowEnsurePool, actor }));
       return view(session);
     },
 

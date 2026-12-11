@@ -21,6 +21,7 @@ import { goldRatingsToHide } from './difficulty-store.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
 import { BANK_GENERATION_FILENAME, bumpBankGeneration } from './admin/live-sync.mjs';
+import { createLivePublishTags, LIVE_PUBLISH_TAGS_FILENAME } from './admin/live-publish-tags.mjs';
 import { livePublishEnv, scrubEnv } from './admin/secret-env.mjs';
 import { createStudentFeedbackHandler, createStudentFeedbackStore, FEEDBACK_PATH, matchSnapshotQuestion } from './student-feedback.mjs';
 import {
@@ -152,11 +153,13 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
   getTrafficStats = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
+  // PC publishes are not tagged; the PC only reads the tags pulled from live and appends RECHECK entries here.
+  const baseDir = retained ? path.dirname(path.resolve(retained)) : null;
+  const livePublishTags = baseDir ? createLivePublishTags({ filePath: path.join(baseDir, LIVE_PUBLISH_TAGS_FILENAME) }) : null;
   const ownerInbox = path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)));
   const studioDirectory = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY
     || (ownerInbox ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio')));
   const studio = createAiStudio({ rootDirectory: studioDirectory, inboxDirectory, jobs, getSnapshot, env: adminEnv });
-  const baseDir = retained ? path.dirname(path.resolve(retained)) : null;
   const store = accountStore ?? createAdminAccounts({
     filePath: accountsFile ?? adminEnv.TSA_ADMIN_ACCOUNTS_FILE ?? (baseDir ? path.join(baseDir, 'admin-accounts.json') : null),
     env: adminEnv,
@@ -182,6 +185,7 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
     auditLog: audit,
     feedbackStore,
     getTrafficStats,
+    livePublishTags,
   });
 }
 
@@ -350,14 +354,30 @@ export async function startUniDemo({
           }
           if (refreshLiveSnapshot) await refreshLiveSnapshot();
         };
+        // Every live Bank change is tagged beside bank-generation.json for the PC recheck queue (phase 5).
+        const livePublishTags = createLivePublishTags({ filePath: path.join(adminStateDir, LIVE_PUBLISH_TAGS_FILENAME) });
+        let liveStudio = null;
         const liveJobs = createAdminJobs({
           dataDirectory: liveBankDir,
           inboxDirectory: liveInboxDir,
           imageStoreDirectory: imageStoreDirectory ?? undefined,
           ...(adminRunCommand ? { runCommand: adminRunCommand } : {}),
           onBankChanged: onLiveBankChanged,
+          livePublishTags,
+          tagInfoFor: (versionIds) => Object.fromEntries(versionIds.map((versionId) => {
+            const known = snapshot?.summaries.find((summary) => summary.versionId === versionId)
+              ?? snapshot?.detail(versionId);
+            return [versionId, {
+              displayId: known?.displayId ?? null,
+              generatedViaFreeApi: liveStudio?.reviewOf?.(versionId)?.generatedViaFreeApi === true,
+            }];
+          })),
+          liveTagCandidates: ({ taxonomyVersionId, section }) => (snapshot?.summaries ?? [])
+            .filter((summary) => summary.state === 'DRAFT' && (!section || summary.section === section))
+            .filter((summary) => snapshot?.detail(summary.versionId)?.taxonomyVersionId === taxonomyVersionId)
+            .map((summary) => summary.versionId),
         });
-        const liveStudio = createAiStudio({
+        liveStudio = createAiStudio({
           rootDirectory: liveStudioDir,
           inboxDirectory: liveInboxDir,
           jobs: liveJobs,
@@ -394,6 +414,7 @@ export async function startUniDemo({
           getPendingLiveReload: () => ({ ...pendingLiveReload }),
           getActiveExamSessions: () => runtime.countActiveAttempts(),
           getTrafficStats: () => capacityGate.stats(),
+          livePublishTags,
         });
       } else {
         // Default public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
