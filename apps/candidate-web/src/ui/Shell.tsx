@@ -5,7 +5,7 @@ import { HOME_HREF, MODES, modeHref, type PracticeMode, type StudentPage } from 
 import { IconChevronRight, IconGrid, IconKey } from '@/components/Icons'
 import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 
-export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath, adminCurrent = false }: {
+export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath, adminCurrent = false, compact = false }: {
   mode: StudentPage
   actorLabel?: string
   onLogout?: () => void
@@ -13,12 +13,15 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
   // The admin page of a demo server (local and public); shown as the "Quản trị" button, marked current on that page.
   adminPath?: string
   adminCurrent?: boolean
+  // The admin page: a slimmer bar (desktop owner tool), leaving the screen to the workspace.
+  compact?: boolean
 }) {
+  const height = compact ? 'min-h-[34px]' : 'min-h-[44px]'
   return (
     <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink print:hidden`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 py-3">
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 ${compact ? 'py-1.5' : 'py-3'}`}>
         <div className="flex items-baseline gap-3 min-w-0">
-          <a href={HOME_HREF} className="inline-flex items-center min-h-[44px] font-display text-lg sm:text-xl font-bold text-ink tracking-tight">TSA Practice</a>
+          <a href={HOME_HREF} className={`inline-flex items-center ${height} font-display font-bold ${compact ? 'text-lg' : 'text-lg sm:text-xl'} text-ink tracking-tight`}>TSA Practice</a>
           <span className="hidden sm:inline text-xs text-ink-secondary border-l border-rule-strong pl-3">Bản luyện tập không chính thức</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -29,7 +32,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
                 href={modeHref(key)}
                 aria-current={key === mode ? 'page' : undefined}
                 data-testid={`mode-${key}`}
-                className={`px-3 min-h-[44px] inline-flex items-center text-xs font-semibold border rounded-[3px] transition-colors ${
+                className={`px-3 ${height} inline-flex items-center text-xs font-semibold border rounded-[3px] transition-colors ${
                   key === mode ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'
                 }`}
               >
@@ -44,7 +47,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
                 href={adminPath}
                 data-testid="admin-link"
                 aria-current={adminCurrent ? 'page' : undefined}
-                className={`px-3 min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold border border-ink rounded-[3px] transition-colors ${
+                className={`px-3 ${height} inline-flex items-center gap-1.5 text-xs font-semibold border border-ink rounded-[3px] transition-colors ${
                   adminCurrent ? 'bg-ink text-paper-sheet' : 'bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet'
                 }`}
               >

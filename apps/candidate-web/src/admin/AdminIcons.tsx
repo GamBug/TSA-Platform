@@ -71,3 +71,12 @@ export const IconUsers = (props: IconProps) => (
 export const IconMessage = (props: IconProps) => (
   <Icon {...props}><path d="M2.5 3.5h11v7.5h-6l-3.2 2.5V11H2.5Z" /></Icon>
 )
+export const IconSidebar = (props: IconProps) => (
+  <Icon {...props}><rect x="2" y="2.8" width="12" height="10.4" rx="2" /><path d="M6 2.8v10.4" /></Icon>
+)
+export const IconSliders = (props: IconProps) => (
+  <Icon {...props}><path d="M2.5 4.5h6.5M12 4.5h1.5M2.5 11.5H4M7 11.5h6.5" /><circle cx="10.5" cy="4.5" r="1.5" /><circle cx="5.5" cy="11.5" r="1.5" /></Icon>
+)
+export const IconArrowUp = (props: IconProps) => (
+  <Icon {...props}><path d="M8 13V3M3.8 7.2 8 3l4.2 4.2" /></Icon>
+)

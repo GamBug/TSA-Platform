@@ -705,14 +705,17 @@ try {
     const settings=boxes[1].querySelector('[data-testid="studio-settings"]');
     return{overflow,overlaps,settings:Boolean(settings),selects:settings?settings.querySelectorAll('select').length:0,
       chip:${query('studio-chat-section')}?.dataset.section??null,subject:${query('studio-section')}?.value??null,page:document.documentElement.scrollWidth-innerWidth,
-      pageY:Math.max(0,document.documentElement.scrollHeight-innerHeight)}})()`;
+      pageY:Math.max(0,document.documentElement.scrollHeight-innerHeight),composerBottom:${query('studio-input')}?.getBoundingClientRect().bottom??null}})()`;
   for (const width of [1280, 1920]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await waitFor(`innerWidth===${width}`, `studio at ${width}px`);
     await evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const layout = await evaluate(studioColumns);
     assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page) }, { overlaps: [], overflow: [], page: 0 },
-      `the AI studio's columns sit side by side without overlapping at ${width}px (the page may scroll: the thread is at least 70dvh tall)`);
+      `the AI studio's columns sit side by side without overlapping at ${width}px`);
+    // Like a chat app, the studio fills the screen: the page does not scroll and the composer is always in view.
+    assert.ok(layout.pageY === 0 && layout.composerBottom !== null && layout.composerBottom <= 900,
+      `the AI studio fits the screen with the composer in view at ${width}x900: ${JSON.stringify({ pageY: layout.pageY, composerBottom: layout.composerBottom })}`);
     // Subject, question types and the writer's and the reviewer's agent are always there; a model and an effort may follow.
     assert.ok(layout.settings && layout.selects >= 4, `the chat settings with their selects show at ${width}px: ${JSON.stringify(layout)}`);
     assert.deepEqual([layout.chip, layout.subject], [STUDIO_SECTION, STUDIO_SECTION], `the chat header and the settings show the chat's section at ${width}px`);
@@ -722,7 +725,7 @@ try {
   report.checks.push('Admin coverage tab heads every level column with its coloured badge and writes every cell in its level\'s colour; the AI studio reads a disposable folder '
     + 'whose saved Science chat shows Jev\'s level and confidence (Jev MEDIUM 81%, J among the raters), the levels line, Jev\'s note and the writer\'s HARD struck through beside the decided MEDIUM; '
     + `${agentHere ? 'a new chat opens empty with the same section; ' : 'no agent CLI here, so no new chat was opened; '}`
-    + 'at 1280 and 1920 px the chat settings with their selects show, the chat header and the settings name the chat\'s section, and no column overlaps or overflows another');
+    + 'at 1280 and 1920 px the chat settings with their selects show, the chat header and the settings name the chat\'s section, no column overlaps or overflows another, and the studio fits the screen with the composer in view');
 
   // Live site: a rehearsal has no live publish, so the browser holds the overview and every live-publish request and
   // the suite answers them (answerHeld): the tab appears and opens on a canned status; nothing reaches a server.

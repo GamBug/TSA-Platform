@@ -263,8 +263,9 @@ export default function App() {
   const adminPath = publicDemo?.adminPath
   if (adminPage) {
     return (
-      <div className="min-h-dvh flex flex-col bg-paper text-ink">
-        <Masthead mode={page} sticky={false} adminPath={adminPath} adminCurrent />
+      // The AI studio (data-admin-fit) fills the screen from 1024 px like a chat app; the other tabs grow the page.
+      <div className="min-h-dvh lg:has-[[data-admin-fit]]:h-dvh flex flex-col bg-paper text-ink">
+        <Masthead mode={page} sticky={false} adminPath={adminPath} adminCurrent compact />
         <Suspense fallback={<ScreenFallback label="Đang mở trang quản trị…" />}>
           <AdminScreen />
         </Suspense>
