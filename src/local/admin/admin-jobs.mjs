@@ -77,7 +77,7 @@ async function listFolder(directory, { withErrors = false, withFigures = false, 
  * the repository root and returns { exitCode, output }.
  */
 export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT, 'question-inbox'), imageStoreDirectory,
-  runCommand = runNodeScript, onBankChanged = async () => {} } = {}) {
+  runCommand = runNodeScript, onBankChanged = async () => {}, livePublishTags = null, tagInfoFor = null, liveTagCandidates = null } = {}) {
   let running = null;
   const available = typeof dataDirectory === 'string' && dataDirectory.length > 0;
   const childEnv = () => ({
@@ -98,6 +98,34 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     const result = await runCommand([path.join(ROOT, 'scripts', script), ...args], childEnv());
     if (changesBank && result.exitCode === 0) await onBankChanged();
     return { ok: result.exitCode === 0, exitCode: result.exitCode, output: result.output, confirmation: confirmationFromOutput(result.output) };
+  }
+
+  /**
+   * Tag a confirmed live Bank change for the PC recheck queue (no-op without a live tag store, as on the PC).
+   * Best effort: the Bank change already happened, so a failed tag write is logged, never reported as a failed job.
+   * `tagInfoFor(versionIds)` resolves each version's display id and free-AI provenance from the admin snapshot.
+   */
+  async function tagLiveChange({ versionIds, action, actor = null, bulk = false, section = null }) {
+    if (!livePublishTags || !Array.isArray(versionIds) || versionIds.length === 0) return;
+    try {
+      const info = tagInfoFor ? await tagInfoFor(versionIds) : null;
+      const at = new Date().toISOString();
+      await livePublishTags.appendTags(versionIds.map((versionId) => {
+        const known = info instanceof Map ? info.get(versionId) : info?.[versionId];
+        return {
+          versionId,
+          displayId: known?.displayId ?? null,
+          action,
+          username: actor || 'AdminBao',
+          at,
+          generatedViaFreeApi: known?.generatedViaFreeApi === true,
+          ...(bulk ? { bulk: true } : {}),
+          ...(section ? { section } : {}),
+        };
+      }));
+    } catch (error) {
+      console.error('Live publish tag write failed:', error?.message ?? error);
+    }
   }
 
   /** Run the inbox command on one file with a JSON report; resolves the run plus `report` (null when none was written). */
@@ -233,7 +261,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
      * Change one question version: PUBLISH, WITHHOLD (with a reason), RESTORE or MOVE (to `section`). A dry run without
      * `confirm`; with the phrase it printed, applies it through the owner command (backup first).
      */
-    change: ({ versionId, action, section = null, reason = null, confirm } = {}) => exclusive('change', () => {
+    change: ({ versionId, action, section = null, reason = null, confirm, actor = null } = {}) => exclusive('change', async () => {
       if (!UUID.test(versionId ?? '')) return { ok: false, code: 'INVALID_VERSION', output: 'Unknown question version.' };
       if (!QUESTION_CHANGE_ACTIONS.includes(action)) return { ok: false, code: 'INVALID_ACTION', output: 'Unknown change.' };
       if (action === 'MOVE' && !Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Choose a section.' };
@@ -241,8 +269,12 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
         return { ok: false, code: 'REASON_REQUIRED', output: 'Write why the question is withheld (5-500 characters).' };
       }
       const flag = { PUBLISH: ['--publish'], WITHHOLD: ['--withhold', '--reason', reason], RESTORE: ['--restore'], MOVE: ['--section', section] }[action];
-      return run('question-change.mjs', ['--version', versionId, ...flag, ...(confirm === undefined ? [] : ['--confirm', String(confirm)])],
+      const result = await run('question-change.mjs', ['--version', versionId, ...flag, ...(confirm === undefined ? [] : ['--confirm', String(confirm)])],
         { changesBank: confirm !== undefined });
+      if (confirm !== undefined && result.ok) {
+        await tagLiveChange({ versionIds: [versionId], action, actor, section: action === 'MOVE' ? section : null });
+      }
+      return result;
     }),
 
     /**
@@ -266,18 +298,20 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     }, { wait: true }),
 
     /** Approve and publish exactly these DRAFT versions (dry run first, then its phrase). Waits for a running job. */
-    publishVersions: ({ versionIds, keepOneOfTwins = false }) => exclusive('ai-publish', async () => {
+    publishVersions: ({ versionIds, keepOneOfTwins = false, actor = null }) => exclusive('ai-publish', async () => {
       if (!Array.isArray(versionIds) || versionIds.length === 0 || !versionIds.every((id) => UUID.test(id))) {
         return { ok: false, code: 'INVALID_VERSION', output: 'No question versions to publish.' };
       }
       const args = ['--versions', versionIds.join(','), ...(keepOneOfTwins ? ['--keep-one-of-twins'] : [])];
       const dry = await run('owner-publish.mjs', args, { changesBank: false });
       if (!dry.ok || !dry.confirmation) return dry;
-      return run('owner-publish.mjs', [...args, '--confirm', dry.confirmation], { changesBank: true });
+      const done = await run('owner-publish.mjs', [...args, '--confirm', dry.confirmation], { changesBank: true });
+      if (done.ok) await tagLiveChange({ versionIds, action: 'PUBLISH', actor, bulk: true });
+      return done;
     }, { wait: true }),
 
     /** Interactive dry-run-first bulk publish (supports whole-passage validation & restored IN_REVIEW versions). */
-    publishVersionsInteractive: ({ versionIds, keepOneOfTwins = false, confirm } = {}) => exclusive('bulk-publish', () => {
+    publishVersionsInteractive: ({ versionIds, keepOneOfTwins = false, confirm, actor = null } = {}) => exclusive('bulk-publish', async () => {
       if (!Array.isArray(versionIds) || versionIds.length === 0 || versionIds.length > 100 || !versionIds.every((id) => UUID.test(id ?? ''))) {
         return { ok: false, code: 'INVALID_VERSION', output: 'Choose between 1 and 100 question versions.' };
       }
@@ -286,11 +320,13 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
         ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []),
         ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
       ];
-      return run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+      const result = await run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+      if (confirm !== undefined && result.ok) await tagLiveChange({ versionIds, action: 'PUBLISH', actor, bulk: true });
+      return result;
     }),
 
     /** Interactive dry-run-first bulk PUBLISH, WITHHOLD, or RESTORE across mixed question protocols. */
-    bulkChange: ({ versionIds, action, reason = null, keepOneOfTwins = false, confirm } = {}) => exclusive('bulk-change', () => {
+    bulkChange: ({ versionIds, action, reason = null, keepOneOfTwins = false, confirm, actor = null } = {}) => exclusive('bulk-change', async () => {
       if (!Array.isArray(versionIds) || versionIds.length === 0 || versionIds.length > 100 || !versionIds.every((id) => UUID.test(id ?? ''))) {
         return { ok: false, code: 'INVALID_VERSION', output: 'Choose between 1 and 100 question versions.' };
       }
@@ -300,20 +336,24 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       if (action === 'WITHHOLD' && (typeof reason !== 'string' || reason.trim().length < 5 || reason.length > 500)) {
         return { ok: false, code: 'REASON_REQUIRED', output: 'Write why the questions are withheld (5-500 characters).' };
       }
+      let result;
       if (action === 'PUBLISH') {
         const args = [
           '--versions', versionIds.join(','),
           ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []),
           ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
         ];
-        return run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+        result = await run('owner-publish.mjs', args, { changesBank: confirm !== undefined });
+      } else {
+        const flag = action === 'WITHHOLD' ? ['--withhold', '--reason', reason] : ['--restore'];
+        result = await run('question-change.mjs', [
+          '--versions', versionIds.join(','),
+          ...flag,
+          ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
+        ], { changesBank: confirm !== undefined });
       }
-      const flag = action === 'WITHHOLD' ? ['--withhold', '--reason', reason] : ['--restore'];
-      return run('question-change.mjs', [
-        '--versions', versionIds.join(','),
-        ...flag,
-        ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
-      ], { changesBank: confirm !== undefined });
+      if (confirm !== undefined && result.ok) await tagLiveChange({ versionIds, action, actor, bulk: true });
+      return result;
     }),
 
     /** Dry run without `confirm`; with the phrase the dry run printed, imports the importable files as DRAFTs. */
@@ -324,13 +364,21 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     setupPool: ({ confirm } = {}) => exclusive('setup', () => run('questions-inbox.mjs',
       ['--setup', ...(confirm === undefined ? [] : ['--confirm', String(confirm)])], { changesBank: confirm !== undefined })),
 
-    /** Owner publication limited to one taxonomy version (the practice pool), optionally one section. */
-    publish: ({ taxonomyVersionId, section = null, keepOneOfTwins = false, confirm } = {}) => exclusive('publish', () => {
+    /**
+     * Owner publication limited to one taxonomy version (the practice pool), optionally one section. On live, the
+     * versions the pool publish will approve are captured from the snapshot before the run (`liveTagCandidates`)
+     * and tagged after it succeeds — the publish command itself prints no version ids.
+     */
+    publish: ({ taxonomyVersionId, section = null, keepOneOfTwins = false, confirm, actor = null } = {}) => exclusive('publish', async () => {
       if (!UUID.test(taxonomyVersionId ?? '')) return { ok: false, code: 'POOL_NOT_REGISTERED', output: 'The practice pool is not registered yet. Use "Register the practice pool" first.' };
       if (section !== null && !Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Unknown section.' };
-      return run('owner-publish.mjs', ['--taxonomy-version', taxonomyVersionId, ...(section ? ['--section', section] : []),
+      const candidates = confirm !== undefined && livePublishTags && liveTagCandidates
+        ? await liveTagCandidates({ taxonomyVersionId, section }).catch(() => []) : [];
+      const result = await run('owner-publish.mjs', ['--taxonomy-version', taxonomyVersionId, ...(section ? ['--section', section] : []),
         ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []), ...(confirm === undefined ? [] : ['--confirm', String(confirm)])],
       { changesBank: confirm !== undefined });
+      if (confirm !== undefined && result.ok) await tagLiveChange({ versionIds: candidates, action: 'PUBLISH', actor, bulk: true });
+      return result;
     }),
   });
 }

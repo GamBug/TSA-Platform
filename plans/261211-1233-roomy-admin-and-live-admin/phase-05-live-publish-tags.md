@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Live-publish tags and the PC recheck queue"
-status: pending
+status: completed
 priority: P1
 effort: "5h"
 dependencies: [2]
@@ -40,10 +40,10 @@ shows a **Đăng trên web — cần kiểm tra lại** filter and badge until t
 
 ## Todo
 
-- [ ] Tag file written on every live publish, withhold and move
-- [ ] Tags travel with `bank:pull-live` and merge idempotently
-- [ ] PC filter, badge and recheck action
-- [ ] Runbook and admin guide updated
+- [x] Tag file written on every live publish, withhold and move (restore tagged too)
+- [x] Tags travel with `bank:pull-live` and merge idempotently
+- [x] PC filter, badge and recheck action
+- [x] Runbook and admin guide updated
 
 ## Verification & Success Criteria
 

@@ -8,6 +8,7 @@ import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES, MAX_PUBLIC_IMAGE_BYTES } from './ai-studio.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
 import { coverageReport } from './bank-coverage.mjs';
+import { summarizeLiveTags } from './live-publish-tags.mjs';
 
 export const ADMIN_ROUTE_PREFIX = '/local/admin/';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -41,7 +42,7 @@ const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', 
 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
-  'question/change', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
+  'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
   'bulk-change', 'live-apply', 'feedback/status',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
@@ -158,6 +159,7 @@ export function createAdminRoutes({
   getPendingLiveReload = null,
   getActiveExamSessions = null,
   getTrafficStats = null,
+  livePublishTags = null,
 } = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
 
@@ -352,9 +354,12 @@ export function createAdminRoutes({
         const rawItems = (isOwner || permissions.canViewHiddenQuestions)
           ? snapshot.summaries
           : snapshot.summaries.filter((summary) => summary.state !== 'QUARANTINED');
-        const items = studio
-          ? rawItems.map((summary) => withStudioRecord(summary, studio.reviewOf(summary.versionId)))
-          : rawItems;
+        const liveTags = livePublishTags ? summarizeLiveTags(await livePublishTags.readAll()) : null;
+        const items = rawItems.map((summary) => {
+          const withStudio = studio ? withStudioRecord(summary, studio.reviewOf(summary.versionId)) : summary;
+          const liveTag = liveTags?.get(summary.versionId);
+          return liveTag ? { ...withStudio, liveTag } : withStudio;
+        });
         return json(200, { readAt: snapshot.readAt, items });
       }
 
@@ -374,7 +379,8 @@ export function createAdminRoutes({
             studioRating: null,
           });
         }
-        return json(200, { ...detail, studioRating: studio?.ratingOf(detail.versionId) ?? null });
+        const liveTag = livePublishTags ? summarizeLiveTags(await livePublishTags.readAll()).get(detail.versionId) : undefined;
+        return json(200, { ...detail, studioRating: studio?.ratingOf(detail.versionId) ?? null, ...(liveTag ? { liveTag } : {}) });
       }
 
       if (route === 'image') {
@@ -613,12 +619,25 @@ export function createAdminRoutes({
         section: input.section ?? null,
         reason: typeof input.reason === 'string' ? input.reason : null,
         confirm,
+        actor: session.username,
       });
       if (confirm && result.ok) {
         await audit(context, { actor: session.username, role, action: `QUESTION_${String(input.action || 'CHANGE')}`,
           targetId: input.versionId ?? null, outcome: 'SUCCESS', detail: { section: input.section ?? null, reason: input.reason ?? null } });
       }
       return json(200, result);
+    }
+    if (route === 'question/recheck') {
+      // Mark one live-published question as rechecked on the PC: appends a RECHECK entry; the tag history stays.
+      if (!livePublishTags) return error(404, 'NOT_FOUND');
+      const versionId = typeof input.versionId === 'string' ? input.versionId : '';
+      const known = getSnapshot().detail(versionId) ?? getSnapshot().summaries.find((summary) => summary.versionId === versionId);
+      if (!known) return error(400, 'INVALID_VERSION', 'Unknown question version.');
+      await livePublishTags.appendTags([{
+        versionId, displayId: known.displayId ?? null, action: 'RECHECK', username: session.username, at: new Date().toISOString(),
+      }]);
+      await audit(context, { actor: session.username, role, action: 'QUESTION_RECHECK', targetId: versionId, outcome: 'SUCCESS' });
+      return json(200, { ok: true });
     }
     if (route === 'questions/bulk-change') {
       const result = await jobs.bulkChange({
@@ -627,6 +646,7 @@ export function createAdminRoutes({
         reason: typeof input.reason === 'string' ? input.reason : null,
         keepOneOfTwins: input.keepOneOfTwins === true,
         confirm,
+        actor: session.username,
       });
       if (confirm && result.ok) {
         await audit(context, {
@@ -710,6 +730,7 @@ export function createAdminRoutes({
         section: input.section ? section(input.section) ?? 'INVALID' : null,
         keepOneOfTwins: input.keepOneOfTwins === true,
         confirm,
+        actor: session.username,
       });
       if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS' });
       return json(200, result);
@@ -747,7 +768,7 @@ export function createAdminRoutes({
         }));
       }
       if (action === 'publish') {
-        const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true, allowEnsurePool: isOwner }));
+        const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true, allowEnsurePool: isOwner, actor: session.username }));
         if (result.status === 200) {
           await audit(context, { actor: session.username, role, action: input.draftsOnly ? 'STUDIO_SAVE_DRAFTS' : 'STUDIO_PUBLISH',
             targetId: id, outcome: 'SUCCESS' });

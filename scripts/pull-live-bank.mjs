@@ -1,7 +1,7 @@
 // Pull the live Bank (/var/lib/tsa/track-b and track-b-images) from the VPS into .local/,
 // backing up any existing local Bank first and updating .local/live-bank-sync.json.
 import { execFile, spawn } from 'node:child_process';
-import { cp, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,6 +10,11 @@ import {
   LOCAL_BANK_SYNC_FILENAME,
   writeLocalBankSync,
 } from '../src/local/admin/live-sync.mjs';
+import {
+  LIVE_PUBLISH_TAGS_FILENAME,
+  mergeLivePublishTagTexts,
+  parseLivePublishTags,
+} from '../src/local/admin/live-publish-tags.mjs';
 
 const exec = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,6 +133,11 @@ export async function pullLiveBank({
     }
   }
 
+  // Live-publish tags ride along like the generation watermark: fetched separately (an older server may not
+  // have the file yet) and merged into .local/ only after the Bank swap succeeds, so a failed pull cannot
+  // leave local tags ahead of the local Bank.
+  const remoteTags = await run('ssh', [...ssh.args, `sudo -n -u tsa cat ${REMOTE_ROOT}/${LIVE_PUBLISH_TAGS_FILENAME} 2>/dev/null || true`], { env });
+
   const stamp = now().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(2, 15);
   await mkdir(localDir, { recursive: true, mode: 0o700 });
   const stage = path.join(localDir, `pull-stage-${stamp}`);
@@ -172,14 +182,24 @@ export async function pullLiveBank({
       throw swapError;
     }
 
+    const tagsFile = path.join(localDir, LIVE_PUBLISH_TAGS_FILENAME);
+    const localTags = await readFile(tagsFile, 'utf8').catch((error) => (error?.code === 'ENOENT' ? '' : Promise.reject(error)));
+    const mergedTags = mergeLivePublishTagTexts(localTags, remoteTags);
+    const tagsPresent = await lstat(tagsFile).then(() => true, () => false);
+    if (mergedTags !== localTags || !tagsPresent) {
+      await writeFile(tagsFile, mergedTags, { encoding: 'utf8', mode: 0o600 });
+    }
+    const tagCount = parseLivePublishTags(mergedTags).length;
+    const tagsAdded = tagCount - parseLivePublishTags(localTags).length;
+
     const synced = await writeLocalBankSync(syncFile, {
       generation: remoteGen.generation,
       syncedAt: now().toISOString(),
       remoteUpdatedAt: remoteGen.updatedAt ?? null,
       remoteUpdatedBy: remoteGen.updatedBy ?? null,
     });
-    report(`Synced live Bank (generation ${synced.generation}).`);
-    return { ok: true, generation: synced.generation, synced };
+    report(`Synced live Bank (generation ${synced.generation}, ${tagCount} live-publish tag${tagCount === 1 ? '' : 's'}).`);
+    return { ok: true, generation: synced.generation, synced, tags: tagCount, tagsAdded };
   } finally {
     await rm(stage, { recursive: true, force: true }).catch(() => {});
   }

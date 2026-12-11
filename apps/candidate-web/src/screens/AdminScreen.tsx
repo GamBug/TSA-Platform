@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, applyLiveChanges, bulkChangeQuestions,
-  changeQuestion, difficultyLine, loadOverview, loadQuestion, loadQuestions, refreshBank, SECTIONS,
+  changeQuestion, difficultyLine, loadOverview, loadQuestion, loadQuestions, recheckQuestion, refreshBank, SECTIONS,
   type AdminSessionInfo, type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction,
   type QuestionDetail, type QuestionSummary, type Section, type StudioRating,
 } from '@/api/admin'
@@ -501,6 +501,12 @@ const QuestionListRow = React.memo(function QuestionListRow({
                 {item.aiReview === 'PASS' ? 'AI ✓' : `AI: ${item.aiReview}`}
               </span>
             )}
+            {item.liveTag?.needsRecheck && (
+              <span className="font-semibold text-pen-red" data-testid="admin-live-tag"
+                title={`${item.liveTag.action} · ${item.liveTag.username} · ${new Date(item.liveTag.at).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}`}>
+                {c.liveRecheckBadge}
+              </span>
+            )}
           </span>
           <span className="shrink-0"><DifficultyBadge lang={lang} difficulty={item.difficulty} /></span>
         </span>
@@ -528,6 +534,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
   const [type, setType] = useState('')
   const [search, setSearch] = useState('')
   const [missingExplanation, setMissingExplanation] = useState(false)
+  const [liveRecheckOnly, setLiveRecheckOnly] = useState(false)
   const [authorOrBatch, setAuthorOrBatch] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(50)
@@ -542,14 +549,14 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
   useEffect(() => { loadQuestions().then((data) => setItems(data.items), onError) }, [onError, bankVersion])
   const types = useMemo(() => [...new Set((items ?? []).map((item) => item.interactionType))].sort(), [items])
   const filtered = useMemo(
-    () => filterQuestions(items ?? [], { section, stateName, level, type, search, missingExplanation, authorOrBatch }),
-    [items, section, stateName, level, type, search, missingExplanation, authorOrBatch],
+    () => filterQuestions(items ?? [], { section, stateName, level, type, search, missingExplanation, authorOrBatch, liveNeedsRecheck: liveRecheckOnly }),
+    [items, section, stateName, level, type, search, missingExplanation, authorOrBatch, liveRecheckOnly],
   )
-  useEffect(() => { setPage(0) }, [section, stateName, level, type, search, missingExplanation, authorOrBatch])
+  useEffect(() => { setPage(0) }, [section, stateName, level, type, search, missingExplanation, authorOrBatch, liveRecheckOnly])
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const current = Math.min(page, pages - 1)
   const shown = useMemo(() => filtered.slice(current * pageSize, current * pageSize + pageSize), [filtered, current, pageSize])
-  const filtering = Boolean(section || stateName || level || type || search || missingExplanation || authorOrBatch)
+  const filtering = Boolean(section || stateName || level || type || search || missingExplanation || authorOrBatch || liveRecheckOnly)
 
   const goToPage = (next: number) => {
     setPage(next)
@@ -557,7 +564,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
     if (listRef.current && listRef.current.getBoundingClientRect().top < 0) listRef.current.scrollIntoView({ block: 'start' })
   }
   const changePageSize = (size: number) => { setPage(Math.floor((current * pageSize) / size)); setPageSize(size); listRef.current?.scrollTo({ top: 0 }) }
-  const clearFilters = () => { onSectionChange(''); setStateName(''); setLevel(''); setType(''); setSearch(''); setMissingExplanation(false); setAuthorOrBatch('') }
+  const clearFilters = () => { onSectionChange(''); setStateName(''); setLevel(''); setType(''); setSearch(''); setMissingExplanation(false); setAuthorOrBatch(''); setLiveRecheckOnly(false) }
 
   const toggleChecked = useCallback((versionId: string) => {
     setCheckedIds((prev) => {
@@ -648,6 +655,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
     setSearch('')
     setMissingExplanation(false)
     setAuthorOrBatch('')
+    setLiveRecheckOnly(false)
     setPage(Math.floor(idx / pageSize))
     setSelected(jumpVersionId)
     onJumpHandled()
@@ -714,6 +722,10 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
             <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
               <input type="checkbox" checked={missingExplanation} onChange={(e) => setMissingExplanation(e.target.checked)} data-testid="admin-filter-missing-expl" />
               <span>{c.missingExplanationOnly}</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
+              <input type="checkbox" checked={liveRecheckOnly} onChange={(e) => setLiveRecheckOnly(e.target.checked)} data-testid="admin-filter-live-recheck" />
+              <span>{c.liveRecheckFilter}</span>
             </label>
           </div>
           {canChange && (
@@ -836,15 +848,24 @@ function QuestionActions({
   const c = ADMIN_COPY[lang]
   const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const [busy, setBusy] = useState(false)
+  const [rechecking, setRechecking] = useState(false)
   const [reason, setReason] = useState('')
   const [target, setTarget] = useState<Section>(SECTIONS.find((value) => value !== detail.section) ?? 'MATH')
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null)
   const [result, setResult] = useState<JobResult | null>(null)
   const active = detail.state === 'DRAFT' || detail.state === 'APPROVED'
 
-  const actionTitle = (action: QuestionAction) => (
+  const actionTitle = (action: QuestionAction | string) => (
     action === 'PUBLISH' ? c.publish : action === 'WITHHOLD' ? c.withhold : action === 'RESTORE' ? c.restore : c.move
   )
+
+  const markRechecked = async () => {
+    setRechecking(true)
+    try {
+      await recheckQuestion(detail.versionId)
+      await onBankChanged()
+    } catch (failure) { onError(failure) } finally { setRechecking(false) }
+  }
 
   const beginAction = async (request: { action: QuestionAction; section?: Section; reason?: string }) => {
     setBusy(true); setResult(null)
@@ -883,6 +904,28 @@ function QuestionActions({
 
   return (
     <section className="border-y border-rule bg-paper-recessed/40 px-4 sm:px-5 py-3" aria-label="Change status or section" data-testid="admin-question-actions">
+      {detail.liveTag && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs" data-testid="admin-live-tag-line">
+          {detail.liveTag.needsRecheck ? (
+            <>
+              <span className="font-semibold text-pen-red">
+                {lang === 'vi' ? 'Đăng trên web' : 'Published on the web'}: {actionTitle(detail.liveTag.action)} · {detail.liveTag.username} ·{' '}
+                {new Date(detail.liveTag.at).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
+                {detail.liveTag.generatedViaFreeApi ? ` · ${c.liveTagFreeApi}` : ''}
+              </span>
+              <button type="button" onClick={() => void markRechecked()} disabled={rechecking} data-testid="admin-recheck-live"
+                className="px-2.5 py-1 font-semibold border border-ink-green bg-ink-green-wash text-ink-green rounded-[4px] cursor-pointer disabled:opacity-50">
+                {c.liveRecheckButton}
+              </button>
+            </>
+          ) : (
+            <span className="text-ink-secondary">
+              {c.liveRecheckButton} · {detail.liveTag.recheckedBy ?? ''} ·{' '}
+              {detail.liveTag.recheckedAt ? new Date(detail.liveTag.recheckedAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US') : ''}
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-wrap items-end gap-2">
           {detail.state === 'DRAFT' && (

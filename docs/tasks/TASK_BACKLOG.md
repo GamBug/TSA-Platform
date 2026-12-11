@@ -91,7 +91,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## CONTENT-107 Tag questions published on the live site for a recheck on the PC
 
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q2 "both publish, live publishes tagged"
+- Status: DONE 2026-12-11 (GitHub Copilot, Muse Ember, pull request 37, branch `feat/live-publish-tags` stacked on `feat/live-admin-parity` at `24a6e91`,
+  built in a parallel worktree while phase 4 (`AI-107`) ran in the main checkout; not yet merged or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q2 "both publish, live publishes tagged"
 - Problem: once both the PC and the live site publish, the owner cannot tell which questions went live without a PC
   review.
 - Scope: [phase 5](../../plans/261211-1233-roomy-admin-and-live-admin/phase-05-live-publish-tags.md): an append-only live-publish tag file beside
@@ -100,6 +101,16 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: on two Bank copies, a live publish shows as tagged on the PC after the pull; rechecking clears it from
   the queue and keeps the history; merges are idempotent.
 - Verify: `npm run test:admin`, `npm run verify:db`, `npm run verify`.
+- Done 2026-12-11: `live-publish-tags.jsonl` (0600) beside `bank-generation.json` on both sides; live jobs tag every
+  confirmed publish (single, bulk, AI-studio, pool), withhold, restore and move with version id, display id, action,
+  username, time and free-AI provenance (`src/local/admin/live-publish-tags.mjs`, `admin-jobs.mjs`, actor threaded
+  through `admin-routes.mjs` and the studio publish); `bank:pull-live` fetches the file and merges it idempotently
+  after the Bank swap; the PC list gains the **Đăng trên web — cần kiểm tra lại** filter and badge, the detail shows
+  who/when and **Đã kiểm tra lại** appends a recheck entry (owner-only `question/recheck`). Restore is tagged too, so
+  the queue stays complete. New tests `tests/ai/live-publish-tags.test.mjs` 5/5 including the two-copy rehearsal
+  (live jobs -> pull -> PC queue, second pull adds nothing). Verified: `test:admin` 42/42, `verify:student` PASS,
+  `verify` PASS, `verify:db` 28/28 suites PASS (PG 18.7). No browser check for the new UI (the rehearsal Bank has no
+  tag store); runbook section "Live and PC both publish" and the admin guide updated. Independent review NOT PERFORMED.
 
 ## OPS-110 Live health strip on the admin page
 
