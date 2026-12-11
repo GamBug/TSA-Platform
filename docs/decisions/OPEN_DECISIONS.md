@@ -2000,3 +2000,7 @@ carries the three unpushed commits on `main`, and open a pull request into `main
 `.local/pitch-261207` folder?", the owner answered "ok.". Scope: that push, that pull request, and the deletion of that
 untracked folder (about 1.4 GB of rehearsal Bank copies, campaign scripts and logs; done the same day). Not covered:
 merging the pull request, pushing tags, or deployment.
+
+Added by the owner at 11:58 the same day: asked "Do you want me to merge pull request #31 into `main`?", the owner
+answered "yes.". Scope: that merge, done the same day with a merge commit (`7fbad30`) after all CI jobs passed. Not
+covered: pushing tags or deployment.
