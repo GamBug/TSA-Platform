@@ -30,10 +30,11 @@ actions, composer, coverage, feedback, accounts and refresh — with these diffe
 |---|---|
 | **Live site** tab: publishes this Bank and release to the public site | No **Live site** tab (publishing to live is a PC job). Instead, after live edits, **Update live exams** reloads the served exams |
 | AI studio writers/reviewers: the signed-in agents on this computer (Claude Code, Codex, Antigravity, OpenAI) plus OpenRouter Free | Only **OpenRouter Free**; a banner says free-AI output must be checked carefully before publishing |
-| Difficulty raters and Jev rate studio questions | No Jev and no Sonnet/Hydrogen rating: levels are the writer's labels, and unrated questions say “chưa chấm độ khó bằng Jev” |
+| Difficulty raters and Jev rate studio questions | No Jev and no Sonnet/Hydrogen rating: levels are the writer's labels, and an unrated question tells the owner “chưa chấm độ khó bằng Jev” |
 | Web research and auto-publish toggles available | Both hidden (the server cannot honour them); auto-publish stays off |
+| **Rate difficulty** and **Bank examples** can be switched | Both unticked and locked (free mode runs neither) |
 | Studio attachments up to 24 MB, also PDFs and text | Images only, 2 MB each, 4 MB per message (server security cap) |
-| Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này”; free-AI questions add the Free AI warning |
+| Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này” (“các câu hỏi này” for several); free-AI questions add the Free AI warning |
 | Starts with the usual local AdminBao password | Refuses to start in writable mode without an explicit strong owner password set on the server |
 
 Contributors (`SUB_ADMIN`) get the same create/draft/studio tools in both places and still cannot publish,

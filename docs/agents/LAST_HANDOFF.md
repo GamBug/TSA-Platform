@@ -3,7 +3,7 @@
 - Date/time and agent identity/role: 2026-12-11 18:25 +07:00, Claude Code (Claude Opus 5.5, then Claude Sonnet 5.5),
   implementer in the main session.
 - Task ID / status / accountable implementer: `WEB-113` DONE on branch `feat/live-admin-parity` (commit `a617b18`, plus
-  tracking commits). The branch also holds `OPS-109` (`3901952`). Pushed with the owner's approval as pull request 35
+  tracking commits), with review fixes in `16d67a5`. The branch also holds `OPS-109` (`3901952`). Pushed with the owner's approval as pull request 35
   into `main`; not merged or published.
 - Scope and exclusions: the phase-3 file only. No route, contract, migration or student-app change; no server switch-on.
 - Starting repository state: clean `feat/live-admin-parity` at `672d16c`.
@@ -19,21 +19,26 @@
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium headless, 2026-12-11 | PASS, no orphans or leftovers; screenshot `12b-live-publish-notice.png` viewed | **Publish again** and **Publish passed passages** are not clicked by the check |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` | Chromium headless, 2026-12-11, after the review fixes | PASS, no orphans or leftovers; covers every live publish button and the admin layout at 1280 x 720 and 1920 x 1080 | |
+| Same script with its proxy port held by another process | same | Failed with `EADDRINUSE` and left no process, folder or port behind | |
+| `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` | same | PASS | |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:admin` | same | PASS (42/42) | |
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:public` | same | PASS (18/18) | |
 | `npm run verify` | same | PASS | |
 | `npm run verify:student` | same | PASS (27/27) | |
 
-Tests not executed: `test:student-web:public`, `test:real-pool:browser`, `test:corpus:private`.
-Independent review: NOT PERFORMED (the plan asks for a separate `/code-review` session for this pull request).
+`test:admin` and `test:demo:public` ran before the review fixes; those fixes touch no server code, and CI reruns them.
+Tests not executed: `test:real-pool:browser`, `test:corpus:private`.
+Independent review: `/code-review 35` ran as a separate agent started by the owner in the implementer's session; seven
+minor findings, all fixed. The fixes have not been reviewed again.
 
 ## Continuation
 
-- Known issues / blockers: backlog `WEB-112` still says IN_PROGRESS although pull request 34 is merged.
-- Remaining work: review pull request 35 and merge it when the owner asks; then phases 4–6.
-- Recommended next action: in a new session, run `/code-review` on pull request 35. Agent: Claude Code, Claude Opus 5.5,
-  high effort (live-write safety). Fallback: Antigravity, Gemini 4 Neon, High (availability unverified).
+- Known issues / blockers: arrow-key and Prev/Next row visibility (`WEB-112`) has no automated check.
+- Remaining work: merge pull request 35 when the owner asks; then phases 4–6.
+- Recommended next action: after the merge, phase 4 (`AI-107`), which needs the owner's free OpenRouter key on the PC.
+  Agent: Claude Code, Claude Sonnet 5.5, medium effort. Fallback: Antigravity, Gemini 4 Hydrogen, High (availability
+  unverified).
 - Ownership transfer: no files reserved.
 - State updates: backlog, plan, project state and handoff updated; progress board rebuilt.
 - Recovery notes: all demo writes used disposable copies; the retained Bank was not written.

@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Live admin parity audit and gap fixes"
-status: pending
+status: completed
 priority: P1
 effort: "5h"
 dependencies: []

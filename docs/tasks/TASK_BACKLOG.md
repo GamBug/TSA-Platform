@@ -37,7 +37,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-112 Roomier admin page: page scroll with a pinned question detail
 
-- Status: IN_PROGRESS (GitHub Copilot, starting commit `043a592`) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: DONE 2026-12-11 (GitHub Copilot, merged by pull request 34; browser checks run afterwards by Claude Code) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the admin is viewport-locked since `WEB-108` (`App.tsx` `lg:h-dvh lg:overflow-hidden`); at 1853 x 878 the
   question list shows about two and a half questions and the detail pane is mostly empty.
 - Scope: [phase 1](../../plans/261211-1233-roomy-admin-and-live-admin/phase-01-roomier-admin-page.md): `apps/candidate-web` admin layout (`App.tsx`,
@@ -48,6 +48,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   the selected row in view.
 - Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
 - Prompt: [Copilot prompt for WEB-112](../../plans/261211-1233-roomy-admin-and-live-admin/copilot-prompt-phase-01.md)
+- Done 2026-12-11: `test:student-web:public` PASS; `test:demo:uni:browser` PASS, now asserting the layout at 1280 x 720 and 1920 x 1080 (50 rows in page flow, detail in view at the last row). With 50 rows the page is about four and a half screens tall at 1920 x 1080. Arrow-key and Prev/Next row visibility has no automated check.
 
 ## OPS-109 Make the live admin the same as the PC admin
 
@@ -74,7 +75,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: on the live-writable demo the confirm button stays disabled until the checkbox is ticked, on every
   publish path.
 - Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`.
-- Done 2026-12-11: one shared confirm dialog (`apps/candidate-web/src/admin/ConfirmModal.tsx`) shows the red notice and the checkbox on single, bulk, AI studio and **Update live exams** confirms of the live site, including the studio's **Publish again** and **Publish passed passages** buttons, which published without any confirmation before (on the PC they are unchanged). Verified: `test:demo:uni:browser` PASS (notice and disabled confirm on single, bulk in English, studio and Update live exams; the two extra studio buttons share the same gate but are not clicked by the check), `test:admin` 42/42, `test:demo:public` 18/18, `verify` and `verify:student` PASS.
+- Done 2026-12-11: one shared confirm dialog (`apps/candidate-web/src/admin/ConfirmModal.tsx`) shows the red notice and the checkbox on single, bulk, AI studio and **Update live exams** confirms of the live site, including the studio's **Publish again** and **Publish passed passages** buttons, which published without any confirmation before (on the PC they are unchanged). A code review of pull request 35 found seven smaller issues, fixed in commit `16d67a5`: the dialog's question count for passed drafts, plural checkbox wording, the live studio's attachment limits and texts, locked **Rate difficulty** and **Bank examples** boxes, the Jev label shown to contributors, the browser check's busy-port clean-up and stale tracking. Verified: `test:demo:uni:browser` PASS (notice and disabled confirm on single, bulk in English, studio and Update live exams, plus the two extra studio buttons), `test:admin` 42/42, `test:demo:public` 18/18, `verify` and `verify:student` PASS.
 
 ## AI-107 Check OpenRouter Free for real before the live AI studio opens
 
