@@ -1,5 +1,22 @@
 # Architectural decisions and open questions
 
+## Owner decision: GitHub Copilot as an implementing agent — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, 13:10-13:13.
+Evidence: the owner asked "can I use another ai agent? like muse ember API on copilot?" and, after the trade-offs were
+explained, answered "yes, record it and write the phase 1 prompt."
+
+- GitHub Copilot (its coding agent or IDE agent mode) joins Codex, Claude Code and Antigravity as an agent that may
+  implement backlog cards. It is paid only by the owner's Copilot subscription; per-token API keys stay forbidden
+  ("no paid LLM API calls" is unchanged).
+- Model: Muse Ember when the owner's Copilot model picker offers it (REQUIRES_VERIFICATION: GitHub's supported-models
+  page did not list it on 2026-12-11), otherwise Claude Sonnet in Copilot.
+- Fit: self-contained UI cards such as `WEB-112` and `WEB-113`. Cards that write the live Bank, sync or undo
+  (`OPS-109`, `CONTENT-107`, `OPS-111`) stay with a stronger model and get an independent review.
+- Copilot's cloud environment has no PostgreSQL 18 or Bank copy: its pull requests rely on CI for `verify:db`, and the
+  browser checks are run on the owner's PC by a Claude Code session before merge.
+- Not covered: using Copilot or Muse Ember as the AI studio provider; the live studio stays OpenRouter Free (ADR-011).
+
 ## Owner decisions: roomier admin page and live admin — 2026-12-11
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, between 12:33 and
