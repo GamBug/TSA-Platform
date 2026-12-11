@@ -2,9 +2,9 @@
   "repo": "GamBug/TSA-Platform",
   "title": "Tiến độ TSA-Platform",
   "subtitle": "Lộ trình theo trục thời gian, kế hoạch triển khai (plans/), PR dự kiến và GitHub Issues/PRs",
-  "milestoneName": "Cải tiến sau pitch (Phases 1–8)",
-  "milestoneDate": "2026-12-20",
-  "activePlan": "261209-1005-post-pitch-improvements",
+  "milestoneName": "Admin rộng hơn & quản trị trực tuyến (Phases 1–7)",
+  "milestoneDate": "2026-12-19",
+  "activePlan": "261211-1233-roomy-admin-and-live-admin",
   "areas": {
     "WEB": { "label": "Giao diện", "short": "Giao diện", "role": "Học sinh & Admin", "order": 1 },
     "AUTH": { "label": "Phân quyền & Bảo mật", "short": "Bảo mật", "role": "Tài khoản, RBAC & 2FA", "order": 2 },
@@ -18,11 +18,11 @@
     { "id": "2026-11-29", "label": "29/11", "sub": "Nền tảng", "start": "2026-11-29", "end": "2026-11-29", "kind": "past" },
     { "id": "2026-12-06", "label": "06–07/12", "sub": "AI & Pool", "start": "2026-12-06", "end": "2026-12-07", "kind": "past" },
     { "id": "2026-12-08", "label": "08/12", "sub": "Phát hành", "start": "2026-12-08", "end": "2026-12-08", "kind": "past" },
-    { "id": "2026-12-09", "label": "09–10/12", "sub": "Nay · P1–P7", "start": "2026-12-09", "end": "2026-12-10", "kind": "now" },
-    { "id": "2026-12-11", "label": "11–13/12", "sub": "P3 · P6", "start": "2026-12-11", "end": "2026-12-13", "kind": "planned" },
-    { "id": "2026-12-14", "label": "14–17/12", "sub": "P4 · P5", "start": "2026-12-14", "end": "2026-12-17", "kind": "planned" },
-    { "id": "2026-12-18", "label": "18–20/12", "sub": "P7", "start": "2026-12-18", "end": "2026-12-20", "kind": "planned" },
-    { "id": "2026-12-21", "label": "21+/12", "sub": "P8 mở rộng", "start": "2026-12-21", "end": "2026-12-24", "kind": "planned" }
+    { "id": "2026-12-09", "label": "09–10/12", "sub": "Sau pitch P1–P8", "start": "2026-12-09", "end": "2026-12-10", "kind": "past" },
+    { "id": "2026-12-11", "label": "11/12", "sub": "Nay · Dọn dẹp & kế hoạch", "start": "2026-12-11", "end": "2026-12-11", "kind": "now" },
+    { "id": "2026-12-12", "label": "12–13/12", "sub": "Admin rộng · Đồng bộ trực tuyến", "start": "2026-12-12", "end": "2026-12-13", "kind": "planned" },
+    { "id": "2026-12-14", "label": "14–16/12", "sub": "AI miễn phí · Gắn nhãn", "start": "2026-12-14", "end": "2026-12-16", "kind": "planned" },
+    { "id": "2026-12-17", "label": "17–19/12", "sub": "Sức khỏe · Lịch sử · Bật trực tuyến", "start": "2026-12-17", "end": "2026-12-19", "kind": "planned" }
   ],
   "plannedPrs": [
     {
@@ -234,6 +234,81 @@
       "dependsOn": ["PR-P7-2"],
       "scope": "Owner-approved ADR + append-only migration enabling difficulty-shaped 4:3:3 exam assembly with automatic unshaped fallback once pool balance gaps close.",
       "gate": "npm run verify && npm run verify:db"
+    },
+    {
+      "id": "PR-A1",
+      "planSlug": "261211-1233-roomy-admin-and-live-admin",
+      "phase": 1,
+      "branch": "feat/roomier-admin-page",
+      "base": "main",
+      "title": "feat(admin): page scroll about three screens tall with a sticky question detail",
+      "start": "2026-12-12",
+      "end": "2026-12-12",
+      "effort": "4h",
+      "cards": ["WEB-112"],
+      "dependsOn": [],
+      "scope": "Remove the admin viewport lock; flowing question list capped at 300dvh; sticky detail pane; top pagination copy; browser layout check rewritten.",
+      "gate": "npm run verify:student && npm run verify && npm run test:demo:uni:browser && npm run test:student-web:public"
+    },
+    {
+      "id": "PR-A2",
+      "planSlug": "261211-1233-roomy-admin-and-live-admin",
+      "phase": 2,
+      "branch": "feat/live-admin-parity",
+      "base": "main",
+      "title": "feat(admin): live admin parity with the PC and an important publish notice",
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "effort": "7h",
+      "cards": ["OPS-109", "WEB-113"],
+      "dependsOn": ["PR-A1"],
+      "scope": "PC-vs-live feature matrix on a Bank copy, gap fixes, live-writable browser pass, red publish notice with one checkbox on every live publish path.",
+      "gate": "npm run verify && npm run test:admin && npm run test:demo:public && npm run test:demo:uni:browser"
+    },
+    {
+      "id": "PR-A3",
+      "planSlug": "261211-1233-roomy-admin-and-live-admin",
+      "phase": 4,
+      "branch": "feat/openrouter-free-live-check",
+      "base": "main",
+      "title": "fix(ai): OpenRouter Free checked with real free requests",
+      "start": "2026-12-14",
+      "end": "2026-12-14",
+      "effort": "3h",
+      "cards": ["AI-107"],
+      "dependsOn": ["PR-A2"],
+      "scope": "Three real $0 batches on a Bank copy, fixes with recorded-response tests, free quota shown in the studio, default models recorded.",
+      "gate": "node --test tests/ai/openrouter-free.test.mjs && npm run test:admin && npm run verify"
+    },
+    {
+      "id": "PR-A4",
+      "planSlug": "261211-1233-roomy-admin-and-live-admin",
+      "phase": 5,
+      "branch": "feat/live-publish-tags",
+      "base": "main",
+      "title": "feat(admin): tag live publishes for a recheck on the PC",
+      "start": "2026-12-14",
+      "end": "2026-12-16",
+      "effort": "5h",
+      "cards": ["CONTENT-107"],
+      "dependsOn": ["PR-A2"],
+      "scope": "Append-only live-publish tag file carried by bank:pull-live, PC filter, badge and recheck action.",
+      "gate": "npm run test:admin && npm run verify:db && npm run verify"
+    },
+    {
+      "id": "PR-A5",
+      "planSlug": "261211-1233-roomy-admin-and-live-admin",
+      "phase": 6,
+      "branch": "feat/live-health-and-history",
+      "base": "main",
+      "title": "feat(admin): live health strip and change history with undo",
+      "start": "2026-12-17",
+      "end": "2026-12-18",
+      "effort": "7h",
+      "cards": ["OPS-110", "OPS-111"],
+      "dependsOn": ["PR-A4", "PR-A3"],
+      "scope": "Read-only health strip; OWNER-only change history from the audit log; undo of the latest change via its pre-change backup and reverse actions for older ones.",
+      "gate": "npm run test:admin && npm run test:demo:public && npm run verify && npm run test:demo:uni:browser"
     }
   ],
   "dependencies": {
@@ -254,7 +329,15 @@
     "WEB-108": ["WEB-106"],
     "WEB-109": ["WEB-106"],
     "WEB-110": ["AUTH-101", "AI-106"],
-    "WEB-111": ["AUTH-101"]
+    "WEB-111": ["AUTH-101"],
+    "WEB-112": ["WEB-108"],
+    "OPS-109": ["WEB-110"],
+    "WEB-113": ["OPS-109"],
+    "AI-107": ["AI-106", "OPS-109"],
+    "CONTENT-107": ["OPS-109"],
+    "OPS-110": ["CONTENT-107", "AI-107"],
+    "OPS-111": ["CONTENT-107"],
+    "OPS-112": ["WEB-112", "WEB-113", "OPS-110", "OPS-111"]
   },
   "notes": {}
 }

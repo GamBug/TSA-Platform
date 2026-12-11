@@ -359,9 +359,12 @@ test('CLI build.mjs builds index.html with plans in --no-gh offline mode', () =>
       { encoding: 'utf8' },
     );
     assert.match(out, /SVG rendered: true/);
-    assert.match(out, /Active plan: 261209-1005-post-pitch-improvements/);
+    const { activePlan } = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, 'board.config.json'), 'utf8'));
+    assert.ok(fs.existsSync(path.join(ROOT, 'plans', activePlan, 'plan.md')), `Active plan ${activePlan} has no plan.md`);
+    assert.ok(out.includes(`Active plan: ${activePlan} `), `Expected active plan ${activePlan}, got: ${out}`);
     const built = fs.readFileSync(path.join(tmpDir, 'index.html'), 'utf8');
     assert.ok(built.includes('"repo":"GamBug/TSA-Platform"'));
+    assert.ok(built.includes(`"${activePlan}"`));
     assert.ok(built.includes('"261209-1005-post-pitch-improvements"'));
     assert.ok(!built.includes('/*DATA*/'));
   } finally {

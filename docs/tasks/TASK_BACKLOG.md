@@ -13,7 +13,11 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Now (Post-pitch wave):** the [post-pitch improvements plan](../../plans/261209-1005-post-pitch-improvements/plan.md)
+- **Next (planned 2026-12-11):** the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (Phases 1–7): a roomier admin
+  page (`WEB-112`), the live admin made the same as the PC one on OpenRouter Free (`OPS-109`, `AI-107`) with an
+  important publish notice (`WEB-113`), live-publish tags for a PC recheck (`CONTENT-107`), a live health strip and a
+  change history with undo (`OPS-110`, `OPS-111`), then the owner's switch-on (`OPS-112`).
+- **Done (Post-pitch wave):** the [post-pitch improvements plan](../../plans/261209-1005-post-pitch-improvements/plan.md)
   (Phases 1–8) from the lecturer pitch feedback of 2026-12-09: live-web `AdminBao` parity and configurable `SUB_ADMIN`
   authoring on OpenRouter Free (`AUTH-101`, `AI-106`, `WEB-110`), Vietnamese-first non-technical Admin UI, student
   100-question review and 2-tap in-exam feedback (`WEB-111`), remaining backlog bugs (`AI-101`, `TEST-101`,
@@ -30,6 +34,98 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   force. Pitch pack (`OPS-105`) reconciled onto `main` on 2026-12-10; PR #26 and pitch issues #7–#9 closed.
 
 ## Ready
+
+## WEB-112 Roomier admin page: page scroll with a pinned question detail
+
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Problem: the admin is viewport-locked since `WEB-108` (`App.tsx` `lg:h-dvh lg:overflow-hidden`); at 1853 x 878 the
+  question list shows about two and a half questions and the detail pane is mostly empty.
+- Scope: [phase 1](../../plans/261211-1233-roomy-admin-and-live-admin/phase-01-roomier-admin-page.md): `apps/candidate-web` admin layout (`App.tsx`,
+  `AdminScreen.tsx`, `AiStudio.tsx`) and the layout assertion in `scripts/verify-uni-demo-browser.mjs`. Supersedes the
+  "no outer-page scroll" acceptance of `WEB-108` (owner answer Q1). No route, contract or Bank change.
+- Acceptance: on desktop the page scrolls to about three viewport heights; 50 rows show without an inner scrollbar at
+  1280 x 720 and 1920 x 1080; the question detail stays visible (sticky) while scrolling; arrow keys and Prev/Next keep
+  the selected row in view.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
+
+## OPS-109 Make the live admin the same as the PC admin
+
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Problem: the writable live admin (`WEB-110`, ADR-011) is built but off on the server and was never run end to end in
+  a browser in `DEMO_LIVE_ADMIN_ENABLED=true` mode; the live page is view-only with one tab.
+- Scope: [phase 2](../../plans/261211-1233-roomy-admin-and-live-admin/phase-02-live-admin-parity.md): a PC-vs-live feature matrix on a Bank copy with a fake free
+  AI, gap fixes in the admin UI and routes (no route or contract change), a live-writable pass in the admin browser
+  check, admin guide table. Deliberate differences only: the PC-only **Live site** tab and `OpenRouter Free` as the
+  only live AI.
+- Acceptance: the matrix shows no unexplained difference; the live-writable browser pass publishes and withholds on a
+  copy; `SUB_ADMIN` still gets `403` on publish.
+- Verify: `npm run verify`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni:browser`.
+
+## WEB-113 Important notice before every publish on the live site
+
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
+- Problem: the publish modal shows a small ochre checkbox only for free-AI questions (`requireFreeApiCheck` in
+  `AdminScreen.tsx`).
+- Scope: [phase 3](../../plans/261211-1233-roomy-admin-and-live-admin/phase-03-live-publish-notice.md): one modal for single, bulk and AI studio publish and for
+  **Update live exams** on the live site: a red Vietnamese important notice (free-AI sentence added when it applies)
+  and one checkbox. PC behaviour unchanged except free-AI questions.
+- Acceptance: on the live-writable demo the confirm button stays disabled until the checkbox is ticked, on every
+  publish path.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`.
+
+## AI-107 Check OpenRouter Free for real before the live AI studio opens
+
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); needs the owner's free OpenRouter key in the PC shell
+- Problem: `AI-106` was tested only with a fake `fetch`; no real free request has been made and no default free model
+  is chosen.
+- Scope: [phase 4](../../plans/261211-1233-roomy-admin-and-live-admin/phase-04-openrouter-free-real-check.md): three real 5-question batches (Math, Reading,
+  Science) on a Bank copy in live-writable mode, `$0` models only; fixes for real-API failures with recorded-response
+  tests; free requests left today shown in the studio.
+- Acceptance: a report with model, lint, review, repairs, time and `cost: 0` per batch; defaults recorded; tests pass.
+- Verify: `node --test tests/ai/openrouter-free.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run verify`.
+
+## CONTENT-107 Tag questions published on the live site for a recheck on the PC
+
+- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q2 "both publish, live publishes tagged"
+- Problem: once both the PC and the live site publish, the owner cannot tell which questions went live without a PC
+  review.
+- Scope: [phase 5](../../plans/261211-1233-roomy-admin-and-live-admin/phase-05-live-publish-tags.md): an append-only live-publish tag file beside
+  `bank-generation.json` (no migration; an ADR first if one turns out necessary), carried by `npm run bank:pull-live`,
+  a PC filter and badge **Đăng trên web — cần kiểm tra lại** and a **Đã kiểm tra lại** action.
+- Acceptance: on two Bank copies, a live publish shows as tagged on the PC after the pull; rechecking clears it from
+  the queue and keeps the history; merges are idempotent.
+- Verify: `npm run test:admin`, `npm run verify:db`, `npm run verify`.
+
+## OPS-110 Live health strip on the admin page
+
+- Status: READY · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
+- Problem: the owner cannot see at a glance what waits for **Update live exams**, what is unrechecked, how much free
+  AI is left or when the last backup ran.
+- Scope: [phase 6](../../plans/261211-1233-roomy-admin-and-live-admin/phase-06-health-strip-and-history.md): one read-only line under the admin header.
+- Acceptance: the strip shows pending reload changes, unrechecked live publishes, free AI requests left, the last
+  backup time and active student sessions on the live-writable demo.
+- Verify: `npm run test:admin`, `npm run test:demo:public`, `npm run verify`.
+
+## OPS-111 Change history with undo on the live admin
+
+- Status: READY · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
+- Problem: the audit log exists (`admin-audit.mjs`) but has no readable view and no undo.
+- Scope: [phase 6](../../plans/261211-1233-roomy-admin-and-live-admin/phase-06-health-strip-and-history.md): an OWNER-only **Lịch sử thay đổi** view in plain
+  Vietnamese; undo of the latest change by restoring its pre-change backup; reverse actions for older changes; every
+  undo logged and confirmed through the important notice.
+- Acceptance: on a Bank copy, undoing a publish returns the version to its previous state with matching stock counts;
+  undo is disabled when the backup was pruned.
+- Verify: `npm run test:admin`, `npm run test:demo:public`, `npm run verify`, `npm run test:demo:uni:browser`.
+
+## OPS-112 Switch the live admin on and check it
+
+- Status: BLOCKED — waits for `WEB-112`, `OPS-109`, `WEB-113`, `AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111` and the owner's server steps · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Problem: the live server runs with `DEMO_LIVE_ADMIN_ENABLED=false` and no `OPENROUTER_FREE_API_KEY`.
+- Scope: [phase 7](../../plans/261211-1233-roomy-admin-and-live-admin/phase-07-live-switch-on.md): the owner publishes the release, sets the two env values, a
+  strong `AdminBao` password and the nginx admin body limit, and restarts; the agent checks from outside.
+- Acceptance: `verify-public-live.mjs --skip-load` passes; the owner confirms by eye the same tabs as on the PC, the free
+  AI studio, the red publish notice and the health strip.
+- Verify: `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load`, `curl -fsS https://tsa.smartnovi.tech/healthz`.
 
 ## AI-102 Difficulty decision engine
 
@@ -390,6 +486,7 @@ None.
   pagination (`Pagination.tsx`). Reworked `AiStudio.tsx` into a 3-column desktop layout from `xl:` (`1280px`) with
   independently scrolling chat list, conversation thread + pinned composer, and compact settings rail without nested
   fieldsets, multi-line prose bloat, or `window.confirm` dialogs; tightened `CoveragePanel.tsx` and `PublishLivePanel.tsx`.
+- Superseded 2026-12-11: the owner asked for a scrolling page about three screens tall; `WEB-112` replaces the "no outer-page scroll" acceptance below.
 - Problem: admin question browsing rendered 50+ items in full page flow with pagination buried at the bottom and left
   empty space beside the detail pane; at `1280px` AI studio stacked Chat settings underneath Chats inside a tall left
   column; both screens had nested boxes, pill clutter, and verbose helper copy.

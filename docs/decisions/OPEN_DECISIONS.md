@@ -1,5 +1,25 @@
 # Architectural decisions and open questions
 
+## Owner decisions: roomier admin page and live admin — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, between 12:33 and
+12:41. Scope: the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md);
+planning only, no implementation or server change approved by this record.
+
+Evidence: the owner's request at 12:33 with a screenshot of the live admin page: "Don't you think admin has too small
+space to read? let them could scroll about x3 time the full screen. And quickly make Admin panel on live url totally the
+same, just different that live url use free API ai from openrouter, and has important notice when then want to publish.
+and many more you could think. just plan on this step." Answers to four questions at 12:41:
+
+1. Layout: **"Page scrolls, sticky detail"**: the page scrolls, the question list grows to about three screens tall,
+   the question detail stays pinned beside it. This replaces the no-outer-scroll acceptance of `WEB-108` (2026-12-08).
+2. Bank master once the live site edits: **"Both, but question get publish on live url gonna get tagged so local could
+   recheck later."** Both the PC and the live site may publish; live publishes are tagged for a recheck on the PC.
+3. Publish notice: **"Notice + one checkbox"**: an important notice and one checkbox, made more visible, on live
+   publishing.
+4. Extras: **"Live health strip"** and **"Change history + undo"**. Required 2FA on live and a new live-admin CI
+   browser job were offered and not chosen.
+
 ## ADR-012 — Difficulty-shaped 4:3:3 assembly with append-only migration 037 and automatic unshaped fallback (APPROVED, 2026-12-10)
 
 Status: APPROVED by the human project owner in an Antigravity conversation (2026-12-10, Asia/Bangkok; prompt
