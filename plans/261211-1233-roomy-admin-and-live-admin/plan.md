@@ -66,7 +66,7 @@ Owner answers of 2026-12-11 ([record](../../docs/decisions/OPEN_DECISIONS.md#own
 | 3 | [Important notice before every live publish](./phase-03-live-publish-notice.md) | `WEB-113` | P1 | 2h | 2 | Completed |
 | 4 | [OpenRouter Free in the live AI studio, checked for real](./phase-04-openrouter-free-real-check.md) | `AI-107` | P1 | 3h | 2 | Completed |
 | 5 | [Live-publish tags and the PC recheck queue](./phase-05-live-publish-tags.md) | `CONTENT-107` | P1 | 5h | 2 | Completed |
-| 6 | [Live health strip and change history with undo](./phase-06-health-strip-and-history.md) | `OPS-110`, `OPS-111` | P2 | 7h | 2, 5 | Pending |
+| 6 | [Live health strip and change history with undo](./phase-06-health-strip-and-history.md) | `OPS-110`, `OPS-111` | P2 | 7h | 2, 5 | Completed |
 | 7 | [Owner switches the live admin on and checks it](./phase-07-live-switch-on.md) | `OPS-112` | P1 | 1h owner + 1h agent | 1-6 | Pending |
 
 Phases 1 and 2 can run in parallel (disjoint files except `AdminScreen.tsx`: phase 1 owns the layout classes, phase 2

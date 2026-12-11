@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Phase 6: Live health strip and change history with undo"
-status: pending
+status: completed
 priority: P2
 effort: "7h"
 dependencies: [2, 5]
@@ -40,10 +40,10 @@ Backlog cards: `OPS-110` (health strip) and `OPS-111` (change history with undo)
 
 ## Todo
 
-- [ ] Health strip (`OPS-110`)
-- [ ] Change history view (`OPS-111`)
-- [ ] Undo of the latest change and reverse actions, logged
-- [ ] Tests on Bank copies; admin guide updated
+- [x] Health strip (`OPS-110`)
+- [x] Change history view (`OPS-111`)
+- [x] Undo of the latest change and reverse actions, logged
+- [x] Tests on Bank copies; admin guide updated
 
 ## Verification & Success Criteria
 
