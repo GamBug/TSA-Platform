@@ -707,6 +707,22 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
   )
 }
 
+/** The free allowance left today, or that free AI is paused (a non-zero cost or an unreadable usage file). */
+function FreeCallsLeft({ lang, status }: { lang: AdminLang; status: OpenRouterFreeStatus }) {
+  const paused = status.circuitTripped || Boolean(status.problem)
+  const left = status.remainingToday
+  return (
+    <p className={`shrink-0 text-[11px] font-semibold tabular-figures ${paused || left === 0 ? 'text-pen-red' : 'text-ink-secondary'}`}
+      title={status.circuitReason ?? status.problem ?? (lang === 'vi'
+        ? 'Giới hạn riêng của trang web. OpenRouter còn giới hạn theo tài khoản, có thể hết sớm hơn.'
+        : "The site's own limit. OpenRouter also limits the account, which can run out sooner.")} data-testid="studio-free-left">
+      {paused
+        ? (lang === 'vi' ? 'AI miễn phí đang tạm dừng' : 'Free AI is paused')
+        : (lang === 'vi' ? `Còn ${left} lượt AI miễn phí hôm nay` : `${left} free AI call${left === 1 ? '' : 's'} left today`)}
+    </p>
+  )
+}
+
 // ---------------------------------------------------------------- the studio
 
 export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft = null, onDraftUsed, onShowCoverage }: {
@@ -948,6 +964,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
       <div className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0">
         <header className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-rule bg-paper-sheet min-w-0" data-testid="studio-chat-header">
           <h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-ink" title={session?.title}>{session?.title || 'New chat'}</h2>
+          {overview.openRouterFree?.configured && <FreeCallsLeft lang={lang} status={overview.openRouterFree} />}
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
         </header>
 

@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: OpenRouter Free in the live AI studio, checked for real"
-status: pending
+status: completed
 priority: P1
 effort: "3h"
 dependencies: [2]
@@ -38,10 +38,10 @@ default writer and reviewer models from what works.
 
 ## Todo
 
-- [ ] Three real free batches on a Bank copy, report written
-- [ ] Fixes for real-API failures with tests
-- [ ] Remaining free quota shown in the studio
-- [ ] Default models recorded in the report and the admin guide
+- [x] Three real free batches on a Bank copy, [report](../reports/openrouter-free-real-261211-2022.md) written
+- [x] Fixes for real-API failures with tests
+- [x] Remaining free quota shown in the studio
+- [x] Default models recorded in the report and the admin guide
 
 ## Verification & Success Criteria
 

@@ -50,6 +50,25 @@ test('isZeroPrice and isZeroPricing reject null, empty, boolean, negative, missi
   assert.equal(isZeroPricing(zeroPricing({ input_cache_read: '0' })), true);
 });
 
+test('the catalog shape OpenRouter really sends, with only prompt and completion prices, counts as free', async () => {
+  // Recorded from GET /api/v1/models on 2026-12-11.
+  const pricing = { prompt: '0', completion: '0' };
+  const catalog = await fetchFreeModels({
+    cache: null,
+    fetchImpl: async () => new Response(JSON.stringify({
+      data: [
+        { id: 'google/gemma-4-31b-it:free', name: 'Google: Gemma 4 31B (free)', context_length: 262144, pricing },
+        { id: 'meta/muse-ember-1.1:free', name: 'Meta: Muse Ember 1.1 (free)', context_length: 1048576, pricing },
+        { id: 'openrouter/free', name: 'Free Models Router', context_length: 200000, pricing },
+      ],
+    }), { status: 200 }),
+  });
+  assert.deepEqual(catalog.models.map((m) => m.id),
+    ['openrouter/free', 'google/gemma-4-31b-it:free', 'meta/muse-ember-1.1:free']);
+  assert.equal(isAllowedFreeModel('google/gemma-4-31b-it:free', catalog), true);
+  assert.equal(isZeroPricing({ ...pricing, web_search: '0.005' }), false);
+});
+
 test('resolveOpenRouterFreeKey enforces strict key isolation on public mode', () => {
   assert.deepEqual(resolveOpenRouterFreeKey({ OPENROUTER_API_KEY: 'sk-paid' }), { configured: false, key: null, usingSharedKey: false });
   assert.deepEqual(
@@ -231,6 +250,7 @@ test('askOpenRouterFree enforces pricing, headers, single fallback, non-retry er
   assert.equal(sentRequests[0].body.model, 'google/gemma-3-27b-it:free');
   assert.equal(sentRequests[1].body.model, 'openrouter/free');
   assert.equal((await ledger.status('subadmin1')).callsToday, 2);
+  assert.equal((await ledger.status()).costToday, 0);
 
   // If OpenRouter returns usage.cost > 0, circuit trips immediately and blocks next call.
   const costRes = await askOpenRouterFree({
@@ -248,6 +268,8 @@ test('askOpenRouterFree enforces pricing, headers, single fallback, non-retry er
   assert.equal(costRes.ok, false);
   assert.equal(costRes.error.retry, false);
   assert.equal((await ledger.status()).circuitTripped, true);
+  assert.equal((await ledger.status()).costToday, 0.002);
+  assert.equal(JSON.parse(await readFile(path.join(root, 'usage.json'), 'utf8')).costToday, 0.002);
 
   const blockedAfterTrip = await askOpenRouterFree({
     prompt: 'hi',
