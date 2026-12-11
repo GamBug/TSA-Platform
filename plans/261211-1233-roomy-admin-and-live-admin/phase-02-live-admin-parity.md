@@ -46,10 +46,10 @@ is not a deliberate difference, and extend the existing browser check with a liv
 
 ## Todo
 
-- [ ] Parity matrix report on a Bank copy
-- [ ] Gaps fixed or listed for the owner's server step
-- [ ] Live-writable pass in the admin browser check
-- [ ] Admin guide PC vs live table
+- [x] Parity matrix report on a Bank copy
+- [x] Gaps fixed or listed for the owner's server step
+- [x] Live-writable pass in the admin browser check
+- [x] Admin guide PC vs live table
 
 ## Verification & Success Criteria
 

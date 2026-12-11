@@ -51,7 +51,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-109 Make the live admin the same as the PC admin
 
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: DONE 2026-12-11 (GitHub Copilot, branch `feat/live-admin-parity`, commit `3901952`; not merged, pushed or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the writable live admin (`WEB-110`, ADR-011) is built but off on the server and was never run end to end in
   a browser in `DEMO_LIVE_ADMIN_ENABLED=true` mode; the live page is view-only with one tab.
 - Scope: [phase 2](../../plans/261211-1233-roomy-admin-and-live-admin/phase-02-live-admin-parity.md): a PC-vs-live feature matrix on a Bank copy with a fake free
@@ -61,6 +61,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: the matrix shows no unexplained difference; the live-writable browser pass publishes and withholds on a
   copy; `SUB_ADMIN` still gets `403` on publish.
 - Verify: `npm run verify`, `npm run test:admin`, `npm run test:demo:public`, `npm run test:demo:uni:browser`.
+- Done 2026-12-11: PC-vs-live matrix on disposable Bank copies (56/56 API checks) in the [parity report](../../plans/reports/live-admin-parity-261211-1741.md); gaps fixed — live studio send body limit now fits the studio's own cap (behavioural check added), honest live Jev/rating/web settings in the AI studio, “chưa chấm độ khó bằng Jev” on unrated live questions, drafts-tab permission gating, and the 50-row list cap from `WEB-112`; live-writable browser pass added (publish + withhold through the UI, Update live exams, free-only studio, contributor 403). Figure/archive live body limits and ADR-011 attachment caps listed for the owner in the report. Verified: `test:demo:uni:browser` PASS, `test:admin` 42/42, `test:demo:public` 18/18, `verify` and `verify:student` PASS.
 
 ## WEB-113 Important notice before every publish on the live site
 
