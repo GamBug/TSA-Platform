@@ -344,6 +344,20 @@ None.
 
 ## Done
 
+## WEB-114 Chat-app layout for the AI studio and a slimmer admin header
+
+- Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P1 · Source: owner request of 2026-12-12 00:07 with screenshots of the studio, Qwen's chat page and the admin header
+- Problem: since `WEB-112` the studio thread had a 70dvh minimum inside a growing page, so at 1853 px the page was
+  about 2,400 px tall and the composer sat below the fold; the site bar, admin header, buttons row, health strip and
+  tabs took about 260 px before any content.
+- Scope: `apps/candidate-web` only (`App.tsx`, `ui/Shell.tsx`, `screens/AdminScreen.tsx`, `screens/AiStudio.tsx`,
+  `admin/AdminIcons.tsx`), the studio layout assertion in `scripts/verify-uni-demo-browser.mjs` and the admin guide.
+  No route, contract or Bank change; the other tabs keep `WEB-112` page scroll.
+- Acceptance: from 1024 px the studio fills the screen (no page scroll at 1280 x 900 and 1920 x 900) with the composer
+  in view; chat list, centred conversation and settings sit side by side without overlap and both side panels fold
+  away; the admin page shows a compact site bar and a two-line header block.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
+
 ## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
 
 - Status: DONE 2026-12-11 (closed without a change on the owner's decision: the 100 stay as they are, [record](../decisions/OPEN_DECISIONS.md#owner-decision-leave-the-100-reading-questions-without-explanations--2026-12-11)) · Priority: P3 · Source: `CONTENT-105` campaign of 2026-12-11

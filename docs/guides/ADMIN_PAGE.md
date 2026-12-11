@@ -19,7 +19,10 @@ and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-
 
 On desktop, the admin page scrolls to about three screen heights, with the question rows flowing in the page (the
 list scrolls on its own only beyond 300dvh, and only on 100-row pages), pagination above and below the rows, and
-the open question detail pinned beside the list while scrolling.
+the open question detail pinned beside the list while scrolling. The site bar and the admin header are slim (one
+compact block: title, role, Bank facts, the owner's traffic and health line, and the tools). The **AI studio** is the
+exception to page scroll: from 1024 px it fills the screen like a chat app, so the composer is always in view and only
+the conversation scrolls.
 
 ## PC admin vs live admin
 
@@ -100,6 +103,12 @@ It runs only on the owner's computer (`npm start`), with the agents signed in th
 Codex (`codex`), Antigravity (`agy`), or OpenAI with `OPENAI_API_KEY`. The subscriptions pay; there is no API cost
 for the three agents.
 
+The studio is laid out like a chat app: the chat list on the left (**New chat**, **What is the Bank missing?**, recent
+chats), the conversation in a centred column with the composer at the bottom (a new chat opens with the composer in
+the middle and request ideas under it), and **Chat settings** on the right. The **Settings** button in the chat header
+and the panel icon fold either side panel away; the choice is remembered on that computer. Below 1024 px (the list)
+and 1280 px (the settings) the panels open over the conversation.
+
 1. **New chat**, then the chat settings, in groups: **Chat** (subject, **Question types**); **Agents** (**Writer** and
    **Reviewer**: agent, model and effort, read from each agent's own model list; the reviewer is a different agent by
    default); **Quality** (**Rate the difficulty**, **Fill the Bank's gaps**); **Sources** (**Web research**, **Learn
@@ -123,7 +132,7 @@ for the three agents.
    **Publish N questions** saves it as drafts (backup first) and publishes exactly those versions; **Save as drafts
    only** stops after saving. A passage is published only whole; a question that copies one already in the Bank stays a
    draft with its passage. Ask for changes in the chat before publishing: the writer revises the same batch.
-5. **Review drafts** (left column) lets the reviewer check drafts of the test pool already in the Bank, for example
+5. **Review drafts** (in the chat settings) lets the reviewer check drafts of the test pool already in the Bank, for example
    files imported through the inbox; publish the passages that passed with one click.
 
 The All questions list marks reviewed versions (**AI-checked ✓** or the verdict), and the state filter has
