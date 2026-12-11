@@ -52,7 +52,7 @@ rejects the whole file. Putting the date and a letter in the id (`G261120A`, `G2
    registered as its own source (rights `OWNED`), imported as DRAFTs and moved to `<subject>/imported/`. Each bad file
    moves to `<subject>/rejected/` with a `.errors.txt` holding the message for ChatGPT. A file is imported whole or not
    at all; re-pasting an imported file is a no-op.
-4. Review the drafts (staff workspace, local only). Then publish the pool:
+4. Review the drafts (**Review drafts** in the admin page's [AI studio](ADMIN_PAGE.md#ai-studio), local only). Then publish the pool:
    `npm run bank:owner-publish -- --taxonomy-version <pool id printed by the inbox>` (dry run), and run it again with the
    printed `--confirm "PUBLISH N ALL"`. Only the owner publishes; ChatGPT can be confidently wrong, so check every key.
 5. Restart the local demo (`npm start`) or upload the Bank to the live server (`bash infra/server/upload-bank.sh`, see the

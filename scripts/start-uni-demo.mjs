@@ -105,7 +105,7 @@ export function formatDemoSummary(demo) {
       : 'PUBLIC MODE: student app, candidate APIs and the view-only admin page. Every visitor browser gets its own synthetic guest; staff paths answer 404.']
       : ['Students click a card (Toán học, Đọc hiểu, Khoa học or Thi thử đầy đủ) and get their own guest; only the admin page asks for a password.']),
     `Keep this terminal running. Ctrl+C stops the server and database and deletes the demo copy${mode === 'PUBLISHED' ? '; the private Bank gets no schema or data change' : ''}.`,
-    'Guide: docs/guides/TRACK_B_SUPERVISOR_RUN_OF_SHOW.md',
+    'Guide: docs/guides/ADMIN_PAGE.md',
     '');
   return lines.join('\n');
 }

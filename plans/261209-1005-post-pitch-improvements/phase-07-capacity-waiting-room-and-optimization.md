@@ -68,9 +68,9 @@ Measure the real device concurrency ceiling of TSA-Platform, protect the site wi
   - [x] Configured Vite 8 `rolldownOptions.output.codeSplitting.groups` (`react-vendor`, `katex`, `admin`) + `modulePreload.resolveDependencies`: initial student bundle dropped from `823.60 kB` (`gzip 237.78 kB`) to `251.77 kB` (`gzip 79.87 kB`) with `0` `>500 kB` warnings.
 - [x] **Full-Test Startup & Local Speedups (`src/local/public-demo-speedups.mjs`, `src/local/uni-demo.mjs`, `src/local/track-b.mjs`)**:
   - [x] Restricted `demo_question_sources_done` & `demo_question_ancestors_done` to `APPROVED` + delivery-checked versions, added `demo_form_slots_question_idx`, enabled safely in local + public modes, and tuned `examPool` (`max: 16`) + `identityPool` (`max: 8`) (measured in `plans/reports/capacity-and-optimization-report.md`).
-- [ ] **Retire Legacy Screens, Docs & Backups (`OPS-106`, `WEB-105`)**:
+- [x] **Retire Legacy Screens, Docs & Backups (`OPS-106`, `WEB-105`)**:
   - [x] Completed journey parity audit, ported `submit-cancel` verification to `scripts/verify-student-web-browser.mjs`, and pruned `.local/track-b-backups/` (`2.7 GB -> 1.3 GB`).
-  - [ ] Deleting `apps/practice-prototype/public/app/*.js` (except `persistent-api.js`/`demo-notice.js`) and pinned docs in `scripts/check-docs.mjs` deferred to an explicit owner-approved retirement PR because `test:b0`, `fixture-demo.test.mjs`, `review-demo.test.mjs`, and `docs-check.test.mjs` actively depend on them (per non-deletion-of-tests rule).
+  - [x] (2026-12-11, owner instruction) Deleting `apps/practice-prototype/public/app/*.js` (except `persistent-api.js`/`demo-notice.js`) and pinned docs in `scripts/check-docs.mjs` deferred to an explicit owner-approved retirement PR because `test:b0`, `fixture-demo.test.mjs`, `review-demo.test.mjs`, and `docs-check.test.mjs` actively depend on them (per non-deletion-of-tests rule).
 
 ### Non-Functional
 - [x] Zero regressions across all existing student/admin workflows (`npm run verify`, `verify:student`, `verify:db`, `test:demo:public`, `test:student-web:browser`, `test:demo:uni:browser`).

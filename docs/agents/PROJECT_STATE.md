@@ -23,7 +23,7 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261210-rc2` (commit `40af690`: Phases 1–8 including `WEB-106`–`WEB-111`, `AUTH-101`, `AI-105`–`AI-106`, `OPS-108` bundle split & static waiting room, slow-PG-shutdown fix, and `EXAM-102` ADR-012 / migration `037` 4:3:3 shaping); deployed on 2026-12-10 at 14:23 | VERIFIED 2026-12-10, 14:24: `/healthz` 200; `verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed (`p50 194 ms`, `p95 10.3 s`, 0 5xx); `/waiting-room.html` 200 (`2,636 bytes`) | VPS `current -> /opt/tsa-platform/releases/demo-261210-rc2`; journal published counts Math 562, Reading 240, Science 245, deliverable 392/140/245, 6 repeat-free full tests; `DEMO_MAX_ACTIVE_DEVICES=32`, `DEMO_SHAPED_TESTS=true`; Git tag `demo-261210-rc2`. Rollback target is `demo-261208-rc4` |
+| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261210-rc3` (commit `48a467d`: Phases 1–8 as in rc2, plus `CONTENT-105` 725 Vietnamese explanations applied to the retained Bank and published, and the backfill pipeline resilience/twin-confirmation fixes `a2e548b`); deployed on 2026-12-11 at 01:41 | VERIFIED 2026-12-11: `/healthz` 200; `verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed (`p50 156 ms`, `p95 12.5 s`, 0 5xx); publish log `.local/publish-log.jsonl` result `published` for `demo-261210-rc3` | VPS `current -> /opt/tsa-platform/releases/demo-261210-rc3`; published Bank counts Math 562, Reading 240, Science 245; Git tag `demo-261210-rc3` (local). Rollback target is `demo-261210-rc2` |
 | The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | owner's phone and laptop check passed on 2026-12-08: typed-number question seen, fill-in and drag-and-drop saved, reload kept the answer, submission showed the correct count and the credit line |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
@@ -82,11 +82,11 @@ Measured at the 2026-12-08 content freeze on a `cp -a` copy ([report](../../plan
   agents and a fake Jev in `tests/integration/local/ai-studio.test.mjs`.
 - 4 served Math questions with a doubtful key were withheld on the owner's decision of 2026-12-06
   ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
-  825 of 1,047 served questions (555 in the test pool; counted 2026-12-10 after `CONTENT-104`) still carry the source-capture placeholder explanation (`npm run bank:backfill-explanations` pipeline built, tested, and rehearsed on a copy). Corpus rights are owner-attested (2026-11-11).
+  100 of 1,047 served questions (0 in the test pool; counted 2026-12-11 after `CONTENT-105`) still carry the source-capture placeholder explanation: all are factory-imported Reading passage questions outside the pool whose reviewed explanations are preserved NEEDS_OWNER in `.local/explanation-backfill/state.json` (`CONTENT-106`, blocked on an owner ADR decision for factory-stimulus manual revision). Corpus rights are owner-attested (2026-11-11).
 
 ## Verified baseline
 
-Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` ADR-012 + migration `037_difficulty_shaped_assembly.sql` + 4:3:3 shaping, `CONTENT-105` resumable explanation backfill pipeline & copy rehearsal, and `OPS-108` Phase 7 bundle splitting, PG speedups/pool tuning, benchmark, static waiting room, active-device gate; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`):
+Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` ADR-012 + migration `037_difficulty_shaped_assembly.sql` + 4:3:3 shaping, `CONTENT-105` resumable explanation backfill pipeline & copy rehearsal, and `OPS-108` Phase 7 bundle splitting, PG speedups/pool tuning, benchmark, static waiting room, active-device gate; Node.js 24.18.0, PostgreSQL 18.7 at `PG_BIN=/usr/lib/postgresql/18/bin`), and re-verified 2026-12-11 on `main` at `48a467d` for the `CONTENT-105` campaign (`npm run verify` PASS, `test:bank` 190/190, `test:local` 164/164, `test:question-change` 4/4, explanation-backfill unit 4/4 and PG integration 2/2, copy rehearsal and retained apply of 725 explanations with stock and all 1,047 answer keys unchanged, publish dry-run PASS and live `demo-261210-rc3` 17/17):
 
 | Gate | Result |
 |---|---|
@@ -102,20 +102,24 @@ Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` A
 | `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
 | GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites) |
 
-Not run: the Firefox suites, the `test:student:*` journeys of the old screens, `test:real-pool:browser`,
+Not run: `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The live site was checked from outside only (see Deployed).
+
+Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18, disposable clusters): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser` all passed
+(`verify:db`: `test:bank` 188, `test:local` 164, `test:student` 74).
 
 ## Known gaps
 
-- The live site (`demo-261210-rc2` at `40af690` on https://tsa.smartnovi.tech/student/) now serves all Phases 1–8 improvements (`WEB-106`–`WEB-111`, `AUTH-101`, `AI-105`–`AI-106`, `OPS-107`–`OPS-108`, `AI-101`, `OPS-103`, `CONTENT-104`, `TEST-101`, `EXAM-102` 4:3:3 shaping, `DEMO_MAX_ACTIVE_DEVICES=32`, `/waiting-room.html`, and the `251.77 kB` split student bundle). Jev rating a real studio batch remains REQUIRES_VERIFICATION; an off-peak live capacity benchmark (`node scripts/benchmark-capacity.mjs --origin https://tsa.smartnovi.tech`) can be run whenever desired.
+- The live site (`demo-261210-rc3` at `48a467d` on https://tsa.smartnovi.tech/student/) now serves all Phases 1–8 improvements plus the `CONTENT-105` explanation backfill (`WEB-106`–`WEB-111`, `AUTH-101`, `AI-105`–`AI-106`, `OPS-107`–`OPS-108`, `AI-101`, `OPS-103`, `CONTENT-104`, `CONTENT-105`, `TEST-101`, `EXAM-102` 4:3:3 shaping, `DEMO_MAX_ACTIVE_DEVICES=32`, `/waiting-room.html`, and the `251.77 kB` split student bundle). Jev rating a real studio batch remains REQUIRES_VERIFICATION; an off-peak live capacity benchmark (`node scripts/benchmark-capacity.mjs --origin https://tsa.smartnovi.tech`) can be run whenever desired.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`); the live VPS Bank
   still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
 - Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
-- 825 served questions (555 in the test pool) still carry the placeholder explanation; `npm run bank:backfill-explanations` (`CONTENT-105`) is ready to run resumable batches against `.local/track-b` whenever the owner wants to backfill them.
-- The old student and staff screens in `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain because `test:b0` (`npm run verify`), `fixture-demo.test.mjs` (`test:student`), and `review-demo.test.mjs` (`test:bank`) still import them (`WEB-105` parity audit & `submit-cancel` port done in Phase 7). Pinned legacy docs in `scripts/check-docs.mjs` remain under `OPS-106` (Phase 7 pruned `.local/track-b-backups/` `2.7 GB -> 1.3 GB`). Removing those files awaits owner sign-off to retire the legacy tests and unpin `docs:check`.
-- The campaign scripts in `.local/pitch-261207` are ad-hoc and untracked; read them before use.
+- 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; attaching them needs an owner-approved ADR for manual revision of factory-imported passages (`CONTENT-106`).
+- The old student and staff screens, their journeys and the legacy documents are removed (`WEB-105`, `OPS-106`,
+  2026-12-11) on branch `chore/retire-legacy-screens-docs`, pushed for a pull request into `main`; they are in Git history at `a85ab42`. The live site
+  is unchanged until the owner publishes. No manual accessibility check of the student app has been executed.
 
 ## Open owner decisions
 

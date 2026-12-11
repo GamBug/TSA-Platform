@@ -1,7 +1,7 @@
 # Task backlog
 
 The single status authority for work. Rebaselined 2026-11-29; earlier records are in the
-[2026-11-08 archive](../archive/2026-11-08/TASK_BACKLOG.md) and, for the weeks up to 2026-11-29, at the Git tag
+[2026-11-08 archive](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/archive/2026-11-08/TASK_BACKLOG.md) in Git history and, for the weeks up to 2026-11-29, at the Git tag
 `archive/pre-cleanup-261207`
 ([file](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/archive/2026-11-29/TASK_BACKLOG.md)).
 
@@ -30,14 +30,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   force. Pitch pack (`OPS-105`) reconciled onto `main` on 2026-12-10; PR #26 and pitch issues #7–#9 closed.
 
 ## Ready
-
-## CONTENT-105 AI explanation backfill campaign for 825 served questions
-
-- Status: IN_PROGRESS (Antigravity / Gemini 4 Neon, High, 2026-12-10; resumable CLI `scripts/backfill-explanations.mjs` + `src/local/explanation-backfill.mjs`, unit tests `tests/ai/explanation-backfill.test.mjs` 3/3, PG integration test `tests/integration/local/explanation-backfill.test.mjs` covering standalone + whole-passage re-bundling + difficulty-rating carry-over + 100% answer-key digest check, and real `agy`+`claude` 3-question rehearsal on `cp -a` Bank copy DONE; remaining 825 served placeholder questions—555 in test pool—ready for resumable batch execution via `npm run bank:backfill-explanations`) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
-- Problem: 825 of 1,047 served questions (555 in the test pool; originally 833 before `CONTENT-104`) still carry the source-capture placeholder `"No explanation retained in the source capture. Owner review required."`, limiting the educational value of post-submission review sheets.
-- Scope: resumable batch script (`scripts/backfill-explanations.mjs`, `npm run bank:backfill-explanations`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
-- Acceptance: reviewed batches add Vietnamese explanations as new versions (including whole-passage re-bundling and difficulty-rating carry-over) without altering any published answer key or served stock count, verified on a copy before retained Bank application.
-- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
 
 ## AI-102 Difficulty decision engine
 
@@ -206,19 +198,15 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: CI job runs `npm run verify:db` and passes consecutively on pushes; run time recorded (`14m27s`–`17m57s`).
 - Verify: GitHub Actions workflow runs `4847569` & `4848926`, `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db`.
 
-## OPS-106 Retire legacy documents, scripts and local data
-
-- Status: READY (after the pitch and after OPS-103; approved by the owner on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P3 · Source: owner request of 2026-12-07
-- Context: the first pass on 2026-12-07 removed 159 tracked history files, old branches/worktrees, and 2.7 GB of old local copies (at Git tag `archive/pre-cleanup-261207`). Phase 7 (2026-12-10) pruned `.local/track-b-backups/` from `2.7 GB` to `1.3 GB` (`1.4 GB` freed, retaining `pre-section-refile-261129`, all post-2026-12-06 milestone backups, live release backups, and 5 newest `before-start-*`). Removing pinned legacy guides (`docs/tasks/IMPLEMENTATION_ROADMAP.md`, `docs/research/TSA_DEEP_RESEARCH.md`, `docs/reviews/ARCHITECTURE_REVIEW_001.md`, `docs/research/VN_EXAMS_UI_GAP_ANALYSIS.md`, `docs/archive/2026-11-08/*`) requires updating `scripts/check-docs.mjs` and `tests/quality/docs-check.test.mjs` in a dedicated PR approved by the owner.
-- Next step: owner sign-off to unpin and remove remaining legacy docs from `scripts/check-docs.mjs`.
-
-## WEB-105 Retire the legacy student screens
-
-- Status: READY (after the pitch; owner go-ahead of 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07); the journeys are ported first, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
-- Context: Phase 7 (2026-12-10) completed the journey parity audit ([report](../../plans/reports/capacity-and-optimization-report.md#5-disk-cleanup--legacy-parity-audit-ops-106-web-105)) and ported `submit-cancel` verification into `scripts/verify-student-web-browser.mjs`. `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain imported by active tests (`test:b0` inside `npm run verify`, `fixture-demo.test.mjs` in `test:student`, and `review-demo.test.mjs` in `test:bank`); retiring those legacy screens requires owner sign-off to retire or rewrite those three test suites.
-- Next step: owner decision to retire `test:b0` / `fixture-demo` / `review-demo` alongside deleting `apps/practice-prototype/public/app/*.js` (keeping `persistent-api.js` and `demo-notice.js`).
-
 ## Blocked on the owner
+
+## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
+
+- Status: BLOCKED (needs owner decision: approve an ADR for manual revision of factory-imported passage questions, or record a different disposition for the 100) · Priority: P3 · Source: `CONTENT-105` campaign of 2026-12-11
+- Problem: 100 served Reading questions in taxonomy `Track B retained corpus Reading 18c8bbf7-186e-4853-a579-65f16dd45f99` (outside `TSA simulation taxonomy v1`, drawn by no test) still carry the placeholder explanation. Their reviewed Vietnamese explanations are preserved in `.local/explanation-backfill/state.json` (NEEDS_OWNER), but revision fails `REFERENCE_NOT_FOUND`: factory-imported stimulus references live in `factory/3/...` namespaces under factory external IDs, while `loadManualReferences` (`src/modules/bank/questions.mjs`) resolves the stimulus in `manual/1` by `stimulus_version_id`. The same limitation hits any manual `REVISE` correction of those questions.
+- Scope: ADR with impact and migration analysis first, then the minimal bank change to translate factory stimulus references during manual draft revision. No answer-key, content or contract changes without the ADR. The owner may instead decide to withhold or ignore these outside-pool copies.
+- Acceptance: the 100 reviewed explanations attach as new versions with served stock and all published answer keys unchanged, verified on a `cp -a` copy before retained Bank application; or the recorded owner decision dispositions the 100 otherwise.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:bank`, `npm run verify`
 
 ## Card template
 
@@ -233,6 +221,29 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## WEB-105 Retire the legacy student screens
+
+- Status: DONE 2026-12-11 (Claude Code, Claude Sonnet 5.5; branch `chore/retire-legacy-screens-docs` from `db563fc`, pushed for a pull request into `main`) · Priority: P3 · Source: [owner approval of 2026-12-07](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07) and [owner instruction of 2026-12-11](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)
+- Done: removed the old student and staff screens, their stylesheets and fonts, every `*-journey.mjs`, the old browser verifiers and fixture launchers, 53 npm scripts, the screen unit tests, `fixture-demo` and `review-demo`. The host now serves only `/student/`, the waiting room and the `/mock/` API, and sends the bare home page to the student app. Kept: `persistent-api.js`, `demo-notice.js`, every API route, the Bank, factory tools and their suites.
+- Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
+
+## OPS-106 Retire legacy documents, scripts and local data
+
+- Status: DONE 2026-12-11 (same branch and approvals as WEB-105; backups pruned in Phase 7 on 2026-12-10) · Priority: P3 · Source: owner request of 2026-12-07
+- Done: removed the 12 legacy guides, the manual accessibility packet for the old screens, the roadmap, both pinned research documents, both review records and the 2026-11-08 archive; `scripts/check-docs.mjs` no longer pins them; the 68 archived task IDs stay reserved in [Retired task IDs](#retired-task-ids); links in the decision records point to Git history.
+- Local data: `.local/pitch-261207` (about 1.4 GB of untracked rehearsal copies, campaign scripts and logs) deleted on the owner's word of 2026-12-11; the other small `.local` folders stay.
+- Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
+
+## CONTENT-105 AI explanation backfill campaign for 825 served questions
+
+- Status: DONE 2026-12-11 (Muse Ember, Copilot CLI; owner-confirmed scope all 825 served, retained-Bank apply after copy rehearsal, then live publish; commits `a2e548b`, `48a467d`; 825/825 generated and blind-reviewed, 725 applied as new versions on a `cp -a` copy and on the retained Bank with served stock `{MATH 562, READING 240, SCIENCE 245}` and all 1,047 answer keys verified unchanged, test-pool placeholder coverage 555 -> 0; live release `demo-261210-rc3` at `48a467d` published and verified 17/17; the remaining 100 factory-imported Reading passage questions outside the pool are NEEDS_OWNER under `CONTENT-106`) · Priority: P2 · Source: owner post-pitch next-wave track 8A of 2026-12-09 ([phase 8](../../plans/261209-1005-post-pitch-improvements/phase-08-optional-next-wave.md))
+- Done 2026-12-11: campaign passes were 802 ready + 23 rejected, then +12, then +11 with swapped providers (`agy` Gemini 4 Hydrogen Medium writer, `claude` Sonnet blind reviewer; pass 3 `claude` writer / `agy` reviewer). Fixed three scale bugs in rehearsal: LaTeX JSON-escape repair (`repairJsonEscapes`), per-batch writer/reviewer failure isolation, and in-transaction confirmation of the OPEN exact-twin relations draft creation auto-creates (exported `confirmTwinInTransaction` from `owner-publication.mjs`), which had blocked all 540 multi-member equivalence-group questions. Retained apply backed up first (`.local/track-b-backups/before-start-pvbwWs`); state in `.local/explanation-backfill/state.json` records APPLIED 725 / NEEDS_OWNER 100 with the reviewed explanations for the 100 preserved. Verified: unit 4/4, PG integration 2/2 (including the new exact-twin case), `test:question-change` 4/4, `test:bank` 190/190, `test:local` 164/164, `npm run verify` PASS, publish dry-run PASS, live `verify-public-live --skip-load` 17/17 PASS.
+- Problem: 825 of 1,047 served questions (555 in the test pool; originally 833 before `CONTENT-104`) still carry the source-capture placeholder `"No explanation retained in the source capture. Owner review required."`, limiting the educational value of post-submission review sheets.
+- Scope: resumable batch script (`scripts/backfill-explanations.mjs`, `npm run bank:backfill-explanations`) generating Vietnamese explanations with blind reviewer checks against the unchanged published answer key, rehearsed on a `cp -a` Bank copy before owner-approved bulk promotion. Zero DB migration or answer-key changes.
+- Acceptance: reviewed batches add Vietnamese explanations as new versions (including whole-passage re-bundling and difficulty-rating carry-over) without altering any published answer key or served stock count, verified on a copy before retained Bank application.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:question-change`, `npm run test:bank`, `npm run verify`.
+
 
 ## OPS-108 Capacity load test, static waiting room and performance optimization
 
@@ -446,3 +457,19 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Section tests (`/api/v4`) and the full test (`/api/v5`) deliver all six types; the demo offers only these. Verified by
   integration tests, both browser checks (typed and dragged answers) and a copy rehearsal of the retained Bank.
   Follow-up: CONTENT-102.
+
+## Retired task IDs
+
+Cards retired with the 2026-11-08 archive. Their records are at
+[the last commit that held them](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/archive/2026-11-08/TASK_BACKLOG.md).
+These IDs are never reused.
+
+RECOVERY-029, RECOVERY-028, RECOVERY-027, RECOVERY-026, RECOVERY-025, RECOVERY-024, RECOVERY-023, RECOVERY-022,
+RECOVERY-021, RECOVERY-020, RECOVERY-019, RECOVERY-018, RECOVERY-017, RECOVERY-016, RECOVERY-015, RECOVERY-014,
+RECOVERY-013, RECOVERY-012, RECOVERY-011, RECOVERY-010, RECOVERY-009, RECOVERY-008, RECOVERY-007, RECOVERY-006,
+RECOVERY-005, RECOVERY-004, RECOVERY-003, RECOVERY-001, RECOVERY-002, AUDIT-001, INT-003, FOUND-006,
+FOUND-005, FOUND-001, FOUND-004, FOUND-003, FOUND-002, DATA-001, AUTH-001, DATA-002,
+BANK-001, ASSEMBLY-001, EXAM-001, EXAM-002, SCORE-001, WEB-001, WEB-002, TEST-001,
+OPS-001, CONTENT-001, AI-001, AI-002, RESEARCH-001, RESEARCH-002, FACTORY-001, INT-001,
+FOUND-007, DATA-003, AI-003, FACTORY-002, FACTORY-003, BANK-002, ASSEMBLY-002, WEB-003,
+WEB-004, TEST-002, INT-002, SEC-001

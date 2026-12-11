@@ -314,7 +314,7 @@ test('board.config.json timeSlots and plannedPrs maintain strict structural and 
   assert.equal(byCode['AI-106'].timeSlotId, '2026-12-09');
   assert.equal(byCode['WEB-110'].timeSlotId, '2026-12-09');
   assert.equal(byCode['OPS-108'].timeSlotId, '2026-12-09');
-  assert.equal(byCode['CONTENT-105'].timeSlotId, '2026-12-21');
+  assert.equal(byCode['CONTENT-105'].timeSlotId, '2026-12-11');
 });
 
 test('renderHtml escapes script tags in cards and plans and client script runs cleanly in VM', () => {

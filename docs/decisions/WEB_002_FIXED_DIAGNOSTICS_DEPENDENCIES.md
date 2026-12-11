@@ -75,6 +75,6 @@ and separate independent review. Preserve accepted contracts while designing it;
 record applicable architecture disposition before implementation.
 
 Qualified real inventory/review/rights/accessibility remain independent human
-inputs; see [handoff requirements](../guides/TRACK_B_CONTENT_HANDOFF.md). No routine
+inputs; see [handoff requirements](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/guides/TRACK_B_CONTENT_HANDOFF.md). No routine
 owner engineering approval question is requested by this record. User delegation
 continues for bounded Track B work; this gap must be resolved explicitly, not hidden.

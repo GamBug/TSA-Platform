@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "Phase 8: Next-Wave Proposals (Content Campaign & Migration Tracks)"
-status: in-progress
+status: done
 priority: P2
 effort: "Modular (4h-8h per track)"
 dependencies: [1, 2, 3, 4, 5, 6, 7]
@@ -39,7 +39,7 @@ All zero-migration product, security, UX, feedback, waiting-room, and optimizati
 ## Todo
 
 - [x] Build & rehearse Track 8A explanation backfill pipeline (`npm run bank:backfill-explanations`, unit + PG tests + real `agy`/`claude` copy rehearsal)
-- [ ] Run bulk Track 8A explanation backfill batches across remaining 825 served placeholder questions in `.local/track-b`
+- [x] Run bulk Track 8A explanation backfill batches across remaining 825 served placeholder questions in `.local/track-b` (2026-12-11: 725 applied to the retained Bank and published in `demo-261210-rc3`; 100 factory-imported Reading passage questions outside the pool recorded NEEDS_OWNER under `CONTENT-106`)
 - [x] Record approved `ADR-012`, add migration `037_difficulty_shaped_assembly.sql`, and enable 4:3:3 shaped tests with automatic unshaped fallback (`EXAM-102`)
 
 ## Verification & Success Criteria

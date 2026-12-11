@@ -167,8 +167,6 @@ export async function createTrackBRuntime({
   localRoutes = {},
   localPostBodyLimits = {},
   authorizeLargePost = null,
-  // When true, the retired student UI links (/?student=...) redirect to the React student app.
-  redirectLegacyStudentUi = false,
   studentSecurityHeaders = false,
   // Public demo: { origin: 'https://…', guestPool, guestsPerHour } serves only the student app and
   // candidate APIs to guest identities; staff routes and handlers do not exist. Off by default.
@@ -177,8 +175,6 @@ export async function createTrackBRuntime({
   localGuests = null,
   // Paths under / (not only /local/) that the loopback demo routes to localRoutes, e.g. the admin API.
   localRoutePrefix = null,
-  // Loopback demo: where the bare home page redirects (the old staff workspace is not offered).
-  homeRedirect = null,
   capacityGate = null,
 } = {}) {
   assertLocalEnvironment(env);
@@ -342,9 +338,7 @@ export async function createTrackBRuntime({
       localPostBodyLimits,
       authorizeLargePost,
       integratedRequestHandler,
-      redirectLegacyStudentUi,
       studentSecurityHeaders,
-      homeRedirect,
       publicOrigin: publicMode?.origin ?? null,
       capacityGate,
     });
@@ -536,7 +530,7 @@ if (isDirectExecution() && process.argv[2] !== '--workspace-worker') {
     runtime = await startTrackB({ env: process.env, dataDirectory: process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'), port });
     process.stdout.write(`Track B local workspace listening at ${runtime.origin}\n`);
     process.stdout.write(`Persistent synthetic-only PostgreSQL data: ${runtime.dataDirectory}\n`);
-    if (runtime.studentEnabled) process.stdout.write(`Retained student practice: ${runtime.origin}/?student=postgres\n`);
+    if (runtime.studentEnabled) process.stdout.write(`Retained student practice: ${runtime.origin}/student/\n`);
     if (stopRequested) await stop();
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'unknown startup failure';

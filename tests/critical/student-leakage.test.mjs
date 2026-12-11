@@ -252,8 +252,12 @@ test('composed student runtime keeps PostgreSQL private values behind owner rele
     stage = 'mounted public assets';
     // The separate static-server suite pins the full allowlist. Here the actual
     // composed runtime must not serialize database canaries into its public code.
-    for (const path of ['/', '/styles.css', '/fonts.css', '/app/main.js', '/app/api.js', '/app/persistent-api.js', '/app/staff.js', '/app/math.js']) {
-      const text = await request(path, { json: false, authenticated: false });
+    // The home page opens the React student app; scan its page and bundles when the app has been built.
+    const built = (await fetch(`${runtime.origin}/student/`)).status === 200;
+    const page = await request('/', { json: false, authenticated: false, status: built ? 200 : 503 });
+    assert.ok(page.length > 0, 'public page is not an empty privacy success');
+    for (const [, asset] of page.matchAll(/(?:src|href)="(\/student\/assets\/[^"]+)"/g)) {
+      const text = await request(asset, { json: false, authenticated: false });
       assert.ok(text.length > 0, 'public asset is not an empty privacy success');
     }
     for (const path of ['/src/private-question-fixture.mjs', '/data/research/reading_questions.txt', '/tools/question-factory/generic-fixture.mjs']) {

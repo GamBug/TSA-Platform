@@ -215,7 +215,7 @@
       "start": "2026-12-21",
       "end": "2026-12-23",
       "effort": "5h",
-      "cards": ["CONTENT-105"],
+      "cards": ["CONTENT-105", "CONTENT-106"],
       "dependsOn": ["PR-P4-2", "PR-P5-1"],
       "scope": "Resumable scripts/backfill-explanations.mjs generating Vietnamese explanations verified against unchanged published keys on a cp -a Bank copy before owner-approved promotion.",
       "gate": "npm run verify && npm run test:question-change && npm run test:bank"
@@ -243,6 +243,7 @@
     "CONTENT-102": ["EXAM-101"],
     "CONTENT-103": ["AI-104", "CONTENT-102"],
     "CONTENT-105": ["WEB-111"],
+    "CONTENT-106": ["CONTENT-105"],
     "EXAM-102": ["CONTENT-103"],
     "OPS-102": ["CONTENT-101"],
     "OPS-105": ["OPS-104", "OPS-102", "CONTENT-103"],

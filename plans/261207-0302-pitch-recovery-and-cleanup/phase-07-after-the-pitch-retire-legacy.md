@@ -66,12 +66,12 @@ session for each pull request. Codex only if the owner allows it again after the
 ## Todo
 
 - [x] Owner's go-ahead for this phase recorded (2026-12-07)
-- [ ] OPS-103 merged
-- [ ] Document retirement proposed, approved, merged
-- [ ] Journey inventory written; missing journeys ported
-- [ ] Old screens, scripts and guides deleted
-- [ ] Backups pruned
-- [ ] The 8 held Math questions withheld
+- [x] OPS-103 merged
+- [ ] Document retirement proposed, approved, merged (approved and done 2026-12-11; not yet merged)
+- [x] Journey inventory written; missing journeys ported
+- [x] Old screens, scripts and guides deleted
+- [x] Backups pruned
+- [x] The 8 held Math questions withheld
 - [ ] EXAM-102 ADR written
 
 ## Success Criteria
