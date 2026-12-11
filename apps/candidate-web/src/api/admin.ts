@@ -323,24 +323,6 @@ export const recheckQuestion = (versionId: string) =>
 export const applyLiveChanges = () => call<{ reloading: true; scheduled?: boolean }>('live-apply', { method: 'POST', body: {} })
 export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
 
-export interface AdminDraftItem {
-  versionId: string
-  displayId: string
-  section: Section
-  state: AdminState
-  interactionType: string
-  preview: string
-  batchId: string | null
-  author: string
-  authorRole: AdminRole
-  generatedViaFreeApi: boolean
-  kind: string
-  aiReview: 'PASS' | 'FIX' | 'REJECT' | null
-  difficulty: EffectiveDifficulty | null
-  createdAt: string
-}
-
-export const loadDrafts = () => call<{ items: AdminDraftItem[] }>('drafts')
 export const submitDraft = (payload: {
   sessionId?: string
   messageId?: string

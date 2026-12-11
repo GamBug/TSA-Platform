@@ -116,8 +116,6 @@ export const ADMIN_COPY = {
     langToggleTitle: 'Switch Admin UI to English',
     tabs: {
       questions: 'Kho câu hỏi',
-      create: 'Tạo câu hỏi',
-      drafts: 'Bản nháp của tôi',
       coverage: 'Độ phủ đề',
       ai: 'Tạo đề bằng AI',
       feedback: 'Phản hồi thí sinh',
@@ -262,8 +260,6 @@ export const ADMIN_COPY = {
     langToggleTitle: 'Chuyển giao diện Quản trị sang Tiếng Việt',
     tabs: {
       questions: 'All questions',
-      create: 'New question',
-      drafts: 'My drafts',
       coverage: 'Coverage',
       ai: 'AI studio',
       feedback: 'Feedback',

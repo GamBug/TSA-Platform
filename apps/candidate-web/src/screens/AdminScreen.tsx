@@ -9,7 +9,6 @@ import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
-import { CreateQuestionPanel, DraftsPanel } from './CreateQuestionPanel'
 import { FeedbackPanel } from './FeedbackPanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
@@ -50,13 +49,11 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
+type NavTab = 'questions' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
 type WorkspaceView = NavTab | 'accounts'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
   questions: IconList,
-  create: IconSpark,
-  drafts: IconList,
   coverage: IconChart,
   ai: IconSpark,
   feedback: IconMessage,
@@ -204,12 +201,9 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const hasWritableBank = Boolean(overview?.jobs.available || overview?.liveAdminEnabled)
   const canViewBank = isOwner || permissions?.canViewBank !== false
   const canUseAi = isOwner || (permissions?.canUseAiStudio === true && overview?.studio === true)
-  const canCreateManual = writable && hasWritableBank && (isOwner || permissions?.canCreateManual !== false)
   const canViewFeedback = writable && (isOwner || permissions?.canViewFeedback === true)
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
-    ...(canCreateManual ? ['create' as const] : []),
-    ...(writable && hasWritableBank && (isOwner || permissions?.canUseAiStudio === true || permissions?.canCreateManual === true) ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
@@ -399,16 +393,6 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         )}
         {activeTab === 'questions' && !canViewBank && (
           <Notice tone="info">{c.bankSearchDisabled}</Notice>
-        )}
-        {activeTab === 'create' && canCreateManual && (
-          <div className="flex-1 admin-scroll pr-0.5">
-            <CreateQuestionPanel lang={lang} onBankChanged={bankChanged} />
-          </div>
-        )}
-        {activeTab === 'drafts' && writable && (
-          <div className="flex-1 admin-scroll pr-0.5">
-            <DraftsPanel lang={lang} bankVersion={bankVersion} onError={fail} />
-          </div>
         )}
         {activeTab === 'coverage' && writable && isOwner && (
           <div className="flex-1 admin-scroll pr-0.5">

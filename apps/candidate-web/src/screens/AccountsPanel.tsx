@@ -23,7 +23,6 @@ const DEFAULT_PERMS: SubAdminPermissions = {
 
 const PERMISSION_LABELS: { key: Exclude<keyof SubAdminPermissions, 'dailyAiLimit'>; label: string; hint: string }[] = [
   { key: 'canUseAiStudio', label: 'AI Studio', hint: 'Generate and review own drafts' },
-  { key: 'canCreateManual', label: 'Manual composer', hint: 'Submit manual draft questions' },
   { key: 'canViewBank', label: 'Search question Bank', hint: 'Check existing questions for duplicates' },
   { key: 'canViewAnswerKeys', label: 'See answer keys', hint: 'Hidden from contributors by default' },
   { key: 'canViewHiddenQuestions', label: 'See held questions', hint: 'Hidden from contributors by default' },

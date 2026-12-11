@@ -794,7 +794,7 @@ try {
     await waitFor(`Boolean(${query('admin-workspace')})`, 'live admin workspace', 30_000);
     await waitFor(`Boolean(${query('admin-tab-coverage')})&&Boolean(${query('admin-free-api-banner')})`, 'live overview loaded with its writable tabs', 30_000);
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-      ['admin-tab-questions', 'admin-tab-create', 'admin-tab-drafts', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-history'],
+      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-history'],
       'live admin tabs: every PC tab except Live site');
     assert.equal(await evaluate(`Boolean(${query('admin-free-api-banner')})`), true, 'the live free-AI banner shows');
     assert.equal(await evaluate(`Boolean(${query('admin-counts')})`), true, 'the section strip shows on live');
