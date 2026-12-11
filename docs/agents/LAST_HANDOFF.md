@@ -1,7 +1,7 @@
-# Handoff — WEB-114 chat-app layout for the AI studio and a slimmer admin header
+# Handoff — WEB-114 chat-app layout for the AI studio and a slimmer admin header; WEB-115 remove two admin tabs
 
 - Date/time and agent identity/role: 2026-12-12 00:25 +07:00, Claude Code (Opus 5.5): implementer.
-- Task ID / status / accountable implementer: `WEB-114` DONE on branch `feat/ai-studio-chat-layout`.
+- Task ID / status / accountable implementer: `WEB-114` and `WEB-115` DONE on branch `feat/ai-studio-chat-layout`.
 - Scope and exclusions: admin page layout in `apps/candidate-web` only. No route, contract, migration or Bank change;
   no server step. The other admin tabs keep the `WEB-112` page scroll.
 - Starting repository state: branch created from `feat/live-health-and-history` at `91653bb` (clean worktree).
@@ -17,6 +17,9 @@
   (centred with request ideas on an empty chat), and fold-away chat settings on the right (Settings button in the chat
   header); panel choices are remembered in localStorage; narrower screens open the panels over the conversation. The
   site bar is about 46 px and the admin header is one compact block.
+- `WEB-115` (owner decision of 2026-12-12 00:28): the **Tạo câu hỏi** and **Bản nháp của tôi** tabs are gone
+  (`CreateQuestionPanel.tsx` deleted, `loadDrafts` client removed, "Manual composer" permission toggle removed from
+  Accounts). Server draft routes are unchanged; the studio's contributor save still uses `drafts/submit`.
 
 ## Verification evidence
 
@@ -26,13 +29,16 @@
 | `npm run verify:student` | Node, 2026-12-12 | exit 0, 29 tests pass | — |
 | `npm run test:student-web:public` | Chromium, 2026-12-12 | exit 0 | — |
 | `npm run verify` | 2026-12-12 | exit 0 | — |
+| After `WEB-115`: `verify:student`, `test:student-web:public`, `verify`, `test:admin`, `progress:build` | 2026-12-12 | all exit 0 | — |
+| After `WEB-115`: `npm run test:demo:uni:browser`, three runs | Chromium, 2026-12-12 | run 1 FAIL in the live-admin pass (after screenshot 12b; the error text was cut from the output), runs 2 and 3 PASS | Intermittent; cause not found |
 
 Tests not executed: none of the card's list.
 Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: none known.
+- Known issues / blockers: the live-admin pass of the uni-demo browser check failed once in three runs (cause not
+  captured); rerun with the output in a file if it fails again.
 - Remaining work: the owner's look at the new studio; the live site changes only with `npm run publish:live`.
 - Recommended next action: the owner reviews the studio at 1853 px and on a phone, then merges.
 - Ownership transfer: no files reserved.

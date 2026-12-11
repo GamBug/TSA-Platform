@@ -344,6 +344,18 @@ None.
 
 ## Done
 
+## WEB-115 Remove the New question and My drafts admin tabs
+
+- Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P2 · Source: owner request of 2026-12-12 00:28 ([decision](../decisions/OPEN_DECISIONS.md#owner-decision-remove-the-new-question-and-my-drafts-tabs--2026-12-12))
+- Problem: the owner does not want the manual composer (**Tạo câu hỏi**) or the **Bản nháp của tôi** list in the admin
+  panel; new questions come from the AI studio.
+- Scope: `apps/candidate-web` (`AdminScreen.tsx`, removed `CreateQuestionPanel.tsx`, `AccountsPanel.tsx`,
+  `admin-i18n.ts`, `api/admin.ts`), the live tab list in `scripts/verify-uni-demo-browser.mjs`, the admin guide. No
+  server route, contract or Bank change.
+- Acceptance: neither tab shows for the owner or a contributor on the PC or the live admin; the other tabs and the AI
+  studio's contributor save keep working.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
+
 ## WEB-114 Chat-app layout for the AI studio and a slimmer admin header
 
 - Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P1 · Source: owner request of 2026-12-12 00:07 with screenshots of the studio, Qwen's chat page and the admin header

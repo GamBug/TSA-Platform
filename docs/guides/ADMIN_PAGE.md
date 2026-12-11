@@ -11,7 +11,7 @@ a **Quản trị** button in its header.
 
 On the public site the page is **view only** by default (`DEMO_LIVE_ADMIN_ENABLED=false`). When the owner opts in
 with `DEMO_LIVE_ADMIN_ENABLED=true` on staging/live, the workbench unlocks full `AdminBao` live editing (publish,
-withhold, move, bulk actions, **New question** composer, **AI studio** with `GPT-` draft creation, inline batch
+withhold, move, bulk actions, **AI studio** with `GPT-` draft creation, inline batch
 question editor, and 1-click **Update live exams** reload) and contributor (`SUB_ADMIN`) draft creation without any
 local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle.
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
@@ -27,7 +27,7 @@ the conversation scrolls.
 ## PC admin vs live admin
 
 With `DEMO_LIVE_ADMIN_ENABLED=true` the live admin is the same workbench as on the PC — same tabs, question
-actions, composer, coverage, feedback, accounts and refresh — with these differences only:
+actions, coverage, feedback, accounts and refresh — with these differences only:
 
 | PC (local demo) | Live site (live admin on) |
 |---|---|
@@ -40,7 +40,7 @@ actions, composer, coverage, feedback, accounts and refresh — with these diffe
 | Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này” (“các câu hỏi này” for several); free-AI questions add the Free AI warning |
 | Starts with the usual local AdminBao password | Refuses to start in writable mode without an explicit strong owner password set on the server |
 
-Contributors (`SUB_ADMIN`) get the same create/draft/studio tools in both places and still cannot publish,
+Contributors (`SUB_ADMIN`) get the same AI studio in both places (they save its batches as drafts) and still cannot publish,
 withhold, move or use **Update live exams** — the server answers 403. Evidence:
 [live admin parity audit](../../plans/reports/live-admin-parity-261211-1741.md).
 
@@ -61,6 +61,9 @@ while the tag history stays. A newer live change queues the question again. See
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
 | **Lịch sử thay đổi** | The audit log in plain language with undo (below). Owner only. |
+
+The **New question** composer and the **My drafts** tab were removed on the owner's request of 2026-12-12; new
+questions come from the AI studio, and drafts are found in **All questions** with the DRAFT state filter.
 
 The **Import & publish** tab is gone (owner decision of 2026-12-08: the AI studio replaces the ChatGPT inbox). Files
 from the ChatGPT Projects still import from the terminal with `npm run questions:inbox`
