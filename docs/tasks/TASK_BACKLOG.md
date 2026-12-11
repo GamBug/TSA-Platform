@@ -51,7 +51,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-109 Make the live admin the same as the PC admin
 
-- Status: DONE 2026-12-11 (GitHub Copilot, branch `feat/live-admin-parity`, commit `3901952`; not merged, pushed or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: DONE 2026-12-11 (GitHub Copilot, branch `feat/live-admin-parity`, commit `3901952`; in pull request 35, not yet merged or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the writable live admin (`WEB-110`, ADR-011) is built but off on the server and was never run end to end in
   a browser in `DEMO_LIVE_ADMIN_ENABLED=true` mode; the live page is view-only with one tab.
 - Scope: [phase 2](../../plans/261211-1233-roomy-admin-and-live-admin/phase-02-live-admin-parity.md): a PC-vs-live feature matrix on a Bank copy with a fake free
@@ -65,7 +65,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-113 Important notice before every publish on the live site
 
-- Status: DONE 2026-12-11 (Claude Code, branch `feat/live-admin-parity`, commit `a617b18`; not merged, pushed or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
+- Status: DONE 2026-12-11 (Claude Code, branch `feat/live-admin-parity`, commit `a617b18`; in pull request 35, not yet merged or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
 - Problem: the publish modal shows a small ochre checkbox only for free-AI questions (`requireFreeApiCheck` in
   `AdminScreen.tsx`).
 - Scope: [phase 3](../../plans/261211-1233-roomy-admin-and-live-admin/phase-03-live-publish-notice.md): one modal for single, bulk and AI studio publish and for

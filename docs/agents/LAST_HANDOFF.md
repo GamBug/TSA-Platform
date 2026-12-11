@@ -3,7 +3,8 @@
 - Date/time and agent identity/role: 2026-12-11 18:25 +07:00, Claude Code (Claude Opus 5.5, then Claude Sonnet 5.5),
   implementer in the main session.
 - Task ID / status / accountable implementer: `WEB-113` DONE on branch `feat/live-admin-parity` (commit `a617b18`, plus
-  this tracking commit). The branch also holds `OPS-109` (`3901952`). Nothing is pushed, merged or published.
+  tracking commits). The branch also holds `OPS-109` (`3901952`). Pushed with the owner's approval as pull request 35
+  into `main`; not merged or published.
 - Scope and exclusions: the phase-3 file only. No route, contract, migration or student-app change; no server switch-on.
 - Starting repository state: clean `feat/live-admin-parity` at `672d16c`.
 - Files changed: `apps/candidate-web/src/admin/ConfirmModal.tsx` (new, moved out of `AdminScreen.tsx`),
@@ -30,8 +31,8 @@ Independent review: NOT PERFORMED (the plan asks for a separate `/code-review` s
 ## Continuation
 
 - Known issues / blockers: backlog `WEB-112` still says IN_PROGRESS although pull request 34 is merged.
-- Remaining work: push and open the pull request for phases 2–3 when the owner asks; review it; then phases 4–6.
-- Recommended next action: in a new session, run `/code-review` on this branch. Agent: Claude Code, Claude Opus 5.5,
+- Remaining work: review pull request 35 and merge it when the owner asks; then phases 4–6.
+- Recommended next action: in a new session, run `/code-review` on pull request 35. Agent: Claude Code, Claude Opus 5.5,
   high effort (live-write safety). Fallback: Antigravity, Gemini 4 Neon, High (availability unverified).
 - Ownership transfer: no files reserved.
 - State updates: backlog, plan, project state and handoff updated; progress board rebuilt.
