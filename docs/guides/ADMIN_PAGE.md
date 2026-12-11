@@ -222,6 +222,15 @@ questions** tab re-reads the retained Bank after each saving or publication, so 
 In rehearsal mode (`npm run demo:uni:rehearsal`) the admin can browse the synthetic Bank, but saving and publication
 are disabled (the studio says so: its batches need the real Bank to be saved).
 
+### OpenRouter Free
+
+Writer and reviewer stay on the default `openrouter/free` (OpenRouter picks the model); a pinned `:free` model can be
+chosen in the chat settings. On 2026-12-11 a batch of 5 took 2 to 6 minutes and 2 to 4 calls, at cost 0, so the 15
+calls a day of one account are about 4 to 7 batches. The chat header shows the calls the site still allows today.
+OpenRouter also limits free requests per OpenRouter account and day, and that count includes everything else the
+account runs. Difficulty is not rated in this mode and the model's labels run high, so
+check each level by hand ([measurements](../../plans/reports/openrouter-free-real-261211-2022.md)).
+
 ## Settings
 
 | Variable | Effect |
@@ -229,6 +238,8 @@ are disabled (the studio says so: its batches need the real Bank to be saved).
 | `DEMO_ADMIN_PASSWORD` | Replaces the admin password for this run (the automated checks use it). |
 | `OPENAI_API_KEY` | Adds OpenAI as an AI studio writer. Paid by the owner's OpenAI account; the key is never sent to the student pages or to the import commands. Codex, Claude Code and Antigravity need no setting: the page finds them on `PATH` (restart the demo after installing one). |
 | `OPENAI_MODEL` | The OpenAI model; default `gpt-5-mini` (REQUIRES_VERIFICATION: it must exist for the owner's account). |
+| `OPENROUTER_FREE_API_KEY` | Turns on **OpenRouter Free** in the AI studio (the only AI on the live site). Use a key with a $0 credit limit. |
+| `OPENROUTER_FREE_DAILY_LIMIT`, `OPENROUTER_FREE_USER_DAILY_LIMIT` | Free calls the site allows in one UTC day, for everyone (default 45) and for one account (default 15). |
 | `OPENROUTER_API_KEY` | Turns on Jev as the studio's difficulty rater (the owner's OpenRouter key with its $1 limit; [details](DIFFICULTY_RATINGS.md#jev-in-the-ai-studio)). Never sent to the pages, the agents or any other command. |
 | `JEV_BUDGET_USD` | The most Jev may spend, a plain dollar amount with a dot (`0.25`), counted across restarts in `.local/ai-studio/jev-usage.json`; default 0.90. Any other value sets the budget to $0: Jev stays off and the studio says why. |
 | `TSA_AI_STUDIO_DIRECTORY` | The AI studio's folder (chats, `reviews.json`, `jev-usage.json`); default `.local/ai-studio`. The browser checks point it at a throwaway folder. |

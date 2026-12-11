@@ -79,7 +79,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## AI-107 Check OpenRouter Free for real before the live AI studio opens
 
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); needs the owner's free OpenRouter key in the PC shell
+- Status: DONE 2026-12-11 on branch `feat/openrouter-free-live-check` (commit `4e20998`; Claude Code, Claude Sonnet 5.5) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Outcome: [real-run report](../../plans/reports/openrouter-free-real-261211-2022.md). Ran `npm run verify`, `verify:student`, `test:admin`, `test:demo:public`, `test:demo:uni:browser`, `test:student-web:public`: all passed.
 - Problem: `AI-106` was tested only with a fake `fetch`; no real free request has been made and no default free model
   is chosen.
 - Scope: [phase 4](../../plans/261211-1233-roomy-admin-and-live-admin/phase-04-openrouter-free-real-check.md): three real 5-question batches (Math, Reading,
