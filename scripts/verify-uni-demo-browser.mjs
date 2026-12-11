@@ -543,8 +543,9 @@ try {
   assert.equal(overview.livePublish, false, 'a rehearsal has no live publish');
   assert.equal(overview.jobs.available, false, 'a rehearsal has no real Bank to import into or change');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-    ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback'], 'admin tabs: All questions, Coverage, AI studio, Feedback (no Import & publish, no Live site)');
+    ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-history'], 'admin tabs: All questions, Coverage, AI studio, Feedback, History (no Import & publish, no Live site)');
   assert.equal(await evaluate(`Boolean(${query('admin-question-actions')})`), false, 'the rehearsal offers no action that changes the Bank');
+  assert.equal(await evaluate(`Boolean(${query('admin-health-strip')})`), true, 'the health strip shows under the admin header');
 
   // Difficulty: a coloured badge on every row, the server's level; the filter narrows the list to one level.
   await click('admin-clear-filters');
@@ -632,6 +633,12 @@ try {
   }
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work; on desktop the page scrolls with the ${pageSize} rows in page flow (no inner list scroll) and the question detail stays in view at the last row`);
+
+  // Change history: the audit trail as plain sentences (visited after the filters, whose state a tab switch resets).
+  await click('admin-tab-history');
+  await waitFor(`(${query('admin-history-list')}?.innerText??'').includes('AdminBao')`, 'the change history with the plain-language sign-in sentence');
+  await click('admin-tab-questions');
+  await waitFor(`Boolean(${query('admin-question-list')})`, 'back on the questions tab');
 
   // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
   await click('admin-tab-coverage');
@@ -723,7 +730,7 @@ try {
   try {
     await navigate(ready.urls.admin, `Boolean(${query('admin-tab-live')})`, 'admin page with the Live site tab');
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-live'], 'with a live publish the admin tabs end with Live site');
+      ['admin-tab-questions', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-live', 'admin-tab-history'], 'with a live publish the admin tabs end with Live site, then History');
     await click('admin-tab-live');
     await waitFor(`(${query('admin-live')}?.innerText??'').includes(${JSON.stringify(LIVE_STATUS.live.release)})`, 'the Live site panel with the canned live release');
     assert.ok(liveAnswered.includes('GET /api/admin/live/status?refresh=1'), `the panel read the live status, answered in the browser: ${JSON.stringify(liveAnswered)}`);
@@ -784,10 +791,11 @@ try {
     await waitFor(`Boolean(${query('admin-workspace')})`, 'live admin workspace', 30_000);
     await waitFor(`Boolean(${query('admin-tab-coverage')})&&Boolean(${query('admin-free-api-banner')})`, 'live overview loaded with its writable tabs', 30_000);
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-testid^="admin-tab-"]')].map(e=>e.dataset.testid)`),
-      ['admin-tab-questions', 'admin-tab-create', 'admin-tab-drafts', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback'],
+      ['admin-tab-questions', 'admin-tab-create', 'admin-tab-drafts', 'admin-tab-coverage', 'admin-tab-ai', 'admin-tab-feedback', 'admin-tab-history'],
       'live admin tabs: every PC tab except Live site');
     assert.equal(await evaluate(`Boolean(${query('admin-free-api-banner')})`), true, 'the live free-AI banner shows');
     assert.equal(await evaluate(`Boolean(${query('admin-counts')})`), true, 'the section strip shows on live');
+    assert.equal(await evaluate(`Boolean(${query('admin-health-strip')})`), true, 'the health strip shows on the live admin');
     const liveOverview = await evaluate("fetch('/local/admin/overview',{cache:'no-store'}).then(r=>r.json())");
     assert.equal(liveOverview.readOnly, false, 'live overview is writable');
     assert.equal(liveOverview.liveAdminEnabled, true, 'live overview marks the live admin');
