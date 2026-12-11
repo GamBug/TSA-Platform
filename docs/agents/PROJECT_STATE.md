@@ -127,12 +127,15 @@ None on 2026-12-11. A decision that comes up is asked, never assumed. The owner'
 page, live admin parity on OpenRouter Free, publish notice, live-publish tags, health strip, change history) are
 recorded in [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11);
 the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `WEB-112`, `OPS-109`, `WEB-113`,
-`AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–3 implemented: phase 1 (`WEB-112`) is
-merged into `main` by pull request 34; phases 2–3 (`OPS-109` commit `3901952`, `WEB-113` commit `a617b18`) are on
-`feat/live-admin-parity` in pull request 35, not yet merged or published. The live-writable admin is proven end to end in a
-browser on a Bank copy ([parity report](../../plans/reports/live-admin-parity-261211-1741.md)), and every live publish
-there waits for an important notice and one checkbox. The live admin is still view-only on the server until the
-owner's phase 7 switch-on (`OPS-112`).
+`AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–4 implemented: phases 1–3 are in `main`
+(pull requests 34 and 35), phase 4 (`AI-107`) is in pull request 36 and phase 5 (`CONTENT-107`) in pull request 37; neither is merged.
+Every live publish waits for an important notice and one checkbox. The live admin is still view-only on the server until
+the owner's phase 7 switch-on (`OPS-112`).
+
+VERIFIED 2026-12-11 ([report](../../plans/reports/openrouter-free-real-261211-2022.md)): with the owner's free key on
+Bank copies, OpenRouter Free wrote and reviewed Math, Reading and Science batches at cost 0; all pinned and default
+requests that answered were served by Muse Ember. OpenRouter also limits free requests per account and day, so the
+studio's "calls left" can be higher than what OpenRouter accepts.
 
 Approved on 2026-12-09/10 ([ADR-011](../decisions/OPEN_DECISIONS.md#adr-011--live-web-adminbao-parity-configurable-sub_admin-rbac-openrouter-free-provider-in-exam-feedback-and-waiting-room-approved-2026-12-10)):
 post-pitch directions `A1–A7`, validation choices `Q1–Q3`, `ADR-011`, and reconciliation/closure of `OPS-105` (PR `#26`,
