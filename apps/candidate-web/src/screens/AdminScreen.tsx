@@ -27,6 +27,7 @@ import { Pagination } from '@/admin/Pagination'
 import { filterQuestions } from '@/admin/question-filters'
 import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
+import { ConfirmModal, publishCheck, type ConfirmModalState } from '@/admin/ConfirmModal'
 
 // The owner's & contributor's admin workbench. On desktop (lg+), the page itself scrolls (about three screen heights
 // for the question list): the list flows in the page up to a 300dvh cap, the detail pane stays pinned beside it with
@@ -171,55 +172,6 @@ function AdminLogin({ lang, onToggleLang, message, onSignedIn }: {
   )
 }
 
-interface ConfirmModalState {
-  title: string
-  body: string
-  confirmLabel: string
-  danger?: boolean
-  requireFreeApiCheck?: boolean
-  onConfirm: () => Promise<void>
-}
-
-function ConfirmModal({
-  lang,
-  modal,
-  busy,
-  onClose,
-}: {
-  lang: AdminLang
-  modal: ConfirmModalState
-  busy: boolean
-  onClose: () => void
-}) {
-  const c = ADMIN_COPY[lang]
-  const [checked, setChecked] = useState(false)
-  const canConfirm = !busy && (!modal.requireFreeApiCheck || checked)
-  return (
-    <div className="fixed inset-0 z-50 bg-ink/45 grid place-items-center p-4" role="dialog" aria-modal="true" data-testid="admin-confirm-modal">
-      <div className="w-full max-w-[480px] border border-rule-strong rounded-[6px] bg-paper-sheet p-5 space-y-4 shadow-xl">
-        <h2 className="font-display text-lg font-semibold text-ink">{modal.title}</h2>
-        <p className="text-sm leading-relaxed text-ink">{modal.body}</p>
-        {modal.requireFreeApiCheck && (
-          <label className="flex items-start gap-2.5 p-3 border border-ochre bg-ochre-wash rounded-[4px] text-xs leading-snug text-ink cursor-pointer">
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 shrink-0" data-testid="admin-free-api-check" />
-            <span>{c.freeApiVerifyCheck}</span>
-          </label>
-        )}
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} disabled={busy} data-testid="admin-confirm-cancel"
-            className="px-3.5 h-9 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper text-ink hover:border-ink cursor-pointer disabled:opacity-50">
-            {c.cancelBtn}
-          </button>
-          <button type="button" onClick={() => void modal.onConfirm()} disabled={!canConfirm} data-testid="admin-action-confirm"
-            className={modal.danger ? 'px-4 h-9 text-xs font-semibold rounded-[4px] bg-pen-red text-paper-sheet hover:opacity-90 cursor-pointer disabled:opacity-50' : buttonClass.primary}>
-            {busy ? c.workingWait : modal.confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onSignedOut }: {
   lang: AdminLang; onToggleLang: () => void; initialSession: AdminSessionInfo | null; onSessionLost: (text?: string) => void; onSignedOut: () => void
 }) {
@@ -255,7 +207,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
     ...(canCreateManual ? ['create' as const] : []),
-    ...(writable && hasWritableBank ? ['drafts' as const] : []),
+    ...(writable && hasWritableBank && (isOwner || permissions?.canUseAiStudio === true || permissions?.canCreateManual === true) ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
@@ -284,6 +236,8 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
       title: c.liveApplyBtn,
       body: c.liveApplyModalBody(changes, activeStudents),
       confirmLabel: c.liveApplyBtn,
+      check: publishCheck(true, false),
+      many: changes > 1,
       onConfirm: async () => {
         setLiveReloading(true)
         try {
@@ -622,7 +576,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
     const versionIds = [...checkedIds]
     if (versionIds.length === 0) return
     const selectedItems = (items ?? []).filter((row) => checkedIds.has(row.versionId))
-    const hasFreeApi = action === 'PUBLISH' && (liveAdminEnabled || selectedItems.some((row) => row.generatedViaFreeApi))
+    const check = action === 'PUBLISH' ? publishCheck(liveAdminEnabled, selectedItems.some((row) => row.generatedViaFreeApi)) : null
     setBulkResult(null)
     setBulkConfirm({
       title: action === 'PUBLISH' ? c.bulkPublish : c.bulkWithhold,
@@ -631,7 +585,8 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
         : `${action === 'PUBLISH' ? 'Publish' : 'Withhold'} ${versionIds.length} selected question version(s)?`,
       confirmLabel: c.confirmBtn,
       danger: action === 'WITHHOLD',
-      requireFreeApiCheck: hasFreeApi,
+      check,
+      many: versionIds.length > 1,
       onConfirm: async () => {
         setBulkBusy(true)
         try {
@@ -811,7 +766,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
         )}
 
         <ul ref={listRef} onKeyDown={onListKeyDown}
-          className="flex-1 min-h-0 overflow-y-auto admin-scroll divide-y divide-rule lg:flex-none lg:max-h-[300dvh]" data-testid="admin-question-list">
+          className={`flex-1 min-h-0 overflow-y-auto admin-scroll divide-y divide-rule lg:flex-none ${pageSize > 50 ? 'lg:max-h-[300dvh]' : ''}`} data-testid="admin-question-list">
           {shown.map((item) => (
             <QuestionListRow
               key={item.versionId}
@@ -900,7 +855,7 @@ function QuestionActions({
         return
       }
       const phrase = outcome.confirmation
-      const hasFreeApi = request.action === 'PUBLISH' && (liveAdminEnabled || detail.generatedViaFreeApi === true)
+      const check = request.action === 'PUBLISH' ? publishCheck(liveAdminEnabled, detail.generatedViaFreeApi === true) : null
       setConfirmModal({
         title: `${c.confirmTitle}: ${actionTitle(request.action)}`,
         body: lang === 'vi'
@@ -908,7 +863,7 @@ function QuestionActions({
           : `${actionTitle(request.action)} question ${detail.displayId}?`,
         confirmLabel: `${actionTitle(request.action)}`,
         danger: request.action === 'WITHHOLD',
-        requireFreeApiCheck: hasFreeApi,
+        check,
         onConfirm: async () => {
           setBusy(true)
           try {
@@ -1076,7 +1031,11 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
           <div className="sm:col-span-2 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
             <dt className="font-semibold text-ink-secondary">{c.difficulty}</dt>
             <dd className="grid gap-1 min-w-0" data-testid="admin-detail-difficulty">
-              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span></span>
+              <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span>
+                {/* Only the owner receives the studio's rating record, so only the owner can be told there is none. */}
+                {liveAdminEnabled && canChange && !detail.studioRating && !detail.rating && (
+                  <span className="text-ink-secondary" data-testid="admin-detail-jev-off">{lang === 'vi' ? '(chưa chấm độ khó bằng Jev)' : '(not rated by Jev)'}</span>
+                )}</span>
               {detail.studioRating && <StudioRatingLine lang={lang} rating={detail.studioRating} />}
             </dd>
           </div>

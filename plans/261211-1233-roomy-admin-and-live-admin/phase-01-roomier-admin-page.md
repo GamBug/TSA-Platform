@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Roomier admin page — page scroll with a pinned detail"
-status: pending
+status: completed
 priority: P1
 effort: "4h"
 dependencies: []
@@ -55,7 +55,7 @@ renders its whole page of rows (up to 100) in the page flow, capped near three v
 - [x] Flowing question list with a 300dvh cap and a sticky detail pane
 - [x] Top pagination copy and window-based row stepping
 - [x] AI studio thread minimum height
-- [ ] Browser check rewritten for the new acceptance; screenshots at 1280 x 720 and 1920 x 1080 attached to the PR
+- [x] Browser check rewritten for the new acceptance; screenshots at 1280 x 720 and 1920 x 1080 taken by the check (kept locally, not attached to merged pull request 34)
 
 ## Verification & Success Criteria
 

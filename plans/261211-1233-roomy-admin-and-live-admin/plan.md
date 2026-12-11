@@ -61,9 +61,9 @@ Owner answers of 2026-12-11 ([record](../../docs/decisions/OPEN_DECISIONS.md#own
 
 | # | Phase | Card | Priority | Effort | Depends on | Status |
 |---|---|---|---|---|---|---|
-| 1 | [Roomier admin page: page scroll with a pinned detail](./phase-01-roomier-admin-page.md) | `WEB-112` | P1 | 4h | none | Pending |
-| 2 | [Live admin parity audit and gap fixes](./phase-02-live-admin-parity.md) | `OPS-109` | P1 | 5h | none | Pending |
-| 3 | [Important notice before every live publish](./phase-03-live-publish-notice.md) | `WEB-113` | P1 | 2h | 2 | Pending |
+| 1 | [Roomier admin page: page scroll with a pinned detail](./phase-01-roomier-admin-page.md) | `WEB-112` | P1 | 4h | none | Completed |
+| 2 | [Live admin parity audit and gap fixes](./phase-02-live-admin-parity.md) | `OPS-109` | P1 | 5h | none | Completed |
+| 3 | [Important notice before every live publish](./phase-03-live-publish-notice.md) | `WEB-113` | P1 | 2h | 2 | Completed |
 | 4 | [OpenRouter Free in the live AI studio, checked for real](./phase-04-openrouter-free-real-check.md) | `AI-107` | P1 | 3h | 2 | Pending |
 | 5 | [Live-publish tags and the PC recheck queue](./phase-05-live-publish-tags.md) | `CONTENT-107` | P1 | 5h | 2 | Pending |
 | 6 | [Live health strip and change history with undo](./phase-06-health-strip-and-history.md) | `OPS-110`, `OPS-111` | P2 | 7h | 2, 5 | Pending |
