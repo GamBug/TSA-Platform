@@ -82,7 +82,7 @@ Measured at the 2026-12-08 content freeze on a `cp -a` copy ([report](../../plan
   agents and a fake Jev in `tests/integration/local/ai-studio.test.mjs`.
 - 4 served Math questions with a doubtful key were withheld on the owner's decision of 2026-12-06
   ([record](../decisions/OPEN_DECISIONS.md#owner-decision-withhold-defective-served-math-questions--2026-12-06)).
-  100 of 1,047 served questions (0 in the test pool; counted 2026-12-11 after `CONTENT-105`) still carry the source-capture placeholder explanation: all are factory-imported Reading passage questions outside the pool whose reviewed explanations are preserved NEEDS_OWNER in `.local/explanation-backfill/state.json` (`CONTENT-106`, blocked on an owner ADR decision for factory-stimulus manual revision). Corpus rights are owner-attested (2026-11-11).
+  100 of 1,047 served questions (0 in the test pool; counted 2026-12-11 after `CONTENT-105`) still carry the source-capture placeholder explanation: all are factory-imported Reading passage questions outside the pool whose reviewed explanations are preserved NEEDS_OWNER in `.local/explanation-backfill/state.json` (`CONTENT-106`, closed on 2026-12-11: the owner leaves them as they are). Corpus rights are owner-attested (2026-11-11).
 
 ## Verified baseline
 
@@ -116,14 +116,18 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
   (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`); the live VPS Bank
   still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
 - Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
-- 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; attaching them needs an owner-approved ADR for manual revision of factory-imported passages (`CONTENT-106`).
+- 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; the owner decided on 2026-12-11 to leave them as they are (`CONTENT-106` closed). Moving these questions into the test pool would need this solved first.
 - The old student and staff screens, their journeys and the legacy documents are removed (`WEB-105`, `OPS-106`,
-  2026-12-11) on branch `chore/retire-legacy-screens-docs`, pushed for a pull request into `main`; they are in Git history at `a85ab42`. The live site
+  2026-12-11) and merged into `main` by pull request 31 (`7fbad30`); they are in Git history at `a85ab42`. The live site
   is unchanged until the owner publishes. No manual accessibility check of the student app has been executed.
 
 ## Open owner decisions
 
-None on 2026-12-10. A decision that comes up is asked, never assumed.
+None on 2026-12-11. A decision that comes up is asked, never assumed. The owner's answers of 2026-12-11 (roomier admin
+page, live admin parity on OpenRouter Free, publish notice, live-publish tags, health strip, change history) are
+recorded in [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11);
+the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `WEB-112`, `OPS-109`, `WEB-113`,
+`AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) is planned, not started. The live admin is still view-only.
 
 Approved on 2026-12-09/10 ([ADR-011](../decisions/OPEN_DECISIONS.md#adr-011--live-web-adminbao-parity-configurable-sub_admin-rbac-openrouter-free-provider-in-exam-feedback-and-waiting-room-approved-2026-12-10)):
 post-pitch directions `A1–A7`, validation choices `Q1–Q3`, `ADR-011`, and reconciliation/closure of `OPS-105` (PR `#26`,

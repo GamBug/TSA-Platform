@@ -1,32 +1,34 @@
-# Handoff — `WEB-105` and `OPS-106`: legacy screens and documents retired
+# Handoff — plan for the roomier admin page and the live admin
 
-- Date/time and agent identity/role: 2026-12-11 11:05 +07:00, Claude Code (Claude Sonnet 5.5), implementer in the main session.
-- Task ID / status / accountable implementer: `WEB-105` DONE, `OPS-106` DONE / this session.
-- Scope and exclusions: the owner wrote "Hoàn thiện WEB-105 và OPS-106 đi." ([record](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)). At 11:05 the owner also approved ("ok.") pushing the branch, opening a pull request and deleting `.local/pitch-261207`. Excluded: HTTP API routes, contracts, migrations, the Bank, other `.local/` data, tags, merge and deployment.
-- Starting repository state: clean `main` at `db563fc`, three commits ahead of `origin/main`.
-- Current Git reference: branch `chore/retire-legacy-screens-docs`, pushed with a pull request into `main` (it carries the three commits `main` had not pushed).
-- Files changed: see the branch diff. Removals as listed on the two backlog cards; `server.mjs`, `track-b.mjs`, `uni-demo.mjs` (redirect options gone, home page redirects), `package.json`, `check-docs.mjs` and their tests; docs repointed or rewritten.
-- Decisions: no ADR. No API route or contract was removed; the host no longer serves the deleted files, and `/mock/` stays.
-- Implementation or documentation outcome: the React student app is the only student app. A bare `/` on a loopback server redirects to `/student/` in every mode (before, `dev:track-b` opened the staff workspace there).
+- Date/time and agent identity/role: 2026-12-11 12:45 +07:00, Claude Code (Claude Opus 5.5), planner in the main session.
+- Task ID / status / accountable implementer: `WEB-112`, `OPS-109`, `WEB-113`, `AI-107`, `CONTENT-107`, `OPS-110`,
+  `OPS-111` READY; `OPS-112` BLOCKED on the other cards and the owner's server steps. No implementer yet.
+- Scope and exclusions: the owner asked at 12:33 for a plan only ("just plan on this step") and for the tasks to show on
+  the progress board. No code, Bank, server or deployment change.
+- Starting repository state: clean `main` at `680121b`.
+- Files changed: `plans/261211-1233-roomy-admin-and-live-admin/` (plan and seven phases), `docs/tasks/TASK_BACKLOG.md`
+  (eight cards, roadmap, a supersede note on `WEB-108`), `docs/decisions/OPEN_DECISIONS.md` (owner answers Q1-Q4),
+  `tools/progress-board/board.config.json` (active plan, milestone, time slots, five planned PRs, dependencies),
+  `docs/agents/PROJECT_STATE.md`, `tests/quality/progress-board.test.mjs`, this handoff.
+- Decisions: owner answers of 2026-12-11 12:41 — page scroll with a sticky detail; both the PC and the live site
+  publish, live publishes tagged for a PC recheck; notice plus one checkbox; extras: live health strip and change
+  history with undo. No ADR; phase 5 stops for an ADR if the tag needs a schema change.
+- Outcome: plan written; scouting found the writable live admin and the OpenRouter Free provider already built
+  (ADR-011) but switched off on the server and never tried with a real free request.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `npm run verify` | Node 24.18.0, 2026-12-11 | PASS | First run failed on one rewritten docs-check test (a bug in the test); fixed and rerun |
-| `npm run verify:student` | same | PASS | |
-| `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db` | PostgreSQL 18, disposable clusters | PASS 28/28 | |
-| `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review` | same | PASS | |
-| `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser` | same, disposable demos | PASS | |
+| `npm run progress:build` | Node 24.18.0, 2026-12-11 | PASS: 43 cards (done 35, ready 7, blocked 1), active plan `261211-1233-roomy-admin-and-live-admin` 0/7 phases, 0/28 todos, 19 planned PRs, SVG rendered | `gh` saw no open PRs or issues |
+| `npm run verify` | same | PASS on the second run; the first failed in `tests/quality/progress-board.test.mjs`, which hard-coded the previous active plan; the test now reads the active plan from `board.config.json` and still checks the old plan is on the board | |
 
-Tests not executed: `test:real-pool:browser`, `test:corpus:private`; no live-site check, nothing was deployed.
-Independent review: NOT PERFORMED.
+Independent review: NOT PERFORMED (planning only).
 
 ## Continuation
 
-- Known issues / blockers: `CONTENT-106` still waits for the owner. `.local/pitch-261207` (about 1.4 GB, no symlinks and no open files) was deleted; it cannot be restored.
-- Remaining work: none for the two cards besides merging the pull request, which needs the owner's word.
-- Recommended next action: owner decides whether to merge once both CI runs are green. Agent: Claude Code, Claude Sonnet 5.5, medium effort, for the merge; a separate read-only Claude Opus session if the owner wants a review first.
+- Recommended next action: phase 1 (`WEB-112`) and phase 2 (`OPS-109`) can start in parallel; merge phase 1 first.
+  Agent: Claude Code, Claude Sonnet 5.5 medium for phase 1; Claude Opus 5.5 high for phase 2. Phase 4 needs the owner's
+  free OpenRouter key in the PC shell.
 - Ownership transfer: no files reserved.
-- State updates: backlog, project state, both plans' phase 7 checklists, decision record, `progress:build`.
-- Recovery notes: everything removed is at commit `a85ab42` (`git show a85ab42:<path>`).
+- Recovery notes: none.

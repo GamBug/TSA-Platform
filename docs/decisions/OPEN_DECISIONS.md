@@ -1,5 +1,25 @@
 # Architectural decisions and open questions
 
+## Owner decisions: roomier admin page and live admin — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, between 12:33 and
+12:41. Scope: the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md);
+planning only, no implementation or server change approved by this record.
+
+Evidence: the owner's request at 12:33 with a screenshot of the live admin page: "Don't you think admin has too small
+space to read? let them could scroll about x3 time the full screen. And quickly make Admin panel on live url totally the
+same, just different that live url use free API ai from openrouter, and has important notice when then want to publish.
+and many more you could think. just plan on this step." Answers to four questions at 12:41:
+
+1. Layout: **"Page scrolls, sticky detail"**: the page scrolls, the question list grows to about three screens tall,
+   the question detail stays pinned beside it. This replaces the no-outer-scroll acceptance of `WEB-108` (2026-12-08).
+2. Bank master once the live site edits: **"Both, but question get publish on live url gonna get tagged so local could
+   recheck later."** Both the PC and the live site may publish; live publishes are tagged for a recheck on the PC.
+3. Publish notice: **"Notice + one checkbox"**: an important notice and one checkbox, made more visible, on live
+   publishing.
+4. Extras: **"Live health strip"** and **"Change history + undo"**. Required 2FA on live and a new live-admin CI
+   browser job were offered and not chosen.
+
 ## ADR-012 — Difficulty-shaped 4:3:3 assembly with append-only migration 037 and automatic unshaped fallback (APPROVED, 2026-12-10)
 
 Status: APPROVED by the human project owner in an Antigravity conversation (2026-12-10, Asia/Bangkok; prompt
@@ -2000,3 +2020,17 @@ carries the three unpushed commits on `main`, and open a pull request into `main
 `.local/pitch-261207` folder?", the owner answered "ok.". Scope: that push, that pull request, and the deletion of that
 untracked folder (about 1.4 GB of rehearsal Bank copies, campaign scripts and logs; done the same day). Not covered:
 merging the pull request, pushing tags, or deployment.
+
+Added by the owner at 11:58 the same day: asked "Do you want me to merge pull request #31 into `main`?", the owner
+answered "yes.". Scope: that merge, done the same day with a merge commit (`7fbad30`) after all CI jobs passed. Not
+covered: pushing tags or deployment.
+
+## Owner decision: leave the 100 Reading questions without explanations — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, 12:20.
+Evidence: asked "Should I close `CONTENT-106` as "leave as they are" and record that as your decision?", after being told
+that the 100 are outside the test pool, drawn by no test, and that attaching their explanations needs a change to how
+the Bank revises factory-imported questions, the owner answered "yes, close it and leave them as they are."
+Scope: `CONTENT-106` is closed with no change. The 100 questions stay served with the placeholder explanation; their
+reviewed explanations stay in `.local/explanation-backfill/state.json`. No ADR, Bank write or code change.
+If these questions are ever moved into the test pool, the missing explanations have to be solved first.
