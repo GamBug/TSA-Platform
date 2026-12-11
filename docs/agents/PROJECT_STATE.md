@@ -128,7 +128,7 @@ page, live admin parity on OpenRouter Free, publish notice, live-publish tags, h
 recorded in [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11);
 the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `WEB-112`, `OPS-109`, `WEB-113`,
 `AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–4 implemented: phases 1–3 are in `main`
-(pull requests 34 and 35), phase 4 (`AI-107`) is on the local branch `feat/openrouter-free-live-check`, not pushed.
+(pull requests 34 and 35), phase 4 (`AI-107`) is in pull request 36 and phase 5 (`CONTENT-107`) in pull request 37; neither is merged.
 Every live publish waits for an important notice and one checkbox. The live admin is still view-only on the server until
 the owner's phase 7 switch-on (`OPS-112`).
 

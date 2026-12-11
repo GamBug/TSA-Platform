@@ -2,7 +2,7 @@
 
 - Date/time and agent identity/role: 2026-12-11 20:30 +07:00, Claude Code (Claude Sonnet 5.5), implementer in the main
   session.
-- Task ID / status / accountable implementer: `AI-107` DONE on local branch `feat/openrouter-free-live-check`; not pushed.
+- Task ID / status / accountable implementer: `AI-107` DONE on branch `feat/openrouter-free-live-check`, pull request 36; not merged.
 - Scope and exclusions: the phase-4 file. No route, contract, migration or student-app change; no server step.
 - Starting repository state: clean; branch cut from `origin/main` after pull request 35 was merged.
 - Current Git reference: `4e20998` (code) plus one tracking commit.
@@ -33,8 +33,9 @@ Independent review: NOT PERFORMED.
 
 - Known issues: OpenRouter's own daily free limit per account can run out before the site's allowance; the studio
   header does not know that number.
-- Remaining work: push and pull request when the owner asks; phases 5 and 6; the owner's phase 7.
-- Recommended next action: phase 5 (`CONTENT-107`). Agent: Claude Code, Claude Opus 5.5, high effort. Fallback:
+- Remaining work: merge pull requests 36 and 37 (phase 5, GitHub Copilot) when the owner asks; the second one needs this
+  handoff, the project state and the plan table resolved. Then phase 6 and the owner's phase 7.
+- Recommended next action: merge, then phase 6 (`OPS-110`, `OPS-111`). Agent: Claude Code, Claude Opus 5.5, high effort. Fallback:
   Antigravity, Gemini 4 Neon, High (availability unverified).
 - Ownership transfer: no files reserved.
 - State updates: backlog, plan, project state and handoff updated; progress board rebuilt.
