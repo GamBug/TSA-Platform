@@ -2,9 +2,9 @@
 
 - Date/time and agent identity/role: 2026-12-11 11:05 +07:00, Claude Code (Claude Sonnet 5.5), implementer in the main session.
 - Task ID / status / accountable implementer: `WEB-105` DONE, `OPS-106` DONE / this session.
-- Scope and exclusions: the owner wrote "Hoàn thiện WEB-105 và OPS-106 đi." ([record](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)). Excluded: HTTP API routes, contracts, migrations, the Bank, `.local/` data, push, merge and deployment.
+- Scope and exclusions: the owner wrote "Hoàn thiện WEB-105 và OPS-106 đi." ([record](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)). At 11:05 the owner also approved ("ok.") pushing the branch, opening a pull request and deleting `.local/pitch-261207`. Excluded: HTTP API routes, contracts, migrations, the Bank, other `.local/` data, tags, merge and deployment.
 - Starting repository state: clean `main` at `db563fc`, three commits ahead of `origin/main`.
-- Current Git reference: branch `chore/retire-legacy-screens-docs`, committed locally, not pushed.
+- Current Git reference: branch `chore/retire-legacy-screens-docs`, pushed with a pull request into `main` (it carries the three commits `main` had not pushed).
 - Files changed: see the branch diff. Removals as listed on the two backlog cards; `server.mjs`, `track-b.mjs`, `uni-demo.mjs` (redirect options gone, home page redirects), `package.json`, `check-docs.mjs` and their tests; docs repointed or rewritten.
 - Decisions: no ADR. No API route or contract was removed; the host no longer serves the deleted files, and `/mock/` stays.
 - Implementation or documentation outcome: the React student app is the only student app. A bare `/` on a loopback server redirects to `/student/` in every mode (before, `dev:track-b` opened the staff workspace there).
@@ -24,9 +24,9 @@ Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: `CONTENT-106` still waits for the owner. `.local/pitch-261207` (about 1.4 GB) was not deleted.
-- Remaining work: none for the two cards besides pushing and merging the branch, which needs the owner's word.
-- Recommended next action: owner decides push and pull request for this branch (it carries the three unpushed `main` commits). Agent: Claude Code, Claude Sonnet 5.5, medium effort, for the push and CI watch; a separate read-only Claude Opus session if the owner wants a review first.
+- Known issues / blockers: `CONTENT-106` still waits for the owner. `.local/pitch-261207` (about 1.4 GB, no symlinks and no open files) was deleted; it cannot be restored.
+- Remaining work: none for the two cards besides merging the pull request, which needs the owner's word.
+- Recommended next action: owner decides whether to merge once both CI runs are green. Agent: Claude Code, Claude Sonnet 5.5, medium effort, for the merge; a separate read-only Claude Opus session if the owner wants a review first.
 - Ownership transfer: no files reserved.
 - State updates: backlog, project state, both plans' phase 7 checklists, decision record, `progress:build`.
 - Recovery notes: everything removed is at commit `a85ab42` (`git show a85ab42:<path>`).

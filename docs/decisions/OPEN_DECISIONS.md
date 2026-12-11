@@ -1994,3 +1994,9 @@ Scope:
 Not covered: any HTTP API route or contract (the host stops serving the deleted screen files, and the bare home page
 opens the student app), the Bank, `.local/` data other than the backups already pruned, and any push, pull request,
 merge or deployment.
+
+Added by the owner at 11:05 the same day: asked "Do you want me to push `chore/retire-legacy-screens-docs`, which also
+carries the three unpushed commits on `main`, and open a pull request into `main`? And should I delete the
+`.local/pitch-261207` folder?", the owner answered "ok.". Scope: that push, that pull request, and the deletion of that
+untracked folder (about 1.4 GB of rehearsal Bank copies, campaign scripts and logs; done the same day). Not covered:
+merging the pull request, pushing tags, or deployment.

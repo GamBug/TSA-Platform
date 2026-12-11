@@ -224,7 +224,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-105 Retire the legacy student screens
 
-- Status: DONE 2026-12-11 (Claude Code, Claude Sonnet 5.5; branch `chore/retire-legacy-screens-docs` from `db563fc`, local and not pushed) · Priority: P3 · Source: [owner approval of 2026-12-07](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07) and [owner instruction of 2026-12-11](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)
+- Status: DONE 2026-12-11 (Claude Code, Claude Sonnet 5.5; branch `chore/retire-legacy-screens-docs` from `db563fc`, pushed for a pull request into `main`) · Priority: P3 · Source: [owner approval of 2026-12-07](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07) and [owner instruction of 2026-12-11](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)
 - Done: removed the old student and staff screens, their stylesheets and fonts, every `*-journey.mjs`, the old browser verifiers and fixture launchers, 53 npm scripts, the screen unit tests, `fixture-demo` and `review-demo`. The host now serves only `/student/`, the waiting room and the `/mock/` API, and sends the bare home page to the student app. Kept: `persistent-api.js`, `demo-notice.js`, every API route, the Bank, factory tools and their suites.
 - Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
 
@@ -232,7 +232,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 - Status: DONE 2026-12-11 (same branch and approvals as WEB-105; backups pruned in Phase 7 on 2026-12-10) · Priority: P3 · Source: owner request of 2026-12-07
 - Done: removed the 12 legacy guides, the manual accessibility packet for the old screens, the roadmap, both pinned research documents, both review records and the 2026-11-08 archive; `scripts/check-docs.mjs` no longer pins them; the 68 archived task IDs stay reserved in [Retired task IDs](#retired-task-ids); links in the decision records point to Git history.
-- Not removed: `.local/pitch-261207` (about 1.4 GB of untracked rehearsal copies and campaign scripts) and the small `.local` folders. Deleting them cannot be undone and needs the owner's word.
+- Local data: `.local/pitch-261207` (about 1.4 GB of untracked rehearsal copies, campaign scripts and logs) deleted on the owner's word of 2026-12-11; the other small `.local` folders stay.
 - Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
 
 ## CONTENT-105 AI explanation backfill campaign for 825 served questions

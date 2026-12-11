@@ -118,9 +118,8 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
 - Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
 - 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; attaching them needs an owner-approved ADR for manual revision of factory-imported passages (`CONTENT-106`).
 - The old student and staff screens, their journeys and the legacy documents are removed (`WEB-105`, `OPS-106`,
-  2026-12-11) on the local branch `chore/retire-legacy-screens-docs`; they are in Git history at `a85ab42`. The live site
+  2026-12-11) on branch `chore/retire-legacy-screens-docs`, pushed for a pull request into `main`; they are in Git history at `a85ab42`. The live site
   is unchanged until the owner publishes. No manual accessibility check of the student app has been executed.
-- The campaign scripts in `.local/pitch-261207` are ad-hoc and untracked; read them before use.
 
 ## Open owner decisions
 
