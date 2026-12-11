@@ -2004,3 +2004,13 @@ merging the pull request, pushing tags, or deployment.
 Added by the owner at 11:58 the same day: asked "Do you want me to merge pull request #31 into `main`?", the owner
 answered "yes.". Scope: that merge, done the same day with a merge commit (`7fbad30`) after all CI jobs passed. Not
 covered: pushing tags or deployment.
+
+## Owner decision: leave the 100 Reading questions without explanations — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, 12:20.
+Evidence: asked "Should I close `CONTENT-106` as "leave as they are" and record that as your decision?", after being told
+that the 100 are outside the test pool, drawn by no test, and that attaching their explanations needs a change to how
+the Bank revises factory-imported questions, the owner answered "yes, close it and leave them as they are."
+Scope: `CONTENT-106` is closed with no change. The 100 questions stay served with the placeholder explanation; their
+reviewed explanations stay in `.local/explanation-backfill/state.json`. No ADR, Bank write or code change.
+If these questions are ever moved into the test pool, the missing explanations have to be solved first.

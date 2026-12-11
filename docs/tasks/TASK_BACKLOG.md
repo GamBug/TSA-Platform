@@ -200,13 +200,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Blocked on the owner
 
-## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
-
-- Status: BLOCKED (needs owner decision: approve an ADR for manual revision of factory-imported passage questions, or record a different disposition for the 100) · Priority: P3 · Source: `CONTENT-105` campaign of 2026-12-11
-- Problem: 100 served Reading questions in taxonomy `Track B retained corpus Reading 18c8bbf7-186e-4853-a579-65f16dd45f99` (outside `TSA simulation taxonomy v1`, drawn by no test) still carry the placeholder explanation. Their reviewed Vietnamese explanations are preserved in `.local/explanation-backfill/state.json` (NEEDS_OWNER), but revision fails `REFERENCE_NOT_FOUND`: factory-imported stimulus references live in `factory/3/...` namespaces under factory external IDs, while `loadManualReferences` (`src/modules/bank/questions.mjs`) resolves the stimulus in `manual/1` by `stimulus_version_id`. The same limitation hits any manual `REVISE` correction of those questions.
-- Scope: ADR with impact and migration analysis first, then the minimal bank change to translate factory stimulus references during manual draft revision. No answer-key, content or contract changes without the ADR. The owner may instead decide to withhold or ignore these outside-pool copies.
-- Acceptance: the 100 reviewed explanations attach as new versions with served stock and all published answer keys unchanged, verified on a `cp -a` copy before retained Bank application; or the recorded owner decision dispositions the 100 otherwise.
-- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:bank`, `npm run verify`
+None.
 
 ## Card template
 
@@ -221,6 +215,14 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
+
+- Status: DONE 2026-12-11 (closed without a change on the owner's decision: the 100 stay as they are, [record](../decisions/OPEN_DECISIONS.md#owner-decision-leave-the-100-reading-questions-without-explanations--2026-12-11)) · Priority: P3 · Source: `CONTENT-105` campaign of 2026-12-11
+- Problem: 100 served Reading questions in taxonomy `Track B retained corpus Reading 18c8bbf7-186e-4853-a579-65f16dd45f99` (outside `TSA simulation taxonomy v1`, drawn by no test) still carry the placeholder explanation. Their reviewed Vietnamese explanations are preserved in `.local/explanation-backfill/state.json` (NEEDS_OWNER), but revision fails `REFERENCE_NOT_FOUND`: factory-imported stimulus references live in `factory/3/...` namespaces under factory external IDs, while `loadManualReferences` (`src/modules/bank/questions.mjs`) resolves the stimulus in `manual/1` by `stimulus_version_id`. The same limitation hits any manual `REVISE` correction of those questions.
+- Scope: ADR with impact and migration analysis first, then the minimal bank change to translate factory stimulus references during manual draft revision. No answer-key, content or contract changes without the ADR. The owner may instead decide to withhold or ignore these outside-pool copies.
+- Acceptance: the 100 reviewed explanations attach as new versions with served stock and all published answer keys unchanged, verified on a `cp -a` copy before retained Bank application; or the recorded owner decision dispositions the 100 otherwise.
+- Verify: `node --test tests/ai/explanation-backfill.test.mjs`, `PG_BIN=/usr/lib/postgresql/18/bin node --test tests/integration/local/explanation-backfill.test.mjs`, `npm run test:bank`, `npm run verify`
 
 ## WEB-105 Retire the legacy student screens
 

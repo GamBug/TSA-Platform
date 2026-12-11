@@ -24,9 +24,9 @@ Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: `CONTENT-106` still waits for the owner. `.local/pitch-261207` (about 1.4 GB, no symlinks and no open files) was deleted; it cannot be restored.
+- Known issues / blockers: none open. `CONTENT-106` was closed on the owner's decision of 12:20 to leave the 100 questions as they are. `.local/pitch-261207` (about 1.4 GB, no symlinks and no open files) was deleted; it cannot be restored.
 - Remaining work: none for the two cards.
-- Recommended next action: owner decides `CONTENT-106` (an ADR for manual revision of factory-imported passages, or another disposition for the 100 questions). Agent: Claude Code, Claude Opus 5.5, high effort, because it needs an impact analysis of a bank contract; the fallback is Claude Sonnet 5.5, high effort.
+- Recommended next action: no backlog card is open; the owner names the next task, or runs `npm run publish:live` to publish `main`. Agent for new work: Claude Code, Claude Sonnet 5.5, medium effort.
 - Ownership transfer: no files reserved.
 - State updates: backlog, project state, both plans' phase 7 checklists, decision record, `progress:build`.
 - Recovery notes: everything removed is at commit `a85ab42` (`git show a85ab42:<path>`).
