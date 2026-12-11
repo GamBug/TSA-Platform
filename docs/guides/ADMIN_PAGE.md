@@ -17,6 +17,10 @@ local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`)
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
 and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-non-technical-admin-and-contributor-workbench--2026-12-10).
 
+On desktop, the admin page scrolls to about three screen heights, with the question rows flowing in the page (the
+list scrolls on its own only beyond 300dvh), pagination above and below the rows, and the open question detail
+pinned beside the list while scrolling.
+
 ## What the admin can do
 
 | Tab | What it does |

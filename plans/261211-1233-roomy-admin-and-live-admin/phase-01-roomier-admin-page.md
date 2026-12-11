@@ -51,10 +51,10 @@ renders its whole page of rows (up to 100) in the page flow, capped near three v
 
 ## Todo
 
-- [ ] Remove the viewport lock from the admin shell and tabs
-- [ ] Flowing question list with a 300dvh cap and a sticky detail pane
-- [ ] Top pagination copy and window-based row stepping
-- [ ] AI studio thread minimum height
+- [x] Remove the viewport lock from the admin shell and tabs
+- [x] Flowing question list with a 300dvh cap and a sticky detail pane
+- [x] Top pagination copy and window-based row stepping
+- [x] AI studio thread minimum height
 - [ ] Browser check rewritten for the new acceptance; screenshots at 1280 x 720 and 1920 x 1080 attached to the PR
 
 ## Verification & Success Criteria

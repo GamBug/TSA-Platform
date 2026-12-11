@@ -28,8 +28,9 @@ import { filterQuestions } from '@/admin/question-filters'
 import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
 
-// The owner's & contributor's admin workbench. On desktop (lg+), the workspace fits the viewport so the list, detail
-// pane and AI studio scroll independently without outer-page grind scrolling. Defaults to Vietnamese with an EN toggle.
+// The owner's & contributor's admin workbench. On desktop (lg+), the page itself scrolls (about three screen heights
+// for the question list): the list flows in the page up to a 300dvh cap, the detail pane stays pinned beside it with
+// its own scroll, and the other tabs grow the page. Defaults to Vietnamese with an EN toggle.
 
 const messageOf = (error: unknown) => (error as AdminError)?.message || 'The request did not complete.'
 const sessionLost = (error: unknown) => {
@@ -302,7 +303,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const toolButton = 'inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
-    <main lang={lang} className="flex-1 lg:min-h-0 flex flex-col px-4 sm:px-6 pt-3 pb-4 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
+    <main lang={lang} className="flex-1 flex flex-col px-4 sm:px-6 pt-3 pb-4 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
       <header className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
           <h1 className="font-display text-[22px] leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
@@ -391,7 +392,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
 
       {error && <div className="shrink-0 mt-3"><Notice tone="error">{error}</Notice></div>}
 
-      <div className="mt-3 flex-1 lg:min-h-0 flex flex-col">
+      <div className="mt-3 flex-1 flex flex-col">
         {activeTab === 'questions' && canViewBank && (
           <QuestionsTab
             lang={lang}
@@ -411,17 +412,17 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           <Notice tone="info">{c.bankSearchDisabled}</Notice>
         )}
         {activeTab === 'create' && canCreateManual && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+          <div className="flex-1 admin-scroll pr-0.5">
             <CreateQuestionPanel lang={lang} onBankChanged={bankChanged} />
           </div>
         )}
         {activeTab === 'drafts' && writable && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+          <div className="flex-1 admin-scroll pr-0.5">
             <DraftsPanel lang={lang} bankVersion={bankVersion} onError={fail} />
           </div>
         )}
         {activeTab === 'coverage' && writable && isOwner && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+          <div className="flex-1 admin-scroll pr-0.5">
             <CoveragePanel lang={lang} bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
               onQueue={(section, batches) => toStudio({ section, batches })} />
           </div>
@@ -430,7 +431,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           ? <AiStudio lang={lang} overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
           : <Notice tone="info" testId="admin-ai-unavailable">{lang === 'vi' ? 'Công cụ AI không khả dụng trên bản thử nghiệm này.' : 'The AI studio is not available in this demo.'}</Notice>)}
         {activeTab === 'feedback' && canViewFeedback && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+          <div className="flex-1 admin-scroll pr-0.5">
             <FeedbackPanel
               lang={lang}
               isOwner={isOwner}
@@ -446,12 +447,12 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           </div>
         )}
         {activeTab === 'live' && writable && isOwner && overview?.livePublish && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll">
+          <div className="flex-1 admin-scroll">
             <PublishLivePanel lang={lang} onError={fail} />
           </div>
         )}
         {activeTab === 'accounts' && writable && isOwner && (
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto admin-scroll pr-0.5">
+          <div className="flex-1 admin-scroll pr-0.5">
             <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>
         )}
@@ -721,8 +722,8 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
 
   if (!items) return <p role="status" className="text-sm text-ink-secondary py-6">{c.loadingBank}</p>
   return (
-    <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(360px,0.92fr)_minmax(0,1.25fr)] gap-4 items-stretch">
-      <section aria-label="Question list" className="min-w-0 flex flex-col lg:min-h-0 border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
+    <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(360px,0.92fr)_minmax(0,1.25fr)] gap-4 items-stretch lg:items-start">
+      <section aria-label="Question list" className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
         <div className="shrink-0 p-2.5 border-b border-rule space-y-2">
           <div className="relative">
             <IconSearch size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
@@ -803,8 +804,14 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
           </div>
         </div>
 
+        {filtered.length > 0 && (
+          <div className="hidden lg:block shrink-0 border-b border-rule bg-paper-recessed/45 px-3 py-2" data-testid="admin-top-pagination">
+            <Pagination lang={lang} page={current} pageSize={pageSize} total={filtered.length} onPage={goToPage} onPageSize={changePageSize} testIdPrefix="top-" />
+          </div>
+        )}
+
         <ul ref={listRef} onKeyDown={onListKeyDown}
-          className="flex-1 min-h-0 lg:overflow-y-auto admin-scroll divide-y divide-rule" data-testid="admin-question-list">
+          className="flex-1 min-h-0 overflow-y-auto admin-scroll divide-y divide-rule lg:flex-none lg:max-h-[300dvh]" data-testid="admin-question-list">
           {shown.map((item) => (
             <QuestionListRow
               key={item.versionId}
@@ -832,7 +839,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
         )}
       </section>
 
-      <section aria-label="Question" className="min-w-0 flex flex-col lg:min-h-0 border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
+      <section aria-label="Question" className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:sticky lg:top-2 lg:self-start lg:max-h-[calc(100dvh-1rem)]">
         {selected ? (
           <QuestionPanel
             key={selected}

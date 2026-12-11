@@ -547,10 +547,22 @@ try {
   await waitFor(`${query('admin-page-range')}?.innerText===${JSON.stringify(range(1, Math.min(total, 25)))}`, '25 per page');
   await chooseOption('admin-page-size', String(pageSize));
   await waitFor(onPage(1), `${pageSize} per page again`);
-  const questionsShell = await evaluate(`(()=>{const list=${query('admin-question-list')};return{scrollHeight:document.documentElement.scrollHeight,innerHeight:innerHeight,listScrolls:list.scrollHeight>list.clientHeight}})()`);
-  assert.ok(questionsShell.scrollHeight <= questionsShell.innerHeight + 2 && questionsShell.listScrolls,
-    `All questions uses an independently scrolling list without outer-page grind scroll: ${JSON.stringify(questionsShell)}`);
-  report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work`);
+  const questionsShell = await evaluate(`(()=>{const list=${query('admin-question-list')};
+    const rows=list.querySelectorAll('[data-testid="admin-question-item"]');
+    const detail=document.querySelector('section[aria-label="Question"]');
+    const before={scrollHeight:document.documentElement.scrollHeight,innerHeight,listScrollHeight:list.scrollHeight,listClientHeight:list.clientHeight,rows:rows.length,topNext:Boolean(${query('admin-top-next-page')})};
+    rows[rows.length-1]?.scrollIntoView({block:'end'});
+    const rect=detail?.getBoundingClientRect();
+    return{...before,detailTop:rect?.top??null,detailBottom:rect?.bottom??null}})()`);
+  assert.ok(questionsShell.scrollHeight > questionsShell.innerHeight,
+    `All questions scrolls the page at ${pageSize} per page (document taller than the viewport): ${JSON.stringify(questionsShell)}`);
+  assert.ok(questionsShell.listScrollHeight <= questionsShell.listClientHeight + 2,
+    `All questions list does not scroll inside at ${pageSize} per page: ${JSON.stringify(questionsShell)}`);
+  assert.ok(questionsShell.topNext,
+    `All questions has the top pagination copy with its own next-page button: ${JSON.stringify(questionsShell)}`);
+  assert.ok(questionsShell.detailTop >= 0 && questionsShell.detailBottom <= questionsShell.innerHeight + 2,
+    `question detail stays inside the viewport after scrolling the last row into view: ${JSON.stringify(questionsShell)}`);
+  report.checks.push(`Admin page: AdminBao signs in (a wrong password is refused), sees all versions in three states (the 3 in review count as DRAFT) with ids, finds one by its id and sees the marked answer key; tabs are All questions, Coverage and AI studio (no Import & publish; no Live site and no Bank change in a rehearsal); every row and the open question show the difficulty badge in its level's colour, and the filter gives ${JSON.stringify(perLevel)} of ${total}; ${pages} numbered pages: Last, Go to page (button and Enter), First and the page size work; on desktop the page scrolls with the ${pageSize} rows in page flow (no inner list scroll) and the question detail stays in view at the last row`);
 
   // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
   await click('admin-tab-coverage');
@@ -623,8 +635,8 @@ try {
     await waitFor(`innerWidth===${width}`, `studio at ${width}px`);
     await evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const layout = await evaluate(studioColumns);
-    assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page), pageY: layout.pageY }, { overlaps: [], overflow: [], page: 0, pageY: 0 },
-      `the AI studio's columns fit side by side inside the viewport at ${width}px`);
+    assert.deepEqual({ overlaps: layout.overlaps, overflow: layout.overflow, page: Math.max(0, layout.page) }, { overlaps: [], overflow: [], page: 0 },
+      `the AI studio's columns sit side by side without overlapping at ${width}px (the page may scroll: the thread is at least 70dvh tall)`);
     // Subject, question types and the writer's and the reviewer's agent are always there; a model and an effort may follow.
     assert.ok(layout.settings && layout.selects >= 4, `the chat settings with their selects show at ${width}px: ${JSON.stringify(layout)}`);
     assert.deepEqual([layout.chip, layout.subject], [STUDIO_SECTION, STUDIO_SECTION], `the chat header and the settings show the chat's section at ${width}px`);
