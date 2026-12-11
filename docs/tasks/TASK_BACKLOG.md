@@ -47,6 +47,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
   1280 x 720 and 1920 x 1080; the question detail stays visible (sticky) while scrolling; arrow keys and Prev/Next keep
   the selected row in view.
 - Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
+- Prompt: [Copilot prompt for WEB-112](../../plans/261211-1233-roomy-admin-and-live-admin/copilot-prompt-phase-01.md)
 
 ## OPS-109 Make the live admin the same as the PC admin
 

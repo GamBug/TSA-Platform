@@ -85,8 +85,9 @@ only the tab and permission logic; merge phase 1 first). Phases 3, 4 and 5 follo
 
 ## Recommended agents
 
-- Phases 1, 3: Claude Code, Claude Sonnet 5.5, medium effort (focused React layout and copy work). Fallback:
-  Antigravity, Gemini 4 Hydrogen, High.
+- Phases 1, 3: GitHub Copilot (Muse Ember if offered, otherwise Claude Sonnet; owner decision of 2026-12-11) or Claude
+  Code, Claude Sonnet 5.5, medium effort (focused React layout and copy work). Fallback: Antigravity, Gemini 4
+  Hydrogen, High. Phase 1 prompt: [Copilot prompt](./copilot-prompt-phase-01.md).
 - Phases 2, 5, 6: Claude Code, Claude Opus 5.5, high effort (live-write safety, sync and undo semantics). Fallback:
   Antigravity, Gemini 4 Neon, High (availability unverified).
 - Phase 4: Claude Code, Claude Sonnet 5.5, medium; it needs the owner's free OpenRouter key on the PC.

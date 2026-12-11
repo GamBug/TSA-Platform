@@ -39,7 +39,9 @@ student app and a local admin page. The public demo is live at https://tsa.smart
   passing test. Record the commands you ran and what they printed.
 - Stop every process you start (demo servers, PostgreSQL clusters, browsers). On a busy port, find and stop your own
   stale process; never kill processes you did not start.
-- Make no paid LLM API calls. The owner's subscriptions (Codex, Claude Code, Antigravity) are the only AI budget.
+- Make no paid LLM API calls. The owner's subscriptions (Codex, Claude Code, Antigravity, and GitHub Copilot since
+  2026-12-11, [decision](docs/decisions/OPEN_DECISIONS.md#owner-decision-github-copilot-as-an-implementing-agent--2026-12-11))
+  are the only AI budget.
 
 ## Agent recommendation with every task prompt
 
