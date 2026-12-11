@@ -261,7 +261,6 @@ export async function startUniDemo({
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true' } }) : null;
     runtime = await createTrackBRuntime({
       imageStore,
-      redirectLegacyStudentUi: true,
       studentSecurityHeaders: true,
       capacityGate,
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
@@ -270,7 +269,6 @@ export async function startUniDemo({
       dataDirectory: clusterDirectory, port, pgBin,
       publicDemo: publicOrigin === undefined ? null : { origin: publicOrigin, guestPool, guestsPerHour },
       localGuests: local ? {} : null,
-      homeRedirect: local ? '/student/' : null,
       // The admin page: full on the loopback demo, view-only on the public site (or live parity when DEMO_LIVE_ADMIN_ENABLED=true).
       localRoutePrefix: ADMIN_ROUTE_PREFIX,
       localPostBodyLimits: local ? ADMIN_POST_BODY_LIMITS : (liveAdmin ? ADMIN_LIVE_POST_BODY_LIMITS : {}),

@@ -1,6 +1,6 @@
 # Research assessment and evidence register
 
-Assessment date: 2026-10-15. Status: DRAFT evidence assessment, not architectural approval. Original: [TSA_DEEP_RESEARCH.md](TSA_DEEP_RESEARCH.md), read in full (1,643 lines). Its conversation citation tokens cannot be resolved independently; direct URLs below replace that dependency for selected claims. Original SHA-256: `97a5bbe5844626043a5aa92bef7813a1fdbe1ba7d0d65e2bce3970f4c0dd2284`.
+Assessment date: 2026-10-15. Status: DRAFT evidence assessment, not architectural approval. Original: [TSA_DEEP_RESEARCH.md](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/research/TSA_DEEP_RESEARCH.md), read in full (1,643 lines). Its conversation citation tokens cannot be resolved independently; direct URLs below replace that dependency for selected claims. Original SHA-256: `97a5bbe5844626043a5aa92bef7813a1fdbe1ba7d0d65e2bce3970f4c0dd2284`.
 
 ## Evidence vocabulary
 

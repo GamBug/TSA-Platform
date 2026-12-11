@@ -4,8 +4,8 @@ How the unofficial TSA practice demo runs on the shared VPS at `https://tsa.smar
 from the owner's PC over SSH (host alias `vps`, user `deploy` with passwordless `sudo`). The server also hosts other
 projects, so nothing below touches their nginx sites, Docker, firewall or users.
 
-The checklist for the days around the launch (DNS message, name switch, freeze, launch morning, walk-through) is the
-[launch run of show](PUBLIC_LAUNCH_RUN_OF_SHOW.md).
+The site launched on 2026-11-24; the checklist used for the launch days is in Git history
+([launch run of show](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/guides/PUBLIC_LAUNCH_RUN_OF_SHOW.md)).
 
 ## What runs where
 

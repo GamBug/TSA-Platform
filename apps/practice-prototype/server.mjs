@@ -22,56 +22,6 @@ const DEFAULT_PORT = 4173;
 const MAX_REQUEST_BYTES = 32 * 1024;
 const MAX_LOCAL_POST_BYTES = 36 * 1024 * 1024;
 
-const PUBLIC_FILES = new Map([
-  ["/", "public/index.html"],
-  ["/index.html", "public/index.html"],
-  ["/styles.css", "public/styles.css"],
-  ["/fonts.css", "public/fonts.css"],
-  ["/fonts/OFL.txt", "public/fonts/OFL.md"],
-  ["/app/main.js", "public/app/main.js"],
-  ["/app/simulation.js", "public/app/simulation.js"],
-  ["/simulation.css", "public/simulation.css"],
-  ["/app/persistent-api.js", "public/app/persistent-api.js"],
-  ["/app/api.js", "public/app/api.js"],
-  ["/app/staff.js", "public/app/staff.js"],
-  ["/app/math.js", "public/app/math.js"],
-  ["/app/question-media.js", "public/app/question-media.js"],
-  ["/app/topic-practice.js", "public/app/topic-practice.js"],
-  ["/app/exam-shortcuts.js", "public/app/exam-shortcuts.js"],
-  ["/app/demo-notice.js", "public/app/demo-notice.js"],
-  ["/vendor/katex.mjs", "../../node_modules/katex/dist/katex.mjs"],
-  ["/vendor/katex-LICENSE.txt", "../../node_modules/katex/LICENSE"],
-]);
-
-const CONTENT_TYPES = {
-  "public/index.html": "text/html; charset=utf-8",
-  "public/styles.css": "text/css; charset=utf-8",
-  "public/fonts.css": "text/css; charset=utf-8",
-  "public/fonts/OFL.md": "text/plain; charset=utf-8",
-  "public/app/main.js": "text/javascript; charset=utf-8",
-  "public/app/simulation.js": "text/javascript; charset=utf-8",
-  "public/simulation.css": "text/css; charset=utf-8",
-  "public/app/persistent-api.js": "text/javascript; charset=utf-8",
-  "public/app/api.js": "text/javascript; charset=utf-8",
-  "public/app/staff.js": "text/javascript; charset=utf-8",
-  "public/app/math.js": "text/javascript; charset=utf-8",
-  "public/app/question-media.js": "text/javascript; charset=utf-8",
-  "public/app/topic-practice.js": "text/javascript; charset=utf-8",
-  "public/app/exam-shortcuts.js": "text/javascript; charset=utf-8",
-  "public/app/demo-notice.js": "text/javascript; charset=utf-8",
-  "../../node_modules/katex/dist/katex.mjs": "text/javascript; charset=utf-8",
-  "../../node_modules/katex/LICENSE": "text/plain; charset=utf-8",
-};
-
-// Only the bundled, independently licensed font files are public assets.
-for (const weight of [400, 500, 600, 700]) {
-  for (const subset of ["latin", "latin-ext", "vietnamese"]) {
-    const file = `be-vietnam-pro-${weight}-${subset}.woff2`;
-    PUBLIC_FILES.set(`/fonts/${file}`, `public/fonts/${file}`);
-    CONTENT_TYPES[`public/fonts/${file}`] = "font/woff2";
-  }
-}
-
 function result(status, headers, body) {
   return { status, headers, body };
 }
@@ -126,7 +76,7 @@ async function studentAppResponse(pathname, searchParams = null) {
   }
 }
 
-// Public demo: only the React student app is served; the mock API and the old UI files are not.
+// Public demo: only the React student app is served; the mock API is not.
 export function createPrototypeHandler({ mockService = createMockApiService(), studentOnly = false } = {}) {
   return async ({ method = "GET", url = "/", headers = {}, body }) => {
     let parsedUrl;
@@ -144,19 +94,11 @@ export function createPrototypeHandler({ mockService = createMockApiService(), s
     if (parsedUrl.pathname === "/student" || parsedUrl.pathname.startsWith("/student/")) {
       return studentAppResponse(parsedUrl.pathname, parsedUrl.searchParams);
     }
-    const relativePath = PUBLIC_FILES.get(parsedUrl.pathname);
-    if (relativePath === undefined) return notFound();
-    try {
-      const filePath = resolve(ROOT, relativePath);
-      const content = await readFile(filePath);
-      return result(200, {
-        "Content-Type": CONTENT_TYPES[relativePath],
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      }, content);
-    } catch {
-      return notFound();
+    // The React student app is the only page: the bare home and the retired ?student= links open it.
+    if (parsedUrl.pathname === "/" || parsedUrl.pathname === "/index.html") {
+      return result(303, { Location: legacyStudentRedirect(url) ?? "/student/", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, "");
     }
+    return notFound();
   };
 }
 
@@ -238,7 +180,7 @@ async function sendResponse(outgoing, method, response, extraHeaders = {}) {
   outgoing.end(method === "HEAD" ? undefined : response.body);
 }
 
-// The original student UI is retired from demos; its links open the matching React student app mode.
+// Links to the retired student screens open the matching React student app mode.
 const LEGACY_STUDENT_MODES = { postgres: "", "postgres-v2": "?mode=numeric", "postgres-v4": "?mode=interactions", "postgres-v3": "?mode=simulation" };
 
 export function legacyStudentRedirect(url) {
@@ -283,9 +225,6 @@ export function createPrototypeServer({
   localPostBodyLimits = {},
   authorizeLargePost = null,
   integratedRequestHandler,
-  redirectLegacyStudentUi = false,
-  // Loopback demo only: the bare home page (the old staff workspace) redirects here instead.
-  homeRedirect = null,
   studentSecurityHeaders = false,
   // Public demo: an https origin served by a reverse proxy; see mapPublicRequest.
   publicOrigin = null,
@@ -370,12 +309,6 @@ export function createPrototypeServer({
           return;
         }
         body = requestBody.body;
-      }
-      const legacyTarget = redirectLegacyStudentUi && publicOrigin === null && method === "GET" ? legacyStudentRedirect(url)
-        ?? (homeRedirect && /^\/(?:index\.html)?$/.test(pathname) ? homeRedirect : null) : null;
-      if (legacyTarget) {
-        await sendResponse(outgoing, method, result(303, { Location: legacyTarget, "Cache-Control": "no-store" }, ""), extraHeaders);
-        return;
       }
       if (typeof integratedRequestHandler === "function" && requestLike(method, pathname)) {
         const host = incoming.headers.host ?? "127.0.0.1";

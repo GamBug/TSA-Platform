@@ -40,7 +40,7 @@ test('retained CLI survives terminal-group interruption and reopens the same own
     const deadline = Date.now() + 10_000;
     let url;
     while (Date.now() < deadline && !url) {
-      const match = p.output.match(/Retained student practice: (http:\/\/127\.0\.0\.1:\d+\/\?student=postgres)/);
+      const match = p.output.match(/Retained student practice: (http:\/\/127\.0\.0\.1:\d+\/student\/)/);
       if (match) url = match[1];
       else { assert.equal(p.child.exitCode, null, p.errors); await new Promise((resolve) => setTimeout(resolve, 25)); }
     }

@@ -1,6 +1,6 @@
 # Codebase map
 
-Where code lives and which suite proves it. Verified against the tree on 2026-11-29; student home, admin page and
+Where code lives and which suite proves it. Verified against the tree on 2026-11-29 (UI rows again on 2026-12-11); student home, admin page and
 Jev rows updated on 2026-12-08. Architecture rationale is in
 [system architecture](SYSTEM_ARCHITECTURE.md); contracts are in [API contracts](API_CONTRACTS.md) and
 [database design](DATABASE_DESIGN.md).
@@ -16,7 +16,7 @@ on the public student-only mode used on the server (guests only, admin read-only
 | Area | Code | Notes |
 |---|---|---|
 | Student UI (current) | `apps/candidate-web/` (React, Vite) served at `/student/` | Home with four cards, section tests, full simulation, results, About, admin page (`src/admin/` holds its badges, pagination, list filters and Jev's settings line; unit-tested without a build in `test/admin-helpers.test.mjs`) and AI studio screens. Own `package.json`. |
-| Legacy UI and HTTP host | `apps/practice-prototype/` | Hosts the HTTP server for every mode. Its old student and staff screens are kept only as the harness for legacy browser suites. |
+| HTTP host | `apps/practice-prototype/` | The HTTP server for every mode. Also holds the student app's API client (`public/app/persistent-api.js`) and server notice (`demo-notice.js`), bundled by Vite, and the in-memory `/mock/` API. |
 | Shared contracts | `packages/contracts/src/` (zod schemas, routes, OpenAPI in `openapi/`) | Frozen public contracts; change only through an ADR. Generated OpenAPI is checked by `contracts:check`. |
 | HTTP handlers | `src/http/` | Bank, attempts, attempt assets, local auth, guest rate limit, client IP. |
 | Domain modules | `src/modules/{bank,assembly,attempts,scoring,media,identity,jobs,sources,topic-practice,generation}` | Bank lifecycle and publication gates, allocation and snapshots, attempts, binary scoring, image inspection. |
@@ -26,7 +26,7 @@ on the public student-only mode used on the server (guests only, admin read-only
 | Question format and AI tooling | `tools/question-bank/`, `tools/question-factory/`, `tools/corpus-ingest/`, `tools/answer-verification/` | Offline only; never part of exam delivery. |
 | Database schema | `db/migrations/001…034` | Append-only. Never edit an applied migration. |
 | Server deployment | `infra/server/` | Release bundle, Bank upload, systemd unit, nginx. Runbook: [public demo runbook](../guides/PUBLIC_DEMO_RUNBOOK.md). |
-| Browser journeys | `scripts/verify-*.mjs`, `scripts/*-journey.mjs` | Most drive headless Chromium over DevTools (`STUDENT_BROWSER`, default `/snap/bin/chromium`); `verify-student-web-*` use Playwright from `apps/candidate-web`. Each starts its own disposable demo. |
+| Browser journeys | `scripts/verify-{student-web,uni-demo,real-pool}*.mjs` | `verify-student-web-*` use Playwright from `apps/candidate-web`; the others drive headless Chromium over DevTools. Each starts its own disposable demo. |
 | Visual progress board | `tools/progress-board/` ([guide](../../tools/progress-board/README.md)) | Static Vietnamese cockpit generated to gitignored `tools/progress-board/index.html` via `npm run progress:build`; parses `docs/tasks/TASK_BACKLOG.md`, `plans/`, `board.config.json`, and GitHub Issues/PRs. Deployed via `.github/workflows/progress-board*.yml`. |
 
 `apps/staff-web`, `packages/ui` and `packages/scoring-spec` are empty placeholders.
@@ -40,7 +40,7 @@ Each API version is a frozen protocol; a database connection opts into one (`wit
 |---|---|---|---|
 | `/api/v4` | `blueprint/4`, `practice-binary-v3` | question/1, /2 and /3 (all six types; migration 035) | Section tests |
 | `/api/v5` | `blueprint/5`, `practice-binary-v3`, chess clocks | question/1, /2 and /3 (migration 036) | Full test |
-| `/api/v1`, `/api/v2`, `/api/v3` | `blueprint/1`, `/2`, `/3` | choice; numeric; choice | Legacy; kept for history and old suites |
+| `/api/v1`, `/api/v2`, `/api/v3` | `blueprint/1`, `/2`, `/3` | choice; numeric; choice | Older protocols; kept for history and server suites |
 
 ## Data locations (all ignored by Git)
 

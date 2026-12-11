@@ -105,5 +105,5 @@ exact-duplicate relation that hides the served original until it is resolved (`-
   structure, not correctness; the owner checks every key before publication.
 - The TSA facts in the subject files (40/20/40 questions, 60/30/60 minutes, M1:M2:M3 = 4:3:3, five interaction forms,
   800-1,000-word reading texts) come from HUST's public exam organization as recorded in
-  [the TSA research](../../research/TSA_DEEP_RESEARCH.md); HUST may change them for later years.
+  [the TSA research](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/research/TSA_DEEP_RESEARCH.md); HUST may change them for later years.
 - The questions are unofficial practice material. Nothing here claims HUST affiliation or score equivalence.

@@ -20,7 +20,7 @@ npm start
 Running `npm run demo:uni` directly still requires that variable.
 
 Open `http://127.0.0.1:4180/student/`; the terminal summary prints every other link, including the
-staff workspace. It needs installed PostgreSQL 18.6+ (18.x) binaries (`PG_BIN` can select their directory) and
+admin page. It needs installed PostgreSQL 18.6+ (18.x) binaries (`PG_BIN` can select their directory) and
 keeps its data in the ignored `.local/track-b` folder. Ctrl+C stops it. `npm start` serves published
 Bank items only; use `npm run demo:uni:rehearsal` for the labelled synthetic rehearsal inventory.
 
@@ -28,9 +28,6 @@ To edit the student app with live reload, keep `npm start` running and run
 `npm --prefix apps/candidate-web run dev` in a second terminal, then open
 `http://127.0.0.1:5180/student/`. See the [student web app guide](docs/guides/STUDENT_WEB_APP.md) and the
 [public demo runbook](docs/guides/PUBLIC_DEMO_RUNBOOK.md).
-
-Older commands (`dev:b0`, `dev:track-b`, `demo:student:*`, `demo:staff:review`) are listed in
-[legacy launchers](docs/guides/LEGACY_LAUNCHERS.md).
 
 ## Start here
 
@@ -40,10 +37,10 @@ Older commands (`dev:b0`, `dev:track-b`, `demo:student:*`, `demo:staff:review`) 
 - Human review: [open decisions and ADRs](docs/decisions/OPEN_DECISIONS.md).
 - Product: [MVP scope](docs/specifications/MVP_SCOPE.md).
 - Design: [system](docs/architecture/SYSTEM_ARCHITECTURE.md), [database](docs/architecture/DATABASE_DESIGN.md), [API](docs/architecture/API_CONTRACTS.md).
-- Delivery: [roadmap](docs/tasks/IMPLEMENTATION_ROADMAP.md), [authoritative backlog](docs/tasks/TASK_BACKLOG.md), [visual progress board](tools/progress-board/README.md) (`npm run progress:build` -> `tools/progress-board/index.html`), [test strategy](docs/quality/TEST_STRATEGY.md).
-- Evidence: [research assessment](docs/research/RESEARCH_ASSESSMENT.md); the [original research](docs/research/TSA_DEEP_RESEARCH.md) is preserved as received.
+- Delivery: [authoritative backlog](docs/tasks/TASK_BACKLOG.md), [visual progress board](tools/progress-board/README.md) (`npm run progress:build` -> `tools/progress-board/index.html`), [test strategy](docs/quality/TEST_STRATEGY.md).
+- Evidence: [research assessment](docs/research/RESEARCH_ASSESSMENT.md); the [original research](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/research/TSA_DEEP_RESEARCH.md) is preserved in Git history as received.
 
-The product goal is a small, legally usable, human-reviewed question bank → assembled practice exam → timed attempt → persisted answers → practice score and explanations. The local PostgreSQL demonstration already implements this journey with original synthetic fixtures; it does not provide lawful accepted inventory. Default assembly is personalized and excludes prior stable identities/equivalents for that student. The [Question Factory](docs/specifications/QUESTION_FACTORY_SPEC.md) remains an independent research and production track, never a live examination dependency; see [reuse policy](docs/specifications/QUESTION_REUSE_POLICY.md).
+The product goal is a small, legally usable, human-reviewed question bank → assembled practice exam → timed attempt → persisted answers → practice score and explanations. The application implements this journey; the questions it serves are only those the owner has approved and published. Default assembly is personalized and excludes prior stable identities/equivalents for that student. The [Question Factory](docs/specifications/QUESTION_FACTORY_SPEC.md) remains an independent research and production track, never a live examination dependency; see [reuse policy](docs/specifications/QUESTION_REUSE_POLICY.md).
 
 ## Documentation authority
 
@@ -69,7 +66,7 @@ npm run test:bank
 These commands cover relational integrity, immutable snapshots, transaction and
 concurrency mechanisms, and synthetic-only authorization in their recorded
 scopes. Allocation, attempt delivery, scoring and released review have separate
-integration and browser suites below and in the linked run guide. Local evidence
+integration suites (`npm run verify:db`) and the student app's browser journeys. Local evidence
 does not establish deployed security, qualified content review or production
 readiness.
 See [scope and prerequisites](tests/integration/database/approved-invariants/README.md).

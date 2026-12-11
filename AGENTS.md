@@ -9,8 +9,8 @@ student app and a local admin page. The public demo is live at https://tsa.smart
 2. Take the task the owner named, or else the top READY card in the [backlog](docs/tasks/TASK_BACKLOG.md).
 3. Read [onboarding](docs/agents/AGENT_ONBOARDING.md) for the workflow and the definition of done, and the
    [codebase map](docs/architecture/CODEBASE_MAP.md) for where code lives and which suite proves it.
-4. Open only the specifications, decisions and guides linked by the card. Do not load `docs/research`, `docs/reviews`
-   or `docs/archive` unless the card asks for them.
+4. Open only the specifications, decisions and guides linked by the card. Do not load `docs/research` unless the card asks
+   for it.
 5. Visual progress dashboard: `tools/progress-board/index.html` (gitignored; generated from `docs/tasks/TASK_BACKLOG.md`,
    `plans/`, `tools/progress-board/board.config.json`, and GitHub Issues/PRs via `npm run progress:build`; see
    [progress board](tools/progress-board/README.md)). Inspect it or rebuild it to see live backlog, plan phases, and PRs.

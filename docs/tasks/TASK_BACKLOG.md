@@ -1,7 +1,7 @@
 # Task backlog
 
 The single status authority for work. Rebaselined 2026-11-29; earlier records are in the
-[2026-11-08 archive](../archive/2026-11-08/TASK_BACKLOG.md) and, for the weeks up to 2026-11-29, at the Git tag
+[2026-11-08 archive](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/archive/2026-11-08/TASK_BACKLOG.md) in Git history and, for the weeks up to 2026-11-29, at the Git tag
 `archive/pre-cleanup-261207`
 ([file](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/archive/2026-11-29/TASK_BACKLOG.md)).
 
@@ -198,18 +198,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: CI job runs `npm run verify:db` and passes consecutively on pushes; run time recorded (`14m27s`–`17m57s`).
 - Verify: GitHub Actions workflow runs `4847569` & `4848926`, `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db`.
 
-## OPS-106 Retire legacy documents, scripts and local data
-
-- Status: READY (after the pitch and after OPS-103; approved by the owner on 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)) · Priority: P3 · Source: owner request of 2026-12-07
-- Context: the first pass on 2026-12-07 removed 159 tracked history files, old branches/worktrees, and 2.7 GB of old local copies (at Git tag `archive/pre-cleanup-261207`). Phase 7 (2026-12-10) pruned `.local/track-b-backups/` from `2.7 GB` to `1.3 GB` (`1.4 GB` freed, retaining `pre-section-refile-261129`, all post-2026-12-06 milestone backups, live release backups, and 5 newest `before-start-*`). Removing pinned legacy guides (`docs/tasks/IMPLEMENTATION_ROADMAP.md`, `docs/research/TSA_DEEP_RESEARCH.md`, `docs/reviews/ARCHITECTURE_REVIEW_001.md`, `docs/research/VN_EXAMS_UI_GAP_ANALYSIS.md`, `docs/archive/2026-11-08/*`) requires updating `scripts/check-docs.mjs` and `tests/quality/docs-check.test.mjs` in a dedicated PR approved by the owner.
-- Next step: owner sign-off to unpin and remove remaining legacy docs from `scripts/check-docs.mjs`.
-
-## WEB-105 Retire the legacy student screens
-
-- Status: READY (after the pitch; owner go-ahead of 2026-12-07, [record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07); the journeys are ported first, [phase 7](../../plans/261207-0302-pitch-recovery-and-cleanup/phase-07-after-the-pitch-retire-legacy.md)) · Priority: P3
-- Context: Phase 7 (2026-12-10) completed the journey parity audit ([report](../../plans/reports/capacity-and-optimization-report.md#5-disk-cleanup--legacy-parity-audit-ops-106-web-105)) and ported `submit-cancel` verification into `scripts/verify-student-web-browser.mjs`. `apps/practice-prototype/public/app/*.js` (except `persistent-api.js` and `demo-notice.js`) remain imported by active tests (`test:b0` inside `npm run verify`, `fixture-demo.test.mjs` in `test:student`, and `review-demo.test.mjs` in `test:bank`); retiring those legacy screens requires owner sign-off to retire or rewrite those three test suites.
-- Next step: owner decision to retire `test:b0` / `fixture-demo` / `review-demo` alongside deleting `apps/practice-prototype/public/app/*.js` (keeping `persistent-api.js` and `demo-notice.js`).
-
 ## Blocked on the owner
 
 ## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
@@ -233,6 +221,19 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ```
 
 ## Done
+
+## WEB-105 Retire the legacy student screens
+
+- Status: DONE 2026-12-11 (Claude Code, Claude Sonnet 5.5; branch `chore/retire-legacy-screens-docs` from `db563fc`, local and not pushed) · Priority: P3 · Source: [owner approval of 2026-12-07](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-pitch-recovery-plan--2026-12-07) and [owner instruction of 2026-12-11](../decisions/OPEN_DECISIONS.md#owner-instruction-retire-the-legacy-screens-and-documents--2026-12-11)
+- Done: removed the old student and staff screens, their stylesheets and fonts, every `*-journey.mjs`, the old browser verifiers and fixture launchers, 53 npm scripts, the screen unit tests, `fixture-demo` and `review-demo`. The host now serves only `/student/`, the waiting room and the `/mock/` API, and sends the bare home page to the student app. Kept: `persistent-api.js`, `demo-notice.js`, every API route, the Bank, factory tools and their suites.
+- Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
+
+## OPS-106 Retire legacy documents, scripts and local data
+
+- Status: DONE 2026-12-11 (same branch and approvals as WEB-105; backups pruned in Phase 7 on 2026-12-10) · Priority: P3 · Source: owner request of 2026-12-07
+- Done: removed the 12 legacy guides, the manual accessibility packet for the old screens, the roadmap, both pinned research documents, both review records and the 2026-11-08 archive; `scripts/check-docs.mjs` no longer pins them; the 68 archived task IDs stay reserved in [Retired task IDs](#retired-task-ids); links in the decision records point to Git history.
+- Not removed: `.local/pitch-261207` (about 1.4 GB of untracked rehearsal copies and campaign scripts) and the small `.local` folders. Deleting them cannot be undone and needs the owner's word.
+- Verify (all passed 2026-12-11): `npm run verify`, `verify:student`, `verify:db` 28/28, `test:factory:reading`, `test:factory:generic`, `test:factory:manual:transport`, `test:topics`, `test:staff:review`, `test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser`.
 
 ## CONTENT-105 AI explanation backfill campaign for 825 served questions
 
@@ -456,3 +457,19 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Section tests (`/api/v4`) and the full test (`/api/v5`) deliver all six types; the demo offers only these. Verified by
   integration tests, both browser checks (typed and dragged answers) and a copy rehearsal of the retained Bank.
   Follow-up: CONTENT-102.
+
+## Retired task IDs
+
+Cards retired with the 2026-11-08 archive. Their records are at
+[the last commit that held them](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/archive/2026-11-08/TASK_BACKLOG.md).
+These IDs are never reused.
+
+RECOVERY-029, RECOVERY-028, RECOVERY-027, RECOVERY-026, RECOVERY-025, RECOVERY-024, RECOVERY-023, RECOVERY-022,
+RECOVERY-021, RECOVERY-020, RECOVERY-019, RECOVERY-018, RECOVERY-017, RECOVERY-016, RECOVERY-015, RECOVERY-014,
+RECOVERY-013, RECOVERY-012, RECOVERY-011, RECOVERY-010, RECOVERY-009, RECOVERY-008, RECOVERY-007, RECOVERY-006,
+RECOVERY-005, RECOVERY-004, RECOVERY-003, RECOVERY-001, RECOVERY-002, AUDIT-001, INT-003, FOUND-006,
+FOUND-005, FOUND-001, FOUND-004, FOUND-003, FOUND-002, DATA-001, AUTH-001, DATA-002,
+BANK-001, ASSEMBLY-001, EXAM-001, EXAM-002, SCORE-001, WEB-001, WEB-002, TEST-001,
+OPS-001, CONTENT-001, AI-001, AI-002, RESEARCH-001, RESEARCH-002, FACTORY-001, INT-001,
+FOUND-007, DATA-003, AI-003, FACTORY-002, FACTORY-003, BANK-002, ASSEMBLY-002, WEB-003,
+WEB-004, TEST-002, INT-002, SEC-001

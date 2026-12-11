@@ -2,9 +2,10 @@
 
 A fresh session should be able to pick up, implement, verify and record one backlog card using only this page, the
 [project state](PROJECT_STATE.md), the [backlog](../tasks/TASK_BACKLOG.md) and the [codebase map](../architecture/CODEBASE_MAP.md).
-History lives in [the 2026-11-08 archive](../archive/2026-11-08/) and, for everything removed from the tree on
-2026-12-07 (review records, older plans, the 2026-11-29 archive), at the Git tag `archive/pre-cleanup-261207`
-(`git show archive/pre-cleanup-261207:<path>`); open it only when a card asks.
+History lives in Git: everything removed from the tree on 2026-12-07 (review records, older plans, the 2026-11-29
+archive) is at the tag `archive/pre-cleanup-261207`, and the old student and staff screens, their browser journeys,
+the legacy guides, the first research and review documents and the 2026-11-08 archive are at commit `a85ab42`
+(`git show <tag or commit>:<path>`); open them only when a card asks.
 
 ## Setup (once per machine)
 

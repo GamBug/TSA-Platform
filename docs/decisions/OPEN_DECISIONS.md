@@ -1082,7 +1082,7 @@ Root accountable; additive default-false local20/1800 profile and existing canon
 draft/review/Bank/student boundaries. No frozen contract change, paid API, human
 content approval, push, merge or deployment authorization.
 
-Status as of 2026-10-17: all eight ADRs below remain PROPOSED as whole decisions; ADR-004 H1, H2, H3, the MVP Start TTL and non-retroactive ordinary admission-schedule edits have separate, scoped HUMAN OWNER approvals. Independent review by Antigravity is documented in [ARCHITECTURE_REVIEW_001](../reviews/ARCHITECTURE_REVIEW_001.md); Codex's disposition and changes are in [REVIEW_RESOLUTION_001](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/REVIEW_RESOLUTION_001.md). Neither review is owner approval. Phase 02.75 remains documentation-only by default; the scoped G0 implementation authorization below is the explicit owner authorization for development work and does not authorize paid LLM API calls, production readiness or unresolved ADR changes.
+Status as of 2026-10-17: all eight ADRs below remain PROPOSED as whole decisions; ADR-004 H1, H2, H3, the MVP Start TTL and non-retroactive ordinary admission-schedule edits have separate, scoped HUMAN OWNER approvals. Independent review by Antigravity is documented in [ARCHITECTURE_REVIEW_001](https://github.com/GamBug/TSA-Platform/blob/a85ab42437a51b5e2d70e3076f09fe162bf30ddb/docs/reviews/ARCHITECTURE_REVIEW_001.md); Codex's disposition and changes are in [REVIEW_RESOLUTION_001](https://github.com/GamBug/TSA-Platform/blob/archive/pre-cleanup-261207/docs/reviews/REVIEW_RESOLUTION_001.md). Neither review is owner approval. Phase 02.75 remains documentation-only by default; the scoped G0 implementation authorization below is the explicit owner authorization for development work and does not authorize paid LLM API calls, production readiness or unresolved ADR changes.
 
 ## Track B product-completion execution — 2026-10-23
 
@@ -1977,3 +1977,20 @@ Human owner explicitly authorized the current offline parser/analysis task and
 separate Reading20 diagnosis. [Scope/evidence/impact](INT_003_CAPTURE_RESEARCH_SCOPE.md).
 This does not approve broader ADR-005/008, source rights, external upload, Bank
 import, publication or training. No shared contracts or student runtime changed.
+
+## Owner instruction: retire the legacy screens and documents — 2026-12-11
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, 10:37.
+Evidence: the owner wrote "Hoàn thiện WEB-105 và OPS-106 đi." ("Finish WEB-105 and OPS-106."). Both cards were waiting
+on exactly one owner sign-off each, written in their "Next step" line, on top of the approval of 2026-12-07 (item 4 of
+[the pitch recovery decisions](#owner-decisions-for-the-pitch-recovery-plan--2026-12-07)).
+Scope:
+
+- WEB-105: delete the old student and staff screens, their browser journeys, fixture launchers and npm scripts, and
+  retire or rewrite the suites that loaded them (`test:b0` screen tests, `fixture-demo`, `review-demo`).
+- OPS-106: delete the legacy guides and the pinned history documents, and unpin them from the documentation check. The
+  records in `docs/decisions` stay; only links in them are repointed to Git history.
+
+Not covered: any HTTP API route or contract (the host stops serving the deleted screen files, and the bare home page
+opens the student app), the Bank, `.local/` data other than the backups already pruned, and any push, pull request,
+merge or deployment.

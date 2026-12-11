@@ -203,15 +203,11 @@ test('private persistent PostgreSQL composes local auth and real Bank routes in 
   });
 
   await t.test('public assets and anonymous APIs do not reveal the private fixture', async () => {
-    const html = await fetch(runtime.origin);
-    assert.equal(html.status, 200);
-    assert.match(html.headers.get('content-type'), /text\/html/);
-    assert.doesNotMatch(await html.text(), /answerKey|Subtract 2 from each side|What is x if x \+ 2/);
+    const home = await fetch(runtime.origin, { redirect: 'manual' });
+    assert.equal(home.status, 303);
+    assert.equal(home.headers.get('location'), '/student/');
     for (const file of ['/app/main.js', '/app/staff.js', '/styles.css']) {
-      const response = await fetch(`${runtime.origin}${file}`);
-      assert.equal(response.status, 200, file);
-      const text = await response.text();
-      assert.doesNotMatch(text, /Subtract 2 from each side|What is x if x \+ 2 = 5/);
+      assert.equal((await fetch(`${runtime.origin}${file}`)).status, 404, file);
     }
     for (const pathName of ['/src/private-question-fixture.mjs', '/src/local/track-b.mjs', '/apps/practice-prototype/src/private-question-fixture.mjs']) {
       assert.equal((await fetch(`${runtime.origin}${pathName}`)).status, 404, pathName);

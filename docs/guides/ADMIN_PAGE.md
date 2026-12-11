@@ -2,7 +2,7 @@
 
 The local demo (`npm start` or `npm run demo:uni`) has one account that signs in: **`AdminBao`**, with the password the
 owner chose on 2026-11-22. Students need no account: a click on one of the home's four cards gives the browser its own
-guest, as on the public site. The synthetic Student A/B buttons and the old staff workspace are no longer shown; the
+guest, as on the public site. The synthetic Student A/B buttons are no longer shown and the old staff workspace has been removed; the
 bare address `http://127.0.0.1:4180/` opens the student app. Decision:
 [OPEN_DECISIONS 2026-11-22](../decisions/OPEN_DECISIONS.md#admin-account-and-local-admin-page--2026-11-22).
 

@@ -7,24 +7,6 @@ import { privateQuestionFixture, privateTrueFalseGroupFixture } from "../src/pri
 const privateExplanationSentinels = [privateQuestionFixture, privateTrueFalseGroupFixture]
   .map((fixture) => fixture.private.explanation.map((part) => part.text).join("\n"));
 
-const publicBrowserAssets = [
-  ["/", "text/html; charset=utf-8"],
-  ["/index.html", "text/html; charset=utf-8"],
-  ["/styles.css", "text/css; charset=utf-8"],
-  ["/fonts.css", "text/css; charset=utf-8"],
-  ["/app/main.js", "text/javascript; charset=utf-8"],
-  ["/app/persistent-api.js", "text/javascript; charset=utf-8"],
-  ["/app/api.js", "text/javascript; charset=utf-8"],
-  ["/app/staff.js", "text/javascript; charset=utf-8"],
-  ["/app/math.js", "text/javascript; charset=utf-8"],
-  ["/app/topic-practice.js", "text/javascript; charset=utf-8"],
-  ["/app/exam-shortcuts.js", "text/javascript; charset=utf-8"],
-  ["/app/demo-notice.js", "text/javascript; charset=utf-8"],
-  ["/app/question-media.js", "text/javascript; charset=utf-8"],
-];
-
-const originalStudentAssets = ["/", "/index.html", "/styles.css", "/app/main.js", "/app/api.js"];
-
 function assertNoPrivateExplanations(response, path) {
   const body = response.body.toString("utf8");
   for (const sentinel of privateExplanationSentinels) {
@@ -33,27 +15,24 @@ function assertNoPrivateExplanations(response, path) {
 }
 
 describe("local static server public-file boundary", () => {
-  it("serves the first-party browser surface without private explanations", async () => {
+  it("opens the React student app from the home page and the retired student links", async () => {
     const handler = createPrototypeHandler();
-    for (const [path, contentType] of publicBrowserAssets) {
-      const response = await handler({ method: "GET", url: path });
-      assert.equal(response.status, 200, path);
-      assert.equal(response.headers["Content-Type"], contentType, path);
-      assertNoPrivateExplanations(response, path);
-      if (originalStudentAssets.includes(path)) {
-        assert.doesNotMatch(response.body.toString("utf8"), /answerKey|Subtract 2 from each side/);
-      }
+    for (const [url, location] of [
+      ["/", "/student/"], ["/index.html", "/student/"], ["/?student=other", "/student/"],
+      ["/?student=postgres-v2", "/student/?mode=numeric"], ["/index.html?student=postgres-v3", "/student/?mode=simulation"],
+    ]) {
+      const response = await handler({ method: "GET", url });
+      assert.equal(response.status, 303, url);
+      assert.equal(response.headers.Location, location, url);
+      assert.equal(response.body, "", url);
     }
-    const staffScript = await handler({ method: "GET", url: "/app/staff.js" });
-    assert.equal(staffScript.status, 200);
-    assert.doesNotMatch(staffScript.body.toString("utf8"), /What is x if x \+ 2 = 5\?|Subtract 2 from each side\./);
-    assert.equal((await handler({ method: "GET", url: "/local-auth/session" })).status, 404);
-    const index = await handler({ method: "GET", url: "/" });
-    const html = index.body.toString("utf8");
-    assert.match(html, /lang="vi"/);
-    assertNoPrivateExplanations(index, "/");
-    assert.doesNotMatch(html, /answerKey|Subtract 2 from each side/);
+    // The public demo serves the student app only; its reverse proxy redirects the bare home itself.
+    assert.equal((await createPrototypeHandler({ studentOnly: true })({ method: "GET", url: "/" })).status, 404);
+  });
 
+  it("serves no file outside the student build, neither private sources nor the retired screens", async () => {
+    const handler = createPrototypeHandler();
+    assert.equal((await handler({ method: "GET", url: "/local-auth/session" })).status, 404);
     for (const path of [
       "/src/private-question-fixture.mjs",
       "/private-question-fixture.mjs",
@@ -65,34 +44,15 @@ describe("local static server public-file boundary", () => {
       "/data/research/reading_questions.txt",
       "/data/research/reading_questions.progress.json",
       "/app/nonexistent.js",
+      "/app/main.js", "/app/staff.js", "/app/api.js", "/app/persistent-api.js", "/app/demo-notice.js",
+      "/styles.css", "/fonts.css", "/vendor/katex.mjs", "/node_modules/katex/package.json",
     ]) {
       const response = await handler({ method: "GET", url: path });
       assert.equal(response.status, 404, path);
       assertNoPrivateExplanations(response, path);
       assert.doesNotMatch(String(response.body), /answerKey|Subtract 2 from each side/);
     }
-    assert.equal((await handler({ method: "POST", url: "/app/main.js" })).status, 404);
-  });
-
-  it("serves only the licensed bundled font allowlist with its public license", async () => {
-    const handler = createPrototypeHandler();
-    const css = await handler({ method: "GET", url: "/fonts.css" });
-    assert.equal(css.status, 200);
-    assert.doesNotMatch(css.body.toString("utf8"), /https?:\/\//);
-    for (const weight of [400, 500, 600, 700]) {
-      for (const subset of ["latin", "latin-ext", "vietnamese"]) {
-        const response = await handler({ method: "GET", url: `/fonts/be-vietnam-pro-${weight}-${subset}.woff2` });
-        assert.equal(response.status, 200);
-        assert.equal(response.headers["Content-Type"], "font/woff2");
-        assert.equal(response.body.toString("ascii", 0, 4), "wOF2");
-      }
-    }
-    const license = await handler({ method: "GET", url: "/fonts/OFL.txt" });
-    assert.equal(license.status, 200);
-    assert.match(license.body.toString("utf8"), /SIL OPEN FONT LICENSE Version 1.1/);
-    for (const url of ["/fonts/manifest.json", "/fonts/README.md", "/fonts/unregistered.woff2", "/fonts/../src/private-question-fixture.mjs"]) {
-      assert.equal((await handler({ method: "GET", url })).status, 404, url);
-    }
+    assert.equal((await handler({ method: "POST", url: "/" })).status, 404);
   });
 
   it("maps retired student UI links to React student app modes only", () => {
@@ -138,20 +98,5 @@ describe("local static server public-file boundary", () => {
     assert.deepEqual(JSON.parse(catalog.body).domains.map((domain) => domain.domain), ["MATH", "READING", "SCIENCE"]);
     const privatePath = await handler({ method: "GET", url: "/src/private-question-fixture.mjs" });
     assert.equal(privatePath.status, 404);
-  });
-
-  it("exposes only the pinned local math renderer and license, not node_modules", async () => {
-    const handler = createPrototypeHandler();
-    const renderer = await handler({ method: "GET", url: "/vendor/katex.mjs" });
-    assert.equal(renderer.status, 200);
-    assert.equal(renderer.headers["Content-Type"], "text/javascript; charset=utf-8");
-    assert.match(renderer.body.toString(), /0\.19\.0/);
-    const license = await handler({ method: "GET", url: "/vendor/katex-LICENSE.txt" });
-    assert.equal(license.status, 200);
-    assert.match(license.body.toString(), /MIT License/);
-    for (const url of ["/node_modules/katex/package.json", "/vendor/package.json",
-      "/vendor/../../node_modules/pg/lib/index.js", "/vendor/katex.js", "/vendor/LICENSE"]) {
-      assert.equal((await handler({ method: "GET", url })).status, 404, url);
-    }
   });
 });

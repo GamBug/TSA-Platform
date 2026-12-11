@@ -3,11 +3,8 @@
 The student practice experience rebuilt in React from the owner's Figma Make design ("notebook and
 red pen"): paper surfaces, a grid-paper question canvas, one teacher-red accent, Fraunces headings and
 JetBrains Mono for clocks and counts. It lives in `apps/candidate-web` and talks only to the existing
-local APIs; grading, clocks, saving and release rules stay on the server. The original student screens are
-retired from the university demo: its old `?student=` links redirect to the matching mode here, and
-topic practice is paused until it is rebuilt in this app. Their code stays only as the harness for the
-existing student browser suites (reservations, rate limits, expiry, admission, images and others) and
-the synthetic fixtures, until those checks are moved to this app.
+local APIs; grading, clocks, saving and release rules stay on the server. This is the only student app: the original screens were removed on 2026-12-11, their old `?student=` links
+redirect to the matching mode here, and topic practice is paused until it is rebuilt in this app.
 
 ## Run it
 
@@ -55,7 +52,7 @@ Owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-dec
 
 Behind `DEMO_PUBLIC=true` the server answers only `/student/` and the candidate APIs, and the
 synthetic students A and B are not offered: each browser starts as its own guest through
-`POST /local-auth/guest` (see the [run of show](TRACK_B_SUPERVISOR_RUN_OF_SHOW.md#public-mode)).
+`POST /local-auth/guest` (see the [public demo runbook](PUBLIC_DEMO_RUNBOOK.md)).
 The app reads `publicDemo` (public) or `localGuests` (local demo) from `/local/demo-notice`
 (`src/api/public.ts`): the guest endpoint and the admin page's address. In public mode the home explains the site in
 three lines under the cards, and the first card click calls the guest endpoint (a returning browser keeps its guest).
