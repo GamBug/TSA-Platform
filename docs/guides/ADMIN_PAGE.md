@@ -33,6 +33,7 @@ actions, composer, coverage, feedback, accounts and refresh — with these diffe
 | Difficulty raters and Jev rate studio questions | No Jev and no Sonnet/Hydrogen rating: levels are the writer's labels, and unrated questions say “chưa chấm độ khó bằng Jev” |
 | Web research and auto-publish toggles available | Both hidden (the server cannot honour them); auto-publish stays off |
 | Studio attachments up to 24 MB, also PDFs and text | Images only, 2 MB each, 4 MB per message (server security cap) |
+| Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này”; free-AI questions add the Free AI warning |
 | Starts with the usual local AdminBao password | Refuses to start in writable mode without an explicit strong owner password set on the server |
 
 Contributors (`SUB_ADMIN`) get the same create/draft/studio tools in both places and still cannot publish,

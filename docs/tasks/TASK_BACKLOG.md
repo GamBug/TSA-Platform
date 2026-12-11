@@ -65,7 +65,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-113 Important notice before every publish on the live site
 
-- Status: READY · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
+- Status: DONE 2026-12-11 (Claude Code, branch `feat/live-admin-parity`, commit `a617b18`; not merged, pushed or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
 - Problem: the publish modal shows a small ochre checkbox only for free-AI questions (`requireFreeApiCheck` in
   `AdminScreen.tsx`).
 - Scope: [phase 3](../../plans/261211-1233-roomy-admin-and-live-admin/phase-03-live-publish-notice.md): one modal for single, bulk and AI studio publish and for
@@ -74,6 +74,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: on the live-writable demo the confirm button stays disabled until the checkbox is ticked, on every
   publish path.
 - Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`.
+- Done 2026-12-11: one shared confirm dialog (`apps/candidate-web/src/admin/ConfirmModal.tsx`) shows the red notice and the checkbox on single, bulk, AI studio and **Update live exams** confirms of the live site, including the studio's **Publish again** and **Publish passed passages** buttons, which published without any confirmation before (on the PC they are unchanged). Verified: `test:demo:uni:browser` PASS (notice and disabled confirm on single, bulk in English, studio and Update live exams; the two extra studio buttons share the same gate but are not clicked by the check), `test:admin` 42/42, `test:demo:public` 18/18, `verify` and `verify:student` PASS.
 
 ## AI-107 Check OpenRouter Free for real before the live AI studio opens
 

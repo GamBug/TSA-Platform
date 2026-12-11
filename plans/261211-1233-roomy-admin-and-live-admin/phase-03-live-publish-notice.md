@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Important notice before every live publish"
-status: pending
+status: completed
 priority: P1
 effort: "2h"
 dependencies: [2]
@@ -41,9 +41,9 @@ for every live publish (single, bulk, AI studio batch publish), not only free-AI
 
 ## Todo
 
-- [ ] Prominent live notice with one checkbox in the confirm modal
-- [ ] Same notice on AI studio publish and Update live exams
-- [ ] VI/EN copy and browser assertion
+- [x] Prominent live notice with one checkbox in the confirm modal
+- [x] Same notice on AI studio publish and Update live exams
+- [x] VI/EN copy and browser assertion
 
 ## Verification & Success Criteria
 
