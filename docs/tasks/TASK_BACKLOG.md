@@ -151,7 +151,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-112 Switch the live admin on and check it
 
-- Status: BLOCKED — waits for `WEB-112`, `OPS-109`, `WEB-113`, `AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111` and the owner's server steps · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: DONE 2026-12-12 (release `demo-261212-rc1`; the owner switched the live admin on and confirmed it by eye) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the live server runs with `DEMO_LIVE_ADMIN_ENABLED=false` and no `OPENROUTER_FREE_API_KEY`.
 - Scope: [phase 7](../../plans/261211-1233-roomy-admin-and-live-admin/phase-07-live-switch-on.md): the owner publishes the release, sets the two env values, a
   strong `AdminBao` password and the nginx admin body limit, and restarts; the agent checks from outside.

@@ -1,47 +1,32 @@
-# Handoff — WEB-114 chat-app layout for the AI studio and a slimmer admin header; WEB-115 remove two admin tabs
+# Handoff — OPS-112 live admin switched on
 
-- Date/time and agent identity/role: 2026-12-12 00:25 +07:00, Claude Code (Opus 5.5): implementer.
-- Task ID / status / accountable implementer: `WEB-114` and `WEB-115` DONE on branch `feat/ai-studio-chat-layout`.
-- Scope and exclusions: admin page layout in `apps/candidate-web` only. No route, contract, migration or Bank change;
-  no server step. The other admin tabs keep the `WEB-112` page scroll.
-- Starting repository state: branch created from `feat/live-health-and-history` at `91653bb` (clean worktree).
-- Files changed: `apps/candidate-web/src/App.tsx` (admin root fits the screen when the studio is open),
-  `ui/Shell.tsx` (compact masthead), `screens/AdminScreen.tsx` (two-line header block, slimmer tabs and live
-  banner, free-AI banner not repeated on the studio tab), `screens/AiStudio.tsx` (chat-app layout),
-  `admin/AdminIcons.tsx` (panel, sliders, arrow icons), `scripts/verify-uni-demo-browser.mjs` (studio fit
-  assertion), `docs/guides/ADMIN_PAGE.md`, backlog, board config, this handoff.
-- Decisions: none new. The owner asked on 2026-12-12 for a studio laid out like modern AI chat sites (Qwen shown) and a
-  smaller header; this replaces the studio part of `WEB-112` (thread at least 70dvh in a growing page).
-- Implementation outcome: from 1024 px the studio fills the screen under the header: chat list (fold-away) on the left,
-  a centred 860 px conversation with soft user bubbles and box-free AI replies, a rounded composer pinned at the bottom
-  (centred with request ideas on an empty chat), and fold-away chat settings on the right (Settings button in the chat
-  header); panel choices are remembered in localStorage; narrower screens open the panels over the conversation. The
-  site bar is about 46 px and the admin header is one compact block.
-- `WEB-115` (owner decision of 2026-12-12 00:28): the **Tạo câu hỏi** and **Bản nháp của tôi** tabs are gone
-  (`CreateQuestionPanel.tsx` deleted, `loadDrafts` client removed, "Manual composer" permission toggle removed from
-  Accounts). Server draft routes are unchanged; the studio's contributor save still uses `drafts/submit`.
+- Date/time and agent identity/role: 2026-12-12 11:05 +07:00, Claude Code (Sonnet 5.5): guided the owner and recorded the result.
+- Task ID / status / accountable implementer: `OPS-112` DONE; plan `261211-1233-roomy-admin-and-live-admin` completed.
+- Scope and exclusions: merge of pull request 38, the live publish, the owner's server steps, outside checks, tracking docs. No code change.
+- Starting repository state: branch `feat/ai-studio-chat-layout` clean, 28 commits ahead of `main`.
+- Current Git reference: `main` at merge `e062ee3`; this record is on branch `docs/ops-112-live-admin-on`.
+- Files changed: phase 7 and plan index, backlog card, `PROJECT_STATE.md` (Deployed table), runbook note, this handoff.
+- Decisions: none new. Owner approved the publish on 2026-12-12 ("yes, publish"), including 10 more Science questions going live (255 against 245).
+- Outcome: pull request 38 merged after a flaky temp-folder cleanup in one auth test passed on re-run; the owner ran `npm run publish:live` in a terminal (the script needs a real terminal); release `demo-261212-rc1` is live; the owner set the env flags, the free key and a new `AdminBao` password on the server and restarted; the owner signed in at `/student/?page=admin` and saw all four items.
 
 ## Verification evidence
 
 | Executed command/check | Environment and date | Observed result | Limitations |
 |---|---|---|---|
-| `npm run test:demo:uni:browser` | Chromium, rehearsal demo, 2026-12-12 | PASS; new assertion: no page scroll and composer in view at 1280 x 900 and 1920 x 900 | Screens below 1024 px checked by eye only |
-| `npm run verify:student` | Node, 2026-12-12 | exit 0, 29 tests pass | — |
-| `npm run test:student-web:public` | Chromium, 2026-12-12 | exit 0 | — |
-| `npm run verify` | 2026-12-12 | exit 0 | — |
-| After `WEB-115`: `verify:student`, `test:student-web:public`, `verify`, `test:admin`, `progress:build` | 2026-12-12 | all exit 0 | — |
-| After `WEB-115`: `npm run test:demo:uni:browser`, three runs | Chromium, 2026-12-12 | run 1 FAIL in the live-admin pass (after screenshot 12b; the error text was cut from the output), runs 2 and 3 PASS | Intermittent; cause not found |
+| `gh pr checks 38` | GitHub CI, 2026-12-12 | all pass; first PR run failed once on an ENOTEMPTY temp-dir cleanup in `tests/ai/admin-accounts.test.mjs`, passed on re-run and in the push run | cause of the race not investigated |
+| `npm run publish:live -- --dry-run` | PC, 2026-12-12 | preflight passed, would deploy `demo-261212-rc1` | — |
+| `npm run publish:live` | owner's terminal, 2026-12-12 | "Published and verified demo-261212-rc1" | — |
+| `node scripts/verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` | 2026-12-12 after the restart | all checks passed | no load run |
+| owner's sign-in and look | live site, 2026-12-12 | same tabs as PC, free AI studio, red publish notice, health strip all seen | — |
 
-Tests not executed: none of the card's list.
+Tests not executed: load run (`--skip-load`); a real free-AI studio reply on the live server.
 Independent review: NOT PERFORMED.
 
 ## Continuation
 
-- Known issues / blockers: the live-admin pass of the uni-demo browser check failed once in three runs (cause not
-  captured); rerun with the output in a file if it fails again.
-- Remaining work: the owner's look at the new studio; the live site changes only with `npm run publish:live`.
-- Recommended next action: the owner reviews the studio at 1853 px and on a phone, then merges.
-- Ownership transfer: no files reserved.
-- State updates: backlog card `WEB-114`, board dependency, admin guide and this handoff by Claude Code;
-  `tools/progress-board/index.html` rebuilt.
-- Recovery notes: revert the branch's commits; nothing outside the web app and its browser check changed.
+- Known issues / blockers: none. `tsa-demo` needs more than 5 s after a restart before it answers on port 4180.
+- Remaining work: owner may send one studio message to prove the OpenRouter Free key on the server (REQUIRES_VERIFICATION).
+- Recommended next action: the next READY card in the backlog.
+- Ownership transfer: none.
+- State updates: backlog, plan, project state, runbook and handoff updated; board rebuilt with `npm run progress:build`.
+- Recovery notes: to undo, set `DEMO_LIVE_ADMIN_ENABLED=false` in `/etc/tsa/demo.env` and restart `tsa-demo`; the page returns to view-only with no database rollback (ADR-011). Release rollback target is `demo-261210-rc3`.

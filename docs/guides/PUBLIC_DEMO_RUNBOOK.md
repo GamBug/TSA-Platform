@@ -77,8 +77,8 @@ is explicitly enabled in `/etc/tsa/demo.env` (ADR-011), the server never edits t
 ## Live and PC both publish
 
 Owner decision of 2026-12-11 (Q2): the PC and the live site may both publish, and every change made on the live site
-is tagged so the PC can recheck it. This applies once the owner switches the live admin on (`OPS-112`, phase 7); until
-then the server is view-only and writes no tags.
+is tagged so the PC can recheck it. The owner switched the live admin on on 2026-12-12 (`OPS-112`); it opens at `/student/?page=admin` (`/local/admin/` is
+only the API prefix). With `DEMO_LIVE_ADMIN_ENABLED=false` the server is view-only and writes no tags.
 
 - **Tag file.** Every confirmed live change through the admin jobs — single and bulk publish, AI-studio and pool
   publish, withhold, restore and move — appends one JSONL line to `/var/lib/tsa/live-publish-tags.jsonl` (0600, beside

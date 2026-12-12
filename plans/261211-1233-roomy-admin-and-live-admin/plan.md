@@ -1,7 +1,7 @@
 ---
 title: "Roomier admin page and the live admin made equal to the local one"
 description: "Give the admin page room to read (page scroll about three screens tall with a pinned question detail), switch the live-site admin from view-only to the same workbench as on the PC (OpenRouter Free AI), with an important notice before live publishing, live-publish tags for a local recheck, a live health strip and a change history with undo."
-status: pending
+status: completed
 priority: P1
 effort: "about 26h (Phases 1-6) + the owner's server switch-on (Phase 7)"
 branch: "main"
@@ -67,7 +67,7 @@ Owner answers of 2026-12-11 ([record](../../docs/decisions/OPEN_DECISIONS.md#own
 | 4 | [OpenRouter Free in the live AI studio, checked for real](./phase-04-openrouter-free-real-check.md) | `AI-107` | P1 | 3h | 2 | Completed |
 | 5 | [Live-publish tags and the PC recheck queue](./phase-05-live-publish-tags.md) | `CONTENT-107` | P1 | 5h | 2 | Completed |
 | 6 | [Live health strip and change history with undo](./phase-06-health-strip-and-history.md) | `OPS-110`, `OPS-111` | P2 | 7h | 2, 5 | Completed |
-| 7 | [Owner switches the live admin on and checks it](./phase-07-live-switch-on.md) | `OPS-112` | P1 | 1h owner + 1h agent | 1-6 | Pending |
+| 7 | [Owner switches the live admin on and checks it](./phase-07-live-switch-on.md) | `OPS-112` | P1 | 1h owner + 1h agent | 1-6 | Completed 2026-12-12 |
 
 Phases 1 and 2 can run in parallel (disjoint files except `AdminScreen.tsx`: phase 1 owns the layout classes, phase 2
 only the tab and permission logic; merge phase 1 first). Phases 3, 4 and 5 follow phase 2.
