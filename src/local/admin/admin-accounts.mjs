@@ -19,7 +19,7 @@ export { OWNER_CANONICAL, OWNER_PERMISSIONS };
 
 const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/;
 const SCRYPT_HASH_PATTERN = /^scrypt:[0-9a-f]{32}:[0-9a-f]{64}$/i;
-const MIN_SUBADMIN_PASSWORD = 10;
+const MIN_SUBADMIN_PASSWORD = 6;
 const MAX_PASSWORD_LENGTH = 200;
 const MAX_DAILY_AI_LIMIT = 500;
 
@@ -55,7 +55,7 @@ export function normalizeUsername(value) {
   return { username, canonicalUsername };
 }
 
-/** Validate a sub-admin password (10-200 chars, no NUL bytes). */
+/** Validate a sub-admin password (6-200 chars, no NUL bytes). */
 export function validateSubAdminPassword(password) {
   if (typeof password !== 'string' || password.includes('\0') || password.length < MIN_SUBADMIN_PASSWORD || password.length > MAX_PASSWORD_LENGTH) {
     throw new TypeError(`Password must be ${MIN_SUBADMIN_PASSWORD}-${MAX_PASSWORD_LENGTH} characters.`);

@@ -8,6 +8,7 @@ import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES, MAX_PUBLIC_IMAGE_BYTES } from './ai-studio.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
 import { coverageReport } from './bank-coverage.mjs';
+import { listBackups } from '../database-backup.mjs';
 import { summarizeLiveTags } from './live-publish-tags.mjs';
 
 export const ADMIN_ROUTE_PREFIX = '/local/admin/';
@@ -43,7 +44,7 @@ const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
   'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
-  'bulk-change', 'live-apply', 'feedback/status',
+  'bulk-change', 'live-apply', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
   'sessions/revoke', 'sessions/revoke-all',
@@ -52,6 +53,11 @@ const OWNER_ONLY_POST_ROUTES = new Set([
 const OWNER_ONLY_GET_ROUTES = new Set([
   'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp',
 ]);
+
+// Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
+const LIVE_WEB_HIDDEN_ROUTES = new Set(['accounts', 'sessions', 'security/totp']);
+const isLiveWebHidden = (route) => LIVE_WEB_HIDDEN_ROUTES.has(route)
+  || [...LIVE_WEB_HIDDEN_ROUTES].some((hidden) => route.startsWith(`${hidden}/`));
 
 /** The AI studio's answer for one call: its value, or a readable error with a status. */
 async function studioCall(work) {
@@ -160,6 +166,9 @@ export function createAdminRoutes({
   getActiveExamSessions = null,
   getTrafficStats = null,
   livePublishTags = null,
+  backupsDirectory = null,
+  restoreBackup = null,
+  onBankRestored = null,
 } = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
 
@@ -167,6 +176,24 @@ export function createAdminRoutes({
     if (!auditLog) return;
     await auditLog.append({ ip: context?.clientIp ?? 'local', ...entry }).catch(() => {});
   };
+
+  // Audit actions that change the Bank. The newest one is the only change a backup restore may undo, so nothing
+  // later is ever lost; studio turns record no backup name, which simply leaves restore-undo unavailable for them.
+  const BANK_CHANGE_ACTIONS = new Set([
+    'QUESTION_PUBLISH', 'QUESTION_WITHHOLD', 'QUESTION_RESTORE', 'QUESTION_MOVE',
+    'QUESTIONS_BULK_PUBLISH', 'QUESTIONS_BULK_WITHHOLD', 'QUESTIONS_BULK_RESTORE',
+    'PUBLISH', 'STUDIO_PUBLISH', 'STUDIO_SAVE_DRAFTS', 'DRAFT_SUBMIT', 'INBOX_RUN', 'POOL_SETUP', 'UNDO_REVERSE',
+  ]);
+  const backupOf = (entry) => (entry?.detail && typeof entry.detail === 'object' && !Array.isArray(entry.detail)
+    && typeof entry.detail.backup === 'string' && entry.detail.backup ? entry.detail.backup : null);
+  const latestBankChange = async () => {
+    if (!auditLog) return null;
+    const items = await auditLog.list({ limit: 200 }).catch(() => []);
+    return items.find((entry) => BANK_CHANGE_ACTIONS.has(entry.action)) ?? null;
+  };
+  const knownBackupNames = async () => (backupsDirectory
+    ? new Set((await listBackups({ directory: backupsDirectory }).catch(() => [])).map((entry) => entry.name))
+    : new Set());
 
   const overview = async (session, role, permissions) => {
     const snapshot = getSnapshot();
@@ -214,6 +241,11 @@ export function createAdminRoutes({
           : {}),
       };
     }
+    const freeStatus = studio?.openRouterFreeStatus ? await studio.openRouterFreeStatus(canonicalUser).catch(() => null) : null;
+    const tagSummary = livePublishTags ? summarizeLiveTags(await livePublishTags.readAll().catch(() => [])) : null;
+    const backupList = backupsDirectory ? await listBackups({ directory: backupsDirectory }).catch(() => []) : null;
+    const latestChange = await latestBankChange();
+    const latestBackup = latestChange ? backupOf(latestChange) : null;
     return {
       ...common,
       importTaxonomyId: snapshot.importTaxonomyId,
@@ -225,12 +257,25 @@ export function createAdminRoutes({
       totpEnabled: accountStore?.isTotpEnabled() ?? false,
       ...(feedbackStore ? { feedbackNewCount: await feedbackStore.newCount() } : {}),
       ...(studio && !liveAdminEnabled ? { jev: await studio.jevStatus() } : {}),
-      ...(studio?.openRouterFreeStatus ? { openRouterFree: await studio.openRouterFreeStatus(canonicalUser) } : {}),
+      ...(freeStatus ? { openRouterFree: freeStatus } : {}),
       ...(liveAdminEnabled ? {
         pendingLiveReload: getPendingLiveReload ? getPendingLiveReload() : { count: 0, lastChangedAt: null },
         activeExamSessions: getActiveExamSessions ? await getActiveExamSessions() : 0,
       } : {}),
       ...(getTrafficStats ? { traffic: getTrafficStats() } : {}),
+      health: {
+        ...(getPendingLiveReload ? { pendingLiveReload: getPendingLiveReload() } : {}),
+        ...(tagSummary ? { unrecheckedLivePublishes: [...tagSummary.values()].filter((summary) => summary.needsRecheck).length } : {}),
+        ...(freeStatus ? { freeAiRemainingToday: freeStatus.remainingToday } : {}),
+        ...(backupList ? { lastBackupAt: backupList[0] ? new Date(backupList[0].mtimeMs).toISOString() : null } : {}),
+        ...(getActiveExamSessions ? { activeStudentSessions: await getActiveExamSessions() } : {}),
+      },
+      historyUndo: latestChange ? {
+        at: latestChange.at,
+        action: latestChange.action,
+        backup: latestBackup,
+        backupExists: latestBackup !== null && backupList !== null && backupList.some((entry) => entry.name === latestBackup),
+      } : null,
     };
   };
 
@@ -345,6 +390,7 @@ export function createAdminRoutes({
 
     if (method === 'GET') {
       if (route === 'overview') return json(200, await overview(session, role, permissions));
+      if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
       if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) return forbiddenRole();
 
@@ -482,6 +528,7 @@ export function createAdminRoutes({
 
     // Default public mode (when DEMO_LIVE_ADMIN_ENABLED is off): every write route is absent.
     if (readOnly) return error(404, 'NOT_FOUND');
+    if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
     // Enforce hard OWNER-only ceiling before touching any body or job.
     if (OWNER_ONLY_POST_ROUTES.has(route) && !isOwner) {
@@ -613,6 +660,7 @@ export function createAdminRoutes({
       return result.ok ? json(201, result) : error(400, result.code);
     }
     if (route === 'question/change') {
+      const beforeChange = getSnapshot().detail(input.versionId ?? '') ?? null;
       const result = await jobs.change({
         versionId: input.versionId,
         action: input.action,
@@ -623,7 +671,9 @@ export function createAdminRoutes({
       });
       if (confirm && result.ok) {
         await audit(context, { actor: session.username, role, action: `QUESTION_${String(input.action || 'CHANGE')}`,
-          targetId: input.versionId ?? null, outcome: 'SUCCESS', detail: { section: input.section ?? null, reason: input.reason ?? null } });
+          targetId: input.versionId ?? null, outcome: 'SUCCESS',
+          detail: { section: input.section ?? null, reason: input.reason ?? null, displayId: beforeChange?.displayId ?? null,
+            fromSection: beforeChange?.section ?? null, backup: result.backupName ?? null } });
       }
       return json(200, result);
     }
@@ -655,7 +705,7 @@ export function createAdminRoutes({
           action: `QUESTIONS_BULK_${String(input.action || 'CHANGE')}`,
           targetId: Array.isArray(input.versionIds) ? `${input.versionIds.length} versions` : null,
           outcome: 'SUCCESS',
-          detail: { count: Array.isArray(input.versionIds) ? input.versionIds.length : 0, reason: input.reason ?? null },
+          detail: { count: Array.isArray(input.versionIds) ? input.versionIds.length : 0, reason: input.reason ?? null, backup: result.backupName ?? null },
         });
       }
       return json(200, result);
@@ -716,12 +766,12 @@ export function createAdminRoutes({
     }
     if (route === 'inbox/run') {
       const result = await jobs.inbox({ confirm });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS' });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
     }
     if (route === 'pool/setup') {
       const result = await jobs.setupPool({ confirm });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'POOL_SETUP', outcome: 'SUCCESS' });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'POOL_SETUP', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
     }
     if (route === 'publish') {
@@ -732,8 +782,54 @@ export function createAdminRoutes({
         confirm,
         actor: session.username,
       });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS' });
+      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
+    }
+    if (route === 'history/undo-latest') {
+      // Restore the backup taken right before the newest Bank change — by construction nothing later is lost.
+      if (!jobs || !restoreBackup) return error(404, 'NOT_FOUND');
+      if (jobs.status().running) return error(409, 'JOB_RUNNING', 'Another job is running. Wait for it to finish.');
+      const latest = await latestBankChange();
+      const backup = backupOf(latest);
+      if (!latest || !backup) return error(409, 'NO_UNDOABLE_CHANGE', 'The newest change has no backup to restore.');
+      if (input.backup !== backup) return error(409, 'NOT_LATEST_CHANGE', 'Only the newest change can be undone by restoring its backup.');
+      if (!(await knownBackupNames()).has(backup)) return error(409, 'BACKUP_GONE', 'The backup taken before that change is gone.');
+      try {
+        await restoreBackup(backup);
+        await onBankRestored?.();
+      } catch (failure) {
+        if (failure?.code === 'BACKUP_GONE') return error(409, 'BACKUP_GONE', 'The backup taken before that change is gone.');
+        console.error('Undo restore failed:', failure?.message ?? failure);
+        return error(500, 'UNDO_FAILED', 'The Bank could not be restored. Nothing was changed; try again.');
+      }
+      await audit(context, { actor: session.username, role, action: 'UNDO_RESTORE', targetId: backup, outcome: 'SUCCESS',
+        detail: { backup, ofAction: latest.action, ofAt: latest.at } });
+      return json(200, { ok: true });
+    }
+    if (route === 'history/undo-reverse') {
+      // Older changes are undone through the reverse state change (publish <-> withhold, move -> move back).
+      if (!jobs) return error(404, 'NOT_FOUND');
+      const versionId = typeof input.versionId === 'string' ? input.versionId : '';
+      const known = getSnapshot().detail(versionId) ?? getSnapshot().summaries.find((summary) => summary.versionId === versionId);
+      if (!known) return error(400, 'INVALID_VERSION', 'Unknown question version.');
+      const reverse = { PUBLISH: 'WITHHOLD', WITHHOLD: 'RESTORE', RESTORE: 'WITHHOLD' }[input.action];
+      const isMove = input.action === 'MOVE';
+      const section = isMove ? (typeof input.fromSection === 'string' ? input.fromSection : null) : null;
+      if (!reverse && !isMove) return error(400, 'INVALID_ACTION', 'This change cannot be undone automatically.');
+      if (isMove && (!section || section === known.section)) return error(400, 'INVALID_SECTION', 'The section to move back to is unknown.');
+      const reason = 'Hoàn tác từ lịch sử thay đổi.';
+      const runReverse = (confirmPhrase) => jobs.change({
+        versionId, action: isMove ? 'MOVE' : reverse, section, reason, confirm: confirmPhrase, actor: session.username,
+      });
+      const dry = await runReverse(undefined);
+      if (!dry.ok || !dry.confirmation) return json(200, dry);
+      const done = await runReverse(dry.confirmation);
+      if (done.ok) {
+        await audit(context, { actor: session.username, role, action: 'UNDO_REVERSE', targetId: versionId, outcome: 'SUCCESS',
+          detail: { ofAction: String(input.action || ''), ofAt: typeof input.ofAt === 'string' ? input.ofAt : null,
+            displayId: known.displayId ?? null, backup: done.backupName ?? null } });
+      }
+      return json(200, done);
     }
     if (route === 'refresh') {
       if (!refreshSnapshot) return error(409, 'NO_RETAINED_BANK');

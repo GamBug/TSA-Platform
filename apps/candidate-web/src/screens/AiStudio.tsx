@@ -8,7 +8,7 @@ import {
 import { ContentBlocks } from '@/content/ContentBlocks'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
-import { IconChevronDown, IconChevronRight, IconPaperclip, IconPlus, IconSend, IconTrash, IconX } from '@/admin/AdminIcons'
+import { IconArrowUp, IconChart, IconPaperclip, IconPlus, IconSidebar, IconSliders, IconSpark, IconTrash, IconX } from '@/admin/AdminIcons'
 import { ADMIN_COPY, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT, type AdminLang } from '@/admin/admin-i18n'
 import { BatchQuestionEditor } from '@/admin/BatchQuestionEditor'
 import { ConfirmModal, publishCheck } from '@/admin/ConfirmModal'
@@ -646,13 +646,13 @@ function MessageItem({
 }) {
   if (message.role === 'user') {
     return (
-      <li className="self-end max-w-[85%] bg-ink text-paper-sheet rounded-[6px] px-3.5 py-2.5" data-testid="studio-user-message">
-        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">{message.text}</p>
+      <li className="self-end max-w-[80%] bg-paper-recessed text-ink rounded-[18px] rounded-br-[6px] px-4 py-2.5" data-testid="studio-user-message">
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[15px] leading-relaxed">{message.text}</p>
         {message.attachments && message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {message.attachments.map((attachment) => attachment.kind === 'image'
-              ? <img key={attachment.name} src={studioFileUrl(session.id, 'attachment', message.id, attachment.name)} alt={attachment.name} className="h-16 rounded-[4px] border border-paper-sheet/40" />
-              : <span key={attachment.name} className="text-[11px] px-2 py-1 rounded-[4px] bg-paper-sheet/15">{attachment.name}</span>)}
+              ? <img key={attachment.name} src={studioFileUrl(session.id, 'attachment', message.id, attachment.name)} alt={attachment.name} className="h-16 rounded-[8px] border border-rule" />
+              : <span key={attachment.name} className="text-[11px] px-2 py-1 rounded-full bg-paper-sheet border border-rule">{attachment.name}</span>)}
           </div>
         )}
       </li>
@@ -676,9 +676,12 @@ function MessageItem({
     )
   }
   return (
-    <li className="w-full min-w-0 max-w-[96%] self-start" data-testid="studio-assistant-message">
-      <p className="text-[11px] font-medium text-ink-secondary mb-1">{message.author ?? 'AI'}</p>
-      {message.text && <div className="bg-paper-sheet border border-rule rounded-[6px] px-3.5 py-2.5"><ReportText text={message.text} /></div>}
+    <li className="w-full min-w-0 self-start" data-testid="studio-assistant-message">
+      <p className="flex items-center gap-2 text-xs font-medium text-ink-secondary mb-1.5">
+        <span aria-hidden="true" className="inline-grid place-items-center size-6 rounded-full bg-ink text-paper-sheet"><IconSpark size={12} /></span>
+        {message.author ?? 'AI'}
+      </p>
+      {message.text && <div className="text-[15px] leading-7 text-ink pl-8"><ReportText text={message.text} /></div>}
       {message.batch && <BatchCard lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onPublish={(draftsOnly) => onAction('publish-batch', message, draftsOnly)} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />}
       {message.draftReview && <DraftReviewCard lang={lang} review={message.draftReview} busy={busy} onPublish={() => onAction('publish-batch', message)} />}
     </li>
@@ -691,7 +694,7 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
   const turn = session.turn!
   const seconds = Math.max(0, Math.round((Date.now() - new Date(turn.startedAt).getTime()) / 1000))
   return (
-    <li className="max-w-[96%] border border-rule-strong rounded-[6px] bg-paper-sheet px-3 py-2.5" role="status" data-testid="studio-working">
+    <li className="w-full border border-rule rounded-[14px] bg-paper px-4 py-3" role="status" data-testid="studio-working">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="inline-block w-2 h-2 rounded-full bg-ochre animate-pulse" aria-hidden="true" />
         <span className="flex-1">{turn.note}</span>
@@ -725,6 +728,18 @@ function FreeCallsLeft({ lang, status }: { lang: AdminLang; status: OpenRouterFr
 
 // ---------------------------------------------------------------- the studio
 
+const LIST_WIDTH = 1024
+const SETTINGS_WIDTH = 1280
+const CHATS_OPEN_KEY = 'tsa-studio-chats-open'
+const SETTINGS_OPEN_KEY = 'tsa-studio-settings-open'
+const wideScreen = (width: number) => typeof window !== 'undefined' && window.matchMedia(`(min-width: ${width}px)`).matches
+function storedOpen(key: string): boolean {
+  try { return window.localStorage.getItem(key) !== 'false' } catch { return true }
+}
+function storeOpen(key: string, open: boolean) {
+  try { window.localStorage.setItem(key, String(open)) } catch { /* private mode: the choice lasts this visit */ }
+}
+
 export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft = null, onDraftUsed, onShowCoverage }: {
   lang?: AdminLang; overview: Overview; onError: (error: unknown) => void; onBankChanged: () => Promise<void>
   draft?: StudioDraft | null; onDraftUsed?: () => void; onShowCoverage?: () => void
@@ -743,12 +758,15 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   const [files, setFiles] = useState<File[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const [showSettings, setShowSettings] = useState(true)
+  // Side panels: open by default where they fit beside the conversation; the owner's choice there is remembered.
+  const [chatsOpen, setChatsOpen] = useState(() => wideScreen(LIST_WIDTH) && storedOpen(CHATS_OPEN_KEY))
+  const [settingsOpen, setSettingsOpen] = useState(() => wideScreen(SETTINGS_WIDTH) && storedOpen(SETTINGS_OPEN_KEY))
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [draftLimit, setDraftLimit] = useState(20)
   const listRef = useRef<HTMLOListElement>(null)
   const settingsRef = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const wasWorking = useRef(false)
 
   const refreshChats = useCallback(async () => { try { setChats(await loadChats()) } catch (failure) { onError(failure) } }, [onError])
@@ -770,6 +788,14 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
     return () => clearTimeout(timer)
   }, [session, onBankChanged, refreshChats])
 
+  // The composer grows with its text up to its max height, then scrolls.
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.style.height = 'auto'
+    input.style.height = `${input.scrollHeight}px`
+  }, [text, session?.id, session?.messages.length])
+
   useEffect(() => { listRef.current?.lastElementChild?.scrollIntoView({ block: 'end', inline: 'nearest', behavior: 'smooth' }) }, [session?.messages.length, session?.turn?.note])
 
   const act = async (work: () => Promise<StudioSession | void>) => {
@@ -788,6 +814,17 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
     })
   }, [draft])
 
+  const toggleChats = (open: boolean) => { setChatsOpen(open); if (wideScreen(LIST_WIDTH)) storeOpen(CHATS_OPEN_KEY, open) }
+  const toggleSettings = (open: boolean) => { setSettingsOpen(open); if (wideScreen(SETTINGS_WIDTH)) storeOpen(SETTINGS_OPEN_KEY, open) }
+  /** A tap beside a panel that covers the conversation closes it; a panel beside the conversation stays. */
+  const closeOverlays = () => {
+    if (!wideScreen(SETTINGS_WIDTH)) setSettingsOpen(false)
+    if (!wideScreen(LIST_WIDTH)) setChatsOpen(false)
+  }
+  const pickChat = (id: string) => {
+    if (!wideScreen(LIST_WIDTH)) setChatsOpen(false)
+    void act(() => loadChat(id))
+  }
   const newChat = (section?: Section) => act(async () => createChat({ section: section ?? session?.settings.section ?? 'MATH' }))
   const changeSettings = (patch: Partial<StudioSettings>) => {
     if (!session) return
@@ -838,7 +875,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
       await onBankChanged()
       return next
     })
-    else if (action === 'settings') { setShowSettings(true); settingsRef.current?.scrollIntoView({ block: 'nearest' }) }
+    else if (action === 'settings') { toggleSettings(true); settingsRef.current?.scrollIntoView({ block: 'nearest' }) }
   }
 
   const onSubAdminSave = (messageId: string) => {
@@ -868,125 +905,205 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   const heldBatch = heldMessage?.batch
   const heldCount = heldBatch?.questions.length ?? (heldMessage?.draftReview ? publishableCount(heldMessage.draftReview) : 0)
 
-  // Three columns on xl (1280px+) using xl:contents so Chats, Conversation, and Chat settings sit side-by-side.
-  // The conversation column grows the page: its thread has a tall minimum and keeps its own scroll, composer below it.
-  return (
-    <section
-      className="flex-1 lg:min-h-0 grid gap-3 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[236px_minmax(0,1fr)_304px] 2xl:grid-cols-[256px_minmax(0,1fr)_336px] items-stretch"
-      data-testid="admin-ai">
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 content-start min-w-0 lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto admin-scroll xl:contents">
-        <aside aria-label="Chats"
-          className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden xl:col-start-1 xl:row-start-1 xl:h-full xl:min-h-0">
-          <div className="shrink-0 p-2.5 border-b border-rule grid gap-1.5">
-            <button type="button" className={`${compactBtn} w-full bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} onClick={() => newChat()} data-testid="studio-new-chat">
-              <IconPlus size={13} />{isVi ? 'Cuộc trò chuyện mới' : 'New chat'}
+  const iconBtn = 'inline-grid place-items-center size-8 shrink-0 rounded-[8px] text-ink-secondary hover:text-ink hover:bg-paper-recessed cursor-pointer transition-colors'
+  const navItem = 'w-full flex items-center gap-2.5 px-2.5 h-9 rounded-[8px] text-[13px] font-medium text-ink hover:bg-paper-recessed cursor-pointer transition-colors text-left'
+  const empty = !session || session.messages.length === 0
+
+  const composer = (
+    <div className="w-full">
+      {problem && <div className="mb-2"><Notice tone="error">{problem}</Notice></div>}
+      <div className="rounded-[22px] border border-rule-strong bg-paper-sheet shadow-[0_4px_18px_-10px_rgba(27,34,48,0.35)] focus-within:border-ink transition-colors"
+        onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files) }}>
+        {files.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+            {files.map((file, index) => (
+              <span key={`${file.name}-${index}`} className="inline-flex items-center gap-1.5 text-xs pl-2.5 pr-1.5 py-1 rounded-full border border-rule bg-paper-recessed">
+                <IconPaperclip size={11} />{file.name}
+                <button type="button" aria-label={`Remove ${file.name}`} className="text-ink-secondary cursor-pointer hover:text-pen-red" onClick={() => setFiles(files.filter((_, other) => other !== index))}>
+                  <IconX size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <textarea ref={inputRef} rows={empty ? 3 : 1}
+          className="block w-full max-h-[240px] px-4 pt-3 pb-1 text-[15px] leading-6 bg-transparent text-ink placeholder:text-ink-muted focus:outline-none resize-none overflow-y-auto admin-scroll"
+          placeholder={isVi ? `Nhắn cho AI (${sectionLabels[section]}). Ctrl+Enter để gửi, hoặc kéo thả ${liveAdmin ? 'ảnh' : 'ảnh/PDF'}.` : `Message the writer (${SECTION_NAMES[section]}). Ctrl+Enter sends, or drop files.`}
+          value={text} onChange={(event) => setText(event.target.value)} data-testid="studio-input"
+          onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!busy) void send() } }}
+          onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); addFiles(event.clipboardData.files) } }} />
+        <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <input ref={fileInput} type="file" multiple accept={liveAdmin ? LIVE_ACCEPT : ACCEPT} data-testid="studio-file" className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
+            <button type="button" className={`${iconBtn} size-9 rounded-full border border-rule`} onClick={() => fileInput.current?.click()} data-testid="studio-attach"
+              aria-label={isVi ? 'Đính kèm tệp' : 'Attach files'} title={isVi ? 'Đính kèm tệp' : 'Attach files'}>
+              <IconPaperclip size={15} />
             </button>
-            {!isSubAdmin && onShowCoverage && (
-              <button type="button" className={`${compactBtn} w-full bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={onShowCoverage} data-testid="studio-show-coverage">
-                {isVi ? 'Xem độ phủ ngân hàng đề' : 'What is the Bank missing?'}
-              </button>
+            <span className="hidden sm:inline truncate text-[11px] text-ink-muted">{liveAdmin
+                ? (isVi ? 'Chỉ ảnh · mỗi ảnh 2 MB, tối đa 10 ảnh / 4 MB' : 'Pictures only · 2 MB each, max 10 / 4 MB')
+                : isVi ? 'Ảnh, PDF, văn bản · tối đa 10 tệp / 24 MB' : 'Images, PDF, text · max 10 files / 24 MB'}</span>
+          </div>
+          <button type="button" data-testid="studio-send"
+            className="inline-flex items-center justify-center gap-1.5 h-9 min-w-9 px-2.5 shrink-0 rounded-full bg-ink text-paper-sheet text-xs font-semibold hover:bg-ink-secondary cursor-pointer transition-colors disabled:bg-rule-strong disabled:text-paper-sheet disabled:cursor-not-allowed"
+            disabled={busy || !anyAgent || (!text.trim() && files.length === 0)} onClick={() => send()}
+            aria-label={isVi ? 'Gửi' : 'Send'} title={isVi ? 'Gửi (Ctrl+Enter)' : 'Send (Ctrl+Enter)'}>
+            {sending || session?.turn
+              ? <span className="px-1">{sending ? (isVi ? 'Đang gửi…' : 'Sending…') : (isVi ? 'Đang tạo…' : 'Working…')}</span>
+              : <IconArrowUp size={17} />}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+
+  // Like a chat app: a chat list on the left, the conversation in a centred column and the chat settings on the right.
+  // Both side panels fold away; below 1024 px (the list) and 1280 px (the settings) they open over the conversation.
+  // From 1024 px the studio fills the screen under the admin header (data-admin-fit), so the composer is always in view
+  // and only the thread scrolls. The conversation column stays the last child (the browser check reads it there).
+  return (
+    <section data-admin-fit="" data-testid="admin-ai"
+      className="relative flex-1 min-h-0 h-[85dvh] lg:h-auto lg:min-h-[480px] flex border border-rule-strong rounded-[12px] bg-paper-sheet overflow-hidden">
+      <aside aria-label="Chats"
+        className={`${chatsOpen ? 'flex' : 'hidden'} order-1 w-[264px] max-w-[85%] shrink-0 flex-col bg-paper border-r border-rule max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:shadow-xl`}>
+        <div className="shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 h-12">
+          <span className="font-display text-[15px] font-semibold text-ink truncate">{isVi ? 'Tạo đề bằng AI' : 'AI studio'}</span>
+          <button type="button" className={iconBtn} onClick={() => toggleChats(false)} aria-label={isVi ? 'Ẩn danh sách trò chuyện' : 'Hide chats'} title={isVi ? 'Ẩn danh sách trò chuyện' : 'Hide chats'} data-testid="studio-chats-hide">
+            <IconSidebar size={16} />
+          </button>
+        </div>
+        <div className="shrink-0 px-2 pb-2 grid gap-0.5">
+          <button type="button" className={navItem} onClick={() => newChat()} data-testid="studio-new-chat">
+            <IconPlus size={15} />{isVi ? 'Cuộc trò chuyện mới' : 'New chat'}
+          </button>
+          {!isSubAdmin && onShowCoverage && (
+            <button type="button" className={navItem} onClick={onShowCoverage} data-testid="studio-show-coverage">
+              <IconChart size={15} />{isVi ? 'Xem độ phủ ngân hàng đề' : 'What is the Bank missing?'}
+            </button>
+          )}
+        </div>
+        <p className="shrink-0 px-4 pt-2 pb-1 text-[11px] font-semibold text-ink-muted">{isVi ? 'Gần đây' : 'Recent'}</p>
+        {chats.length > 0 ? (
+          <ul className="flex-1 min-h-0 overflow-y-auto admin-scroll px-2 pb-3 grid content-start gap-0.5" aria-label="Chats" data-testid="studio-chats">
+            {chats.map((chat) => {
+              const active = session?.id === chat.id
+              const deleting = confirmDelete === chat.id
+              return (
+                <li key={chat.id} className={`group flex items-stretch min-w-0 rounded-[8px] transition-colors ${active ? 'bg-paper-recessed' : 'hover:bg-paper-recessed/60'}`}>
+                  <button type="button" onClick={() => { setConfirmDelete(null); pickChat(chat.id) }} aria-current={active ? 'true' : undefined}
+                    className="flex-1 min-w-0 text-left px-2.5 py-1.5 cursor-pointer">
+                    <span className={`block truncate text-[13px] text-ink ${active ? 'font-semibold' : 'font-medium'}`}>{chat.working ? '● ' : ''}{chat.title}</span>
+                    <span className="block truncate text-[11px] text-ink-muted">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleDateString()}</span>
+                  </button>
+                  {deleting ? (
+                    <div className="shrink-0 flex items-center gap-1 pr-1.5 rounded-r-[8px] bg-pen-red-wash">
+                      <button type="button" className="px-1.5 py-1 text-[11px] font-semibold text-pen-red hover:underline cursor-pointer"
+                        onClick={() => { setConfirmDelete(null); void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>
+                        Delete
+                      </button>
+                      <button type="button" aria-label="Cancel delete" className="p-1 text-ink-secondary hover:text-ink cursor-pointer" onClick={() => setConfirmDelete(null)}>
+                        <IconX size={12} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" aria-label={`Delete ${chat.title}`}
+                      className="shrink-0 px-2 text-ink-muted hover:text-pen-red opacity-65 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity"
+                      onClick={() => setConfirmDelete(chat.id)}>
+                      <IconTrash size={13} />
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="px-4 py-2 text-xs text-ink-secondary">{isVi ? 'Chưa có cuộc trò chuyện nào.' : 'No saved chats yet.'}</p>
+        )}
+      </aside>
+
+      <aside aria-label="Chat settings"
+        className={`${settingsOpen ? 'flex' : 'hidden'} order-3 w-[320px] 2xl:w-[340px] max-w-[90%] shrink-0 flex-col bg-paper border-l border-rule max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-xl`}>
+        <div className="shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 h-12 border-b border-rule">
+          <span className="text-[13px] font-semibold text-ink">{isVi ? 'Cài đặt cuộc trò chuyện' : 'Chat settings'}</span>
+          <button type="button" className={iconBtn} onClick={() => toggleSettings(false)} aria-label={isVi ? 'Đóng cài đặt' : 'Close settings'} title={isVi ? 'Đóng cài đặt' : 'Close settings'}>
+            <IconX size={14} />
+          </button>
+        </div>
+        {session ? (
+          <div ref={settingsRef} className="flex-1 min-h-0 overflow-y-auto admin-scroll p-3.5 space-y-3">
+            <SettingsPanel lang={lang} isSubAdmin={isSubAdmin} openRouterFree={overview.openRouterFree} settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
+            {!isSubAdmin && overview.jobs.available && (
+              <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
+                <p className="font-semibold text-ink">{isVi ? 'Kiểm tra bản nháp trong kho' : 'Check drafts in Bank'}</p>
+                <p className="text-[11px] text-ink-secondary">{isVi ? `Đánh giá các bản nháp ${sectionLabels[session.settings.section]} chưa được duyệt.` : `Review unreviewed ${SECTION_NAMES[session.settings.section]} drafts in the practice pool.`}</p>
+                <div className="flex flex-wrap gap-1.5 items-center">
+                  <input type="number" min={1} max={40} value={draftLimit}
+                    onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}
+                    className={`${fieldClass} w-14 tabular-figures`} aria-label="How many drafts" />
+                  <button type="button" className={`${compactBtn} h-8 flex-1 bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
+                    onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">
+                    {isVi ? 'Duyệt bản nháp' : 'Review drafts'}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
-          {chats.length > 0 ? (
-            <ul className="flex-1 min-h-0 max-h-[280px] xl:max-h-none overflow-y-auto admin-scroll divide-y divide-rule" aria-label="Chats" data-testid="studio-chats">
-              {chats.map((chat) => {
-                const active = session?.id === chat.id
-                const deleting = confirmDelete === chat.id
-                return (
-                  <li key={chat.id} className={`group flex items-stretch min-w-0 border-l-[3px] transition-colors ${active ? 'border-l-pen-red bg-ochre-wash/65' : 'border-l-transparent hover:bg-paper'}`}>
-                    <button type="button" onClick={() => { setConfirmDelete(null); void act(() => loadChat(chat.id)) }} aria-current={active ? 'true' : undefined}
-                      className="flex-1 min-w-0 text-left text-xs px-2.5 py-2 cursor-pointer">
-                      <span className="block truncate font-semibold text-ink">{chat.working ? '● ' : ''}{chat.title}</span>
-                      <span className="block truncate text-[11px] text-ink-secondary">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleDateString()}</span>
-                    </button>
-                    {deleting ? (
-                      <div className="shrink-0 flex items-center gap-1 pr-1.5 bg-pen-red-wash">
-                        <button type="button" className="px-1.5 py-1 text-[11px] font-semibold text-pen-red hover:underline cursor-pointer"
-                          onClick={() => { setConfirmDelete(null); void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>
-                          Delete
-                        </button>
-                        <button type="button" aria-label="Cancel delete" className="p-1 text-ink-secondary hover:text-ink cursor-pointer" onClick={() => setConfirmDelete(null)}>
-                          <IconX size={12} />
-                        </button>
-                      </div>
-                    ) : (
-                      <button type="button" aria-label={`Delete ${chat.title}`}
-                        className="shrink-0 px-2 text-ink-muted hover:text-pen-red opacity-65 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity"
-                        onClick={() => setConfirmDelete(chat.id)}>
-                        <IconTrash size={13} />
-                      </button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="p-3 text-xs text-ink-secondary">No saved chats yet.</p>
-          )}
-        </aside>
+        ) : (
+          <p className="px-4 py-4 text-xs text-ink-secondary">{isVi ? 'Mở hoặc tạo một cuộc trò chuyện để chọn AI viết đề, AI kiểm tra và các bước kiểm tra.' : 'Open or start a chat to choose its writer, reviewer and checks.'}</p>
+        )}
+      </aside>
 
-        <aside aria-label="Chat settings"
-          className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden xl:col-start-3 xl:row-start-1 xl:h-full xl:min-h-0">
-          {session ? (
-            <div ref={settingsRef} className="flex-1 min-h-0 flex flex-col">
-              <button type="button" className="shrink-0 w-full flex items-center justify-between gap-2 px-3 py-2 border-b border-rule text-xs font-semibold text-ink text-left cursor-pointer hover:bg-paper"
-                onClick={() => setShowSettings(!showSettings)} aria-expanded={showSettings}>
-                <span>Chat settings</span>
-                {showSettings ? <IconChevronDown size={14} className="text-ink-secondary" /> : <IconChevronRight size={14} className="text-ink-secondary" />}
+      {(chatsOpen || settingsOpen) && (
+        <button type="button" tabIndex={-1} aria-hidden="true" onClick={closeOverlays}
+          className={`absolute inset-0 z-20 bg-ink/25 cursor-default ${settingsOpen ? 'xl:hidden' : 'lg:hidden'}`} />
+      )}
+
+      <div className="order-2 flex-1 min-w-0 flex flex-col bg-paper-sheet">
+        <header className="shrink-0 flex items-center gap-2 h-12 px-2.5 sm:px-3 border-b border-rule/70 min-w-0" data-testid="studio-chat-header">
+          {!chatsOpen && (
+            <>
+              <button type="button" className={iconBtn} onClick={() => toggleChats(true)} aria-label={isVi ? 'Hiện danh sách trò chuyện' : 'Show chats'} title={isVi ? 'Hiện danh sách trò chuyện' : 'Show chats'} data-testid="studio-chats-show">
+                <IconSidebar size={16} />
               </button>
-              {showSettings && (
-                <div className="flex-1 min-h-0 overflow-y-auto admin-scroll p-3 space-y-3">
-                  <SettingsPanel lang={lang} isSubAdmin={isSubAdmin} openRouterFree={overview.openRouterFree} settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
-                  {!isSubAdmin && overview.jobs.available && (
-                    <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
-                      <p className="font-semibold text-ink">{isVi ? 'Kiểm tra bản nháp trong kho' : 'Check drafts in Bank'}</p>
-                      <p className="text-[11px] text-ink-secondary">{isVi ? `Đánh giá các bản nháp ${sectionLabels[session.settings.section]} chưa được duyệt.` : `Review unreviewed ${SECTION_NAMES[session.settings.section]} drafts in the practice pool.`}</p>
-                      <div className="flex flex-wrap gap-1.5 items-center">
-                        <input type="number" min={1} max={40} value={draftLimit}
-                          onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}
-                          className={`${fieldClass} w-14 tabular-figures`} aria-label="How many drafts" />
-                        <button type="button" className={`${compactBtn} h-8 flex-1 bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
-                          onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">
-                          {isVi ? 'Duyệt bản nháp' : 'Review drafts'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="px-3 py-4 text-xs text-ink-secondary">Open or start a chat to choose its writer, reviewer and checks.</p>
+              <button type="button" className={iconBtn} onClick={() => newChat()} aria-label={isVi ? 'Cuộc trò chuyện mới' : 'New chat'} title={isVi ? 'Cuộc trò chuyện mới' : 'New chat'}>
+                <IconPlus size={16} />
+              </button>
+            </>
           )}
-        </aside>
-      </div>
-
-      <div className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0">
-        <header className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-rule bg-paper-sheet min-w-0" data-testid="studio-chat-header">
-          <h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-ink" title={session?.title}>{session?.title || 'New chat'}</h2>
+          <h2 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold text-ink" title={session?.title}>{session?.title || (isVi ? 'Cuộc trò chuyện mới' : 'New chat')}</h2>
           {overview.openRouterFree?.configured && <FreeCallsLeft lang={lang} status={overview.openRouterFree} />}
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
+          <button type="button" onClick={() => toggleSettings(!settingsOpen)} aria-pressed={settingsOpen} data-testid="studio-settings-toggle"
+            title={isVi ? 'Cài đặt cuộc trò chuyện' : 'Chat settings'}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 shrink-0 rounded-[8px] text-xs font-semibold cursor-pointer transition-colors ${settingsOpen ? 'bg-paper-recessed text-ink' : 'text-ink-secondary hover:text-ink hover:bg-paper-recessed'}`}>
+            <IconSliders size={15} /><span className="hidden sm:inline">{isVi ? 'Cài đặt' : 'Settings'}</span>
+          </button>
         </header>
 
         {(!anyAgent || !overview.jobs.available || liveFreeWarning) && (
-          <div className="shrink-0 px-3 pt-2.5 space-y-2">
-            {liveFreeWarning && (
-              <Notice tone="info" testId="studio-free-api-warning">
-                {FREE_API_WARNING_TEXT[lang]}
-              </Notice>
-            )}
-            {!anyAgent && (
-              <Notice tone="error">{isVi ? 'Không tìm thấy mô hình AI nào đang bật.' : 'No AI agent was found on this computer.'} <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>{isVi ? 'Kiểm tra lại' : 'check again'}</button>.</Notice>
-            )}
-            {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
+          <div className="shrink-0 px-4 pt-3">
+            <div className="mx-auto w-full max-w-[860px] space-y-2">
+              {liveFreeWarning && (
+                <Notice tone="info" testId="studio-free-api-warning">
+                  {FREE_API_WARNING_TEXT[lang]}
+                </Notice>
+              )}
+              {!anyAgent && (
+                <Notice tone="error">{isVi ? 'Không tìm thấy mô hình AI nào đang bật.' : 'No AI agent was found on this computer.'} <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>{isVi ? 'Kiểm tra lại' : 'check again'}</button>.</Notice>
+              )}
+              {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
+            </div>
           </div>
         )}
 
-        <div className="flex-1 min-h-[340px] lg:min-h-[70dvh] overflow-y-auto overflow-x-hidden admin-scroll bg-paper-recessed/50 px-3.5 py-3">
-          {!session || session.messages.length === 0 ? (
-            <div className="grid gap-3 text-sm text-ink-secondary p-2 max-w-[60ch]" data-testid="studio-empty">
-              <p className="text-ink font-semibold">{isVi ? 'Yêu cầu AI tạo câu hỏi TSA bằng Tiếng Việt hoặc Tiếng Anh.' : 'Ask for TSA questions in Vietnamese or English.'}</p>
-              <p className="text-xs leading-relaxed">
+        {empty ? (
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden admin-scroll flex">
+            <div className="m-auto w-full max-w-[760px] px-4 sm:px-6 py-8 grid gap-5" data-testid="studio-empty">
+              <div className="text-center grid gap-2">
+                <h3 className="font-display text-[26px] leading-tight font-semibold text-ink">{isVi ? 'Hôm nay bạn muốn tạo câu hỏi gì?' : 'What shall we write today?'}</h3>
+                <p className="text-sm text-ink-secondary">{isVi ? 'Yêu cầu AI tạo câu hỏi TSA bằng Tiếng Việt hoặc Tiếng Anh.' : 'Ask for TSA questions in Vietnamese or English.'}</p>
+              </div>
+              {composer}
+              <p className="text-xs leading-relaxed text-ink-secondary text-center">
                 {liveAdmin
                   ? (isVi
                     ? 'Hệ thống sẽ tự kiểm tra cấu trúc đề và công thức toán. Có thể đính kèm ảnh để AI chép thành câu hỏi.'
@@ -995,72 +1112,41 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
                     ? 'Hệ thống sẽ tự kiểm tra cấu trúc đề, công thức toán và đánh giá độ khó. Có thể đính kèm ảnh hoặc PDF để AI chép thành câu hỏi.'
                     : `The writer checks Bank style examples${session?.settings.web === false ? '' : ' and web sources'}, validates structure, runs the independent reviewer, and rates difficulty. Attach PDFs or photos to transcribe exams.`}
               </p>
-              <div lang="vi" className="flex flex-wrap gap-1.5 pt-1" data-testid="studio-quick-presets">
+              <div lang="vi" className="flex flex-wrap justify-center gap-2" data-testid="studio-quick-presets">
                 {IDEAS[section].map((preset) => liveAdmin ? preset.replace('PDF', 'ảnh') : preset).map((idea) => (
-                  <button key={idea} type="button" className="text-left text-xs px-2.5 py-1.5 rounded-[4px] border border-rule-strong bg-paper-sheet hover:border-ink cursor-pointer transition-colors" onClick={() => setText(idea)}>{idea}</button>
+                  <button key={idea} type="button" className="text-left text-xs px-3.5 py-2 rounded-full border border-rule bg-paper-sheet text-ink hover:bg-paper-recessed hover:border-rule-strong cursor-pointer transition-colors" onClick={() => { setText(idea); inputRef.current?.focus() }}>{idea}</button>
                 ))}
               </div>
               {session && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
                   <span className="text-ink-secondary">{isVi ? 'Chọn nhanh:' : 'Quick setup:'}</span>
                   <button type="button" onClick={() => changeSettings({ questionTypes: 'MIX' })}
-                    className={`px-2 py-1 rounded-[4px] border cursor-pointer ${(session.settings.questionTypes ?? 'MIX') === 'MIX' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
+                    className={`px-2.5 py-1 rounded-full border cursor-pointer ${(session.settings.questionTypes ?? 'MIX') === 'MIX' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
                     {isVi ? 'Đủ 6 dạng TSA' : 'All 6 TSA types'}
                   </button>
                   <button type="button" onClick={() => changeSettings({ questionTypes: 'CHOICE' })}
-                    className={`px-2 py-1 rounded-[4px] border cursor-pointer ${session.settings.questionTypes === 'CHOICE' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
+                    className={`px-2.5 py-1 rounded-full border cursor-pointer ${session.settings.questionTypes === 'CHOICE' ? 'border-ink bg-ink text-paper-sheet font-semibold' : 'border-rule-strong bg-paper-sheet text-ink'}`}>
                     {isVi ? 'Chỉ Trắc nghiệm & Đ/S' : 'Choice & Đ/S'}
                   </button>
                 </div>
               )}
             </div>
-          ) : (
-            <ol ref={listRef} className="flex flex-col gap-3" data-testid="studio-messages">
-              {session.messages.map((message) => (
-                <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
-              ))}
-              {session.turn && <TurnStatus session={session} onStop={() => act(() => stopChat(session.id))} />}
-            </ol>
-          )}
-        </div>
-
-        <div className="shrink-0 border-t border-rule bg-paper-sheet p-2.5 space-y-2">
-          {problem && <Notice tone="error">{problem}</Notice>}
-          <div className="border border-rule-strong rounded-[6px] bg-paper/35 focus-within:border-ink focus-within:bg-paper-sheet transition-colors"
-            onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files) }}>
-            {files.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 px-2.5 pt-2">
-                {files.map((file, index) => (
-                  <span key={`${file.name}-${index}`} className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-[4px] border border-rule bg-paper-recessed">
-                    {file.name}
-                    <button type="button" aria-label={`Remove ${file.name}`} className="text-pen-red cursor-pointer hover:text-ink" onClick={() => setFiles(files.filter((_, other) => other !== index))}>
-                      <IconX size={11} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <textarea className="w-full min-h-[68px] max-h-[180px] px-3 py-2 text-sm bg-transparent text-ink focus:outline-none resize-y"
-              placeholder={isVi ? `Nhắn cho AI (${sectionLabels[section]}). Ctrl+Enter để gửi, hoặc kéo thả ${liveAdmin ? 'ảnh' : 'ảnh/PDF'}.` : `Message the writer (${SECTION_NAMES[section]}). Ctrl+Enter sends, or drop files.`}
-              value={text} onChange={(event) => setText(event.target.value)} data-testid="studio-input"
-              onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!busy) void send() } }}
-              onPaste={(event) => { if (event.clipboardData.files.length) { event.preventDefault(); addFiles(event.clipboardData.files) } }} />
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2 pt-1 border-t border-rule/60">
-              <div className="flex items-center gap-2 min-w-0">
-                <input ref={fileInput} type="file" multiple accept={liveAdmin ? LIVE_ACCEPT : ACCEPT} data-testid="studio-file" className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = '' }} />
-                <button type="button" className={`${compactBtn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={() => fileInput.current?.click()} data-testid="studio-attach">
-                  <IconPaperclip size={13} />{isVi ? 'Đính kèm tệp' : 'Attach files'}
-                </button>
-                <span className="hidden sm:inline text-[11px] text-ink-secondary">{liveAdmin
-                    ? (isVi ? 'Chỉ ảnh · mỗi ảnh 2 MB, tối đa 10 ảnh / 4 MB' : 'Pictures only · 2 MB each, max 10 / 4 MB')
-                    : isVi ? 'Ảnh, PDF, văn bản · tối đa 10 tệp / 24 MB' : 'Images, PDF, text · max 10 files / 24 MB'}</span>
-              </div>
-              <button type="button" className={`${compactBtn} px-4 bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`} disabled={busy || !anyAgent || (!text.trim() && files.length === 0)} onClick={() => send()} data-testid="studio-send">
-                <IconSend size={13} />{sending ? (isVi ? 'Đang gửi…' : 'Sending…') : session?.turn ? (isVi ? 'Đang tạo…' : 'Working…') : (isVi ? 'Gửi' : 'Send')}
-              </button>
-            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden admin-scroll">
+              <ol ref={listRef} className="mx-auto w-full max-w-[860px] px-4 sm:px-6 py-6 flex flex-col gap-6" data-testid="studio-messages">
+                {session.messages.map((message) => (
+                  <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
+                ))}
+                {session.turn && <TurnStatus session={session} onStop={() => act(() => stopChat(session.id))} />}
+              </ol>
+            </div>
+            <div className="shrink-0 px-3 sm:px-6 pb-4 pt-2">
+              <div className="mx-auto w-full max-w-[860px]">{composer}</div>
+            </div>
+          </>
+        )}
       </div>
 
       {heldPublish && (

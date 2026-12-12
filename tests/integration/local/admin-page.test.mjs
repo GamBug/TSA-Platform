@@ -18,6 +18,7 @@ import { batchDate, createMessage, generateQuestions, generationStatus, nextBatc
 import { startUniDemo } from '../../../src/local/uni-demo.mjs';
 import { startPersistentPostgres } from '../../../src/local/postgres.mjs';
 import { migrate } from '../../../src/modules/database/migrate.mjs';
+import { buildPublishedBank, choice } from './published-bank-fixture.mjs';
 import { buildZip } from '../../ai/fixtures/zip-builder.mjs';
 import { buildRehearsalSource } from '../../../scripts/uni-demo-rehearsal-source.mjs';
 
@@ -649,7 +650,8 @@ test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, s
     assert.equal((await res.json()).error, 'ROLE_FORBIDDEN');
   }
   for (const postRoute of ['publish', 'question/change', 'inbox/run', 'pool/setup', 'refresh', 'generate', 'bulk-change',
-    'live-apply', 'feedback/status', 'accounts/create', 'accounts/update', 'accounts/disable', 'security/totp/setup',
+    'live-apply', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
+    'accounts/create', 'accounts/update', 'accounts/disable', 'security/totp/setup',
     'sessions/revoke-all', 'ai/session/publish', 'ai/session/fill', 'ai/session/review-drafts']) {
     const res = await callRoute(`/local/admin/${postRoute}`, { method: 'POST', cookie: subCookie, csrf: subJson.csrf, body: {} });
     assert.equal(res.status, 403, `POST ${postRoute}`);
@@ -710,4 +712,78 @@ test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, s
     method: 'POST', body: { username: 'AdminBao', password: 'owner-strong-password-123', totpCode: totpAt(setup.secret, clock) },
   });
   assert.equal(withTotp.status, 200);
+});
+
+test('the owner sees health data, and undo restores or reverses a change on a disposable Bank', { timeout: 600_000 }, async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-undo-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const sourceDataDirectory = path.join(root, 'bank');
+  const imageStoreDirectory = path.join(root, 'images');
+  await mkdir(imageStoreDirectory, { mode: 0o700 });
+  const [versionId] = await buildPublishedBank(sourceDataDirectory, [choice('Undo fixture question?', 'a')]);
+  const demo = await startUniDemo({ sourceDataDirectory, inboxDirectory: path.join(root, 'inbox'), port: 0, imageStoreDirectory,
+    sourceCredit: 'Undo fixture credit',
+    adminEnv: { DEMO_ADMIN_PASSWORD: 'undo-test-secret', TSA_AI_STUDIO_DIRECTORY: path.join(root, 'studio') } });
+  t.after(() => demo.close());
+  const origin = demo.origin;
+  const login = await fetch(`${origin}/local/admin/login`, { method: 'POST', headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'AdminBao', password: 'undo-test-secret' }) });
+  assert.equal(login.status, 200);
+  const { csrf } = await login.json();
+  const cookie = login.headers.getSetCookie()[0].split(';')[0];
+  const call = (route, body = {}) => fetch(`${origin}/local/admin/${route}`, { method: 'POST',
+    headers: { origin, 'content-type': 'application/json', cookie, 'x-admin-csrf': csrf }, body: JSON.stringify(body) });
+  const overview = async () => (await (await fetch(`${origin}/local/admin/overview`, { headers: { cookie } })).json());
+  const stateOf = async () => (await (await fetch(`${origin}/local/admin/question?id=${versionId}`, { headers: { cookie } })).json()).state;
+  const audit = async () => (await (await fetch(`${origin}/local/admin/audit?limit=200`, { headers: { cookie } })).json()).items;
+
+  const before = await overview();
+  assert.equal(before.health.unrecheckedLivePublishes, 0, 'no live publishes were pulled into this Bank copy');
+  assert.equal(typeof before.health.freeAiRemainingToday, 'number');
+  assert.ok('lastBackupAt' in before.health, 'the strip reports the last Bank backup where the demo can measure it');
+  const countsBefore = before.counts.MATH;
+  assert.equal(await stateOf(), 'APPROVED');
+
+  const withhold = async () => {
+    const dry = await (await call('question/change', { versionId, action: 'WITHHOLD', reason: 'Undo fixture withholding' })).json();
+    assert.ok(dry.confirmation, dry.output);
+    const done = await (await call('question/change', { versionId, action: 'WITHHOLD', reason: 'Undo fixture withholding', confirm: dry.confirmation })).json();
+    assert.equal(done.ok, true, done.output);
+  };
+
+  await withhold();
+  assert.equal(await stateOf(), 'QUARANTINED');
+  const withheld = (await audit()).find((entry) => entry.action === 'QUESTION_WITHHOLD');
+  assert.match(withheld.detail.backup, /^before-start-/);
+  assert.ok(withheld.detail.displayId, 'the audit entry carries the question code for the history sentence');
+  const undoable = await overview();
+  assert.equal(undoable.historyUndo.backup, withheld.detail.backup);
+  assert.equal(undoable.historyUndo.backupExists, true);
+
+  assert.equal((await call('history/undo-latest', { backup: withheld.detail.backup })).status, 200);
+  assert.equal(await stateOf(), 'APPROVED', 'undoing the withhold restored the pre-change state');
+  assert.deepEqual((await overview()).counts.MATH, countsBefore, 'stock counts match the pre-change overview');
+  assert.ok((await audit()).some((entry) => entry.action === 'UNDO_RESTORE'));
+
+  await withhold();
+  const reversed = await call('history/undo-reverse', { versionId, action: 'WITHHOLD' });
+  assert.equal(reversed.status, 200);
+  assert.equal((await reversed.json()).ok, true);
+  assert.equal(await stateOf(), 'DRAFT', 'the reverse action restored the question to a draft awaiting publication');
+  assert.ok((await audit()).some((entry) => entry.action === 'UNDO_REVERSE' && entry.targetId === versionId));
+
+  const dryPublish = await (await call('question/change', { versionId, action: 'PUBLISH' })).json();
+  assert.ok(dryPublish.confirmation, dryPublish.output);
+  const published = await (await call('question/change', { versionId, action: 'PUBLISH', confirm: dryPublish.confirmation })).json();
+  assert.equal(published.ok, true, published.output);
+  assert.equal(await stateOf(), 'APPROVED');
+
+  await withhold();
+  const gone = (await audit()).find((entry) => entry.action === 'QUESTION_WITHHOLD');
+  await rm(path.join(`${sourceDataDirectory}-backups`, gone.detail.backup), { recursive: true, force: true });
+  assert.equal((await overview()).historyUndo.backupExists, false);
+  const refused = await call('history/undo-latest', { backup: gone.detail.backup });
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).error, 'BACKUP_GONE');
+  assert.equal(await stateOf(), 'QUARANTINED', 'a refused undo changes nothing');
 });

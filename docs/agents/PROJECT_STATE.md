@@ -130,7 +130,9 @@ the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `W
 `AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–5 implemented and merged into `main` (pull
 requests 34 to 37), none of it published yet. The live-writable admin is proven end to end in a browser on a Bank copy
 ([parity report](../../plans/reports/live-admin-parity-261211-1741.md)); every live publish there waits for an important
-notice and one checkbox, and is tagged so the PC can recheck it (`CONTENT-107`). The live admin is still view-only on
+notice and one checkbox, and is tagged so the PC can recheck it (`CONTENT-107`). Phase 6 (`OPS-110`, `OPS-111`) is
+implemented on `feat/live-health-and-history` (health strip, owner-only change history with undo; commits `8827714`,
+`968b1af`), not yet pushed or merged. The live admin is still view-only on
 the server until the owner's phase 7 switch-on (`OPS-112`).
 
 VERIFIED 2026-12-11 ([report](../../plans/reports/openrouter-free-real-261211-2022.md)): with the owner's free key on

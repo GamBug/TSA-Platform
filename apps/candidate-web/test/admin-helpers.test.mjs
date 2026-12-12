@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 describe('admin helpers', () => {
   let server, pageItems, Pagination, filterQuestions, readMode, modeHref, LEVEL_CHIP, LEVEL_TEXT, LevelBadge, LevelWord, StateBadge, JevLine, difficultyLine
   let formatInteractionType, stepQuestionId, formatBankAnswerLines, SectionChip, SECTION_ACCENT, SECTION_DOT
+  let describeAuditEntry, reverseUndoFor, latestBankChange, reloadedAfter
   let readStoredAdminLang, ADMIN_STATE_LABELS, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT
   before(async () => {
     server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), appType: 'custom',
@@ -26,6 +27,7 @@ describe('admin helpers', () => {
     ;({ JevLine } = await server.ssrLoadModule('/src/admin/JevLine.tsx'))
     ;({ difficultyLine } = await server.ssrLoadModule('/src/api/admin.ts'))
     ;({ readStoredAdminLang, ADMIN_STATE_LABELS, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT } = await server.ssrLoadModule('/src/admin/admin-i18n.ts'))
+    ;({ describeAuditEntry, reverseUndoFor, latestBankChange, reloadedAfter } = await server.ssrLoadModule('/src/admin/history-format.ts'))
   })
   after(() => server?.close())
 
@@ -225,5 +227,37 @@ describe('admin helpers', () => {
     assert.notEqual(SECTION_DOT.SCIENCE, SECTION_DOT.READING)
     assert.equal(SECTION_DOT.SCIENCE, 'bg-[#6B3A6E]')
     assert.ok(!readingChipClasses.includes('text-[#6B3A6E]'))
+  })
+
+  const auditBase = { at: '2026-12-11T07:02:00.000Z', actor: 'AdminBao', role: 'OWNER', ip: 'local', outcome: 'SUCCESS', detail: { displayId: 'Q-08EBF611' } }
+  const auditVersionId = '12345678-1234-4234-8234-123456789abc'
+
+  it('writes audit entries as plain sentences in both languages', () => {
+    const published = { ...auditBase, action: 'QUESTION_PUBLISH', targetId: auditVersionId }
+    assert.match(describeAuditEntry(published, 'vi'), /^AdminBao xuất bản câu Q-08EBF611 lúc /)
+    assert.match(describeAuditEntry(published, 'en'), /^AdminBao published question Q-08EBF611 at /)
+    const withheld = { ...published, action: 'QUESTION_WITHHOLD', detail: { displayId: 'Q-08EBF611', reason: 'Sai đáp án' } }
+    assert.match(describeAuditEntry(withheld, 'vi'), /ẩn câu Q-08EBF611 lúc .* \(lý do: Sai đáp án\)$/)
+    const bulk = { ...auditBase, action: 'QUESTIONS_BULK_PUBLISH', targetId: '3 versions', detail: { count: 3 } }
+    assert.match(describeAuditEntry(bulk, 'vi'), /^AdminBao xuất bản 3 câu lúc /)
+    const denied = { ...auditBase, action: 'DENIED_QUESTION/CHANGE', targetId: null, detail: null }
+    assert.match(describeAuditEntry(denied, 'vi'), /^AdminBao bị từ chối thực hiện lúc /)
+    const noName = { ...auditBase, action: 'QUESTION_RESTORE', targetId: auditVersionId, detail: null }
+    assert.match(describeAuditEntry(noName, 'vi', { [auditVersionId]: 'Q-ABCDEF01' }), /khôi phục câu Q-ABCDEF01 lúc /)
+  })
+
+  it('offers reverse undo only where a reverse action exists, and knows the latest change and reloads', () => {
+    const published = { ...auditBase, action: 'QUESTION_PUBLISH', targetId: auditVersionId }
+    assert.deepEqual(reverseUndoFor(published), { versionId: auditVersionId, action: 'PUBLISH' })
+    const moved = { ...auditBase, action: 'QUESTION_MOVE', targetId: auditVersionId, detail: { section: 'MATH', fromSection: 'READING' } }
+    assert.deepEqual(reverseUndoFor(moved), { versionId: auditVersionId, action: 'MOVE', fromSection: 'READING' })
+    assert.equal(reverseUndoFor({ ...moved, detail: { section: 'MATH' } }), null, 'a move without its old section cannot be reversed')
+    assert.equal(reverseUndoFor({ ...auditBase, action: 'QUESTIONS_BULK_PUBLISH', targetId: '3 versions' }), null)
+    const login = { ...auditBase, action: 'AUTH_LOGIN', targetId: null, detail: null }
+    assert.equal(latestBankChange([login, published]), published)
+    assert.equal(latestBankChange([login]), null)
+    const reloaded = { ...auditBase, action: 'LIVE_APPLY', at: '2026-12-11T08:00:00.000Z', targetId: null, detail: null }
+    assert.equal(reloadedAfter([reloaded], published), true)
+    assert.equal(reloadedAfter([reloaded], reloaded), false)
   })
 })

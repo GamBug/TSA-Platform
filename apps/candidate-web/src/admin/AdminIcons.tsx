@@ -26,6 +26,9 @@ export const IconSpark = (props: IconProps) => (
 export const IconGlobe = (props: IconProps) => (
   <Icon {...props}><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c1.7 1.8 2.5 3.9 2.5 6.2S9.7 12.4 8 14.2C6.3 12.4 5.5 10.3 5.5 8S6.3 3.6 8 1.8Z" /></Icon>
 )
+export const IconClock = (props: IconProps) => (
+  <Icon {...props}><circle cx="8" cy="8" r="6.2" /><path d="M8 4.8V8l2.2 1.4" /></Icon>
+)
 export const IconRefresh = (props: IconProps) => (
   <Icon {...props}><path d="M13.2 7.2A5.2 5.2 0 0 0 3.6 4.6M2.8 8.8a5.2 5.2 0 0 0 9.6 2.6" /><path d="M3.3 2.2v2.6h2.6M12.7 13.8v-2.6h-2.6" /></Icon>
 )
@@ -67,4 +70,13 @@ export const IconUsers = (props: IconProps) => (
 )
 export const IconMessage = (props: IconProps) => (
   <Icon {...props}><path d="M2.5 3.5h11v7.5h-6l-3.2 2.5V11H2.5Z" /></Icon>
+)
+export const IconSidebar = (props: IconProps) => (
+  <Icon {...props}><rect x="2" y="2.8" width="12" height="10.4" rx="2" /><path d="M6 2.8v10.4" /></Icon>
+)
+export const IconSliders = (props: IconProps) => (
+  <Icon {...props}><path d="M2.5 4.5h6.5M12 4.5h1.5M2.5 11.5H4M7 11.5h6.5" /><circle cx="10.5" cy="4.5" r="1.5" /><circle cx="5.5" cy="11.5" r="1.5" /></Icon>
+)
+export const IconArrowUp = (props: IconProps) => (
+  <Icon {...props}><path d="M8 13V3M3.8 7.2 8 3l4.2 4.2" /></Icon>
 )

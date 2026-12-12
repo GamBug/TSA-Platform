@@ -302,8 +302,8 @@
       "branch": "feat/live-health-and-history",
       "base": "main",
       "title": "feat(admin): live health strip and change history with undo",
-      "start": "2026-12-17",
-      "end": "2026-12-18",
+      "start": "2026-12-11",
+      "end": "2026-12-11",
       "effort": "7h",
       "cards": ["OPS-110", "OPS-111"],
       "dependsOn": ["PR-A4", "PR-A3"],
@@ -337,7 +337,9 @@
     "CONTENT-107": ["OPS-109"],
     "OPS-110": ["CONTENT-107", "AI-107"],
     "OPS-111": ["CONTENT-107"],
-    "OPS-112": ["WEB-112", "WEB-113", "OPS-110", "OPS-111"]
+    "OPS-112": ["WEB-112", "WEB-113", "OPS-110", "OPS-111"],
+    "WEB-114": ["WEB-112"],
+    "WEB-115": ["WEB-110"]
   },
   "notes": {}
 }

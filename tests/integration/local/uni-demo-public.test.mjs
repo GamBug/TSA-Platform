@@ -443,7 +443,7 @@ test('writable live admin refuses startup without an explicit strong password, a
   );
   await assert.rejects(
     startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source, publicOrigin: PUBLIC_ORIGIN, liveAdminEnabled: true, adminEnv: { DEMO_ADMIN_PASSWORD: 'short' } }),
-    /12-200/,
+    /6-200/,
   );
 
   const demo = await startUniDemo({
@@ -473,16 +473,18 @@ test('writable live admin refuses startup without an explicit strong password, a
 
   // Live publish routes stay 404 on public VPS even when liveAdminEnabled is true.
   assert.equal((await call(demo, '/api/admin/live/status', { headers: subHeaders })).status, 404);
-  assert.equal((await admin('accounts', { headers: subHeaders })).status, 403);
-  assert.equal((await admin('accounts/create', { method: 'POST', headers: subHeaders, body: { username: 'x', password: '1234567890' } })).status, 403);
+  assert.equal((await admin('accounts', { headers: subHeaders })).status, 404);
+  assert.equal((await admin('accounts/create', { method: 'POST', headers: subHeaders, body: { username: 'x', password: '1234567890' } })).status, 404);
 
   const ownerLogin = await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'live-owner-strong-password' } });
   assert.equal(ownerLogin.status, 200);
   const ownerCookie = ownerLogin.setCookies.find((v) => v.startsWith('tsa_admin_session=')).split(';', 1)[0];
   const ownerHeaders = { cookie: ownerCookie, 'x-admin-csrf': ownerLogin.json().csrf };
-  const accounts = await admin('accounts', { headers: ownerHeaders });
-  assert.equal(accounts.status, 200);
-  assert.equal(accounts.json().accounts[0].canonicalUsername, 'livehelper');
+  // Accounts, two-factor and sessions are managed on the local PC; the live web answers 404 even to AdminBao.
+  for (const hidden of ['accounts', 'sessions', 'security/totp']) {
+    assert.equal((await admin(hidden, { headers: ownerHeaders })).status, 404, hidden);
+  }
+  assert.equal((await admin('accounts/create', { method: 'POST', headers: ownerHeaders, body: { username: 'x', password: '123456' } })).status, 404);
   const overview = (await admin('overview', { headers: ownerHeaders })).json();
   assert.equal(overview.readOnly, false);
   assert.equal(overview.liveAdminEnabled, true);

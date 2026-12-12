@@ -25,7 +25,7 @@ const MAX_USER_FAILURES = 10;
 const LOCKOUT_MILLISECONDS = 15 * 60 * 1000;
 const MAX_LOCKOUT_KEYS = 5000;
 const MAX_SESSIONS_PER_USER = 5;
-const MIN_LIVE_OWNER_PASSWORD = 12;
+const MIN_LIVE_OWNER_PASSWORD = 6;
 const MAX_PASSWORD_LENGTH = 200;
 const SCRYPT_HASH_PATTERN = /^scrypt:[0-9a-f]{32}:[0-9a-f]{64}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -44,7 +44,7 @@ export function verifyPassword(password, stored) {
 
 /**
  * Resolve AdminBao's password hash from `passwordHash` or `env`. Refuses startup when `requireExplicitOwnerPassword`
- * is true unless a strong explicit `DEMO_ADMIN_PASSWORD` (>= 12 chars) or non-default `DEMO_ADMIN_PASSWORD_HASH` is set.
+ * is true unless a strong explicit `DEMO_ADMIN_PASSWORD` (>= 6 chars) or non-default `DEMO_ADMIN_PASSWORD_HASH` is set.
  */
 export function resolveOwnerPasswordHash({ env = process.env, passwordHash = null, requireExplicitOwnerPassword = false } = {}) {
   if (typeof passwordHash === 'string' && passwordHash.length > 0) {

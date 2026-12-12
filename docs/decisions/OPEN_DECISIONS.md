@@ -2051,3 +2051,13 @@ the Bank revises factory-imported questions, the owner answered "yes, close it a
 Scope: `CONTENT-106` is closed with no change. The 100 questions stay served with the placeholder explanation; their
 reviewed explanations stay in `.local/explanation-backfill/state.json`. No ADR, Bank write or code change.
 If these questions are ever moved into the test pool, the missing explanations have to be solved first.
+
+## Owner decision: remove the New question and My drafts tabs — 2026-12-12
+
+Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-12, 00:28.
+Evidence: the owner wrote "Bỏ 2 chức năng tạo câu hỏi và bản nháp của tôi trong admin panel đi nhé." ("Remove the two
+features Tạo câu hỏi and Bản nháp của tôi from the admin panel.")
+Scope: `WEB-115`. The admin page no longer shows the **Tạo câu hỏi** (New question) and **Bản nháp của tôi** (My drafts)
+tabs, on the PC and on the live site; the Accounts panel no longer offers the "Manual composer" permission. The server's
+draft routes stay (no route or contract change): the AI studio still saves a contributor's batch through
+`drafts/submit`, and the stored `canCreateManual` permission is kept but has no effect in the page.

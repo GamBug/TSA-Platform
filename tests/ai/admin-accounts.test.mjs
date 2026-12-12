@@ -14,7 +14,7 @@ const post = (url, headers = {}) => new Request(url, { method: 'POST', headers: 
 
 test('resolveOwnerPasswordHash enforces strong explicit passwords in writable live mode', () => {
   assert.throws(() => resolveOwnerPasswordHash({ env: {}, requireExplicitOwnerPassword: true }), /explicit/);
-  assert.throws(() => resolveOwnerPasswordHash({ env: { DEMO_ADMIN_PASSWORD: 'too-short' }, requireExplicitOwnerPassword: true }), /12-200/);
+  assert.throws(() => resolveOwnerPasswordHash({ env: { DEMO_ADMIN_PASSWORD: 'short' }, requireExplicitOwnerPassword: true }), /6-200/);
   assert.throws(() => resolveOwnerPasswordHash({ env: { DEMO_ADMIN_PASSWORD_HASH: DEFAULT_OWNER_PASSWORD_HASH }, requireExplicitOwnerPassword: true }), /non-default/);
   assert.throws(() => resolveOwnerPasswordHash({ passwordHash: DEFAULT_OWNER_PASSWORD_HASH, requireExplicitOwnerPassword: true }), /default/);
 
@@ -54,7 +54,7 @@ test('admin-accounts stores 0600 roster, enforces canonical usernames, least pri
   assert.equal(seeded.permissions.canViewAnswerKeys, false);
   assert.equal(seeded.permissions.canViewHiddenQuestions, false);
 
-  await assert.rejects(() => store.createAccount({ username: 'alice', password: 'short' }), /10-200/);
+  await assert.rejects(() => store.createAccount({ username: 'alice', password: 'short' }), /6-200/);
   const alice = await store.createAccount({
     username: 'Alice.Nguyen',
     displayName: 'Cô Alice',

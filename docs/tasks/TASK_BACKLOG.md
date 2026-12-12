@@ -114,24 +114,40 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-110 Live health strip on the admin page
 
-- Status: READY · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
+- Status: DONE 2026-12-11 on branch `feat/live-health-and-history` (commits `8827714`, `968b1af`; GitHub Copilot CLI, Muse Ember 1.1) · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
 - Problem: the owner cannot see at a glance what waits for **Update live exams**, what is unrechecked, how much free
   AI is left or when the last backup ran.
 - Scope: [phase 6](../../plans/261211-1233-roomy-admin-and-live-admin/phase-06-health-strip-and-history.md): one read-only line under the admin header.
 - Acceptance: the strip shows pending reload changes, unrechecked live publishes, free AI requests left, the last
   backup time and active student sessions on the live-writable demo.
-- Verify: `npm run test:admin`, `npm run test:demo:public`, `npm run verify`.
+- Outcome: a read-only strip under the admin header (owner only) showing, where this demo can measure them, changes
+  waiting for **Cập nhật đề thi trực tuyến**, live publishes not yet rechecked on the PC, free AI requests left today,
+  the last Bank backup time and active student sessions; it refreshes with the overview. Verified in `test:admin`
+  (health assertions on a disposable Bank), the uni browser journey (strip on the rehearsal and live admin pages) and
+  the gates below.
+- Verify: `npm run test:admin` 43/43, `npm run test:demo:public` 18/18, `npm run verify` PASS, `npm run verify:student`
+  29/29, `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` PASS (all 2026-12-11, PostgreSQL 18.7).
 
 ## OPS-111 Change history with undo on the live admin
 
-- Status: READY · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
+- Status: DONE 2026-12-11 on branch `feat/live-health-and-history` (commits `8827714`, `968b1af`; GitHub Copilot CLI, Muse Ember 1.1) · Priority: P2 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q4
 - Problem: the audit log exists (`admin-audit.mjs`) but has no readable view and no undo.
 - Scope: [phase 6](../../plans/261211-1233-roomy-admin-and-live-admin/phase-06-health-strip-and-history.md): an OWNER-only **Lịch sử thay đổi** view in plain
   Vietnamese; undo of the latest change by restoring its pre-change backup; reverse actions for older changes; every
   undo logged and confirmed through the important notice.
 - Acceptance: on a Bank copy, undoing a publish returns the version to its previous state with matching stock counts;
   undo is disabled when the backup was pruned.
-- Verify: `npm run test:admin`, `npm run test:demo:public`, `npm run verify`, `npm run test:demo:uni:browser`.
+- Outcome: an owner-only **Lịch sử thay đổi** tab rendering the audit log as plain Vietnamese sentences (English
+  toggle kept), filterable by actor and kind. Undo of the newest Bank change restores the backup taken right before
+  it (recorded per change; refused with `BACKUP_GONE` when pruned); older single-question changes undo through the
+  reverse action (withhold restores to a draft awaiting publication; move-back needs the recorded old section).
+  Every undo uses the red important-notice confirmation, warns when a live reload already showed the change, and is
+  logged. Verified on a disposable Bank in `test:admin`: undoing a withhold returned the version to its previous
+  state with matching stock counts, reverse undo restored through the reverse action, both undo routes refuse
+  sub-admins, and a pruned backup refuses undo. Independent review NOT PERFORMED (the plan recommends a separate
+  `/code-review` for this pull request).
+- Verify: `npm run test:admin` 43/43, `npm run test:demo:public` 18/18, `npm run verify` PASS, `npm run verify:student`
+  29/29, `PG_BIN=/usr/lib/postgresql/18/bin npm run test:demo:uni:browser` PASS (all 2026-12-11, PostgreSQL 18.7).
 
 ## OPS-112 Switch the live admin on and check it
 
@@ -327,6 +343,32 @@ None.
 ```
 
 ## Done
+
+## WEB-115 Remove the New question and My drafts admin tabs
+
+- Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P2 · Source: owner request of 2026-12-12 00:28 ([decision](../decisions/OPEN_DECISIONS.md#owner-decision-remove-the-new-question-and-my-drafts-tabs--2026-12-12))
+- Problem: the owner does not want the manual composer (**Tạo câu hỏi**) or the **Bản nháp của tôi** list in the admin
+  panel; new questions come from the AI studio.
+- Scope: `apps/candidate-web` (`AdminScreen.tsx`, removed `CreateQuestionPanel.tsx`, `AccountsPanel.tsx`,
+  `admin-i18n.ts`, `api/admin.ts`), the live tab list in `scripts/verify-uni-demo-browser.mjs`, the admin guide. No
+  server route, contract or Bank change.
+- Acceptance: neither tab shows for the owner or a contributor on the PC or the live admin; the other tabs and the AI
+  studio's contributor save keep working.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
+
+## WEB-114 Chat-app layout for the AI studio and a slimmer admin header
+
+- Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P1 · Source: owner request of 2026-12-12 00:07 with screenshots of the studio, Qwen's chat page and the admin header
+- Problem: since `WEB-112` the studio thread had a 70dvh minimum inside a growing page, so at 1853 px the page was
+  about 2,400 px tall and the composer sat below the fold; the site bar, admin header, buttons row, health strip and
+  tabs took about 260 px before any content.
+- Scope: `apps/candidate-web` only (`App.tsx`, `ui/Shell.tsx`, `screens/AdminScreen.tsx`, `screens/AiStudio.tsx`,
+  `admin/AdminIcons.tsx`), the studio layout assertion in `scripts/verify-uni-demo-browser.mjs` and the admin guide.
+  No route, contract or Bank change; the other tabs keep `WEB-112` page scroll.
+- Acceptance: from 1024 px the studio fills the screen (no page scroll at 1280 x 900 and 1920 x 900) with the composer
+  in view; chat list, centred conversation and settings sit side by side without overlap and both side panels fold
+  away; the admin page shows a compact site bar and a two-line header block.
+- Verify: `npm run verify:student`, `npm run verify`, `npm run test:demo:uni:browser`, `npm run test:student-web:public`.
 
 ## CONTENT-106 Attach explanations to factory-imported Reading passage questions outside the pool
 

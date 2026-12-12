@@ -199,6 +199,16 @@ export interface Overview {
   activeExamSessions?: number
   traffic?: { enabled: boolean; activeDevices: number; maxActiveDevices: number | null; waitingRoomHits: number }
   feedbackNewCount?: number
+  /** Owner-only health strip fields; each key is present only where the demo can measure it. */
+  health?: {
+    pendingLiveReload?: { count: number; lastChangedAt: string | null }
+    unrecheckedLivePublishes?: number
+    freeAiRemainingToday?: number
+    lastBackupAt?: string | null
+    activeStudentSessions?: number
+  }
+  /** The newest Bank change and whether its pre-change backup can still restore it (owner only). */
+  historyUndo?: { at: string; action: string; backup: string | null; backupExists: boolean } | null
 }
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
@@ -292,6 +302,13 @@ export async function revokeAllAdminSessions(keepCurrent = false): Promise<{ ok:
 }
 export const loadAuditLog = (limit = 100) => call<{ items: AdminAuditEntry[] }>(`audit?limit=${limit}`)
 
+/** Undo the newest Bank change by restoring the backup taken right before it. */
+export const undoLatestChange = (backup: string) => call<{ ok: boolean }>('history/undo-latest', { method: 'POST', body: { backup } })
+
+/** Undo an older single-question change through its reverse action. */
+export const undoReverseChange = (payload: { versionId: string; action: string; fromSection?: string; ofAt?: string }) =>
+  call<JobResult>('history/undo-reverse', { method: 'POST', body: payload })
+
 export const loadOverview = () => call<Overview>('overview')
 export const loadQuestions = () => call<{ readAt: string; items: QuestionSummary[] }>('questions')
 export const loadQuestion = (id: string) => call<QuestionDetail>(`question?id=${encodeURIComponent(id)}`)
@@ -306,24 +323,6 @@ export const recheckQuestion = (versionId: string) =>
 export const applyLiveChanges = () => call<{ reloading: true; scheduled?: boolean }>('live-apply', { method: 'POST', body: {} })
 export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
 
-export interface AdminDraftItem {
-  versionId: string
-  displayId: string
-  section: Section
-  state: AdminState
-  interactionType: string
-  preview: string
-  batchId: string | null
-  author: string
-  authorRole: AdminRole
-  generatedViaFreeApi: boolean
-  kind: string
-  aiReview: 'PASS' | 'FIX' | 'REJECT' | null
-  difficulty: EffectiveDifficulty | null
-  createdAt: string
-}
-
-export const loadDrafts = () => call<{ items: AdminDraftItem[] }>('drafts')
 export const submitDraft = (payload: {
   sessionId?: string
   messageId?: string

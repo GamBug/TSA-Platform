@@ -9,13 +9,12 @@ import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
-import { CreateQuestionPanel, DraftsPanel } from './CreateQuestionPanel'
 import { FeedbackPanel } from './FeedbackPanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconChart, IconChevronLeft, IconChevronRight, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
+  IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
 import {
   ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
@@ -28,6 +27,7 @@ import { filterQuestions } from '@/admin/question-filters'
 import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
 import { ConfirmModal, publishCheck, type ConfirmModalState } from '@/admin/ConfirmModal'
+import { HistoryView } from '@/admin/HistoryView'
 
 // The owner's & contributor's admin workbench. On desktop (lg+), the page itself scrolls (about three screen heights
 // for the question list): the list flows in the page up to a 300dvh cap, the detail pane stays pinned beside it with
@@ -49,17 +49,16 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'create' | 'drafts' | 'coverage' | 'ai' | 'feedback' | 'live'
+type NavTab = 'questions' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
 type WorkspaceView = NavTab | 'accounts'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
   questions: IconList,
-  create: IconSpark,
-  drafts: IconList,
   coverage: IconChart,
   ai: IconSpark,
   feedback: IconMessage,
   live: IconGlobe,
+  history: IconClock,
 }
 
 export function AdminScreen() {
@@ -202,18 +201,18 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const hasWritableBank = Boolean(overview?.jobs.available || overview?.liveAdminEnabled)
   const canViewBank = isOwner || permissions?.canViewBank !== false
   const canUseAi = isOwner || (permissions?.canUseAiStudio === true && overview?.studio === true)
-  const canCreateManual = writable && hasWritableBank && (isOwner || permissions?.canCreateManual !== false)
   const canViewFeedback = writable && (isOwner || permissions?.canViewFeedback === true)
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
-    ...(canCreateManual ? ['create' as const] : []),
-    ...(writable && hasWritableBank && (isOwner || permissions?.canUseAiStudio === true || permissions?.canCreateManual === true) ? ['drafts' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
+    ...(writable && isOwner ? ['history' as const] : []),
   ]
-  const activeTab: WorkspaceView = tab === 'accounts' && writable && isOwner
+  // Accounts and security are managed on the local PC only; the live web does not offer them.
+  const canManageAccounts = writable && isOwner && !overview?.liveAdminEnabled
+  const activeTab: WorkspaceView = tab === 'accounts' && canManageAccounts
     ? 'accounts'
     : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
 
@@ -254,32 +253,62 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
       },
     })
   }
-  const toolButton = 'inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+  const toolButton = 'inline-flex items-center gap-1.5 px-2 h-7 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
-    <main lang={lang} className="flex-1 flex flex-col px-4 sm:px-6 pt-3 pb-4 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
-          <h1 className="font-display text-[22px] leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
-          <span data-testid="admin-role-pill"
-            className={`text-[11px] font-semibold px-2 py-0.5 rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
-            {isOwner ? c.ownerRole : c.contributorRole}
-          </span>
-          {overview && (
-            <p className="text-xs text-ink-secondary tabular-figures" data-testid="admin-overview">
-              {number.format(overview.total)} {c.versionsCount} · {overview.contentMode === 'REHEARSAL' ? c.rehearsalContent : c.realBank} · {c.readAtPrefix} {new Date(overview.readAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
-              {overview.readOnly ? ` · ${c.viewOnlyPublic}` : ''}
-            </p>
-          )}
-          {isOwner && overview?.traffic && (
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-[3px] border border-rule bg-paper-sheet text-ink-secondary tabular-figures" data-testid="admin-traffic-strip">
-              {c.trafficLabel}: {number.format(overview.traffic.activeDevices)}
-              {overview.traffic.maxActiveDevices !== null ? `/${number.format(overview.traffic.maxActiveDevices)}` : ''} {c.trafficDevicesUnit}
-              {overview.traffic.waitingRoomHits > 0 ? ` · ${number.format(overview.traffic.waitingRoomHits)} ${c.trafficWaitingHits}` : ''}
+    <main lang={lang} className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-2 pb-3 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
+      {/* One compact block: title, role and Bank facts on the left (traffic and health on a second small line), tools on the right. */}
+      <header className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="min-w-0 flex-1 grid gap-0.5">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+            <h1 className="font-display text-lg leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
+            <span data-testid="admin-role-pill"
+              className={`text-[10px] font-semibold px-1.5 py-px rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
+              {isOwner ? c.ownerRole : c.contributorRole}
             </span>
+            {overview && (
+              <p className="text-[11px] text-ink-secondary tabular-figures" data-testid="admin-overview">
+                {number.format(overview.total)} {c.versionsCount} · {overview.contentMode === 'REHEARSAL' ? c.rehearsalContent : c.realBank} · {c.readAtPrefix} {new Date(overview.readAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
+                {overview.readOnly ? ` · ${c.viewOnlyPublic}` : ''}
+              </p>
+            )}
+          </div>
+          {isOwner && (overview?.traffic || (overview?.health && Object.values(overview.health).some((value) => value !== undefined))) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-ink-secondary tabular-figures">
+              {overview?.traffic && (
+                <span data-testid="admin-traffic-strip">
+                  {c.trafficLabel}: <strong className="text-ink">{number.format(overview.traffic.activeDevices)}
+                  {overview.traffic.maxActiveDevices !== null ? `/${number.format(overview.traffic.maxActiveDevices)}` : ''}</strong> {c.trafficDevicesUnit}
+                  {overview.traffic.waitingRoomHits > 0 ? ` · ${number.format(overview.traffic.waitingRoomHits)} ${c.trafficWaitingHits}` : ''}
+                </span>
+              )}
+              {overview?.health && Object.values(overview.health).some((value) => value !== undefined) && (
+                <span className="inline-flex flex-wrap gap-x-3 gap-y-0.5" data-testid="admin-health-strip">
+                  {overview.health.pendingLiveReload !== undefined && (
+                    <span>{c.healthPendingReload}: <strong className="text-ink">{overview.health.pendingLiveReload.count}</strong></span>
+                  )}
+                  {overview.health.unrecheckedLivePublishes !== undefined && (
+                    <span>{c.healthUnrechecked}: <strong className="text-ink">{number.format(overview.health.unrecheckedLivePublishes)}</strong></span>
+                  )}
+                  {overview.health.freeAiRemainingToday !== undefined && (
+                    <span>{c.healthFreeAiLeft}: <strong className="text-ink">{number.format(overview.health.freeAiRemainingToday)}</strong></span>
+                  )}
+                  {overview.health.lastBackupAt !== undefined && (
+                    <span>{c.healthLastBackup}:{' '}
+                      <strong className="text-ink">{overview.health.lastBackupAt
+                        ? new Date(overview.health.lastBackupAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')
+                        : c.healthNoBackup}</strong>
+                    </span>
+                  )}
+                  {overview.health.activeStudentSessions !== undefined && (
+                    <span>{c.healthActiveSessions}: <strong className="text-ink">{number.format(overview.health.activeStudentSessions)}</strong></span>
+                  )}
+                </span>
+              )}
+            </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
             className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
             {c.langToggleLabel}
@@ -290,7 +319,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? c.rereading : c.rereadBank}
             </button>
           )}
-          {writable && isOwner && (
+          {canManageAccounts && (
             <button type="button" onClick={() => open(activeTab === 'accounts' ? (tabs[0] ?? 'questions') : 'accounts')}
               aria-pressed={activeTab === 'accounts'} data-testid="admin-accounts-button"
               className={`${toolButton} ${activeTab === 'accounts' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}>
@@ -304,18 +333,20 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         </div>
       </header>
 
-      {overview?.openRouterFree?.liveWarning && (
+      {/* The AI studio shows this warning itself, above its conversation. */}
+      {overview?.openRouterFree?.liveWarning && activeTab !== 'ai' && (
         <div className="shrink-0 mt-2 border border-ochre bg-ochre-wash rounded-[4px] px-3 py-1.5 text-xs text-ink" data-testid="admin-free-api-banner">
           {FREE_API_WARNING_TEXT[lang]}
         </div>
       )}
 
       {writable && isOwner && overview?.liveAdminEnabled && (overview.pendingLiveReload?.count ?? 0) > 0 && (
-        <div className="shrink-0 mt-2 border border-ink-green bg-ink-green-wash rounded-[4px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
+        <div className="shrink-0 mt-2 border border-ink-green bg-ink-green-wash rounded-[4px] px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
           <span className="font-semibold">
             {liveReloading ? c.liveApplyReloading : `${c.liveApplyTitle} (${overview.pendingLiveReload?.count ?? 0})`}
           </span>
-          <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn" className={buttonClass.primary}>
+          <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn"
+            className={`${toolButton} bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`}>
             {c.liveApplyBtn}
           </button>
         </div>
@@ -325,12 +356,12 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         <SectionStats lang={lang} overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
       )}
 
-      <nav aria-label="Admin sections" className="shrink-0 mt-2 flex flex-wrap gap-x-1 border-b border-rule-strong">
+      <nav aria-label="Admin sections" className="shrink-0 mt-1.5 flex flex-wrap gap-x-1 border-b border-rule-strong">
         {tabs.map((key) => {
           const Icon = TAB_ICONS[key]
           return (
             <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
-              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[38px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
+              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{c.tabs[key]}
               {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
               {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
@@ -346,7 +377,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
 
       {error && <div className="shrink-0 mt-3"><Notice tone="error">{error}</Notice></div>}
 
-      <div className="mt-3 flex-1 flex flex-col">
+      <div className="mt-2.5 flex-1 min-h-0 flex flex-col">
         {activeTab === 'questions' && canViewBank && (
           <QuestionsTab
             lang={lang}
@@ -364,16 +395,6 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         )}
         {activeTab === 'questions' && !canViewBank && (
           <Notice tone="info">{c.bankSearchDisabled}</Notice>
-        )}
-        {activeTab === 'create' && canCreateManual && (
-          <div className="flex-1 admin-scroll pr-0.5">
-            <CreateQuestionPanel lang={lang} onBankChanged={bankChanged} />
-          </div>
-        )}
-        {activeTab === 'drafts' && writable && (
-          <div className="flex-1 admin-scroll pr-0.5">
-            <DraftsPanel lang={lang} bankVersion={bankVersion} onError={fail} />
-          </div>
         )}
         {activeTab === 'coverage' && writable && isOwner && (
           <div className="flex-1 admin-scroll pr-0.5">
@@ -405,10 +426,13 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             <PublishLivePanel lang={lang} onError={fail} />
           </div>
         )}
-        {activeTab === 'accounts' && writable && isOwner && (
+        {activeTab === 'accounts' && canManageAccounts && (
           <div className="flex-1 admin-scroll pr-0.5">
             <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>
+        )}
+        {activeTab === 'history' && writable && isOwner && overview && (
+          <HistoryView lang={lang} overview={overview} onChanged={bankChanged} onError={fail} />
         )}
       </div>
 

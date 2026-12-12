@@ -11,7 +11,7 @@ a **Quản trị** button in its header.
 
 On the public site the page is **view only** by default (`DEMO_LIVE_ADMIN_ENABLED=false`). When the owner opts in
 with `DEMO_LIVE_ADMIN_ENABLED=true` on staging/live, the workbench unlocks full `AdminBao` live editing (publish,
-withhold, move, bulk actions, **New question** composer, **AI studio** with `GPT-` draft creation, inline batch
+withhold, move, bulk actions, **AI studio** with `GPT-` draft creation, inline batch
 question editor, and 1-click **Update live exams** reload) and contributor (`SUB_ADMIN`) draft creation without any
 local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle.
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
@@ -19,12 +19,15 @@ and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-
 
 On desktop, the admin page scrolls to about three screen heights, with the question rows flowing in the page (the
 list scrolls on its own only beyond 300dvh, and only on 100-row pages), pagination above and below the rows, and
-the open question detail pinned beside the list while scrolling.
+the open question detail pinned beside the list while scrolling. The site bar and the admin header are slim (one
+compact block: title, role, Bank facts, the owner's traffic and health line, and the tools). The **AI studio** is the
+exception to page scroll: from 1024 px it fills the screen like a chat app, so the composer is always in view and only
+the conversation scrolls.
 
 ## PC admin vs live admin
 
 With `DEMO_LIVE_ADMIN_ENABLED=true` the live admin is the same workbench as on the PC — same tabs, question
-actions, composer, coverage, feedback, accounts and refresh — with these differences only:
+actions, coverage, feedback, accounts and refresh — with these differences only:
 
 | PC (local demo) | Live site (live admin on) |
 |---|---|
@@ -37,7 +40,7 @@ actions, composer, coverage, feedback, accounts and refresh — with these diffe
 | Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này” (“các câu hỏi này” for several); free-AI questions add the Free AI warning |
 | Starts with the usual local AdminBao password | Refuses to start in writable mode without an explicit strong owner password set on the server |
 
-Contributors (`SUB_ADMIN`) get the same create/draft/studio tools in both places and still cannot publish,
+Contributors (`SUB_ADMIN`) get the same AI studio in both places (they save its batches as drafts) and still cannot publish,
 withhold, move or use **Update live exams** — the server answers 403. Evidence:
 [live admin parity audit](../../plans/reports/live-admin-parity-261211-1741.md).
 
@@ -57,10 +60,35 @@ while the tag history stays. A newer live change queues the question again. See
 | **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
+| **Lịch sử thay đổi** | The audit log in plain language with undo (below). Owner only. |
+
+The **New question** composer and the **My drafts** tab were removed on the owner's request of 2026-12-12; new
+questions come from the AI studio, and drafts are found in **All questions** with the DRAFT state filter.
 
 The **Import & publish** tab is gone (owner decision of 2026-12-08: the AI studio replaces the ChatGPT inbox). Files
 from the ChatGPT Projects still import from the terminal with `npm run questions:inbox`
 ([guide](CHATGPT_QUESTION_INBOX.md)); its routes stay on the server for that path and for the tests.
+
+## Health strip and change history
+
+Under the admin header the owner sees one read-only health line, refreshed whenever the overview reloads. Each item
+appears only where this demo can measure it: Bank changes waiting for **Cập nhật đề thi trực tuyến** and students
+currently in an exam (live-writable demo), live publishes not yet rechecked on the PC, OpenRouter Free requests left
+today, and the time of the last Bank backup (rolling retention keeps the newest 20 backups and one per day for 7 days).
+
+The **Lịch sử thay đổi** tab (owner only) reads the append-only audit log as plain sentences — who did what to which
+question and when — filterable by actor and by kind of change. Undo works two ways, always behind the red important
+notice with one checkbox, and every undo is itself logged and (on the live site) tagged for the PC recheck:
+
+- **Newest Bank change:** restore the backup the change took right before it ran (recorded for changes made from the
+  question page, bulk actions, whole-pool publish, inbox import and pool setup). Because it is the newest change,
+  nothing made afterwards is lost. The button disappears when that backup has been pruned.
+- **Older single-question changes:** the reverse action — publish becomes withhold, withhold becomes restore (the
+  question returns as a draft awaiting publication), restore becomes withhold, and a move goes back when the old
+  section was recorded. Bulk changes and AI-studio publishes record no single-question reverse, so they offer none.
+
+When a **Cập nhật đề thi trực tuyến** reload already happened after the change, the confirmation says students will
+see the undone state only after the next reload.
 
 ## Publish to the public demo
 
@@ -77,6 +105,12 @@ The **AI studio** tab replaces the manual ChatGPT Projects (owner request and de
 It runs only on the owner's computer (`npm start`), with the agents signed in there: Claude Code (`claude`),
 Codex (`codex`), Antigravity (`agy`), or OpenAI with `OPENAI_API_KEY`. The subscriptions pay; there is no API cost
 for the three agents.
+
+The studio is laid out like a chat app: the chat list on the left (**New chat**, **What is the Bank missing?**, recent
+chats), the conversation in a centred column with the composer at the bottom (a new chat opens with the composer in
+the middle and request ideas under it), and **Chat settings** on the right. The **Settings** button in the chat header
+and the panel icon fold either side panel away; the choice is remembered on that computer. Below 1024 px (the list)
+and 1280 px (the settings) the panels open over the conversation.
 
 1. **New chat**, then the chat settings, in groups: **Chat** (subject, **Question types**); **Agents** (**Writer** and
    **Reviewer**: agent, model and effort, read from each agent's own model list; the reviewer is a different agent by
@@ -101,7 +135,7 @@ for the three agents.
    **Publish N questions** saves it as drafts (backup first) and publishes exactly those versions; **Save as drafts
    only** stops after saving. A passage is published only whole; a question that copies one already in the Bank stays a
    draft with its passage. Ask for changes in the chat before publishing: the writer revises the same batch.
-5. **Review drafts** (left column) lets the reviewer check drafts of the test pool already in the Bank, for example
+5. **Review drafts** (in the chat settings) lets the reviewer check drafts of the test pool already in the Bank, for example
    files imported through the inbox; publish the passages that passed with one click.
 
 The All questions list marks reviewed versions (**AI-checked ✓** or the verdict), and the state filter has

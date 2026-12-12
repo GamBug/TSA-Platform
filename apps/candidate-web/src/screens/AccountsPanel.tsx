@@ -15,15 +15,14 @@ const DEFAULT_PERMS: SubAdminPermissions = {
   canUseAiStudio: true,
   canCreateManual: true,
   canViewBank: true,
-  canViewAnswerKeys: false,
-  canViewHiddenQuestions: false,
-  canViewFeedback: false,
+  canViewAnswerKeys: true,
+  canViewHiddenQuestions: true,
+  canViewFeedback: true,
   dailyAiLimit: 20,
 }
 
 const PERMISSION_LABELS: { key: Exclude<keyof SubAdminPermissions, 'dailyAiLimit'>; label: string; hint: string }[] = [
   { key: 'canUseAiStudio', label: 'AI Studio', hint: 'Generate and review own drafts' },
-  { key: 'canCreateManual', label: 'Manual composer', hint: 'Submit manual draft questions' },
   { key: 'canViewBank', label: 'Search question Bank', hint: 'Check existing questions for duplicates' },
   { key: 'canViewAnswerKeys', label: 'See answer keys', hint: 'Hidden from contributors by default' },
   { key: 'canViewHiddenQuestions', label: 'See held questions', hint: 'Hidden from contributors by default' },
@@ -263,9 +262,9 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                 <input className={fieldClass} value={displayName} onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="e.g. Cô Lan" maxLength={80} data-testid="account-create-display" />
               </label>
-              <label className="grid gap-1 text-xs font-semibold text-ink">Password (min 10 chars)
+              <label className="grid gap-1 text-xs font-semibold text-ink">Password (min 6 chars)
                 <input className={fieldClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                  minLength={10} maxLength={200} required data-testid="account-create-password" />
+                  minLength={6} maxLength={200} required data-testid="account-create-password" />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
@@ -348,8 +347,8 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                     {resetTarget === account.canonicalUsername && (
                       <form onSubmit={(e) => void submitResetPassword(e, account.canonicalUsername)}
                         className="flex flex-wrap items-end gap-2 pt-2 border-t border-rule/60">
-                        <label className="grid gap-1 text-xs font-semibold text-ink">New password (min 10 chars)
-                          <input type="password" minLength={10} maxLength={200} required className={fieldClass}
+                        <label className="grid gap-1 text-xs font-semibold text-ink">New password (min 6 chars)
+                          <input type="password" minLength={6} maxLength={200} required className={fieldClass}
                             value={resetPass} onChange={(e) => setResetPass(e.target.value)} />
                         </label>
                         <button type="submit" disabled={busy} className={`${smallBtn} bg-ink text-paper-sheet border-ink`}>Save password</button>

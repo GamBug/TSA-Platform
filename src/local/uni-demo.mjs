@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLocalImageStore } from '../modules/media/local-image-store.mjs';
-import { backupLocalDatabase } from './database-backup.mjs';
+import { backupLocalDatabase, restoreLocalDatabase } from './database-backup.mjs';
 import { startPersistentPostgres } from './postgres.mjs';
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
@@ -121,6 +121,35 @@ export async function restoreArchive({ archive, roles, clusterDirectory, workDir
   }
 }
 
+const BACKUP_NAME = /^before-start-[A-Za-z0-9_-]+$/;
+
+/**
+ * Restore one pre-change Bank backup (the folder an admin write took before it changed anything) into its Bank
+ * cluster: the cluster is started only for the restore, so no serving pool is disturbed; the caller refreshes its
+ * snapshot afterwards. Throws with `code` BACKUP_GONE when the folder or its archive was pruned.
+ */
+export async function restoreBankBackupArchive({ dataDirectory, backupName, pgBin } = {}) {
+  if (typeof dataDirectory !== 'string' || !dataDirectory) throw new TypeError('A Bank data directory is required');
+  if (typeof backupName !== 'string' || !BACKUP_NAME.test(backupName) || path.basename(backupName) !== backupName) {
+    throw new TypeError('Invalid backup name');
+  }
+  const absolute = path.resolve(dataDirectory);
+  const archive = path.join(`${absolute}-backups`, backupName, 'database.dump');
+  const info = await lstat(archive).catch(() => null);
+  if (!info?.isFile()) {
+    const failure = new Error(`Backup ${backupName} is gone`);
+    failure.code = 'BACKUP_GONE';
+    throw failure;
+  }
+  const database = await startPersistentPostgres(absolute, { pgBin });
+  try {
+    await database.closeOwnerPool();
+    await restoreLocalDatabase({ connectionConfig: database.connectionConfig, archive, pgBin });
+  } finally {
+    await database.stop();
+  }
+}
+
 function validateCredit(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
@@ -186,6 +215,9 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
     feedbackStore,
     getTrafficStats,
     livePublishTags,
+    backupsDirectory: retained ? `${path.resolve(retained)}-backups` : null,
+    restoreBackup: retained ? (backupName) => restoreBankBackupArchive({ dataDirectory: retained, backupName, pgBin }) : null,
+    onBankRestored: refreshSnapshot ? async () => { await refreshSnapshot(); } : null,
   });
 }
 
@@ -415,6 +447,9 @@ export async function startUniDemo({
           getActiveExamSessions: () => runtime.countActiveAttempts(),
           getTrafficStats: () => capacityGate.stats(),
           livePublishTags,
+          backupsDirectory: liveBankDir ? `${liveBankDir}-backups` : null,
+          restoreBackup: liveBankDir ? (backupName) => restoreBankBackupArchive({ dataDirectory: liveBankDir, backupName, pgBin }) : null,
+          onBankRestored: onLiveBankChanged,
         });
       } else {
         // Default public site: the owner signs in over https to look at the Bank this copy serves; nothing can be changed here.
