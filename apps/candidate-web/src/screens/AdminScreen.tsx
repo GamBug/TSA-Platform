@@ -210,7 +210,9 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
     ...(writable && isOwner ? ['history' as const] : []),
   ]
-  const activeTab: WorkspaceView = tab === 'accounts' && writable && isOwner
+  // Accounts and security are managed on the local PC only; the live web does not offer them.
+  const canManageAccounts = writable && isOwner && !overview?.liveAdminEnabled
+  const activeTab: WorkspaceView = tab === 'accounts' && canManageAccounts
     ? 'accounts'
     : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
 
@@ -317,7 +319,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? c.rereading : c.rereadBank}
             </button>
           )}
-          {writable && isOwner && (
+          {canManageAccounts && (
             <button type="button" onClick={() => open(activeTab === 'accounts' ? (tabs[0] ?? 'questions') : 'accounts')}
               aria-pressed={activeTab === 'accounts'} data-testid="admin-accounts-button"
               className={`${toolButton} ${activeTab === 'accounts' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}>
@@ -424,7 +426,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             <PublishLivePanel lang={lang} onError={fail} />
           </div>
         )}
-        {activeTab === 'accounts' && writable && isOwner && (
+        {activeTab === 'accounts' && canManageAccounts && (
           <div className="flex-1 admin-scroll pr-0.5">
             <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>

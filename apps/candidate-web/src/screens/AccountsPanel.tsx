@@ -264,7 +264,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
               </label>
               <label className="grid gap-1 text-xs font-semibold text-ink">Password (min 10 chars)
                 <input className={fieldClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                  minLength={10} maxLength={200} required data-testid="account-create-password" />
+                  minLength={6} maxLength={200} required data-testid="account-create-password" />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
@@ -348,7 +348,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                       <form onSubmit={(e) => void submitResetPassword(e, account.canonicalUsername)}
                         className="flex flex-wrap items-end gap-2 pt-2 border-t border-rule/60">
                         <label className="grid gap-1 text-xs font-semibold text-ink">New password (min 10 chars)
-                          <input type="password" minLength={10} maxLength={200} required className={fieldClass}
+                          <input type="password" minLength={6} maxLength={200} required className={fieldClass}
                             value={resetPass} onChange={(e) => setResetPass(e.target.value)} />
                         </label>
                         <button type="submit" disabled={busy} className={`${smallBtn} bg-ink text-paper-sheet border-ink`}>Save password</button>

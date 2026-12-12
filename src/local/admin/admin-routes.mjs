@@ -54,6 +54,11 @@ const OWNER_ONLY_GET_ROUTES = new Set([
   'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp',
 ]);
 
+// Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
+const LIVE_WEB_HIDDEN_ROUTES = new Set(['accounts', 'sessions', 'security/totp']);
+const isLiveWebHidden = (route) => LIVE_WEB_HIDDEN_ROUTES.has(route)
+  || [...LIVE_WEB_HIDDEN_ROUTES].some((hidden) => route.startsWith(`${hidden}/`));
+
 /** The AI studio's answer for one call: its value, or a readable error with a status. */
 async function studioCall(work) {
   try { return json(200, await work()); }
@@ -385,6 +390,7 @@ export function createAdminRoutes({
 
     if (method === 'GET') {
       if (route === 'overview') return json(200, await overview(session, role, permissions));
+      if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
       if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) return forbiddenRole();
 
@@ -522,6 +528,7 @@ export function createAdminRoutes({
 
     // Default public mode (when DEMO_LIVE_ADMIN_ENABLED is off): every write route is absent.
     if (readOnly) return error(404, 'NOT_FOUND');
+    if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
     // Enforce hard OWNER-only ceiling before touching any body or job.
     if (OWNER_ONLY_POST_ROUTES.has(route) && !isOwner) {
