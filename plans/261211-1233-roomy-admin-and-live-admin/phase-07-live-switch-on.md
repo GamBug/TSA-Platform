@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: Owner switches the live admin on and checks it"
-status: pending
+status: completed
 priority: P1
 effort: "1h owner + 1h agent"
 dependencies: [1, 2, 3, 4, 5, 6]
@@ -37,10 +37,18 @@ from outside afterwards.
 
 ## Todo
 
-- [ ] Owner: release published
-- [ ] Owner: env flags, free key, password, nginx, restart
-- [ ] Agent: public checks pass; owner confirms by eye
-- [ ] Project state and handoff updated
+- [x] Owner: release published
+- [x] Owner: env flags, free key, password, nginx, restart
+- [x] Agent: public checks pass; owner confirms by eye
+- [x] Project state and handoff updated
+
+## Result (2026-12-12)
+
+Release `demo-261212-rc1` published at about 10:40; the owner set the env flags, the free key and a new `AdminBao` password in
+`/etc/tsa/demo.env`, confirmed the nginx `/local/admin/` block (`client_max_body_size 6m`), and restarted `tsa-demo`
+(the service needs more than 5 s before it answers). `verify-public-live.mjs --skip-load` passed and `/healthz` was 200.
+The owner signed in and saw all four items. The live admin opens at `/student/?page=admin`, not `/local/admin/` (that
+path is the API prefix and answers `UNAUTHENTICATED`).
 
 ## Rollback
 
