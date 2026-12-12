@@ -1,26 +1,20 @@
-# Handoff — Admin test cleanup and backlog reconciliation
+# Handoff — Shared agent workflow
 
-- Date and implementer: 2026-12-12 +07:00, Codex.
-- Starting point: clean `main` at `7d6fe81`. The earlier science-campaign branch has no commits ahead of `main`.
-- Outcome: reproduced the `ENOTEMPTY` failure from pull request 38. The session test used a disk-backed account store whose login writes could overlap temporary-directory removal. It now uses the existing in-memory store. The separate disk-backed roster test covers permissions and reload.
-- Tracking: moved completed cards out of Ready, reconciled the deployed release and verified plan milestones, and confirmed that GitHub issue 2 is closed.
-- Scope: test fixture and tracking records. No application changes or new owner decisions.
+Codex, 2026-12-12 +07:00. Started on clean `main` at `4f67518`. Owner request outside the backlog.
+The owner approved lighter tracking for small standalone edits across agents. All approval and test gates remain.
+
+- Root `AGENTS.md` routes work by risk. `CLAUDE.md` imports it. Onboarding owns verification, and the
+  handoff and orchestration protocols cover transfer. Clients missing the root instructions need an explicit pointer.
+- No card, plan, product state, provider settings or application changes. No files reserved after this change.
+- Previous open checks remain the deployed OpenRouter Free Studio reply and owner-run local Jev batch.
 
 ## Verification evidence
 
-| Check | Result |
-|---|---|
-| `node --test tests/ai/admin-accounts.test.mjs` | Reproduced the cleanup failure before the change. After the change, all 4 tests passed in each of 20 consecutive runs. |
-| `gh pr checks 38` | Contracts, PostgreSQL integration, and student app checks passed. |
-| `npm run verify` | Passed. Documentation checks reported zero warnings and zero errors. |
-| `npm run progress:build` | 45 done, 0 ready, 0 blocked. The board rendered successfully. |
-| `gh issue view 2 --json state,title` | CLOSED. |
-| `gh issue list --state open` and `gh pr list --state open` | Both empty at time of review. |
-
-Independent review was not performed. This session did not run PostgreSQL or browser suites because the code change is confined to the test fixture.
+On Node 24.18.0, `npm run docs:check` caught a moved relative link, then passed with zero warnings and
+errors after correction. `npm run progress:build` rendered 45 done, zero ready and zero blocked.
+See the commit message for final verification. No independent review, browser or PostgreSQL suites for
+this documentation change. Token savings across clients have not been measured.
 
 ## Continuation
 
-- No READY backlog cards.
-- A real OpenRouter Free Studio reply on the deployed server and the separate owner-run local Jev batch remain unverified.
-- No Bank or server operations were performed.
+Use the root workflow for the next assignment. No deployment or Bank operation was performed.

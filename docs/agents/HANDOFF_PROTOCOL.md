@@ -2,6 +2,20 @@
 
 Applies to Codex, Antigravity and any future coding agent. No role is permanently tied to a provider. The human owner assigns accountable work and approves architecture. Git plus these documents support both sequential and parallel contribution.
 
+## Agent recommendation with every task prompt
+
+Owner instruction, 2026-10-18: every task prompt an agent writes for another agent names a recommended agent/platform,
+model, reasoning setting when available, and a short task-specific reason. Prefer the owner's Codex Plus and
+Antigravity PRO subscriptions; state any unverified model availability and give a fallback. Distinguish the implementer
+from any proposed reviewer; a recommendation is not delegation and not a review. Claude Code sessions do the work in
+the main session and use subagents only when the owner's prompt starts with `[SUBAI]`
+([dispatch mapping](ORCHESTRATION_PROTOCOL.md#9-claude-code-dispatch-mapping)).
+
+For Codex, Claude Code, Antigravity and Copilot, point to the root [AGENTS.md](../../AGENTS.md) if absent
+from context. Send the goal, acceptance checks, base revision, reserved paths, constraints and unresolved
+issues. Link the relevant card or diff. Omit transcripts and repeated instructions. For Copilot, check the
+[owner's scope and verification rules](../decisions/OPEN_DECISIONS.md#owner-decision-github-copilot-as-an-implementing-agent--2026-12-11).
+
 ## Claiming and coordinating work
 
 1. Read [onboarding](AGENT_ONBOARDING.md). Inspect tracked/untracked changes and HEAD; preserve all changes not proven yours. Record the assigned task and approved scope.

@@ -1,7 +1,10 @@
 # Agent onboarding
 
-A fresh session should be able to pick up, implement, verify and record one backlog card using only this page, the
-[project state](PROJECT_STATE.md), the [backlog](../tasks/TASK_BACKLOG.md) and the [codebase map](../architecture/CODEBASE_MAP.md).
+Start with the [shared workflow](../../AGENTS.md#choose-the-smallest-applicable-workflow) in every client.
+If it is missing from the client's context, open it once. For Quick edits use only [verification](#verification)
+here. For Standard and Full tasks without a card, apply the workflow below to the owner's brief and omit
+card-specific steps. Search by heading or card ID before reading long files.
+
 History lives in Git: everything removed from the tree on 2026-12-07 (review records, older plans, the 2026-11-29
 archive) is at the tag `archive/pre-cleanup-261207`, and the old student and staff screens, their browser journeys,
 the legacy guides, the first research and review documents and the 2026-11-08 archive are at commit `a85ab42`
@@ -26,15 +29,21 @@ the Firefox suites, Firefox.
    assumption. If your change would alter a contract, migration or route, write an ADR proposal first.
 3. **Reproduce.** For a bug, reproduce it with the card's command before changing code, and find the cause.
 4. **Change the smallest surface.** Follow nearby code. Add or update a test that fails without the change.
-5. **Verify.** Run the card's commands, then `npm run verify`. Add `npm run verify:student` for
-   `apps/candidate-web`, and the PG suites from the [codebase map](../architecture/CODEBASE_MAP.md#which-suite-proves-which-area)
-   for server code. Run `npm run verify:db` when shared modules changed.
+5. **Verify.** Follow [verification](#verification).
 6. **Clean up.** Stop every demo, PostgreSQL cluster and browser you started; confirm with `ss -ltnp` and `ps`.
 7. **Commit** in focused conventional commits (no plan IDs or card IDs in messages). Do not push unless asked.
-8. **Record.** Card status DONE with commit hashes and the commands you ran; update `plans/` checkboxes and
-   `tools/progress-board/board.config.json` when adding cards/dependencies, then rebuild `tools/progress-board/index.html`
-   via `npm run progress:build` ([progress board](../../tools/progress-board/README.md)); update project state only if a
-   verified fact changed; replace [LAST_HANDOFF](LAST_HANDOFF.md) using the [template](HANDOFF_TEMPLATE.md).
+8. **Record.** Mark completed cards DONE with commit references and check results. Update applicable plan
+   checkboxes and adjust `tools/progress-board/board.config.json` for new cards or dependencies. When tracking
+   inputs change, rebuild the [progress board](../../tools/progress-board/README.md) with `npm run progress:build`.
+   Update [project state](PROJECT_STATE.md) only for changed facts. Replace [LAST_HANDOFF](LAST_HANDOFF.md)
+   using the [template](HANDOFF_TEMPLATE.md). In shared work, send evidence to the integrator for these updates.
+
+## Verification
+
+Run focused checks first and all assigned checks. Run `npm run verify:student` for `apps/candidate-web`,
+the [relevant PostgreSQL suites](../architecture/CODEBASE_MAP.md#which-suite-proves-which-area) for server code
+and `npm run verify:db` when shared modules change. Run `npm run verify` before every commit.
+Record commands and outcomes, including failures and missing checks. Quick edits report these in the reply.
 
 ## Definition of done
 
@@ -42,7 +51,7 @@ the Firefox suites, Firefox.
 - `npm run verify` passes, plus the area suites for the code touched. Tests that were not run are listed with the reason.
 - No new failures in `npm run verify:db` compared with the baseline in [project state](PROJECT_STATE.md#verified-baseline).
 - No process, port or temporary cluster you started is left running.
-- Backlog, plans, handoff (and project state when needed) are updated in the same commit series, and
+- Applicable cards, plans, handoff (and project state when needed) are updated in the same commit series, and
   `tools/progress-board/index.html` is rebuilt via `npm run progress:build` when tracking files changed.
 
 ## When to stop and ask the owner

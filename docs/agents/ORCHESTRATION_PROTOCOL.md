@@ -6,7 +6,7 @@
 
 ## 1. Start of every coordinator session
 
-1. Read `AGENTS.md` in full and the current `docs/agents/PROJECT_STATE.md`.
+1. Use the root `AGENTS.md` workflow and read the sections of `docs/agents/PROJECT_STATE.md` relevant to the assignment.
 2. Read only the assigned task card and verify its dependencies, ownership, scope and checks.
 3. Read task-specific specifications and decision evidence linked by that card only.
 4. Read archived navigation records on demand; do not load historical handoffs or backlog entries by default.
@@ -57,11 +57,11 @@ When the owner approves, make a minimal record in `OPEN_DECISIONS.md` and only n
 
 **No orchestrator is irreplaceable.** On every substantial milestone, context switch, or request to transfer control:
 
-1. Refresh `docs/agents/ORCHESTRATOR_HANDOFF.md`, replacing stale state with facts verified from the repository. Do not overwrite useful decision history.
+1. Refresh `docs/agents/LAST_HANDOFF.md`, replacing stale state with facts verified from the repository. Do not overwrite useful decision history.
 2. Record: UTC or local update date/time; Git branch and HEAD; dirty files and who owns them; last committed checkpoint; passed/failed/not-run checks; accepted vs proposed decisions; gates/task statuses; current blockages; the next *authorized* action; owner decisions still pending; and file paths to begin reading.
 3. Capture a short **Do Not Assume** list (especially any owner recommendations not yet accepted, or tests not executed).
 4. Keep this protocol stable unless owner changes the operating model. Do not embed private conversational context, tokens, secrets, or model-specific chain-of-thought.
-5. Provide the successor a bootstrap prompt: “Read `AGENTS.md`, `ORCHESTRATION_PROTOCOL.md`, `ORCHESTRATOR_HANDOFF.md`, and live project records. Verify Git and tests. Take over coordination only; do not execute pending proposals without owner instruction.”
+5. Provide the successor a bootstrap prompt: “Use root `AGENTS.md`, the relevant sections of `docs/agents/ORCHESTRATION_PROTOCOL.md`, and `docs/agents/LAST_HANDOFF.md`. Verify Git and tests. Take over coordination only; do not execute pending proposals without owner instruction.”
 6. The successor must validate the baton against Git and documents before acting. Its model name, chat UI, memory, and predecessor are **not required** for continuity.
 
 ## 7. Suggested concise reporting format
