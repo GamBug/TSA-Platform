@@ -85,12 +85,9 @@ test('admin-accounts stores 0600 roster, enforces canonical usernames, least pri
   assert.equal(reloaded.getAccount('alice.nguyen').permissions.dailyAiLimit, 35);
 });
 
-test('admin-auth enforces canonical usernames, per-IP and per-user lockouts, 5-session cap, idle timeout, and revocation', async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-auth-multi-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+test('admin-auth enforces canonical usernames, per-IP and per-user lockouts, 5-session cap, idle timeout, and revocation', async () => {
   let clock = 1_000_000;
   const store = createAdminAccounts({
-    filePath: path.join(root, 'admin-accounts.json'),
     env: { DEMO_ADMIN_PASSWORD: 'owner-strong-password-123' },
     now: () => clock,
   });

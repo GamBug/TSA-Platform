@@ -10,8 +10,7 @@ An unofficial, non-profit practice site for the HUST TSA test, built as a univer
 Students practise three real-length section tests (Math 40 questions / 60 min, Reading 20 / 30, Science 40 / 60) and a
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
 section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
-numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. Since 2026-12-08 (WEB-106,
-not yet live) the student app opens on four cards (Math, Reading, Science, full test), hides the site header during
+numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. Since 2026-12-08 (WEB-106) the student app opens on four cards (Math, Reading, Science, full test), hides the site header during
 tests and lets the student hide the question board. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
@@ -23,9 +22,8 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 
 | Fact | Status | Evidence |
 |---|---|---|
-| Public site https://tsa.smartnovi.tech/student/ serves release `demo-261210-rc3` (commit `48a467d`: Phases 1–8 as in rc2, plus `CONTENT-105` 725 Vietnamese explanations applied to the retained Bank and published, and the backfill pipeline resilience/twin-confirmation fixes `a2e548b`); deployed on 2026-12-11 at 01:41 | VERIFIED 2026-12-11: `/healthz` 200; `verify-public-live.mjs https://tsa.smartnovi.tech --skip-load` all 17 checks passed (`p50 156 ms`, `p95 12.5 s`, 0 5xx); publish log `.local/publish-log.jsonl` result `published` for `demo-261210-rc3` | VPS `current -> /opt/tsa-platform/releases/demo-261210-rc3`; published Bank counts Math 562, Reading 240, Science 245; Git tag `demo-261210-rc3` (local). Rollback target is `demo-261210-rc2` |
 | The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | owner's phone and laptop check passed on 2026-12-08: typed-number question seen, fill-in and drag-and-drop saved, reload kept the answer, submission showed the correct count and the credit line |
-| Live admin is writable: release `demo-261212-rc1` (merge `e062ee3`) published on 2026-12-12 at about 10:40 with `DEMO_LIVE_ADMIN_ENABLED=true`, the OpenRouter Free key and a non-default `AdminBao` password in `/etc/tsa/demo.env`; opens at `/student/?page=admin` | VERIFIED 2026-12-12: `/healthz` 200; `verify-public-live.mjs --skip-load` all checks passed; the owner signed in and saw the same tabs as the PC (no Live site tab), the free AI studio, the red publish notice and the health strip. The Bank went live with Science 255 (was 245). A real free-AI studio reply on the server is REQUIRES_VERIFICATION | `OPS-112`; rollback: `DEMO_LIVE_ADMIN_ENABLED=false` and restart |
+| Live admin is writable: release `demo-261212-rc1` (merge `e062ee3`) published on 2026-12-12 at about 10:40 with `DEMO_LIVE_ADMIN_ENABLED=true`, the OpenRouter Free key and a non-default `AdminBao` password in `/etc/tsa/demo.env`; opens at `/student/?page=admin` | VERIFIED 2026-12-12: `/healthz` 200; `verify-public-live.mjs --skip-load` all checks passed; the owner signed in and saw the same tabs as the PC (no Live site tab), the free AI studio, the red publish notice and the health strip. The Bank went live with Science 255 (was 245). A real free-AI studio reply on the server is REQUIRES_VERIFICATION | `OPS-112`. To return admin to view-only, set `DEMO_LIVE_ADMIN_ENABLED=false` and restart. Release rollback target is `demo-261210-rc3` |
 | Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 One-action publish (OPS-104) VERIFIED locally on 2026-12-06: `npm run publish:live` checks a Bank snapshot before it
@@ -111,30 +109,21 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
 
 ## Known gaps
 
-- The live site (`demo-261210-rc3` at `48a467d` on https://tsa.smartnovi.tech/student/) now serves all Phases 1–8 improvements plus the `CONTENT-105` explanation backfill (`WEB-106`–`WEB-111`, `AUTH-101`, `AI-105`–`AI-106`, `OPS-107`–`OPS-108`, `AI-101`, `OPS-103`, `CONTENT-104`, `CONTENT-105`, `TEST-101`, `EXAM-102` 4:3:3 shaping, `DEMO_MAX_ACTIVE_DEVICES=32`, `/waiting-room.html`, and the `251.77 kB` split student bundle). Jev rating a real studio batch remains REQUIRES_VERIFICATION; an off-peak live capacity benchmark (`node scripts/benchmark-capacity.mjs --origin https://tsa.smartnovi.tech`) can be run whenever desired.
+- A real OpenRouter Free studio reply on the deployed server and a real local Jev rating remain unverified. The Jev check is owner-run.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
-  (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`); the live VPS Bank
-  still reflects the 2026-12-08 `demo-261208-rc2` release until the owner runs `npm run publish:live`.
+  (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`) and the change was published with `demo-261210-rc3`.
 - Tests now shape to 4:3:3 (`EASY:MEDIUM:HARD`) per section when stock allows (`EXAM-102`, `ADR-012`, `037_difficulty_shaped_assembly.sql`, `DEMO_SHAPED_TESTS` default `true`), automatically falling back to unshaped draws per section once remaining unseen EASY/HARD stock drops below 4:3:3.
 - 100 served questions (0 in the test pool) still carry the placeholder explanation: factory-imported Reading passage copies outside the pool. Their reviewed explanations wait in `.local/explanation-backfill/state.json`; the owner decided on 2026-12-11 to leave them as they are (`CONTENT-106` closed). Moving these questions into the test pool would need this solved first.
 - The old student and staff screens, their journeys and the legacy documents are removed (`WEB-105`, `OPS-106`,
-  2026-12-11) and merged into `main` by pull request 31 (`7fbad30`); they are in Git history at `a85ab42`. The live site
-  is unchanged until the owner publishes. No manual accessibility check of the student app has been executed.
+  2026-12-11) and merged into `main` by pull request 31 (`7fbad30`); they are in Git history at `a85ab42`. No manual accessibility check of the student app has been executed.
 
 ## Open owner decisions
 
-None on 2026-12-11. A decision that comes up is asked, never assumed. The owner's answers of 2026-12-11 (roomier admin
-page, live admin parity on OpenRouter Free, publish notice, live-publish tags, health strip, change history) are
-recorded in [decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11);
-the [plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (cards `WEB-112`, `OPS-109`, `WEB-113`,
-`AI-107`, `CONTENT-107`, `OPS-110`, `OPS-111`, `OPS-112`) has phases 1–5 implemented and merged into `main` (pull
-requests 34 to 37), none of it published yet. The live-writable admin is proven end to end in a browser on a Bank copy
-([parity report](../../plans/reports/live-admin-parity-261211-1741.md)); every live publish there waits for an important
-notice and one checkbox, and is tagged so the PC can recheck it (`CONTENT-107`). Phase 6 (`OPS-110`, `OPS-111`) is
-implemented on `feat/live-health-and-history` (health strip, owner-only change history with undo; commits `8827714`,
-`968b1af`), not yet pushed or merged. The live admin is still view-only on
-the server until the owner's phase 7 switch-on (`OPS-112`).
+The owner’s 2026-12-11 decisions for the roomier admin and live admin are complete through phase 7.
+The owner published the merged work from pull requests 34–38 in `demo-261212-rc1`.
+See the [completed plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) and the
+[approval record](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11).
 
 VERIFIED 2026-12-11 ([report](../../plans/reports/openrouter-free-real-261211-2022.md)): with the owner's free key on
 Bank copies, OpenRouter Free wrote and reviewed Math, Reading and Science batches at cost 0; all pinned and default
@@ -146,8 +135,7 @@ post-pitch directions `A1–A7`, validation choices `Q1–Q3`, `ADR-011`, and re
 issues `#7`, `#8`, `#9` closed on 2026-12-10). The active post-pitch plan is
 [post-pitch improvements](../../plans/261209-1005-post-pitch-improvements/plan.md) (Phases 1–8), tracked alongside
 `docs/tasks/TASK_BACKLOG.md` and GitHub PRs in the visual [progress board](../../tools/progress-board/README.md)
-(`npm run progress:build` writes gitignored `tools/progress-board/index.html`). Issue `#2` (`AI-102` historical) remains
-open on GitHub; pitch issues `#7`, `#8`, `#9` and PR `#26` are closed.
+(`npm run progress:build` writes gitignored `tools/progress-board/index.html`). GitHub issue `#2` (`AI-102`) is closed, as are pitch issues `#7`, `#8`, `#9` and PR `#26`.
 
 In force from before: decisions D1-D7 and ADR-010 of 2026-12-06
 ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-for-the-lecturer-pitch-plan--2026-12-06)), the pitch recovery

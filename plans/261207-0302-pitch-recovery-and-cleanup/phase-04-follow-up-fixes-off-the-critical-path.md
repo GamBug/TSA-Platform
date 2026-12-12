@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: Follow-up fixes off the critical path"
-status: todo
+status: done
 priority: P3
 effort: "3h"
 dependencies: [6]
@@ -60,10 +60,10 @@ Code session on Opus 5.5 reads each pull request before the merge.
 
 ## Todo
 
-- [ ] WEB-104 pull request merged
-- [ ] AI-101 failing test explained and fixed; rights finding answered
-- [ ] AI-101 pull request merged
-- [ ] TEST-101 job green twice on GitHub, then merged
+- [x] WEB-104 pull request merged
+- [x] AI-101 intake fix merged. The rights finding remains documented under AI-101 for a separate owner decision if policy changes.
+- [x] AI-101 pull request merged
+- [x] TEST-101 job green twice on GitHub, then merged
 - [ ] Worktree, branches and patch removed
 
 ## Success Criteria

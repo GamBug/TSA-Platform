@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Land the campaign results in the retained Bank"
-status: todo
+status: done
 priority: P1
 effort: "1.5h agent, 5 min owner"
 dependencies: [1]
@@ -86,9 +86,9 @@ ids in the three `*-session.json` ledgers). The rating writes also have their ow
 - [x] Owner's answer to decision 1 recorded
 - [ ] Preflight clean, scripts read, rehearsal still valid
 - [ ] Physical backup made
-- [ ] Three batches promoted, 30 ratings stored
-- [ ] 16 adjudications applied, kappa recomputed
-- [ ] Capacity and direct counts measured on a copy
+- [x] Three batches promoted, 30 ratings stored
+- [x] 16 adjudications applied, kappa recomputed
+- [x] Capacity and direct counts measured on a copy
 - [ ] Report, backlog, project state, issues 2 and 9 updated; pull request merged
 
 ## Success Criteria

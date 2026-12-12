@@ -13,7 +13,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
-- **Next (planned 2026-12-11):** the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (Phases 1–7): a roomier admin
+- **Done 2026-12-12:** the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (Phases 1–7): a roomier admin
   page (`WEB-112`), the live admin made the same as the PC one on OpenRouter Free (`OPS-109`, `AI-107`) with an
   important publish notice (`WEB-113`), live-publish tags for a PC recheck (`CONTENT-107`), a live health strip and a
   change history with undo (`OPS-110`, `OPS-111`), then the owner's switch-on (`OPS-112`).
@@ -35,6 +35,26 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
+None.
+
+## Blocked on the owner
+
+None.
+
+## Card template
+
+```md
+## AREA-NNN Short imperative title
+
+- Status: READY · Priority: P0–P3 · Source: finding, decision or request
+- Problem: observed behaviour with file references
+- Scope: allowed surfaces; what must not change
+- Acceptance: observable, testable outcomes
+- Verify: exact commands
+```
+
+## Done
+
 ## WEB-112 Roomier admin page: page scroll with a pinned question detail
 
 - Status: DONE 2026-12-11 (GitHub Copilot, merged by pull request 34; browser checks run afterwards by Claude Code) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
@@ -52,7 +72,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## OPS-109 Make the live admin the same as the PC admin
 
-- Status: DONE 2026-12-11 (GitHub Copilot, branch `feat/live-admin-parity`, commit `3901952`; in pull request 35, not yet merged or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
+- Status: DONE 2026-12-11 (GitHub Copilot, branch `feat/live-admin-parity`, commit `3901952`; merged by pull request 35 and published in `demo-261212-rc1`) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))
 - Problem: the writable live admin (`WEB-110`, ADR-011) is built but off on the server and was never run end to end in
   a browser in `DEMO_LIVE_ADMIN_ENABLED=true` mode; the live page is view-only with one tab.
 - Scope: [phase 2](../../plans/261211-1233-roomy-admin-and-live-admin/phase-02-live-admin-parity.md): a PC-vs-live feature matrix on a Bank copy with a fake free
@@ -66,7 +86,7 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## WEB-113 Important notice before every publish on the live site
 
-- Status: DONE 2026-12-11 (Claude Code, branch `feat/live-admin-parity`, commit `a617b18`; in pull request 35, not yet merged or published) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
+- Status: DONE 2026-12-11 (Claude Code, branch `feat/live-admin-parity`, commit `a617b18`; merged by pull request 35 and published in `demo-261212-rc1`) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11)); answer Q3 "notice plus one checkbox"
 - Problem: the publish modal shows a small ochre checkbox only for free-AI questions (`requireFreeApiCheck` in
   `AdminScreen.tsx`).
 - Scope: [phase 3](../../plans/261211-1233-roomy-admin-and-live-admin/phase-03-live-publish-notice.md): one modal for single, bulk and AI studio publish and for
@@ -326,24 +346,6 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 - Acceptance: CI job runs `npm run verify:db` and passes consecutively on pushes; run time recorded (`14m27s`–`17m57s`).
 - Verify: GitHub Actions workflow runs `4847569` & `4848926`, `PG_BIN=/usr/lib/postgresql/18/bin npm run verify:db`.
 
-## Blocked on the owner
-
-None.
-
-## Card template
-
-```md
-## AREA-NNN Short imperative title
-
-- Status: READY · Priority: P0–P3 · Source: finding, decision or request
-- Problem: observed behaviour with file references
-- Scope: allowed surfaces; what must not change
-- Acceptance: observable, testable outcomes
-- Verify: exact commands
-```
-
-## Done
-
 ## WEB-115 Remove the New question and My drafts admin tabs
 
 - Status: DONE 2026-12-12 (Claude Code, branch `feat/ai-studio-chat-layout`) · Priority: P2 · Source: owner request of 2026-12-12 00:28 ([decision](../decisions/OPEN_DECISIONS.md#owner-decision-remove-the-new-question-and-my-drafts-tabs--2026-12-12))
@@ -489,6 +491,8 @@ None.
 - Scope: file-backed `0600` scrypt account roster (`.local/admin-accounts.json` / `/var/lib/tsa/admin-accounts.json`), fail-closed `OWNER` vs `SUB_ADMIN` RBAC across `/local/admin/*` and `/api/admin/live/*`, `AdminBao`-controlled per-account permission toggles, optional RFC 6238 TOTP 2FA, bounded per-IP/per-user lockouts, append-only audit log, and centralized secret scrubbing (`src/local/admin/secret-env.mjs`). Zero contract or DB migration changes.
 - Acceptance: writable live admin refuses default password; `SUB_ADMIN` receives `403 ROLE_FORBIDDEN` on publish/withhold/move/live-apply/accounts and respects `AdminBao`'s permission flags; TOTP 2FA and active-session revocation work; `npm run test:admin` and `npm run verify` pass.
 - Verify: `node --test tests/ai/admin-accounts.test.mjs tests/ai/admin-totp.test.mjs tests/ai/child-environment.test.mjs`, `npm run test:admin`, `npm run test:demo:public`, `npm run verify:student`, `npm run verify`.
+
+- Follow-up on 2026-12-12: fixed a CI cleanup race by using the in-memory account store for session tests. The separate disk roster test still covers permissions and reload. The focused test file passed 20 consecutive runs.
 
 ## OPS-105 Pitch pack, rehearsals and the Wednesday check
 

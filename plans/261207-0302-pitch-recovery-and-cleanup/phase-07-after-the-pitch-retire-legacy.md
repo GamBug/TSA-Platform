@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "Phase 7: After the pitch: retire legacy"
-status: todo
+status: done
 priority: P2
 effort: "3-4 days, in separate pull requests"
 dependencies: [6]
@@ -67,12 +67,12 @@ session for each pull request. Codex only if the owner allows it again after the
 
 - [x] Owner's go-ahead for this phase recorded (2026-12-07)
 - [x] OPS-103 merged
-- [ ] Document retirement proposed, approved, merged (approved and done 2026-12-11; not yet merged)
+- [x] Document retirement approved and merged on 2026-12-11 in pull request 31 (`7fbad30`)
 - [x] Journey inventory written; missing journeys ported
 - [x] Old screens, scripts and guides deleted
 - [x] Backups pruned
 - [x] The 8 held Math questions withheld
-- [ ] EXAM-102 ADR written
+- [x] EXAM-102 ADR-012 approved and implemented on 2026-12-10. See the [backlog evidence](../../docs/tasks/TASK_BACKLOG.md#exam-102-difficulty-shaped-tests).
 
 ## Success Criteria
 

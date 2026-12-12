@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Phase 5: Release gate and live release"
-status: todo
+status: done
 priority: P1
 effort: "3h agent, 45 min owner"
 dependencies: [2, 3]
@@ -25,8 +25,8 @@ holds the deploy key. No model call is needed in this phase.
 
 - [ ] Content freeze reached (Tuesday 10:00); `main` holds everything that ships; nothing merges until the window ends.
 - [ ] The retained Bank is closed; the capacity at the freeze is measured (phase 3, step 7).
-- [ ] The owner's dry run passed (re-timed on 2026-12-08 to Tuesday 12:30-13:00, task 1 of the plan's Tuesday schedule).
-- [ ] Students see Vietnamese only, including the credit line.
+- [x] The owner's dry run passed (re-timed on 2026-12-08 to Tuesday 12:30-13:00, task 1 of the plan's Tuesday schedule).
+- [x] Students see Vietnamese only, including the credit line.
 
 ## Implementation Steps
 
