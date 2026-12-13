@@ -99,11 +99,11 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
   // Bank-changing run names the folder taken right before that change (the undo point recorded in the audit log).
   const backupsDirectory = available ? `${dataDirectory}-backups` : null;
 
-  async function run(script, args, { changesBank }) {
+  async function run(script, args, { changesBank, inbox = inboxDirectory }) {
     const before = changesBank && backupsDirectory
       ? new Set((await listBackups({ directory: backupsDirectory }).catch(() => [])).map((entry) => entry.name))
       : null;
-    const result = await runCommand([path.join(ROOT, 'scripts', script), ...args], childEnv());
+    const result = await runCommand([path.join(ROOT, 'scripts', script), ...args], { ...childEnv(), TSA_QUESTION_INBOX: inbox });
     if (changesBank && result.exitCode === 0) await onBankChanged();
     let backupName = null;
     if (before && result.exitCode === 0) {
@@ -142,11 +142,11 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
   }
 
   /** Run the inbox command on one file with a JSON report; resolves the run plus `report` (null when none was written). */
-  async function runInboxReport(args, changesBank) {
+  async function runInboxReport(args, changesBank, inbox) {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'tsa-inbox-report-'));
     try {
       const reportFile = path.join(directory, 'report.json');
-      const result = await run('questions-inbox.mjs', [...args, '--report', reportFile], { changesBank });
+      const result = await run('questions-inbox.mjs', [...args, '--report', reportFile], { changesBank, inbox });
       const report = await readFile(reportFile, 'utf8').then(JSON.parse, () => null);
       return { ...result, report };
     } finally { await rm(directory, { recursive: true, force: true }); }
@@ -274,7 +274,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
      * Change one question version: PUBLISH, WITHHOLD (with a reason), RESTORE or MOVE (to `section`). A dry run without
      * `confirm`; with the phrase it printed, applies it through the owner command (backup first).
      */
-    change: ({ versionId, action, section = null, reason = null, confirm, actor = null } = {}) => exclusive('change', async () => {
+    change: ({ versionId, action, section = null, reason = null, confirm, actor = null, fromPC = false } = {}) => exclusive('change', async () => {
       if (!UUID.test(versionId ?? '')) return { ok: false, code: 'INVALID_VERSION', output: 'Unknown question version.' };
       if (!QUESTION_CHANGE_ACTIONS.includes(action)) return { ok: false, code: 'INVALID_ACTION', output: 'Unknown change.' };
       if (action === 'MOVE' && !Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Choose a section.' };
@@ -284,7 +284,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       const flag = { PUBLISH: ['--publish'], WITHHOLD: ['--withhold', '--reason', reason], RESTORE: ['--restore'], MOVE: ['--section', section] }[action];
       const result = await run('question-change.mjs', ['--version', versionId, ...flag, ...(confirm === undefined ? [] : ['--confirm', String(confirm)])],
         { changesBank: confirm !== undefined });
-      if (confirm !== undefined && result.ok) {
+      if (!fromPC && confirm !== undefined && result.ok) {
         await tagLiveChange({ versionIds: [versionId], action, actor, section: action === 'MOVE' ? section : null });
       }
       return result;
@@ -294,12 +294,12 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
      * Check one inbox file (`<folder>/<name>`) and, when it is clean and `importIt` is set, import it as DRAFTs. Waits for a
      * running job. Resolves { ok, report, output, imported }; the confirmation phrase is taken from the dry run.
      */
-    checkAndImportOne: ({ only, importIt = false }) => exclusive('ai-import', async () => {
+    checkAndImportOne: ({ only, importIt = false, inbox }) => exclusive('ai-import', async () => {
       if (!/^(math|reading|science)\/[A-Za-z0-9._-]+$/.test(only ?? '')) return { ok: false, code: 'INVALID_FILE', output: 'Unknown inbox file.' };
-      const dry = await runInboxReport(['--only', only], false);
+      const dry = await runInboxReport(['--only', only], false, inbox);
       const file = dry.report?.files?.[0];
       if (!dry.ok || !file || !importIt || file.problems.length || !dry.report.taxonomyVersionId) return { ...dry, imported: false };
-      const done = await runInboxReport(['--only', only, '--confirm', dry.report.phrase], true);
+      const done = await runInboxReport(['--only', only, '--confirm', dry.report.phrase], true, inbox);
       return { ...done, imported: done.ok && (done.report?.imported ?? 0) > 0 };
     }, { wait: true }),
 
@@ -311,7 +311,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     }, { wait: true }),
 
     /** Approve and publish exactly these DRAFT versions (dry run first, then its phrase). Waits for a running job. */
-    publishVersions: ({ versionIds, keepOneOfTwins = false, actor = null }) => exclusive('ai-publish', async () => {
+    publishVersions: ({ versionIds, keepOneOfTwins = false, actor = null, fromPC = false }) => exclusive('ai-publish', async () => {
       if (!Array.isArray(versionIds) || versionIds.length === 0 || !versionIds.every((id) => UUID.test(id))) {
         return { ok: false, code: 'INVALID_VERSION', output: 'No question versions to publish.' };
       }
@@ -319,7 +319,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       const dry = await run('owner-publish.mjs', args, { changesBank: false });
       if (!dry.ok || !dry.confirmation) return dry;
       const done = await run('owner-publish.mjs', [...args, '--confirm', dry.confirmation], { changesBank: true });
-      if (done.ok) await tagLiveChange({ versionIds, action: 'PUBLISH', actor, bulk: true });
+      if (!fromPC && done.ok) await tagLiveChange({ versionIds, action: 'PUBLISH', actor, bulk: true });
       return done;
     }, { wait: true }),
 
@@ -339,7 +339,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
     }),
 
     /** Interactive dry-run-first bulk PUBLISH, WITHHOLD, or RESTORE across mixed question protocols. */
-    bulkChange: ({ versionIds, action, reason = null, keepOneOfTwins = false, confirm, actor = null } = {}) => exclusive('bulk-change', async () => {
+    bulkChange: ({ versionIds, action, reason = null, keepOneOfTwins = false, confirm, actor = null, fromPC = false } = {}) => exclusive('bulk-change', async () => {
       if (!Array.isArray(versionIds) || versionIds.length === 0 || versionIds.length > 100 || !versionIds.every((id) => UUID.test(id ?? ''))) {
         return { ok: false, code: 'INVALID_VERSION', output: 'Choose between 1 and 100 question versions.' };
       }
@@ -365,7 +365,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
           ...(confirm === undefined ? [] : ['--confirm', String(confirm)]),
         ], { changesBank: confirm !== undefined });
       }
-      if (confirm !== undefined && result.ok) await tagLiveChange({ versionIds, action, actor, bulk: true });
+      if (!fromPC && confirm !== undefined && result.ok) await tagLiveChange({ versionIds, action, actor, bulk: true });
       return result;
     }),
 
@@ -382,7 +382,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
      * versions the pool publish will approve are captured from the snapshot before the run (`liveTagCandidates`)
      * and tagged after it succeeds — the publish command itself prints no version ids.
      */
-    publish: ({ taxonomyVersionId, section = null, keepOneOfTwins = false, confirm, actor = null } = {}) => exclusive('publish', async () => {
+    publish: ({ taxonomyVersionId, section = null, keepOneOfTwins = false, confirm, actor = null, fromPC = false } = {}) => exclusive('publish', async () => {
       if (!UUID.test(taxonomyVersionId ?? '')) return { ok: false, code: 'POOL_NOT_REGISTERED', output: 'The practice pool is not registered yet. Use "Register the practice pool" first.' };
       if (section !== null && !Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Unknown section.' };
       const candidates = confirm !== undefined && livePublishTags && liveTagCandidates
@@ -390,7 +390,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       const result = await run('owner-publish.mjs', ['--taxonomy-version', taxonomyVersionId, ...(section ? ['--section', section] : []),
         ...(keepOneOfTwins ? ['--keep-one-of-twins'] : []), ...(confirm === undefined ? [] : ['--confirm', String(confirm)])],
       { changesBank: confirm !== undefined });
-      if (confirm !== undefined && result.ok) await tagLiveChange({ versionIds: candidates, action: 'PUBLISH', actor, bulk: true });
+      if (!fromPC && confirm !== undefined && result.ok) await tagLiveChange({ versionIds: candidates, action: 'PUBLISH', actor, bulk: true });
       return result;
     }),
   });

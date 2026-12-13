@@ -174,14 +174,14 @@ const RATE_TOOLTIP = 'Claude Sonnet and Gemini 4 Hydrogen rate each new question
 const WRITER_TOOLTIP = 'Use the strongest model at high effort (default: Claude Opus, high). Measured on 2026-12-06: batches written by Haiku and a medium Gemini model had 0 HARD questions of 17.'
 
 function SettingsPanel({
-  lang = 'en', isSubAdmin = false, openRouterFree, settings, providers, jev, disabled, onChange,
+  lang = 'en', isSubAdmin = false, sharedBank, openRouterFree, settings, providers, jev, disabled, onChange,
 }: {
-  lang?: AdminLang; isSubAdmin?: boolean; openRouterFree?: OpenRouterFreeStatus; settings: StudioSettings; providers: AgentProvider[]; jev?: JevStatus; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
+  lang?: AdminLang; isSubAdmin?: boolean; sharedBank: boolean; openRouterFree?: OpenRouterFreeStatus; settings: StudioSettings; providers: AgentProvider[]; jev?: JevStatus; disabled: boolean; onChange: (settings: Partial<StudioSettings>) => void
 }) {
   const isVi = lang === 'vi'
   const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const liveFree = Boolean(openRouterFree?.isLiveFreeMode)
-  const hideAutoPublish = isSubAdmin || liveFree
+  const hideAutoPublish = isSubAdmin || liveFree || sharedBank
   // `off`: the server never does this here, so the box shows unticked and cannot be changed.
   const toggle = (key: 'web' | 'bankExamples' | 'autoPublish' | 'gapFill' | 'rateDifficulty', text: string, hint?: string, tooltip?: string, off = false) => (
     <label className={`flex gap-2 items-start text-xs min-w-0 ${off ? '' : 'cursor-pointer'}`} title={tooltip ?? hint ?? text}>
@@ -861,7 +861,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
 
   const onAction = (action: string, message: StudioMessage, draftsOnly = false) => {
     const publishes = (action === 'publish' && Boolean(message.messageId)) || (action === 'publish-batch' && !draftsOnly)
-    if (liveAdmin && publishes) setHeldPublish({ action, message })
+    if ((liveAdmin || overview.bankSync) && publishes) setHeldPublish({ action, message })
     else runAction(action, message, draftsOnly)
   }
   const runAction = (action: string, message: StudioMessage, draftsOnly = false) => {
@@ -1029,7 +1029,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
         </div>
         {session ? (
           <div ref={settingsRef} className="flex-1 min-h-0 overflow-y-auto admin-scroll p-3.5 space-y-3">
-            <SettingsPanel lang={lang} isSubAdmin={isSubAdmin} openRouterFree={overview.openRouterFree} settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
+            <SettingsPanel lang={lang} sharedBank={Boolean(overview.bankSync)} isSubAdmin={isSubAdmin} openRouterFree={overview.openRouterFree} settings={session.settings} providers={providers} jev={overview.jev} disabled={busy} onChange={changeSettings} />
             {!isSubAdmin && overview.jobs.available && (
               <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
                 <p className="font-semibold text-ink">{isVi ? 'Kiểm tra bản nháp trong kho' : 'Check drafts in Bank'}</p>
@@ -1136,7 +1136,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden admin-scroll">
               <ol ref={listRef} className="mx-auto w-full max-w-[860px] px-4 sm:px-6 py-6 flex flex-col gap-6" data-testid="studio-messages">
                 {session.messages.map((message) => (
-                  <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
+                  <MessageItem key={message.id} lang={lang} isSubAdmin={isSubAdmin} liveAdmin={liveAdmin || Boolean(overview.bankSync)} liveFreeWarning={liveFreeWarning} session={session} message={message} busy={busy} onAction={onAction} onSubAdminSave={onSubAdminSave} onEditQuestion={onEditQuestion} />
                 ))}
                 {session.turn && <TurnStatus session={session} onStop={() => act(() => stopChat(session.id))} />}
               </ol>

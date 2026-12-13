@@ -294,6 +294,9 @@ export function createAiStudio({
   const reservedLetters = new Set();
   const submitTimestamps = new Map();
   let reviewStore = {};
+  let reviewRevision = 0;
+  // A local chat's auto-publish consent does not extend to a newly connected live Bank.
+  const manualPublication = isPublic || jobs?.sharedBank === true;
   const catalogCaches = new Map();
 
   async function directorySizeBytes(dir) {
@@ -382,6 +385,7 @@ export function createAiStudio({
    * previous file whole.
    */
   function saveReviews(entries) {
+    reviewRevision++;
     for (const [versionId, entry] of Object.entries(entries)) {
       const rating = entry.rating ?? reviewStore[versionId]?.rating;
       reviewStore[versionId] = rating ? { ...entry, rating } : entry;
@@ -392,7 +396,7 @@ export function createAiStudio({
       await rename(temporary, reviewsFile);
     });
     reviewsWriting = write.catch(() => {});
-    return write;
+    return jobs?.sendReviews ? write.then(() => jobs.sendReviews(entries)) : write;
   }
 
   async function catalog({ fresh = false, role = 'OWNER' } = {}) {
@@ -466,7 +470,7 @@ export function createAiStudio({
       rateDifficulty: merged.rateDifficulty !== false,
       web: freeOnly ? false : merged.web !== false,
       bankExamples: merged.bankExamples !== false,
-      autoPublish: (freeOnly || role === 'SUB_ADMIN' || isPublic) ? false : merged.autoPublish === true,
+      autoPublish: (freeOnly || role === 'SUB_ADMIN' || manualPublication) ? false : merged.autoPublish === true,
     };
   }
 
@@ -1422,7 +1426,7 @@ export function createAiStudio({
   async function writeAndMaybePublish(session, userMessage, signal, context = {}) {
     const saved = await finishWrite(session, await writeInSection(session, userMessage, signal, context));
     const freeOnly = isFreeOnly(effectiveTiers(context.role ?? session.ownerRole, session.ownerRole === 'SUB_ADMIN' ? ['free'] : null));
-    if (!saved.batch || !session.settings.autoPublish || freeOnly || session.ownerRole === 'SUB_ADMIN' || isPublic) return;
+    if (!saved.batch || !session.settings.autoPublish || freeOnly || session.ownerRole === 'SUB_ADMIN' || manualPublication) return;
     if (!allPassed(saved.batch) || !jobs?.available) {
       saved.batch.autoNote = !jobs?.available ? 'Not published automatically: this demo has no real Bank.'
         : saved.batch.reviewed ? 'Not published automatically: the reviewer did not pass every question.' : 'Not published automatically: the batch was not AI-reviewed.';
@@ -1449,6 +1453,8 @@ export function createAiStudio({
 
   return Object.freeze({
     ready: loaded,
+    recordReviews: async (entries) => { await loaded; await saveReviews(entries); },
+    reviewRevision: () => reviewRevision,
     catalog: async (options) => { await loaded; return catalog(options); },
 
     async list({ owner = null } = {}) {
@@ -1805,7 +1811,7 @@ export function createAiStudio({
       session.messages.push({ id: randomUUID(), role: 'user', at: nowIso(now), text: `Review up to ${count} ${target.toLowerCase()} drafts from the Bank.`, attachments: [], draftRequest: true });
       startTurn(session, 'review', async (signal) => {
         const saved = await finishWrite(session, await draftReviewTurn(session, { section: target, limit: count, signal, role: actorRole, username: actorUser }));
-        if (saved.draftReview && session.settings.autoPublish && jobs?.available && !isPublic && actorRole !== 'SUB_ADMIN') {
+        if (saved.draftReview && session.settings.autoPublish && jobs?.available && !manualPublication && actorRole !== 'SUB_ADMIN') {
           const versionIds = passedDraftIds(saved.draftReview);
           if (versionIds.length) await publishVersions(session, saved.draftReview, versionIds);
         }
@@ -1824,10 +1830,10 @@ export function createAiStudio({
     },
 
     /** The AI verdict recorded for a saved version (with the studio's rating when it has one), or null. */
-    reviewOf: (versionId) => reviewStore[versionId] ?? null,
+    reviewOf: (versionId) => jobs?.reviewOf?.(versionId) ?? reviewStore[versionId] ?? null,
 
     /** The level the studio's raters decided for a saved version: { level, confidence, decidedBy, raters, jev, at, batchId }, or null. */
-    ratingOf: (versionId) => reviewStore[versionId]?.rating ?? null,
+    ratingOf: (versionId) => jobs?.reviewOf?.(versionId)?.rating ?? reviewStore[versionId]?.rating ?? null,
 
     /** Jev's state for the admin page: { configured, spentUsd, budgetUsd, model, problem } (never the key). */
     jevStatus: () => (jev ? jev.status() : Promise.resolve({ configured: false, spentUsd: 0, budgetUsd: 0, model: null, problem: null, disabled: true })),

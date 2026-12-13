@@ -173,7 +173,18 @@ export interface OpenRouterFreeStatus {
   warning: { en: string; vi: string }
 }
 
+export interface BankSync {
+  state: 'synced' | 'syncing' | 'offline' | 'conflict'
+  pending: number
+  conflicts: number
+  revision: string
+  lastSync?: string | null
+  affected?: string[]
+  latestConflict?: string
+}
+
 export interface Overview {
+  bankSync?: BankSync
   /** The AI studio chat is available (local demo). */
   studio?: boolean
   livePublish?: boolean
@@ -213,7 +224,7 @@ export interface Overview {
 
 export interface GenerationProvider { id: string; label: string; available: boolean }
 
-export interface JobResult { ok: boolean; code?: string; exitCode?: number; output: string; confirmation: string | null }
+export interface JobResult { expected?: string; ok: boolean; code?: string; exitCode?: number; output: string; confirmation: string | null }
 
 export interface LivePublishStatus {
   live?: { release: string; commit: string | null } | null
@@ -309,19 +320,20 @@ export const undoLatestChange = (backup: string) => call<{ ok: boolean }>('histo
 export const undoReverseChange = (payload: { versionId: string; action: string; fromSection?: string; ofAt?: string }) =>
   call<JobResult>('history/undo-reverse', { method: 'POST', body: payload })
 
+export const loadBankSync = () => call<BankSync>('overview?sync=1')
 export const loadOverview = () => call<Overview>('overview')
 export const loadQuestions = () => call<{ readAt: string; items: QuestionSummary[] }>('questions')
 export const loadQuestion = (id: string) => call<QuestionDetail>(`question?id=${encodeURIComponent(id)}`)
 export const adminImageUrl = (assetVersionId: string) => `/local/admin/image?id=${encodeURIComponent(assetVersionId)}`
-export const changeQuestion = (options: { versionId: string; action: QuestionAction; section?: Section; reason?: string; confirm?: string }) =>
+export const changeQuestion = (options: { versionId: string; action: QuestionAction; section?: Section; reason?: string; expected?: string; confirm?: string }) =>
   call<JobResult>('question/change', { method: 'POST', body: options })
 export const bulkChangeQuestions = (options: {
-  versionIds: string[]; action: 'PUBLISH' | 'WITHHOLD' | 'RESTORE'; reason?: string; keepOneOfTwins?: boolean; confirm?: string
+  versionIds: string[]; action: 'PUBLISH' | 'WITHHOLD' | 'RESTORE'; reason?: string; keepOneOfTwins?: boolean; expected?: string; confirm?: string
 }) => call<JobResult>('questions/bulk-change', { method: 'POST', body: options })
 export const recheckQuestion = (versionId: string) =>
   call<{ ok: true }>('question/recheck', { method: 'POST', body: { versionId } })
 export const applyLiveChanges = () => call<{ reloading: true; scheduled?: boolean }>('live-apply', { method: 'POST', body: {} })
-export const refreshBank = () => call<Overview>('refresh', { method: 'POST' })
+export const refreshBank = (acknowledge?: string) => call<Overview>('refresh', { method: 'POST', body: { acknowledge } })
 
 export const submitDraft = (payload: {
   sessionId?: string

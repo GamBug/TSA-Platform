@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, applyLiveChanges, bulkChangeQuestions,
-  changeQuestion, difficultyLine, loadOverview, loadQuestion, loadQuestions, recheckQuestion, refreshBank, SECTIONS,
+  changeQuestion, difficultyLine, loadBankSync, loadOverview, loadQuestion, loadQuestions, recheckQuestion, refreshBank, SECTIONS,
   type AdminSessionInfo, type AdminState, type EffectiveDifficulty, type JobResult, type Overview, type QuestionAction,
   type QuestionDetail, type QuestionSummary, type Section, type StudioRating,
 } from '@/api/admin'
@@ -220,9 +220,33 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const open = (next: WorkspaceView) => { setError(null); setTab(next) }
   const toStudio = (next: StudioDraft) => { setDraft(next); open('ai') }
   const bankChanged = useCallback(async () => { await reloadOverview(); setBankVersion((value) => value + 1) }, [reloadOverview])
-  const refresh = async () => {
+  const sync = overview?.bankSync
+  useEffect(() => {
+    if (sync?.revision === undefined) return
+    let stopped = false
+    let timer: number
+    async function poll() {
+      try {
+        const current = await loadBankSync()
+        if (stopped) return
+        if (current.revision !== sync?.revision) await bankChanged()
+        else setOverview((old) => old && { ...old, bankSync: current })
+      } catch (reason) {
+        if (!stopped && sessionLost(reason)) fail(reason)
+        else if (!stopped) setOverview((old) => old?.bankSync ? { ...old, bankSync: { ...old.bankSync, state: 'offline' } } : old)
+      } finally {
+        if (!stopped) timer = window.setTimeout(poll, 3000)
+      }
+    }
+    timer = window.setTimeout(poll, 3000)
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [sync?.revision, bankChanged, fail])
+  const syncLabels = lang === 'vi'
+    ? { synced: 'Đã đồng bộ', syncing: 'Đang đồng bộ', offline: 'Mất kết nối', conflict: 'Cần kiểm tra' }
+    : { synced: 'Synced', syncing: 'Syncing', offline: 'Offline', conflict: 'Review changes' }
+  const refresh = async (acknowledge?: string) => {
     setRefreshing(true); setError(null)
-    try { await refreshBank(); await bankChanged() } catch (failure) { fail(failure) } finally { setRefreshing(false) }
+    try { await refreshBank(acknowledge); await bankChanged() } catch (failure) { fail(failure) } finally { setRefreshing(false) }
   }
   const signOut = async () => { try { await adminLogout() } catch { /* the session ends either way */ } onSignedOut() }
   const pickSection = (section: Section) => {
@@ -276,6 +300,12 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           )
         })}
         <div className="ml-auto flex flex-wrap items-center gap-1.5 py-1">
+          {sync && (
+            <button type="button" data-testid="bank-sync" onClick={() => setShowStatus(true)}
+              className={`inline-flex items-center gap-1 text-xs font-semibold cursor-pointer ${sync.state === 'synced' ? 'text-ink-green' : sync.state === 'syncing' ? 'text-ochre-text' : 'text-pen-red'}`}>
+              <span aria-hidden="true">●</span>{syncLabels[sync.state]}{sync.pending + sync.conflicts > 0 ? ` (${sync.pending + sync.conflicts})` : ''}
+            </button>
+          )}
           {writable && isOwner && overview.liveAdminEnabled && (overview.pendingLiveReload?.count ?? 0) > 0 && (
             <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn"
               title={c.liveApplyTitle} className={`${toolButton} bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`}>
@@ -313,6 +343,16 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               </p>
             )}
           </div>
+          {sync && (
+            <p className="text-xs text-ink-secondary" role="status">
+              {lang === 'vi' ? 'Chờ gửi' : 'Pending'} {sync.pending} · {lang === 'vi' ? 'Xung đột' : 'Conflicts'} {sync.conflicts}
+              {sync.lastSync && ` · ${new Date(sync.lastSync).toLocaleString()}`}
+              {sync.affected?.length ? ` · ${sync.affected.join(', ')}` : ''}
+              {sync.conflicts > 0 && (lang === 'vi' ? ' · Yêu cầu được giữ trên máy. Xem lại kho đề trước khi thử lại.' : ' · Requests retained on this PC. Review the Bank before retrying.')}
+              {isOwner && sync.latestConflict && <button type="button" disabled={refreshing} className="ml-2 underline cursor-pointer"
+                onClick={() => refresh(sync.latestConflict)}>{lang === 'vi' ? 'Đã xem xung đột mới nhất' : 'Mark latest conflict reviewed'}</button>}
+            </p>
+          )}
           {isOwner && (overview?.traffic || (overview?.health && Object.values(overview.health).some((value) => value !== undefined))) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-ink-secondary tabular-figures">
               {overview?.traffic && (
@@ -347,7 +387,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         </div>
         <div className="shrink-0 flex flex-wrap items-center gap-1.5">
           {writable && isOwner && overview.canRefresh && (
-            <button type="button" onClick={refresh} disabled={refreshing} data-testid="admin-refresh"
+            <button type="button" onClick={() => refresh()} disabled={refreshing} data-testid="admin-refresh"
               className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
               <IconRefresh size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? c.rereading : c.rereadBank}
             </button>
@@ -381,7 +421,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             lang={lang}
             bankVersion={bankVersion}
             canChange={isOwner && overview?.jobs.available === true && !overview.readOnly}
-            liveAdminEnabled={Boolean(overview?.liveAdminEnabled)}
+            liveAdminEnabled={Boolean(overview?.liveAdminEnabled || sync)}
             hideAnswerKeys={!isOwner && permissions?.canViewAnswerKeys === false}
             section={sectionFilter}
             jumpVersionId={jumpVersionId}
@@ -633,7 +673,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
             versionIds,
             action,
             ...(action === 'WITHHOLD' ? { reason: bulkReason } : { keepOneOfTwins: true }),
-            confirm: preview.confirmation,
+            confirm: preview.confirmation, expected: preview.expected,
           })
           setBulkResult(done)
           setBulkConfirm(null)
@@ -910,7 +950,7 @@ function QuestionActions({
         onConfirm: async () => {
           setBusy(true)
           try {
-            const done = await changeQuestion({ versionId: detail.versionId, ...request, confirm: phrase })
+            const done = await changeQuestion({ versionId: detail.versionId, ...request, confirm: phrase, expected: outcome.expected })
             setResult(done)
             setConfirmModal(null)
             if (done.ok) await onBankChanged()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmod, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
@@ -17,6 +17,8 @@ import { resolveClientIp } from '../../../src/http/client-ip.mjs';
 import { createSlidingWindowLimiter } from '../../../src/http/guest-rate-limit.mjs';
 import { GUEST_POOL_EXHAUSTED_MESSAGE } from '../../../src/http/local-auth.mjs';
 import { setupPracticePool } from '../../../scripts/questions-inbox.mjs';
+import { socketRequest } from '../../../src/local/admin/bank-channel.mjs';
+import { createBankReplica } from '../../../src/local/admin/bank-replica.mjs';
 import { restoreArchive, startUniDemo } from '../../../src/local/uni-demo.mjs';
 
 const PUBLIC_ORIGIN = 'https://demo.example';
@@ -539,6 +541,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     sourceCredit: 'Câu hỏi kiểm thử phi lợi nhuận.',
     liveAdminEnabled: true,
     adminEnv: {
+      DEMO_BANK_SYNC: 'true',
       DEMO_ADMIN_PASSWORD: 'live-owner-strong-password',
       DEMO_SUBADMIN_USERNAME: 'LiveHelper',
       DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
@@ -672,19 +675,77 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     assert.ok(ownerOverviewBefore.pendingLiveReload.count >= 1);
     assert.equal(typeof ownerOverviewBefore.activeExamSessions, 'number');
 
+    const connect = (request) => socketRequest(path.join(workDir, 'bank.sock'), request);
+    let offline = false, loseReply = false;
+    const inboxDirectory = path.join(workDir, 'pc-inbox');
+    const options = { directory: path.join(workDir, 'pc'), inboxDirectory, interval: 600000,
+      send: (request) => { if (offline) throw new Error('disconnected'); return connect(request).then((reply) => {
+        if (loseReply && request.op === 'change') { loseReply = false; throw new Error('reply lost'); }
+        return reply;
+      }); } };
+    let pc = await createBankReplica(options);
+    t.after(() => pc.close());
+    assert.equal(pc.getSnapshot().detail(newVersionId).state, 'DRAFT');
+    const hold = { versionId: newVersionId, action: 'WITHHOLD', reason: 'Test offline queue' };
+    offline = true;
+    const preview = await pc.jobs.change(hold);
+    assert.equal(preview.confirmation, 'QUEUE');
+    assert.equal((await pc.jobs.change({ ...hold, confirm: preview.confirmation })).code, 'QUEUED');
+    assert.equal(pc.status().pending, 1);
+    await pc.close();
+
     step = 'bulkPublishDry';
     const dryPub = await admin('questions/bulk-change', {
       method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH' },
     });
     assert.equal(dryPub.status, 200);
     assert.equal(dryPub.json().ok, true);
+    const stale = await admin('questions/bulk-change', {
+      method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH',
+        confirm: dryPub.json().confirmation, expected: 'outdated' },
+    });
+    assert.equal(stale.json().code, 'BANK_CONFLICT');
     step = 'bulkPublishDo';
     const doPub = await admin('questions/bulk-change', {
-      method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH', confirm: dryPub.json().confirmation },
+      method: 'POST', headers: ownerHeaders, body: { versionIds: [newVersionId], action: 'PUBLISH', confirm: dryPub.json().confirmation, expected: dryPub.json().expected },
     });
     assert.equal(doPub.status, 200);
     assert.equal(doPub.json().ok, true);
 
+    offline = false;
+    pc = await createBankReplica(options);
+    assert.equal(pc.status().conflicts, 1, 'offline edit cannot overwrite the new live publication');
+    assert.equal(pc.getSnapshot().detail(newVersionId).state, 'APPROVED');
+    await pc.refresh(pc.status().latestConflict);
+    assert.equal(pc.status().conflicts, 0);
+    const previewHold = await pc.jobs.change(hold);
+    assert.ok(previewHold.confirmation, previewHold.output);
+    loseReply = true;
+    const withheld = await pc.jobs.change({ ...hold, confirm: previewHold.confirmation });
+    assert.equal(withheld.code, 'QUEUED');
+    await pc.refresh();
+    assert.equal(pc.status().pending, 0);
+    assert.equal(pc.status().conflicts, 0, 'retry returns the receipt even though the original precondition changed');
+    assert.equal(pc.getSnapshot().detail(newVersionId).state, 'QUARANTINED');
+    const liveDetail = (await admin('question?id=' + newVersionId, { headers: ownerHeaders })).json();
+    assert.equal(liveDetail.state, 'QUARANTINED');
+    assert.equal(liveDetail.liveTag.action, 'PUBLISH', 'PC changes do not masquerade as live work');
+    assert.equal((await pc.tags.appendTags([{ versionId: newVersionId }])).ok, true);
+    assert.equal((await admin('question?id=' + newVersionId, { headers: ownerHeaders })).json().liveTag.needsRecheck, false);
+    const [imageId] = Object.keys(pc.getSnapshot().detail(newVersionId).imageCodes);
+    const meta = pc.getSnapshot().image(imageId);
+    assert.equal((await pc.imageStore.read(meta)).bytes.length, meta.byteSize);
+
+    step = 'pcImport';
+    const only = 'reading/example-studio.json';
+    await mkdir(path.join(inboxDirectory, 'reading'), { recursive: true });
+    await copyFile(new URL('../../../docs/question-bank/examples/valid/reading-passage.json', import.meta.url),
+      path.join(inboxDirectory, only));
+    const beforeImport = pc.getSnapshot().total;
+    const imported = await pc.jobs.checkAndImportOne({ only, importIt: true });
+    assert.equal(imported.imported, true, imported.output);
+    assert.ok(pc.getSnapshot().total > beforeImport);
+    assert.equal((await admin('overview', { headers: ownerHeaders })).json().total, pc.getSnapshot().total);
     step = 'generationFile';
     const generationFile = JSON.parse(await readFile(path.join(workDir, 'bank-generation.json'), 'utf8'));
     assert.ok(generationFile.generation >= 2, 'live bank generation bumped after writes');

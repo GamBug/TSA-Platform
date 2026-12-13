@@ -11,7 +11,7 @@ const commit = 'a'.repeat(40);
 const oldCommit = 'b'.repeat(40);
 const previous = 'demo-261125-rc1';
 
-function setup({ sameRelease = false, fail = '', target = 'vps', commitFile = true } = {}) {
+function setup({ protectedBank = false, sameRelease = false, fail = '', target = 'vps', commitFile = true } = {}) {
   const calls = [], output = [], records = [];
   const run = async (file, args, options = {}) => {
     assert(Array.isArray(args) && args.every((arg) => typeof arg === 'string'));
@@ -20,10 +20,12 @@ function setup({ sameRelease = false, fail = '', target = 'vps', commitFile = tr
     if (args[0] === 'rev-parse') return commit;
     if (args.includes('readlink /opt/tsa-platform/current')) return '/opt/tsa-platform/releases/' + previous;
     if (args.includes('cat /opt/tsa-platform/current/.tsa-release-commit 2>/dev/null || true')) return !commitFile ? '' : sameRelease ? commit : oldCommit;
+    if (protectedBank && args.some((arg) => arg.includes('bank-sync-enabled'))) return 'shared';
     if (file === 'curl') return '{"ok":true}';
     return '';
   };
   const execute = (flags = {}) => publishLive({
+    readLocalSync: async () => null, writeLocalSync: async () => {},
     run, env: { SSH_TARGET: target, SSH_AUTH_SOCK: '/agent/socket' },
     now: () => new Date('2026-12-06T10:00:00Z'),
     snapshot: async ({ onStock }) => {
@@ -182,4 +184,19 @@ test('the upload script cleans its stage and never switches if rsync fails', asy
 test('a failing command reports the tail of its own output', async () => {
   await assert.rejects(runPublishCommand(process.execPath, ['-e', 'console.log("step one"); console.error("Bank restoration is incomplete."); process.exit(3)']),
     (error) => /failed \(-e\)/.test(error.message) && error.message.includes('step one') && error.message.includes('Bank restoration is incomplete.'));
+});
+
+test('connected releases deploy code without copying the Bank or resetting the sync watermark', async () => {
+  const { execute, calls } = setup();
+  await execute({ env: { DEMO_BANK_SYNC: 'true', SSH_AUTH_SOCK: '/agent/socket' },
+    writeLocalSync: async () => assert.fail('must not change the watermark') });
+  assert.equal(calls.some(({ file }) => file === 'snapshot'), false);
+  assert.deepEqual(calls.filter(({ file }) => file === 'bash').map(({ args }) => args[0]), ['infra/server/release.sh']);
+});
+
+test('the server marker prevents standalone uploads even with the divergence override', async () => {
+  const { execute, calls } = setup({ protectedBank: true });
+  await execute({ forceOverwriteLive: true });
+  assert.equal(calls.some(({ file }) => file === 'snapshot'), false);
+  assert.deepEqual(calls.filter(({ file }) => file === 'bash').map(({ args }) => args[0]), ['infra/server/release.sh']);
 });

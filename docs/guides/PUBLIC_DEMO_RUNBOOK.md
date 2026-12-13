@@ -35,6 +35,30 @@ that disposable database, so a restart clears them. Restart rarely, and not whil
    `scp infra/server/nginx-tsa.conf vps:/tmp/ && ssh vps 'sudo install -m 644 /tmp/nginx-tsa.conf /etc/nginx/sites-available/tsa.smartnovi.tech && sudo ln -sfn /etc/nginx/sites-available/tsa.smartnovi.tech /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx'`
 7. **TLS:** `ssh vps 'sudo certbot --nginx -d tsa.smartnovi.tech'` (accept the redirect to https). Certbot renews on its own.
 
+## Shared admin Bank
+
+[ADR-013](../decisions/OPEN_DECISIONS.md#adr-013--shared-admin-bank-approved-2026-12-13) covers this opt-in mode.
+The VPS holds the authoritative Bank. The following Bank upload and pull instructions apply to standalone installations.
+
+1. Pause admin writes and check active attempts before a restart. Compare private copies of both Banks, including
+   version IDs, content, workflow, answer keys, media hashes, reviews and recheck tags. Check that neither side
+   changed during comparison. Stop on unexplained differences. Keep verified backups of both Banks, images and
+   sibling state before enabling. Never infer equality from counts or generation alone.
+2. Deploy matching committed code using the manual release procedure. Keep the strong owner password on each host.
+   In `/etc/tsa/demo.env` enable both `DEMO_LIVE_ADMIN_ENABLED=true` and `DEMO_BANK_SYNC=true`. Restart the demo
+   when no attempts are active. Check health and `sudo -u tsa test -S /var/lib/tsa/bank.sock`.
+3. On the PC verify the SSH host key and access with `ssh -o BatchMode=yes vps true`. Use the existing deploy alias
+   or set `SSH_TARGET`. Enable `DEMO_BANK_SYNC=true` for the published local demo and restart it. The PC uses SSH
+   to run [the relay](../../scripts/bank-relay.mjs) as `tsa`. The socket is private (0600). No nginx change is needed.
+   Check the same version and recheck state in both admin pages and confirm the PC reports synced.
+4. Keep the private PC `bank-sync/<target>/` folder beside the retained cluster. It holds question keys, cached
+   images, the outbox and reviewed conflicts. Keep VPS `bank-receipts/` with the Bank to deduplicate retries.
+   Protect both locations like Bank backups. Stop writes before moving either folder.
+5. Use code-only releases. The persistent `bank-sync-enabled` marker prevents an old PC workflow from switching
+   the Bank with the updated upload script. Do not use older upload scripts, pull commands or local CLI writers.
+   For rollback, stop the PC client, preserve its queue, disable sync on both hosts and restore the previous
+   release. Keep the marker and reconcile outstanding work before resuming any standalone transfers.
+
 ## Publish a release and Bank
 
 From a clean checkout on the owner's PC, load the deploy key with `ssh-add` and run
@@ -86,7 +110,7 @@ only the API prefix). With `DEMO_LIVE_ADMIN_ENABLED=false` the server is view-on
   time, and whether the version came from the free AI API. Publishes from the PC are not tagged. If a tag write fails,
   the job still succeeds (the Bank already changed) and the server log prints `Live publish tag write failed:` — that
   change then has no tag; check `journalctl -u tsa-demo` if the PC queue looks short.
-- **Pull.** `npm run bank:pull-live` fetches the tag file like the generation watermark and merges it into
+- **Standalone pull.** `npm run bank:pull-live` fetches the tag file like the generation watermark and merges it into
   `.local/live-publish-tags.jsonl`, by tag identity and oldest first. Re-pulling adds nothing, and local rechecks are
   preserved. The merge runs only after the Bank swap succeeds, and an older server release without the file pulls as
   empty. The tags are sibling state, not part of the Bank cluster: a `cp -a` Bank copy does not carry them, and
@@ -95,7 +119,7 @@ only the API prefix). With `DEMO_LIVE_ADMIN_ENABLED=false` the server is view-on
   **Đăng trên web** badge on rows changed on live. The detail line names who changed it, when, and whether it is
   free-AI output; **Đã kiểm tra lại** appends a recheck entry (the tag history stays, and a newer live change queues
   the question again).
-- **Divergence guard unchanged.** `publish:live` from the PC still refuses to overwrite newer live edits: when the
+- **Standalone divergence guard.** `publish:live` from the PC still refuses to overwrite newer live edits: when the
   server generation is ahead it stops and asks for `npm run bank:pull-live` first (or `--force-overwrite-live`).
 
 Implemented in phase 5 (`CONTENT-107`) with unit tests for the tag file, the merge and the jobs; no schema change.

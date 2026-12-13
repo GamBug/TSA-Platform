@@ -18,6 +18,9 @@ import { createAdminAudit } from './admin/admin-audit.mjs';
 import { createAdminAuth, resolveOwnerPasswordHash } from './admin/admin-auth.mjs';
 import { readBankSnapshot } from './admin/admin-bank.mjs';
 import { goldRatingsToHide } from './difficulty-store.mjs';
+import { createBankAuthority } from './admin/shared-bank.mjs';
+import { createBankReplica } from './admin/bank-replica.mjs';
+import { serveBank, sshBank } from './admin/bank-channel.mjs';
 import { createAdminJobs } from './admin/admin-jobs.mjs';
 import { createAiStudio } from './admin/ai-studio.mjs';
 import { BANK_GENERATION_FILENAME, bumpBankGeneration } from './admin/live-sync.mjs';
@@ -177,14 +180,20 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  * disposable one), else .local/ai-studio for the owner's inbox, else beside a custom inbox, so a test never writes the
  * owner's .local folder. `createRoutes` is injectable for tests.
  */
-export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
+export function createLocalAdmin({ replica = null, origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
   inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, feedbackStore = null,
   getTrafficStats = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
-  const jobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
+  const localJobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
+  const jobs = replica ? { ...localJobs, ...replica.jobs, reviewOf: replica.reviewOf } : localJobs;
+  if (replica) {
+    getSnapshot = replica.getSnapshot;
+    refreshSnapshot = replica.refresh;
+    imageStore = replica.imageStore;
+  }
   // PC publishes are not tagged; the PC only reads the tags pulled from live and appends RECHECK entries here.
   const baseDir = retained ? path.dirname(path.resolve(retained)) : null;
-  const livePublishTags = baseDir ? createLivePublishTags({ filePath: path.join(baseDir, LIVE_PUBLISH_TAGS_FILENAME) }) : null;
+  const livePublishTags = replica?.tags ?? (baseDir ? createLivePublishTags({ filePath: path.join(baseDir, LIVE_PUBLISH_TAGS_FILENAME) }) : null);
   const ownerInbox = path.resolve(inboxDirectory) === path.resolve(fileURLToPath(new URL('../../question-inbox', import.meta.url)));
   const studioDirectory = aiStudioDirectory ?? (adminEnv.TSA_AI_STUDIO_DIRECTORY
     || (ownerInbox ? fileURLToPath(new URL('../../.local/ai-studio', import.meta.url)) : path.join(path.dirname(inboxDirectory), 'ai-studio')));
@@ -202,6 +211,7 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
   return createRoutes({
     auth: createAdminAuth({ trustedOrigin: origin, env: adminEnv, accountStore: store }),
     jobs,
+    bankSync: replica?.status,
     studio,
     livePublish,
     getSnapshot,
@@ -215,8 +225,8 @@ export function createLocalAdmin({ origin, mode, retained, refreshSnapshot = nul
     feedbackStore,
     getTrafficStats,
     livePublishTags,
-    backupsDirectory: retained ? `${path.resolve(retained)}-backups` : null,
-    restoreBackup: retained ? (backupName) => restoreBankBackupArchive({ dataDirectory: retained, backupName, pgBin }) : null,
+    backupsDirectory: retained && !replica ? `${path.resolve(retained)}-backups` : null,
+    restoreBackup: retained && !replica ? (backupName) => restoreBankBackupArchive({ dataDirectory: retained, backupName, pgBin }) : null,
     onBankRestored: refreshSnapshot ? async () => { await refreshSnapshot(); } : null,
   });
 }
@@ -270,7 +280,9 @@ export async function startUniDemo({
     throw new TypeError('The public demo origin must be an https origin');
   }
   const liveAdmin = publicOrigin !== undefined && liveAdminEnabled === true;
-  if (liveAdmin) {
+  const shared = mode === 'PUBLISHED' && adminEnv.DEMO_BANK_SYNC === 'true';
+  if (shared && publicOrigin !== undefined && !liveAdmin) throw new Error('Shared Bank requires writable live admin');
+  if (liveAdmin || shared) {
     // Fail fast before touching Bank archives or PostgreSQL if writable live admin lacks an explicit strong password.
     resolveOwnerPasswordHash({ env: adminEnv, requireExplicitOwnerPassword: true });
   }
@@ -279,7 +291,7 @@ export async function startUniDemo({
   const capacityGate = createCapacityGate({ maxActiveDevices, waitingRoomHtml });
   const exported = mode === 'PUBLISHED' ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin }) : sourceArchive;
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
-  let runtime, notice, closing;
+  let runtime, notice, closing, stopBank;
   const local = publicOrigin === undefined;
   let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
@@ -350,7 +362,7 @@ export async function startUniDemo({
     const accountStore = createAdminAccounts({
       filePath: accountsFile,
       env: adminEnv,
-      requireExplicitOwnerPassword: liveAdmin,
+      requireExplicitOwnerPassword: liveAdmin || shared,
     });
     await accountStore.ready;
     const auditLog = createAdminAudit({ filePath: auditFile });
@@ -361,7 +373,12 @@ export async function startUniDemo({
         const database = await startPersistentPostgres(retained, { pgBin });
         try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
-      adminHandler = createLocalAdmin({ origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
+      const replica = shared ? await createBankReplica({
+        directory: path.join(adminStateDir, 'bank-sync', adminEnv.SSH_TARGET || 'vps'),
+        inboxDirectory, initial: snapshot, send: sshBank(adminEnv),
+      }) : null;
+      stopBank = replica?.close;
+      adminHandler = createLocalAdmin({ replica, origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
         imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, feedbackStore,
         getTrafficStats: () => capacityGate.stats(), adminEnv, adminRunCommand, adminPublishOptions });
     } else {
@@ -420,6 +437,14 @@ export async function startUniDemo({
           disableJev: true,
           isPublic: true,
         });
+        let authority = null;
+        if (shared) {
+          await liveStudio.ready;
+          await writeFile(path.join(adminStateDir, 'bank-sync-enabled'), 'shared\n', { mode: 0o600 });
+          authority = createBankAuthority({ directory: adminStateDir, jobs: liveJobs, getSnapshot: () => snapshot,
+            tags: livePublishTags, studio: liveStudio, imageStore, audit: auditLog });
+          stopBank = await serveBank(path.join(adminStateDir, 'bank.sock'), authority);
+        }
         const triggerLiveApply = async () => {
           for (let waited = 0; waited < 60_000 && liveJobs.status().running; waited += 250) {
             await new Promise((resolve) => setTimeout(resolve, 250));
@@ -431,6 +456,8 @@ export async function startUniDemo({
           auth,
           jobs: liveJobs,
           studio: liveStudio,
+          bankSync: authority ? async () => ({ state: 'synced', pending: 0, conflicts: 0,
+            revision: await authority.revision() }) : null,
           getSnapshot: () => snapshot,
           refreshSnapshot: refreshLiveSnapshot,
           imageStore,
@@ -449,7 +476,7 @@ export async function startUniDemo({
           getTrafficStats: () => capacityGate.stats(),
           livePublishTags,
           backupsDirectory: liveBankDir ? `${liveBankDir}-backups` : null,
-          restoreBackup: liveBankDir ? (backupName) => restoreBankBackupArchive({ dataDirectory: liveBankDir, backupName, pgBin }) : null,
+          restoreBackup: liveBankDir && !shared ? (backupName) => restoreBankBackupArchive({ dataDirectory: liveBankDir, backupName, pgBin }) : null,
           onBankRestored: onLiveBankChanged,
         });
       } else {
@@ -469,6 +496,8 @@ export async function startUniDemo({
       }
     }
   } catch (error) {
+    await stopBank?.();
+    await runtime?.close();
     // A failed database stop may leave a live postmaster; keep its directory for inspection then.
     if (!error.cleanupError) await rm(root, { recursive: true, force: true }).catch(() => {});
     throw error;
@@ -506,6 +535,7 @@ export async function startUniDemo({
     close() {
       closing ??= (async () => {
         // The demo copy is removed only after its database process has exited.
+        await stopBank?.();
         await runtime.close();
         await rm(root, { recursive: true, force: true });
       })();

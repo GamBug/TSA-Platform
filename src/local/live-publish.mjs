@@ -166,7 +166,7 @@ export async function publishLive({
   const ssh = sshFor(run, env);
   const unlock = await lock();
   let entry, installedBank = false, releaseStarted = false;
-  let previous;
+  let previous, shared = false;
   try {
     report('Checking Git, SSH and public /healthz.');
     const requireClean = async () => {
@@ -181,24 +181,26 @@ export async function publishLive({
     previous = await readLiveRelease(ssh, env, run);
     try { await health(run, env); }
     catch { throw new Error('Public /healthz failed. Restore the current demo before publishing.'); }
-    const remoteGeneration = await (readRemoteGeneration ? readRemoteGeneration(ssh) : readRemoteGenerationDefault(ssh));
-    const localSynced = await readLocalSync();
+    shared = env.DEMO_BANK_SYNC === 'true' || (await ssh.call('sudo -n -u tsa test ! -e /var/lib/tsa/bank-sync-enabled || echo shared')).trim() === 'shared';
+    const remoteGeneration = shared ? null : await (readRemoteGeneration ? readRemoteGeneration(ssh) : readRemoteGenerationDefault(ssh));
+    const localSynced = shared ? null : await readLocalSync();
     const divergence = checkLiveBankDivergence({ remoteGeneration, localSynced, forceOverwriteLive });
-    if (divergence.diverged) {
+    if (!shared && divergence.diverged) {
       throw new Error(divergence.reason);
     }
     report('Live release: ' + previous.release + '. Local commit: ' + commit + '.');
     const date = now();
     const changeCode = previous.commit !== commit;
     const release = changeCode ? await nextRelease(run, ssh, date) : previous.release;
-    const copy = await snapshot({ run, env, onStock: (counts) => {
+    const copy = shared ? { counts: null } : await snapshot({ run, env, onStock: (counts) => {
       report('Preflight passed. Published Bank counts: ' + JSON.stringify(counts) + '.');
       report('Creating a consistent Bank and image snapshot.');
     } });
-    report('Snapshot verified: ' + JSON.stringify(copy.counts) + '.');
+    if (shared) report('Code only. The shared Bank stays on the server.');
+    else report('Snapshot verified: ' + JSON.stringify(copy.counts) + '.');
     if (dryRun) {
       report(changeCode ? 'Would deploy ' + release + ' for ' + commit + '.' : 'Code already matches ' + release + '.');
-      report('Would upload the snapshot, switch the Bank, restart, and verify the public demo.');
+      if (!shared) report('Would upload the snapshot, switch the Bank, restart, and verify the public demo.');
       return { result: 'dry-run', commit, release, counts: copy.counts };
     }
     if (await confirm(PUBLISH_WARNING, PUBLISH_CONFIRMATION) !== PUBLISH_CONFIRMATION) {
@@ -216,15 +218,17 @@ export async function publishLive({
       releaseStarted = true;
       await run('bash', ['infra/server/release.sh', release], { env: shellEnv });
     }
-    report('Uploading and switching the Bank.');
-    await run('bash', ['infra/server/upload-bank.sh'], {
-      env: { ...shellEnv, BANK_SOURCE: copy.bank, BANK_IMAGE_SOURCE: copy.images },
-    });
-    installedBank = true;
+    if (!shared) {
+      report('Uploading and switching the Bank.');
+      await run('bash', ['infra/server/upload-bank.sh'], {
+        env: { ...shellEnv, BANK_SOURCE: copy.bank, BANK_IMAGE_SOURCE: copy.images },
+      });
+      installedBank = true;
+    }
     report('Waiting for public /healthz and running the public smoke test.');
     await waitForHealth(run, env, pause);
     await run(process.execPath, ['scripts/verify-public-live.mjs', ORIGIN, '--skip-load'], { env });
-    await writeLocalSync({
+    if (!shared) await writeLocalSync({
       generation: remoteGeneration?.generation ?? 0,
       syncedAt: date.toISOString(),
       release,
@@ -243,7 +247,7 @@ export async function publishLive({
     if (commands.length) {
       report(installedBank ? 'Rollback commands (run in this order):' : 'Check the live Bank state before restoring the previous code:');
       for (const command of commands) report('ssh ' + ssh.args.join(' ') + " '" + command.join(' ') + "'");
-      if (rollback && installedBank) {
+      if (rollback && (installedBank || (releaseStarted && shared))) {
         try {
           for (const command of commands) await ssh.call(...command);
           entry.result = 'rolled-back';

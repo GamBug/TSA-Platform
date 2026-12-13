@@ -29,6 +29,7 @@ export const LIVE_PUBLISH_ALLOWLIST = Object.freeze([
   'LOGNAME',
   'SSH_AUTH_SOCK',
   'SSH_TARGET',
+  'DEMO_BANK_SYNC',
   'PG_BIN',
 ]);
 

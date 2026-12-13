@@ -789,7 +789,7 @@ try {
     liveDemo = await startUniDemo({ mode: 'PUBLISHED', sourceDataDirectory: liveBankDir, imageStoreDirectory: liveImages, port: 0,
       publicOrigin: liveOrigin, sourceCredit: 'Câu hỏi kiểm thử trình duyệt phi lợi nhuận.', liveAdminEnabled: true,
       aiStudioDirectory: liveStudioDir,
-      adminEnv: { DEMO_ADMIN_PASSWORD: LIVE_ADMIN_PASSWORD, DEMO_SUBADMIN_USERNAME: 'LiveHelper', DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
+      adminEnv: { DEMO_BANK_SYNC: 'true', DEMO_ADMIN_PASSWORD: LIVE_ADMIN_PASSWORD, DEMO_SUBADMIN_USERNAME: 'LiveHelper', DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
         OPENROUTER_FREE_API_KEY: 'fake-free-key-browser-check' },
       onLiveApply: async () => ({ scheduled: true }) });
     liveProxy = await startLiveTlsProxy(liveDemo.port);
@@ -811,6 +811,8 @@ try {
     assert.equal(await evaluate(`${query('admin-health-strip')}.checkVisibility()`), true);
     await click('admin-status-toggle');
     const liveOverview = await evaluate("fetch('/local/admin/overview',{cache:'no-store'}).then(r=>r.json())");
+    assert.equal(liveOverview.bankSync.state, 'synced');
+    assert.equal(await evaluate(`${query('bank-sync')}.checkVisibility()`), true);
     assert.equal(liveOverview.readOnly, false, 'live overview is writable');
     assert.equal(liveOverview.liveAdminEnabled, true, 'live overview marks the live admin');
     assert.equal('jev' in liveOverview, false, 'live overview sends no Jev status');

@@ -1,5 +1,19 @@
 # Architectural decisions and open questions
 
+## ADR-013 — Shared admin Bank (approved 2026-12-13)
+
+The human owner accepted the VPS-authoritative design in Codex with “ok then do it” on 2026-12-13 Asia/Bangkok,
+then authorized comparison, backup and rollout only after safe reconciliation and successful tests.
+The PC uses an SSH-authenticated private API, a cached admin snapshot and durable pending operations.
+Live and PC writes go through the existing validated Bank jobs. A conflict retains the local request for review.
+Keep local AI credentials on the PC and student delivery on the existing snapshots. Code releases must preserve
+the authoritative Bank. This supersedes routine full-Bank transfer in ADR-011 for connected installations.
+
+No database or public student contract changes. The admin overview gains optional sync status. Connected single and bulk confirmations return the preview fingerprint to reject stale changes.
+Reload admin clients when enabling this mode. Standalone confirmations are unchanged. The private protocol requires matching releases. Compare version identities, contents, workflow states
+and media before enabling. Keep both originals and backups. Unresolved divergence blocks activation. Disable the
+connection to roll back, retaining the outbox and reconciling outstanding edits before resuming standalone writes.
+
 ## Owner decision on AdminBao free AI usage — 2026-12-13
 
 The human owner specified in Codex on 2026-12-13 (Asia/Bangkok) that AdminBao has no free AI call limit.

@@ -1,4 +1,18 @@
-# Handoff — Admin workspace and live difficulty
+# Handoff — Shared admin Bank
+
+Codex, 2026-12-13 +07:00. Owner request on main at `7c20ac5`. See the
+[plan](../../plans/261213-1532-shared-bank/plan.md) and [rollout procedure](../guides/PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank).
+The owner authorized read-only comparison and conditional backup and activation. Batch SSH to `vps` failed
+with `Permission denied (publickey)`. No rollout, configuration change, production backup or push.
+The PC copy contained 2,261 versions and 84 verified image references. The owner's screenshot showed 2,269
+versions. Treat server contents as unknown until verified. Do not replace either Bank.
+
+Verification used disposable Banks and the private socket. See the commit for final commands and results.
+The first half-closed socket test failed before the response was written. The regression test now passes.
+The first PC media check used a disabled adapter. The corrected run validated every reference.
+No production SSH relay or real Decider call has been verified.
+
+## Previous admin workspace changes
 
 Codex, 2026-12-13 +07:00. Direct owner request on clean main at `3c523fc`.
 See the [plan](../../plans/261213-1507-admin-workspace/plan.md) and

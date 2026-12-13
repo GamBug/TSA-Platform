@@ -4,6 +4,7 @@
 import { ADMIN_USERNAME, OWNER_PERMISSIONS } from './admin-auth.mjs';
 import { cleanPermissions, DEFAULT_SUB_ADMIN_PERMISSIONS } from './admin-accounts.mjs';
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
+import { precondition } from './shared-bank.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
 import { MAX_MESSAGE_BYTES, MAX_PUBLIC_IMAGE_BYTES } from './ai-studio.mjs';
 import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
@@ -149,6 +150,7 @@ export function createAdminRoutes({
   jobs = null,
   studio = null,
   livePublish = null,
+  bankSync = null,
   getSnapshot,
   refreshSnapshot = null,
   imageStore = null,
@@ -180,6 +182,7 @@ export function createAdminRoutes({
   // Audit actions that change the Bank. The newest one is the only change a backup restore may undo, so nothing
   // later is ever lost; studio turns record no backup name, which simply leaves restore-undo unavailable for them.
   const BANK_CHANGE_ACTIONS = new Set([
+    'PC_CHANGE', 'PC_BULKCHANGE', 'PC_PUBLISH', 'PC_PUBLISHVERSIONS', 'PC_CHECKANDIMPORTONE', 'PC_ENSUREPOOL', 'PC_SETUPPOOL',
     'QUESTION_PUBLISH', 'QUESTION_WITHHOLD', 'QUESTION_RESTORE', 'QUESTION_MOVE',
     'QUESTIONS_BULK_PUBLISH', 'QUESTIONS_BULK_WITHHOLD', 'QUESTIONS_BULK_RESTORE',
     'PUBLISH', 'STUDIO_PUBLISH', 'STUDIO_SAVE_DRAFTS', 'DRAFT_SUBMIT', 'INBOX_RUN', 'POOL_SETUP', 'UNDO_REVERSE',
@@ -195,9 +198,14 @@ export function createAdminRoutes({
     ? new Set((await listBackups({ directory: backupsDirectory }).catch(() => [])).map((entry) => entry.name))
     : new Set());
 
+  const syncStatus = async (owner) => {
+    const status = await bankSync();
+    return owner ? status : { ...status, affected: undefined, latestConflict: undefined };
+  };
   const overview = async (session, role, permissions) => {
-    const snapshot = getSnapshot();
     const isOwner = role === 'OWNER';
+    const sync = bankSync ? await syncStatus(isOwner) : null;
+    const snapshot = getSnapshot();
     const canonicalUser = (session.canonicalUsername ?? session.username ?? 'adminbao').toLowerCase();
     const counts = filterOverviewCounts(snapshot.counts, isOwner || permissions?.canViewHiddenQuestions === true);
     const total = isOwner || permissions?.canViewHiddenQuestions === true
@@ -205,6 +213,7 @@ export function createAdminRoutes({
       : Object.values(counts).reduce((sum, sec) => sum + Object.values(sec).reduce((a, b) => a + b, 0), 0);
     const common = {
       contentMode,
+      ...(sync ? { bankSync: sync } : {}),
       readAt: snapshot.readAt,
       total,
       counts,
@@ -274,7 +283,7 @@ export function createAdminRoutes({
         at: latestChange.at,
         action: latestChange.action,
         backup: latestBackup,
-        backupExists: latestBackup !== null && backupList !== null && backupList.some((entry) => entry.name === latestBackup),
+        backupExists: !bankSync && latestBackup !== null && backupList !== null && backupList.some((entry) => entry.name === latestBackup),
       } : null,
     };
   };
@@ -389,6 +398,7 @@ export function createAdminRoutes({
     const canonicalUser = (session.canonicalUsername ?? session.username).toLowerCase();
 
     if (method === 'GET') {
+      if (route === 'overview' && bankSync && url.searchParams.get('sync') === '1') return json(200, await syncStatus(isOwner));
       if (route === 'overview') return json(200, await overview(session, role, permissions));
       if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
@@ -659,6 +669,11 @@ export function createAdminRoutes({
         : await jobs.retryRejected({ section: section(input.section), name: input.name });
       return result.ok ? json(201, result) : error(400, result.code);
     }
+    const expected = bankSync && ['question/change', 'questions/bulk-change'].includes(route)
+      ? precondition(getSnapshot(), route === 'question/change' ? { versionId: input.versionId } : { versionIds: input.versionIds }) : null;
+    if (expected && confirm && input.expected !== expected) {
+      return json(200, { ok: false, code: 'BANK_CONFLICT', output: 'Kho đề đã thay đổi. Vui lòng kiểm tra lại.' });
+    }
     if (route === 'question/change') {
       const beforeChange = getSnapshot().detail(input.versionId ?? '') ?? null;
       const result = await jobs.change({
@@ -675,7 +690,7 @@ export function createAdminRoutes({
           detail: { section: input.section ?? null, reason: input.reason ?? null, displayId: beforeChange?.displayId ?? null,
             fromSection: beforeChange?.section ?? null, backup: result.backupName ?? null } });
       }
-      return json(200, result);
+      return json(200, expected ? { ...result, expected } : result);
     }
     if (route === 'question/recheck') {
       // Mark one live-published question as rechecked on the PC: appends a RECHECK entry; the tag history stays.
@@ -683,9 +698,10 @@ export function createAdminRoutes({
       const versionId = typeof input.versionId === 'string' ? input.versionId : '';
       const known = getSnapshot().detail(versionId) ?? getSnapshot().summaries.find((summary) => summary.versionId === versionId);
       if (!known) return error(400, 'INVALID_VERSION', 'Unknown question version.');
-      await livePublishTags.appendTags([{
+      const rechecked = await livePublishTags.appendTags([{
         versionId, displayId: known.displayId ?? null, action: 'RECHECK', username: session.username, at: new Date().toISOString(),
       }]);
+      if (rechecked?.ok === false) return error(409, rechecked.code, rechecked.output);
       await audit(context, { actor: session.username, role, action: 'QUESTION_RECHECK', targetId: versionId, outcome: 'SUCCESS' });
       return json(200, { ok: true });
     }
@@ -708,7 +724,7 @@ export function createAdminRoutes({
           detail: { count: Array.isArray(input.versionIds) ? input.versionIds.length : 0, reason: input.reason ?? null, backup: result.backupName ?? null },
         });
       }
-      return json(200, result);
+      return json(200, expected ? { ...result, expected } : result);
     }
     if (route === 'live-apply') {
       if (!liveAdminEnabled || typeof onLiveApply !== 'function') return error(404, 'NOT_FOUND');
@@ -833,7 +849,7 @@ export function createAdminRoutes({
     }
     if (route === 'refresh') {
       if (!refreshSnapshot) return error(409, 'NO_RETAINED_BANK');
-      await refreshSnapshot();
+      await refreshSnapshot(isOwner ? input.acknowledge : undefined);
       return json(200, await overview(session, role, permissions));
     }
     if (studio && route.startsWith('ai/session/')) {

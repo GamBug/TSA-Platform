@@ -24,6 +24,21 @@ Expand **Hệ thống** for traffic, health and account tools. On Coverage it al
 exception to page scroll: from 1024 px it fills the screen like a chat app, so the composer is always in view and only
 the conversation scrolls.
 
+## Shared Bank mode
+
+Once [connected](PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank), PC admin actions use the same Bank as live.
+Local AI tools and chats stay on the PC. The PC polls every five seconds, and open admin pages check for changes
+every three seconds. The sync indicator opens System. A live AI draft carries its review flag across both screens.
+Shared mode requires manual publication on both screens, including for previously automated local chats. The live exam update remains a separate action.
+Running exams keep their existing snapshot until the operator reloads the demo.
+
+After the first successful connection the PC can show cached questions offline. Confirmed changes queue on disk.
+A queued response means the server has yet to confirm the result. Check the Bank after reconnecting before retrying
+a draft or publishing it. AI validation and uncached images need a connection. If the same question changed,
+review the latest version in the Bank. Mark the latest conflict reviewed in System to archive the original request.
+Apply a fresh change if needed. Use the live host for whole-folder inbox imports. Whole-Bank restore undo is
+disabled while sharing. The following comparison describes standalone defaults.
+
 ## PC admin vs live admin
 
 With `DEMO_LIVE_ADMIN_ENABLED=true` the live admin is the same workbench as on the PC — same tabs, question
@@ -46,7 +61,7 @@ withhold, move or use **Update live exams** — the server answers 403. Evidence
 
 **Rechecking live publishes on the PC.** Each live AI draft saved to the Bank and each live change (publish, withhold, restore or move)
 carries a live-publish tag — who changed it, when, and whether it came from the free AI API — that travels to the PC
-with `npm run bank:pull-live`. On the PC, the **All questions** list filter **Trên web — cần kiểm tra lại** shows
+automatically in shared mode or with `npm run bank:pull-live` in standalone mode. On the PC, the **All questions** list filter **Trên web — cần kiểm tra lại** shows
 exactly those questions, each row carries a **Trên web** badge, and the open question shows a
 **Đã kiểm tra lại** button: pressing it records the recheck (by you, at that time) and clears the row from the queue,
 while the tag history stays. A newer live change queues the question again. See

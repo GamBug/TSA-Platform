@@ -63,6 +63,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+sudo -n -u tsa test ! -e "$root/bank-sync-enabled" || { echo 'Shared Bank protected. Deploy code only.' >&2; exit 1; }
 trap 'exit 1' HUP INT TERM
 sudo -n chown -R tsa:tsa "$stage/track-b" "$stage/track-b-images"
 sudo -n chmod 700 "$stage/track-b"
