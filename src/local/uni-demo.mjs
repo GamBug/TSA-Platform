@@ -413,6 +413,7 @@ export async function startUniDemo({
           rootDirectory: liveStudioDir,
           inboxDirectory: liveInboxDir,
           jobs: liveJobs,
+          livePublishTags,
           getSnapshot: () => snapshot,
           env: adminEnv,
           allowedCostTiers: ['free'],

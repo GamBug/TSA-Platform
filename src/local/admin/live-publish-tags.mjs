@@ -8,7 +8,7 @@ import path from 'node:path';
 
 export const LIVE_PUBLISH_TAGS_FILENAME = 'live-publish-tags.jsonl';
 
-export const LIVE_TAG_ACTIONS = Object.freeze(['PUBLISH', 'WITHHOLD', 'MOVE', 'RESTORE', 'RECHECK']);
+export const LIVE_TAG_ACTIONS = Object.freeze(['GENERATE', 'PUBLISH', 'WITHHOLD', 'MOVE', 'RESTORE', 'RECHECK']);
 const SECTIONS = new Set(['MATH', 'READING', 'SCIENCE']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -75,6 +75,8 @@ export function summarizeLiveTags(entries) {
     const entry = normalizeLiveTag(raw);
     if (!entry) continue;
     const current = byVersion.get(entry.versionId) ?? {};
+    // Provenance belongs to the immutable version, even when a later job has no studio record.
+    if (entry.generatedViaFreeApi) current.generatedViaFreeApi = true;
     if (entry.action === 'RECHECK') {
       if (!current.recheck || entry.at >= current.recheck.at) current.recheck = entry;
     } else if (!current.change || entry.at >= current.change.at) {
@@ -83,13 +85,13 @@ export function summarizeLiveTags(entries) {
     byVersion.set(entry.versionId, current);
   }
   const summary = new Map();
-  for (const [versionId, { change, recheck }] of byVersion) {
+  for (const [versionId, { change, recheck, generatedViaFreeApi }] of byVersion) {
     if (!change) continue;
     summary.set(versionId, {
       action: change.action,
       username: change.username,
       at: change.at,
-      generatedViaFreeApi: change.generatedViaFreeApi === true,
+      generatedViaFreeApi: generatedViaFreeApi === true,
       bulk: change.bulk === true,
       ...(change.section ? { section: change.section } : {}),
       needsRecheck: !(recheck && recheck.at >= change.at),

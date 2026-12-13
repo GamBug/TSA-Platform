@@ -643,6 +643,7 @@ try {
   // Coverage in the difficulty colours, and the AI studio, whose columns must not paint over each other.
   await click('admin-tab-coverage');
   await waitFor(`Boolean(${query('admin-coverage')})`, 'coverage tab');
+  assert.equal(await evaluate(`${query('coverage-charts')}.querySelectorAll('figure .bg-current').length`), 9);
   const coverageColours = await evaluate(`(()=>{const c=${query('admin-coverage')};return{
     heads:[...c.querySelectorAll('thead [data-level]')].map(b=>[b.dataset.level,getComputedStyle(b).color]),
     cells:[...c.querySelectorAll('[data-testid^="coverage-cell-"]')].map(td=>[td.dataset.testid.split('-').at(-1),getComputedStyle(td).color])}})()`);
@@ -650,6 +651,13 @@ try {
     'each of the three coverage tables heads its EASY, MEDIUM and HARD columns with a badge in that level\'s colour');
   assert.ok(coverageColours.cells.length > 0 && coverageColours.cells.every(([level, colour]) => colour === LEVEL_COLOURS[level]),
     `every coverage cell is written in its level's colour: ${JSON.stringify(coverageColours.cells.filter(([level, colour]) => colour !== LEVEL_COLOURS[level]).slice(0, 3))}`);
+  for (const width of [375, 768, 1440]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await waitFor(`innerWidth===${width}`, 'coverage viewport');
+    assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `coverage fits ${width}px`);
+    await capture(`09-admin-coverage-${width}`);
+  }
+  await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await capture('09-admin-coverage');
   await click('admin-tab-ai');
   // The studio appears once it has listed the agent CLIs on this computer, which may take a while. It must read the
@@ -798,7 +806,10 @@ try {
       'live admin tabs: every PC tab except Live site');
     assert.equal(await evaluate(`Boolean(${query('admin-free-api-banner')})`), true, 'the live free-AI banner shows');
     assert.equal(await evaluate(`Boolean(${query('admin-counts')})`), true, 'the section strip shows on live');
-    assert.equal(await evaluate(`Boolean(${query('admin-health-strip')})`), true, 'the health strip shows on the live admin');
+    assert.equal(await evaluate(`${query('admin-health-strip')}.checkVisibility()`), false);
+    await click('admin-status-toggle');
+    assert.equal(await evaluate(`${query('admin-health-strip')}.checkVisibility()`), true);
+    await click('admin-status-toggle');
     const liveOverview = await evaluate("fetch('/local/admin/overview',{cache:'no-store'}).then(r=>r.json())");
     assert.equal(liveOverview.readOnly, false, 'live overview is writable');
     assert.equal(liveOverview.liveAdminEnabled, true, 'live overview marks the live admin');
@@ -816,8 +827,8 @@ try {
     await waitFor(`Boolean(${query('admin-action-publish')})`, 'publish button on the live draft', 30_000);
     const liveDetail = await evaluate(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json())`);
     if (!liveDetail.rating && !liveDetail.studioRating) {
-      assert.equal(await evaluate(`Boolean(${query('admin-detail-jev-off')})`), true, 'an unrated live question says it was not rated by Jev');
-      assert.match(await evaluate(`${query('admin-detail-jev-off')}?.innerText ?? ''`), /chưa chấm độ khó bằng Jev/);
+      assert.equal(await evaluate(`Boolean(${query('admin-detail-decider-off')})`), true, 'an unrated live question says it was not rated by Decider');
+      assert.match(await evaluate(`${query('admin-detail-decider-off')}?.innerText ?? ''`), /chưa chấm độ khó bằng Decider/);
     }
     // Every live publish step shows the red notice, and its confirm button waits for the one checkbox.
     const assertLiveNotice = async (label, text = /QUAN TRỌNG/) => {
@@ -837,7 +848,7 @@ try {
     await waitFor(`fetch('/local/admin/question?id=${liveVersionId}',{cache:'no-store'}).then(r=>r.json()).then(q=>q.state==='APPROVED')`,
       'the live publish approved the question on the copy', 60_000);
 
-    await waitFor(`Boolean(${query('admin-action-withhold')})`, 'withhold on the published live question', 30_000);
+    await waitFor(`!${query('admin-confirm-modal')}&&!${query('admin-action-publish')}&&Boolean(${query('admin-action-withhold')})`, 'withhold on the published live question', 30_000);
     await typeInto('admin-action-reason', 'Kiểm thử live parity trên bản sao');
     await click('admin-action-withhold');
     await waitFor(`Boolean(${query('admin-confirm-modal')})`, 'live withhold confirm', 30_000);
@@ -875,13 +886,14 @@ try {
       'the free provider in the writer select', 90_000);
     const writerValues = await evaluate(`[...${query('studio-writer')}.querySelector('select').querySelectorAll('option')].map(o=>o.value)`);
     assert.deepEqual(writerValues.filter(Boolean), ['openrouter-free'], 'the writer select offers only OpenRouter Free on live');
-    assert.equal(await evaluate(`Boolean(${query('studio-jev-live-off')})`), true, 'the Jev-off line shows in the live studio settings');
+    assert.equal(await evaluate(`${query('studio-rateDifficulty')}.closest('label').innerText.includes('Decider')`), true, 'the free Decider option shows in the live studio settings');
     assert.equal(await evaluate(`Boolean(${query('studio-web')})`), false, 'no web research toggle on live');
     assert.equal(await evaluate(`Boolean(${query('studio-autoPublish')})`), false, 'no auto-publish toggle on live');
-    assert.equal(await evaluate(`${query('studio-free-left')}.innerText`), 'Còn 15 lượt AI miễn phí hôm nay',
-      'the studio header says how many free calls are left');
+    assert.equal(await evaluate(`Boolean(${query('studio-free-left')})`), false,
+      'AdminBao has no site countdown');
     await capture('13-live-admin-ai-studio');
-    for (const setting of ['studio-rateDifficulty', 'studio-bankExamples']) {
+    assert.deepEqual(await evaluate(`[${query('studio-rateDifficulty')}.checked,${query('studio-rateDifficulty')}.disabled]`), [true, false]);
+    for (const setting of ['studio-bankExamples']) {
       assert.deepEqual(await evaluate(`[${query(setting)}.checked,${query(setting)}.disabled]`), [false, true], `${setting} is off and locked on live`);
     }
     assert.equal(await evaluate(`${query('studio-file')}.accept`), '.png,.jpg,.jpeg,.webp', 'the live studio asks for pictures only');
@@ -909,7 +921,7 @@ try {
     assert.equal(subCheck.body?.error, 'ROLE_FORBIDDEN', 'the contributor publish refusal names the role');
     await click('admin-logout');
     await waitFor(`Boolean(${query('admin-login')})`, 'live admin signed out');
-    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, shows the red publish notice with its one checkbox on single, bulk (EN), AI studio batch, passed-drafts, publish-again and Update live exams confirms, locks the studio settings the live server does not run, refuses a PDF, publishes one draft and withholds it through the UI, the AI studio lists only OpenRouter Free (Jev-off line, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
+    report.checks.push('Live-writable admin on a Bank copy (DEMO_PUBLIC + DEMO_LIVE_ADMIN_ENABLED, fake free key, TLS proxy): AdminBao sees every PC tab except Live site with the section strip and free-AI banner, shows the red publish notice with its one checkbox on single, bulk (EN), AI studio batch, passed-drafts, publish-again and Update live exams confirms, locks the studio settings the live server does not run, refuses a PDF, publishes one draft and withholds it through the UI, the AI studio lists only OpenRouter Free (free Decider, no web or auto-publish toggle), a contributor publish is refused 403 ROLE_FORBIDDEN, and sign-out returns to the login');
   } finally {
     if (liveProxy) await new Promise((resolve) => liveProxy.close(() => resolve()));
     liveProxy = null;

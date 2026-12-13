@@ -181,6 +181,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const [error, setError] = useState<string | null>(null)
   const [bankVersion, setBankVersion] = useState(0)
   const [draft, setDraft] = useState<StudioDraft | null>(null)
+  const [showStatus, setShowStatus] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [sectionFilter, setSectionFilter] = useState<'' | Section>('')
   const [jumpVersionId, setJumpVersionId] = useState<string | null>(null)
@@ -257,8 +258,47 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
 
   return (
     <main lang={lang} className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-2 pb-3 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
-      {/* One compact block: title, role and Bank facts on the left (traffic and health on a second small line), tools on the right. */}
-      <header className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-1.5">
+      <nav aria-label="Admin sections" className="shrink-0 flex flex-wrap items-center gap-1 border-b border-rule-strong">
+        {tabs.map((key) => {
+          const Icon = TAB_ICONS[key]
+          return (
+            <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
+              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
+              <Icon size={14} />{c.tabs[key]}
+              {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
+              {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
+                <span data-testid="admin-feedback-badge"
+                  className="tabular-figures px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-pen-red text-paper-sheet leading-none">
+                  {overview?.feedbackNewCount}
+                </span>
+              )}
+            </button>
+          )
+        })}
+        <div className="ml-auto flex flex-wrap items-center gap-1.5 py-1">
+          {writable && isOwner && overview.liveAdminEnabled && (overview.pendingLiveReload?.count ?? 0) > 0 && (
+            <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn"
+              title={c.liveApplyTitle} className={`${toolButton} bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`}>
+              {liveReloading ? c.liveApplyReloading : `${c.liveApplyBtn} (${overview.pendingLiveReload?.count})`}
+            </button>
+          )}
+          {!overview?.readOnly && (
+            <button type="button" data-testid="admin-status-toggle" aria-controls="admin-status" aria-expanded={showStatus}
+              onClick={() => setShowStatus(!showStatus)} className={`${toolButton} border-rule-strong hover:border-ink`}>
+              <IconShield size={14} />{lang === 'vi' ? 'Hệ thống' : 'System'} {showStatus ? '▴' : '▾'}
+            </button>
+          )}
+          <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
+            className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
+            {c.langToggleLabel}
+          </button>
+          <button type="button" onClick={signOut} data-testid="admin-logout"
+            className={`${toolButton} text-pen-red border-pen-red/60 bg-paper-sheet hover:bg-pen-red-wash hover:border-pen-red`}>
+            <IconSignOut size={13} />{c.signOut} · {username}
+          </button>
+        </div>
+      </nav>
+      <header id="admin-status" hidden={!showStatus && !overview?.readOnly} className="[&[hidden]]:hidden border-b border-rule bg-paper-sheet p-2 shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-1.5">
         <div className="min-w-0 flex-1 grid gap-0.5">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
             <h1 className="font-display text-lg leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
@@ -290,9 +330,6 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
                   {overview.health.unrecheckedLivePublishes !== undefined && (
                     <span>{c.healthUnrechecked}: <strong className="text-ink">{number.format(overview.health.unrecheckedLivePublishes)}</strong></span>
                   )}
-                  {overview.health.freeAiRemainingToday !== undefined && (
-                    <span>{c.healthFreeAiLeft}: <strong className="text-ink">{number.format(overview.health.freeAiRemainingToday)}</strong></span>
-                  )}
                   {overview.health.lastBackupAt !== undefined && (
                     <span>{c.healthLastBackup}:{' '}
                       <strong className="text-ink">{overview.health.lastBackupAt
@@ -309,10 +346,6 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           )}
         </div>
         <div className="shrink-0 flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
-            className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
-            {c.langToggleLabel}
-          </button>
           {writable && isOwner && overview.canRefresh && (
             <button type="button" onClick={refresh} disabled={refreshing} data-testid="admin-refresh"
               className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
@@ -326,10 +359,6 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               <IconUsers size={13} />{c.accountsSecurity}
             </button>
           )}
-          <button type="button" onClick={signOut} data-testid="admin-logout"
-            className={`${toolButton} text-pen-red border-pen-red/60 bg-paper-sheet hover:bg-pen-red-wash hover:border-pen-red`}>
-            <IconSignOut size={13} />{c.signOut} · {username}
-          </button>
         </div>
       </header>
 
@@ -340,40 +369,9 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         </div>
       )}
 
-      {writable && isOwner && overview?.liveAdminEnabled && (overview.pendingLiveReload?.count ?? 0) > 0 && (
-        <div className="shrink-0 mt-2 border border-ink-green bg-ink-green-wash rounded-[4px] px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
-          <span className="font-semibold">
-            {liveReloading ? c.liveApplyReloading : `${c.liveApplyTitle} (${overview.pendingLiveReload?.count ?? 0})`}
-          </span>
-          <button type="button" onClick={triggerLiveApply} disabled={liveReloading} data-testid="admin-live-apply-btn"
-            className={`${toolButton} bg-pen-red text-paper-sheet border-pen-red hover:bg-pen-red-hover`}>
-            {c.liveApplyBtn}
-          </button>
-        </div>
-      )}
-
-      {overview && (activeTab === 'questions' || activeTab === 'coverage') && canViewBank && (
+      {overview && (activeTab === 'questions' || (activeTab === 'coverage' && showStatus)) && canViewBank && (
         <SectionStats lang={lang} overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
       )}
-
-      <nav aria-label="Admin sections" className="shrink-0 mt-1.5 flex flex-wrap gap-x-1 border-b border-rule-strong">
-        {tabs.map((key) => {
-          const Icon = TAB_ICONS[key]
-          return (
-            <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
-              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
-              <Icon size={14} />{c.tabs[key]}
-              {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
-              {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
-                <span data-testid="admin-feedback-badge"
-                  className="tabular-figures px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-pen-red text-paper-sheet leading-none">
-                  {overview?.feedbackNewCount}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </nav>
 
       {error && <div className="shrink-0 mt-3"><Notice tone="error">{error}</Notice></div>}
 
@@ -880,7 +878,7 @@ function QuestionActions({
   const active = detail.state === 'DRAFT' || detail.state === 'APPROVED'
 
   const actionTitle = (action: QuestionAction | string) => (
-    action === 'PUBLISH' ? c.publish : action === 'WITHHOLD' ? c.withhold : action === 'RESTORE' ? c.restore : c.move
+    action === 'GENERATE' ? (lang === 'vi' ? 'Tạo bản nháp bằng AI' : 'AI draft') : action === 'PUBLISH' ? c.publish : action === 'WITHHOLD' ? c.withhold : action === 'RESTORE' ? c.restore : c.move
   )
 
   const markRechecked = async () => {
@@ -933,7 +931,7 @@ function QuestionActions({
           {detail.liveTag.needsRecheck ? (
             <>
               <span className="font-semibold text-pen-red">
-                {lang === 'vi' ? 'Đăng trên web' : 'Published on the web'}: {actionTitle(detail.liveTag.action)} · {detail.liveTag.username} ·{' '}
+                {lang === 'vi' ? 'Trên web' : 'On the web'}: {actionTitle(detail.liveTag.action)} · {detail.liveTag.username} ·{' '}
                 {new Date(detail.liveTag.at).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
                 {detail.liveTag.generatedViaFreeApi ? ` · ${c.liveTagFreeApi}` : ''}
               </span>
@@ -1101,7 +1099,7 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
               <span className="flex flex-wrap items-center gap-2"><DifficultyBadge lang={lang} difficulty={detailDifficulty(detail)} /><span>{difficultyLine(detail)}</span>
                 {/* Only the owner receives the studio's rating record, so only the owner can be told there is none. */}
                 {liveAdminEnabled && canChange && !detail.studioRating && !detail.rating && (
-                  <span className="text-ink-secondary" data-testid="admin-detail-jev-off">{lang === 'vi' ? '(chưa chấm độ khó bằng Jev)' : '(not rated by Jev)'}</span>
+                  <span className="text-ink-secondary" data-testid="admin-detail-decider-off">{lang === 'vi' ? '(chưa chấm độ khó bằng Decider)' : '(not rated by Decider)'}</span>
                 )}</span>
               {detail.studioRating && <StudioRatingLine lang={lang} rating={detail.studioRating} />}
             </dd>

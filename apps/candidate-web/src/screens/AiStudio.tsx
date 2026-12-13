@@ -222,22 +222,21 @@ function SettingsPanel({
         )}
         {openRouterFree?.configured && (
           <p className="text-[11px] text-ink-secondary tabular-figures" data-testid="studio-free-quota">
-            Free API: {openRouterFree.userCallsToday}/{openRouterFree.userDailyLimit} ({isVi ? 'toàn web' : 'shared'}: {openRouterFree.callsToday}/{openRouterFree.dailyLimit})
+            Free API: {isSubAdmin
+              ? `${openRouterFree.userCallsToday}/${openRouterFree.userDailyLimit} (${isVi ? 'toàn web' : 'shared'}: ${openRouterFree.callsToday}/${openRouterFree.dailyLimit})`
+              : `${openRouterFree.userCallsToday} ${isVi ? 'lượt hôm nay · không giới hạn nội bộ' : 'calls today · no site cap'}`}
           </p>
         )}
       </SettingsGroup>
       <SettingsGroup title={isVi ? 'Chất lượng & quy trình' : 'Quality & workflow'}>
         {toggle('rateDifficulty', isVi ? 'Đánh giá độ khó' : 'Rate difficulty',
-          liveFree ? (isVi ? 'Không chạy trên bản trực tuyến' : 'Not run on the live site') : 'Sonnet, Hydrogen + Jev',
-          liveFree
-            ? (isVi ? 'Trên bản trực tuyến không chạy Sonnet, Hydrogen hay Jev để chấm độ khó; mức độ khó là nhãn của người viết.' : "On the live site Sonnet, Hydrogen and Jev do not rate difficulty; levels are the writer's labels.")
-            : RATE_TOOLTIP,
-          liveFree)}
+          liveFree ? 'Perplexity Decider V1.3 Free' : 'Sonnet, Hydrogen + Jev',
+          liveFree ? (isVi ? 'Mỗi câu dùng một lượt AI miễn phí.' : 'Uses one free call per question.') : RATE_TOOLTIP)}
         {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
-        {liveFree && !jev && (
-          <p className="pl-5 text-[11px] text-ink-secondary" data-testid="studio-jev-live-off">
-            <span className="font-semibold text-ink">Jev: {isVi ? 'tắt' : 'off'}</span>
-            {isVi ? ' — bản trực tuyến không chấm độ khó bằng Jev; mức độ khó là nhãn của người viết.' : " — the live site does not rate difficulty with Jev; levels are the writer's labels."}
+        {liveFree && (
+          <p className="pl-5 text-[11px] text-ink-secondary" data-testid="studio-decider">
+            {isVi ? 'Mỗi câu dùng một lượt. Nếu chưa chấm được, giữ mức độ của người viết. Câu lưu trên web sẽ được đánh dấu để kiểm tra lại.'
+              : 'One call per question. Unrated questions keep the writer’s level. Questions saved online are flagged for recheck.'}
           </p>
         )}
         <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-0.5">
@@ -341,7 +340,7 @@ function QuestionLevel({ question }: { question: BatchQuestion }) {
   const decided = decidedLevel(question)
   const label = writerLabel(question)
   const level = decided ?? label
-  const title = decided ? `Rated ${decided}, ${question.rating?.decidedBy === 'jev' ? 'decided by Jev alone' : 'decided by the raters'}`
+  const title = decided ? `Rated ${decided}, ${question.rating?.decidedBy === 'jev' ? 'decided by Jev alone' : question.rating?.decidedBy === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}`
     : level ? 'The writer\'s label (not rated)' : 'No level'
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -359,13 +358,13 @@ function RaterList({ rating }: { rating: QuestionRating }) {
     <div className="grid gap-1 text-xs" data-testid="studio-raters">
       <p className="text-ink-secondary">
         {decided
-          ? <>Difficulty <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'decided by Jev alone' : 'decided by the raters'}{rating.confidence ? ` (${rating.confidence.toLowerCase()} confidence)` : ''}</>
+          ? <>Difficulty <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'decided by Jev alone' : rating.decidedBy === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}{rating.confidence ? ` (${rating.confidence.toLowerCase()} confidence)` : ''}</>
           : 'Difficulty undecided: writer label kept'}
       </p>
       <ul className="grid gap-1.5">
         {rating.raters.map((rater, index) => (
           <li key={`${raterRole(rater, index)}-${index}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1">
-            <span className="font-mono font-semibold text-ink" title="Rater role: A and B rate every question, C breaks a tie, J is Jev">{raterRole(rater, index)}</span>
+            <span className="font-mono font-semibold text-ink" title="Rater role: A and B rate every question, C breaks a tie, J is Jev, D is Decider">{raterRole(rater, index)}</span>
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="text-ink [overflow-wrap:anywhere]">{rater.rater}</span>
@@ -1070,7 +1069,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
             </>
           )}
           <h2 className="min-w-0 flex-1 truncate px-1 text-[15px] font-semibold text-ink" title={session?.title}>{session?.title || (isVi ? 'Cuộc trò chuyện mới' : 'New chat')}</h2>
-          {overview.openRouterFree?.configured && <FreeCallsLeft lang={lang} status={overview.openRouterFree} />}
+          {overview.openRouterFree?.configured && (isSubAdmin || overview.openRouterFree.circuitTripped || overview.openRouterFree.problem) && <FreeCallsLeft lang={lang} status={overview.openRouterFree} />}
           <SectionChip section={section} suffix=" chat" testId="studio-chat-section" />
           <button type="button" onClick={() => toggleSettings(!settingsOpen)} aria-pressed={settingsOpen} data-testid="studio-settings-toggle"
             title={isVi ? 'Cài đặt cuộc trò chuyện' : 'Chat settings'}
@@ -1083,9 +1082,9 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
           <div className="shrink-0 px-4 pt-3">
             <div className="mx-auto w-full max-w-[860px] space-y-2">
               {liveFreeWarning && (
-                <Notice tone="info" testId="studio-free-api-warning">
+                <p role="status" className="border-l-[3px] border-ochre bg-ochre-wash px-3 py-1.5 text-xs" data-testid="studio-free-api-warning">
                   {FREE_API_WARNING_TEXT[lang]}
-                </Notice>
+                </p>
               )}
               {!anyAgent && (
                 <Notice tone="error">{isVi ? 'Không tìm thấy mô hình AI nào đang bật.' : 'No AI agent was found on this computer.'} <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>{isVi ? 'Kiểm tra lại' : 'check again'}</button>.</Notice>

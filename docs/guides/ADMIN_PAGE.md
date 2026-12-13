@@ -19,8 +19,8 @@ and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-
 
 On desktop, the admin page scrolls to about three screen heights, with the question rows flowing in the page (the
 list scrolls on its own only beyond 300dvh, and only on 100-row pages), pagination above and below the rows, and
-the open question detail pinned beside the list while scrolling. The site bar and the admin header are slim (one
-compact block: title, role, Bank facts, the owner's traffic and health line, and the tools). The **AI studio** is the
+the open question detail pinned beside the list while scrolling. The admin toolbar combines tabs and actions.
+Expand **Hệ thống** for traffic, health and account tools. On Coverage it also reveals the subject shortcuts. The **AI studio** is the
 exception to page scroll: from 1024 px it fills the screen like a chat app, so the composer is always in view and only
 the conversation scrolls.
 
@@ -33,9 +33,9 @@ actions, coverage, feedback, accounts and refresh — with these differences onl
 |---|---|
 | **Live site** tab: publishes this Bank and release to the public site | No **Live site** tab (publishing to live is a PC job). Instead, after live edits, **Update live exams** reloads the served exams |
 | AI studio writers/reviewers: the signed-in agents on this computer (Claude Code, Codex, Antigravity, OpenAI) plus OpenRouter Free | Only **OpenRouter Free**; a banner says free-AI output must be checked carefully before publishing |
-| Difficulty raters and Jev rate studio questions | No Jev and no Sonnet/Hydrogen rating: levels are the writer's labels, and an unrated question tells the owner “chưa chấm độ khó bằng Jev” |
+| Difficulty raters and Jev rate studio questions | Perplexity Decider V1.3 Free rates generated questions. Local Jev and CLI raters stay off |
 | Web research and auto-publish toggles available | Both hidden (the server cannot honour them); auto-publish stays off |
-| **Rate difficulty** and **Bank examples** can be switched | Both unticked and locked (free mode runs neither) |
+| **Rate difficulty** and **Bank examples** can be switched | Rate difficulty defaults on and can be switched off. Bank examples stay locked off |
 | Studio attachments up to 24 MB, also PDFs and text | Images only, 2 MB each, 4 MB per message (server security cap) |
 | Publishing asks for a plain confirmation (plus the Free AI checkbox for a free-AI question) | Every publish (one question, selected questions, AI studio) and **Update live exams** shows a red **QUAN TRỌNG** notice and waits for one checkbox, “Tôi đã kiểm tra kỹ câu hỏi này” (“các câu hỏi này” for several); free-AI questions add the Free AI warning |
 | Starts with the usual local AdminBao password | Refuses to start in writable mode without an explicit strong owner password set on the server |
@@ -44,10 +44,10 @@ Contributors (`SUB_ADMIN`) get the same AI studio in both places (they save its 
 withhold, move or use **Update live exams** — the server answers 403. Evidence:
 [live admin parity audit](../../plans/reports/live-admin-parity-261211-1741.md).
 
-**Rechecking live publishes on the PC.** Every question changed on the live site (publish, withhold, restore or move)
+**Rechecking live publishes on the PC.** Each live AI draft saved to the Bank and each live change (publish, withhold, restore or move)
 carries a live-publish tag — who changed it, when, and whether it came from the free AI API — that travels to the PC
-with `npm run bank:pull-live`. On the PC, the **All questions** list filter **Đăng trên web — cần kiểm tra lại** shows
-exactly those questions, each row carries a **Đăng trên web** badge, and the open question shows a
+with `npm run bank:pull-live`. On the PC, the **All questions** list filter **Trên web — cần kiểm tra lại** shows
+exactly those questions, each row carries a **Trên web** badge, and the open question shows a
 **Đã kiểm tra lại** button: pressing it records the recheck (by you, at that time) and clears the row from the queue,
 while the tag history stays. A newer live change queues the question again. See
 [runbook](PUBLIC_DEMO_RUNBOOK.md#live-and-pc-both-publish).
@@ -56,7 +56,7 @@ while the tag history stays. A newer live change queues the question again. See
 
 | Tab | What it does |
 |---|---|
-| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type, difficulty, author/batch, missing explanation, and live-published questions awaiting a PC recheck (**Đăng trên web — cần kiểm tra lại**); search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
+| **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type, difficulty, author/batch, missing explanation, and live drafts and changes awaiting a PC recheck (**Trên web — cần kiểm tra lại**); search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
 | **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
@@ -71,10 +71,9 @@ from the ChatGPT Projects still import from the terminal with `npm run questions
 
 ## Health strip and change history
 
-Under the admin header the owner sees one read-only health line, refreshed whenever the overview reloads. Each item
+Open **Hệ thống** (System) for Bank details, refresh, account tools and health. Pending live updates stay in the toolbar. Each item
 appears only where this demo can measure it: Bank changes waiting for **Cập nhật đề thi trực tuyến** and students
-currently in an exam (live-writable demo), live publishes not yet rechecked on the PC, OpenRouter Free requests left
-today, and the time of the last Bank backup (rolling retention keeps the newest 20 backups and one per day for 7 days).
+currently in an exam (live-writable demo), live publishes not yet rechecked on the PC, and the time of the last Bank backup (rolling retention keeps the newest 20 backups and one per day for 7 days).
 
 The **Lịch sử thay đổi** tab (owner only) reads the append-only audit log as plain sentences — who did what to which
 question and when — filterable by actor and by kind of change. Undo works two ways, always behind the red important
@@ -158,7 +157,8 @@ a practice choice. Transcriptions keep the source's types under either setting.
 
 ### Coverage and gap planning
 
-The **Coverage** tab shows, per section, a table of question type by level (EASY, MEDIUM, HARD, unrated): each cell is
+The **Coverage** charts count filled slots by difficulty, capping each type at its own target. Pending and unrated
+questions do not fill slots. Below the charts, each section has a table of question type by level (EASY, MEDIUM, HARD, unrated): each cell is
 "served / target", with pending questions (written in a chat but not published) in brackets, and turns red while
 questions are missing. Under it: the test-shaped passage sets of Reading and Science (at least 3 types, one of them
 fill-in, typed or drag-and-drop, every question rated, levels within one question of 4:3:3), tests of stock without
@@ -177,7 +177,7 @@ its provider at high effort) reads the thinking-demand rules; a Reading passage 
 deterministic lint refuses stems that name a paragraph (more than 2 per passage, or any MEDIUM or HARD one), a Reading
 skill mix heavy on detail, HARD questions whose explanation names fewer than two paragraphs and passages outside
 800-1,000 words; the reviewer reports where each paragraph's main idea sits, and a passage with more than 2
-first-sentence paragraphs is sent back. With **Rate the difficulty** on (default), two raters (Claude Sonnet and
+first-sentence paragraphs is sent back. Locally, with **Rate the difficulty** on (default), two raters (Claude Sonnet and
 Gemini 4 Hydrogen in Antigravity) rate each new question, and Jev rates it too when the demo was started with
 `OPENROUTER_API_KEY` (owner decision of 2026-12-08, [details](DIFFICULTY_RATINGS.md#jev-in-the-ai-studio)): Jev's
 vote decides a one-level split (without Jev, Claude Opus is the third rater), and Jev's level stands alone when the two
@@ -267,11 +267,15 @@ are disabled (the studio says so: its batches need the real Bank to be saved).
 ### OpenRouter Free
 
 Writer and reviewer stay on the default `openrouter/free` (OpenRouter picks the model); a pinned `:free` model can be
-chosen in the chat settings. On 2026-12-11 a batch of 5 took 2 to 6 minutes and 2 to 4 calls, at cost 0, so the 15
-calls a day of one account are about 4 to 7 batches. The chat header shows the calls the site still allows today.
-OpenRouter also limits free requests per OpenRouter account and day, and that count includes everything else the
-account runs. Difficulty is not rated in this mode and the model's labels run high, so
-check each level by hand ([measurements](../../plans/reports/openrouter-free-real-261211-2022.md)).
+chosen in the chat settings. Contributors see the remaining allowance. AdminBao has no site daily cap.
+All calls count toward the shared contributor limit. The cost breaker and OpenRouter limits apply to everyone.
+
+**Rate difficulty** on the live site uses [Perplexity Decider V1.3 Free](https://openrouter.ai/perplexity/pplx-decider-v1.3:free)
+through the Decisions API. Each final generated question costs one additional free request. It uses the local Jev
+rubric and text view, including the passage when present. It does not see figures. The studio checks endpoint prices
+before each batch and retains the writer's label when a score is unavailable. Transcriptions skip this rating.
+Ratings are provisional. Review the content and levels manually. Saving a live AI question to the Bank flags it for
+recheck even when rating is disabled or unavailable.
 
 ## Settings
 
@@ -281,7 +285,7 @@ check each level by hand ([measurements](../../plans/reports/openrouter-free-rea
 | `OPENAI_API_KEY` | Adds OpenAI as an AI studio writer. Paid by the owner's OpenAI account; the key is never sent to the student pages or to the import commands. Codex, Claude Code and Antigravity need no setting: the page finds them on `PATH` (restart the demo after installing one). |
 | `OPENAI_MODEL` | The OpenAI model; default `gpt-5-mini` (REQUIRES_VERIFICATION: it must exist for the owner's account). |
 | `OPENROUTER_FREE_API_KEY` | Turns on **OpenRouter Free** in the AI studio (the only AI on the live site). Use a key with a $0 credit limit. |
-| `OPENROUTER_FREE_DAILY_LIMIT`, `OPENROUTER_FREE_USER_DAILY_LIMIT` | Free calls the site allows in one UTC day, for everyone (default 45) and for one account (default 15). |
+| `OPENROUTER_FREE_DAILY_LIMIT`, `OPENROUTER_FREE_USER_DAILY_LIMIT` | Free calls the site allows in one UTC day, shared (default 45) and per contributor (default 15). |
 | `OPENROUTER_API_KEY` | Turns on Jev as the studio's difficulty rater (the owner's OpenRouter key with its $1 limit; [details](DIFFICULTY_RATINGS.md#jev-in-the-ai-studio)). Never sent to the pages, the agents or any other command. |
 | `JEV_BUDGET_USD` | The most Jev may spend, a plain dollar amount with a dot (`0.25`), counted across restarts in `.local/ai-studio/jev-usage.json`; default 0.90. Any other value sets the budget to $0: Jev stays off and the studio says why. |
 | `TSA_AI_STUDIO_DIRECTORY` | The AI studio's folder (chats, `reviews.json`, `jev-usage.json`); default `.local/ai-studio`. The browser checks point it at a throwaway folder. |

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { loadCoverage, SECTION_NAMES, type Coverage, type Section, type SectionCoverage } from '@/api/admin'
-import { ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
+import { ADMIN_LEVEL_LABELS, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
 import { LevelBadge, LEVELS, LEVEL_TEXT, LEVEL_WASH } from '@/admin/DifficultyBadge'
 import { formatInteractionType } from '@/admin/question-labels'
 import { SECTION_ACCENT } from '@/admin/SectionChip'
@@ -23,7 +23,7 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 border-b border-rule bg-paper/45">
         <h2 className="font-display text-base font-semibold text-ink">{sectionLabels[entry.section] ?? SECTION_NAMES[entry.section]}</h2>
         <span className="text-xs text-ink-secondary tabular-figures" data-testid={`coverage-${entry.section}-served`}>
-          {entry.served} served / {entry.targetTotal} target · {entry.testsOfStock} of {entry.testsTarget} tests without repeats · {entry.pending} {isVi ? 'chờ duyệt' : 'pending'}
+          {entry.served} {isVi ? 'đang dùng' : 'served'} / {entry.targetTotal} {isVi ? 'mục tiêu' : 'target'} · {entry.pending} {isVi ? 'chờ duyệt' : 'pending'}
           {entry.passageSets ? ` · ${isVi ? 'bài đọc' : 'test passages'} ${entry.passageSets.have}/${entry.passageSets.target} (${entry.passageSets.total})` : ''}
         </span>
       </div>
@@ -93,9 +93,39 @@ export function CoveragePanel({ lang = 'en', bankVersion, onError, onFill, onQue
   return (
     <div className="grid gap-3 grid-cols-[minmax(0,1fr)] max-w-[1160px] pb-4" data-testid="admin-coverage">
       <p className="border border-rule rounded-[6px] bg-paper-sheet px-3.5 py-2 text-xs text-ink-secondary">
-        <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng lặp mỗi môn · tỉ lệ Dễ/Trung bình/Khó 4:3:3.' : '6 repeat-free tests per section · 4:3:3 difficulty mix · cells show '}
+        <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng mỗi môn · Dễ/Trung bình/Khó 4:3:3. Biểu đồ chỉ tính số câu đủ cho từng dạng, không cộng phần dư.' : '6 repeat-free tests per section · 4:3:3 difficulty mix. Bars cap each type at its target. Cells show '}
         {!isVi && <><span className="font-mono text-ink">served / target (+pending)</span>; shaded cells with <span className="font-mono text-ink">−N</span> mark deficits.</>}
       </p>
+      <div className="grid gap-3 md:grid-cols-3" data-testid="coverage-charts">
+        {coverage.sections.map((entry) => (
+          <figure key={entry.section} className="rounded-[6px] border border-rule bg-paper-sheet p-3">
+            <figcaption className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold">
+              {ADMIN_SECTION_LABELS[lang][entry.section]}
+              <span className="text-xs text-ink-secondary">{entry.testsOfStock}/{entry.testsTarget} {isVi ? 'đề không trùng' : 'repeat-free tests'}</span>
+            </figcaption>
+            {LEVELS.map((level) => {
+              // Surplus questions of one type cannot fill another type's slots.
+              let filled = 0, target = 0
+              for (const [type, levels] of Object.entries(entry.targets)) {
+                const slots = levels[level] ?? 0
+                target += slots
+                filled += Math.min(slots, entry.cells[type]?.[level] ?? 0)
+              }
+              return (
+                <div key={level} className="mb-2 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span>{ADMIN_LEVEL_LABELS[lang][level]}</span>
+                    <span className="tabular-figures">{filled} / {target}</span>
+                  </div>
+                  <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-paper-recessed">
+                    <div className={`h-full rounded-full bg-current ${LEVEL_TEXT[level]}`} style={{ width: `${target ? filled / target * 100 : 0}%` }} />
+                  </div>
+                </div>
+              )
+            })}
+          </figure>
+        ))}
+      </div>
       {coverage.sections.map((entry) => <SectionTable key={entry.section} lang={lang} entry={entry} onFill={onFill} onQueue={onQueue} />)}
     </div>
   )

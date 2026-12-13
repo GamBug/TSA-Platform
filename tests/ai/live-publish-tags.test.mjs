@@ -53,6 +53,7 @@ test('tag store appends and reads back JSONL; summarize tracks the recheck queue
     publishTag({ at: '2026-12-11T10:00:00Z' }),
   ]);
   assert.equal(requeried.get(V1).needsRecheck, true);
+  assert.equal(requeried.get(V1).generatedViaFreeApi, true, 'new changes retain the AI origin');
   assert.equal(requeried.get(V1).at, '2026-12-11T10:00:00Z');
 });
 

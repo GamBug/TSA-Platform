@@ -8,6 +8,8 @@ import { parseReview, questionHash } from '../../../src/local/admin/ai-review.mj
 import { createAiStudio, freeBatchLetter, localProblems, otherSection, requestedSection } from '../../../src/local/admin/ai-studio.mjs';
 import { LEVEL_OF_STORED } from '../../../src/local/admin/difficulty-rating.mjs';
 import { JEV_ENDPOINT, JEV_OFF_NOTE, jevQuestion } from '../../../src/local/admin/jev-rater.mjs';
+import { DECIDER_MODEL, DECIDER_CATALOG } from '../../../src/local/admin/free-decider.mjs';
+import { createLivePublishTags, summarizeLiveTags } from '../../../src/local/admin/live-publish-tags.mjs';
 import { selectBankExamples } from '../../../src/local/admin/bank-examples.mjs';
 import { batchIds, normalizeExchange } from '../../../src/local/admin/exchange-normalize.mjs';
 import { CHOICE_TYPES, MIX_MODES, TYPE_SHARES, fixedPlan, mixInstructions, mixProblem, typeTargets } from '../../../src/local/admin/question-mix.mjs';
@@ -1217,17 +1219,25 @@ test('free-tier studio mode enforces zero CLI spawns, zero Jev calls, compact pr
   const cleanBatch = structuredClone(EXAMPLE);
   cleanBatch.questions = [cleanBatch.questions[0]];
   let writerCalls = 0;
+  const livePublishTags = createLivePublishTags({ filePath: path.join(root, 'live-tags.jsonl') });
+  const decisions = [];
   const freeOkStudio = createAiStudio({
     rootDirectory: path.join(root, 'free-ok-studio'),
     inboxDirectory: path.join(root, 'free-ok-inbox'),
-    jobs: { available: false },
+    jobs: fakeJobs([]), livePublishTags,
     getSnapshot: () => emptySnapshot,
     env: { PATH: bin, OPENROUTER_API_KEY: JEV_KEY, OPENROUTER_FREE_API_KEY: 'sk-or-free-key' },
     run,
     fetchImpl: async (url, init) => {
+      if (url === DECIDER_CATALOG) return Response.json({ data: { id: DECIDER_MODEL,
+        endpoints: [{ model_id: DECIDER_MODEL, pricing: { prompt: '0', completion: '0', discount: 0 } }] } });
       const body = JSON.parse(init.body);
+      if (url === JEV_ENDPOINT) {
+        decisions.push({ model: body.model, auth: init.headers.authorization, level: body.questions.level });
+        return Response.json({ model: DECIDER_MODEL, usage: { cost: 0 },
+          answers: { level: { type: 'score', score: 2, probabilities: [0, 0, 1] } } });
+      }
       const promptText = body.messages[0].content[0].text;
-      if (String(url).includes('/alpha/decisions')) throw new Error('Jev must not run');
       if (promptText.includes('===== REVIEWER.md')) return new Response('err', { status: 500 });
       writerCalls += 1;
       return new Response(JSON.stringify({
@@ -1248,13 +1258,27 @@ test('free-tier studio mode enforces zero CLI spawns, zero Jev calls, compact pr
   assert.equal(okMsg.batch?.modelUsed, 'meta-llama/llama-3.3-70b-instruct:free');
   assert.equal(okMsg.batch?.rounds, 1);
   assert.equal(cliCalls.length, 0, 'zero CLI calls across entire studio flow');
+  assert.deepEqual(decisions, [{ model: DECIDER_MODEL, auth: 'Bearer sk-or-free-key', level: jevQuestion }]);
+  assert.equal(okMsg.batch.questions[0].rating.decidedBy, 'decider');
+  assert.equal(okMsg.batch.questions[0].rating.level, 'HARD');
+  await freeOkStudio.publish(okChat.id, { messageId: okMsg.id, draftsOnly: true });
+  await freeOkStudio.settle(okChat.id);
+  const tags = summarizeLiveTags(await livePublishTags.readAll());
+  assert.equal(tags.size, 2);
+  for (const tag of tags.values()) {
+    assert.equal(tag.needsRecheck, true);
+    assert.equal(tag.generatedViaFreeApi, true);
+    assert.equal(tag.action, 'GENERATE');
+  }
   const status = await freeOkStudio.openRouterFreeStatus('adminbao');
   assert.equal(status.configured, true);
   assert.equal(status.isLiveFreeMode, true);
   assert.equal(status.liveWarning, true);
-  assert.equal(status.callsToday, 3);
-  assert.equal(status.remainingToday, Math.min(status.dailyLimit - 3, status.userDailyLimit - status.userCallsToday));
+  assert.equal(status.callsToday, 4);
+  assert.equal(status.remainingToday, status.dailyLimit - 4);
   assert.ok(status.remainingToday > 0);
+  const contributor = await freeOkStudio.openRouterFreeStatus('writer');
+  assert.equal(contributor.remainingToday, Math.min(status.dailyLimit - 4, contributor.userDailyLimit));
 
   // 4. Per-user active-turn lock blocks concurrent free runs for the same user.
   let releaseHang;

@@ -29,6 +29,7 @@ import { blocksToText, questionText, selectBankExamples } from './bank-examples.
 import { batchIds, dropQuestions, looksTranscribed, normalizeExchange } from './exchange-normalize.mjs';
 import { coverageReport, deficits, inventory, planBatch, planRequestText } from './bank-coverage.mjs';
 import { decide, exchangeRaterView, parseRatings, raterPrompt, STORED_LEVEL } from './difficulty-rating.mjs';
+import { rateWithDecider } from './free-decider.mjs';
 import { createJevRater, JEV_OFF_NOTE, jevRaterEntry, jevRequest, jevSummary } from './jev-rater.mjs';
 import { assignBlueprints, blueprintInstructions, firstSentenceCounts, harderMessage, paragraphProblem, thinkingProblems } from './thinking-lint.mjs';
 import { ALL_TYPES, CHOICE_TYPES, MIX_MODES, mixInstructions, mixProblem } from './question-mix.mjs';
@@ -261,7 +262,7 @@ function groupByPassage(items, keyOf) {
 export function createAiStudio({
   rootDirectory, inboxDirectory, jobs, getSnapshot, env = process.env, run = runProcess, fetchImpl = fetch,
   now = () => new Date(), maxRounds = 4, allowedCostTiers = null, disableJev = false, isPublic = false,
-  freeDailyLimit, freeUserDailyLimit,
+  freeDailyLimit, freeUserDailyLimit, livePublishTags = null,
   maxSessionsPerUser = isPublic ? MAX_PUBLIC_SESSIONS_PER_USER : null,
   maxSubmitsPerHour = isPublic ? MAX_PUBLIC_SUBMITS_PER_HOUR : null,
   maxStudioBytes = isPublic ? MAX_PUBLIC_STUDIO_BYTES : null,
@@ -796,7 +797,7 @@ export function createAiStudio({
     const available = (agent) => entries.some((entry) => entry.id === agent.provider && entry.available && tiers.includes(entry.costTier));
     const ratersReady = STUDIO_RATERS.every(available);
     const jevActive = Boolean(jev && jev.configured && !disableJev && role !== 'SUB_ADMIN' && !isFreeOnly(tiers));
-    if (!ratersReady && !jevActive) {
+    if (!isPublic && !ratersReady && !jevActive) {
       if (disableJev || role === 'SUB_ADMIN' || isFreeOnly(tiers)) {
         return { note: 'Difficulty raters are skipped in free-API mode; verify question levels manually before publishing.', jevNote: null };
       }
@@ -808,6 +809,22 @@ export function createAiStudio({
     if (todo.length === 0) return { note: ratingNoteOf(document, cache, ratersReady) };
     const figure = (question) => imageRequests({ questions: [question], passages: question.passage_ref ? [passages.get(question.passage_ref)].filter(Boolean) : [] }).length > 0;
     const passageOf = (question) => (question.passage_ref ? blocksToText(passages.get(question.passage_ref)?.content_blocks ?? []) : null);
+    if (isPublic) {
+      progress(session, 'rating', `Perplexity Decider · ${todo.length}`);
+      const results = await rateWithDecider(todo.map((question) => ({
+        id: question.question_id,
+        input: { section, type: question.question_type, view: exchangeRaterView(question, section, blocksToText),
+          passage: passageOf(question), figure: figure(question) },
+      })), { env, ledger: freeLedger, username, fetchImpl, signal });
+      if (signal?.aborted) throw stopped();
+      for (const question of todo) {
+        const rating = results.get(question.question_id);
+        if (rating) cache.set(question.question_id, { hash: hashOf(question), raters: [rating],
+          decision: { status: 'DECIDED', level: rating.level, confidence: null, decidedBy: 'decider' } });
+      }
+      return { note: results.size === todo.length ? null
+        : `Decider: ${results.size}/${todo.length}. Các câu chưa chấm giữ mức độ của người viết. Kiểm tra lại trước khi đăng.` };
+    }
     progress(session, 'rating', ratersReady ? `Two difficulty raters${jevActive ? ' and Jev' : ''} rate ${todo.length} question(s)…` : `Jev rates ${todo.length} question(s)…`);
     const jevRun = jevActive
       ? jev.rate(todo.map((question) => ({ id: question.question_id, request: jevRequest({ section, type: question.question_type,
@@ -1058,7 +1075,7 @@ export function createAiStudio({
         if (failing.length === 0) {
           const restructure = section === 'READING' && !transcription ? paragraphProblem(paragraphAudit, document) : null;
           if (restructure && !paragraphAsked && rounds < effectiveMaxRounds && !finalPass) { paragraphAsked = true; await writerFix(restructure, 'Paragraphs open with their main idea'); continue; }
-          if (rateOn && !transcription) {
+          if (rateOn && !transcription && !isPublic) {
             await rate();
             const below = belowSlot(document, ratings);
             if (below.length && !harderAsked && rounds < effectiveMaxRounds && !finalPass) {
@@ -1244,6 +1261,11 @@ export function createAiStudio({
           at: batch.savedAt,
           batchId: batch.batchId,
         };
+      }
+      if (isPublic && livePublishTags && batch.generatedViaFreeApi) {
+        await livePublishTags.appendTags([...created].map((versionId) => ({
+          versionId, action: 'GENERATE', username: author, at: batch.savedAt, generatedViaFreeApi: true,
+        })));
       }
       if (Object.keys(entries).length) await saveReviews(entries);
       await save(session);
@@ -1814,10 +1836,10 @@ export function createAiStudio({
     async openRouterFreeStatus(username = 'adminbao') {
       const keyInfo = resolveOpenRouterFreeKey(env, { isPublic });
       const ledgerStatus = await freeLedger.status(username);
-      // The smaller of the shared and the user's own allowance; nothing while the ledger or the cost breaker stops calls.
+      // For the exempt owner this numeric metric reports the shared pool available to contributors.
       const remainingToday = ledgerStatus.circuitTripped || ledgerStatus.problem ? 0
         : Math.max(0, Math.min(ledgerStatus.dailyLimit - ledgerStatus.callsToday,
-          ledgerStatus.userDailyLimit - ledgerStatus.userCallsToday));
+          ledgerStatus.exempt ? Infinity : ledgerStatus.userDailyLimit - ledgerStatus.userCallsToday));
       return {
         remainingToday,
         configured: keyInfo.configured,

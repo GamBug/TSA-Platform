@@ -95,6 +95,7 @@ test('fetchFreeModels filters strictly to $0 :free models, caches, and fails clo
     return new Response(JSON.stringify({
       data: [
         { id: 'google/gemma-3-27b-it:free', name: 'Gemma 3 27B Free', context_length: 96000, pricing: zeroPricing() },
+        { id: 'perplexity/pplx-decider-v1.3:free', pricing: zeroPricing() },
         { id: 'meta/llama-free-image-cost:free', name: 'Trap Image Cost', pricing: zeroPricing({ image: '0.002' }) },
         { id: 'meta/llama-free-null-request:free', name: 'Trap Null Request', pricing: zeroPricing({ request: null }) },
         { id: 'openai/gpt-4o', name: 'Paid GPT-4o', pricing: zeroPricing() },
@@ -153,6 +154,11 @@ test('createFreeUsageLedger reserves quota synchronously before fetch, rolls ove
   const b2 = await ledger.reserve('userb');
   assert.deepEqual(b2, { ok: false, reason: 'DAILY_LIMIT', message: OPENROUTER_FREE_RATE_LIMIT_MESSAGE });
 
+  assert.equal((await ledger.reserve()).reason, 'DAILY_LIMIT');
+  for (let i = 0; i < 4; i++) assert.equal((await ledger.reserve('AdminBao')).ok, true);
+  assert.equal((await ledger.status('adminbao')).userCallsToday, 4);
+  assert.equal((await ledger.reserve('userb')).reason, 'DAILY_LIMIT');
+
   // File exists with 0600 permissions.
   const mode = (await stat(filePath)).mode & 0o777;
   assert.equal(mode, 0o600);
@@ -163,6 +169,7 @@ test('createFreeUsageLedger reserves quota synchronously before fetch, rolls ove
   await ledger.tripCircuit('Cost $0.001 reported');
   currentDay = '2026-12-12T01:00:00.000Z';
   const afterRestart = createFreeUsageLedger({ filePath, dailyLimit: 10, perUserDailyLimit: 10, now: () => new Date(currentDay) });
+  assert.equal((await afterRestart.reserve('adminbao')).reason, 'CIRCUIT_TRIPPED');
   const tripped = await afterRestart.reserve('usera');
   assert.equal(tripped.ok, false);
   assert.equal(tripped.reason, 'CIRCUIT_TRIPPED');
@@ -317,4 +324,39 @@ test('agentCatalog and runAgentTask block CLI spawns and paid APIs when allowedC
   assert.equal(blocked.error.kind, 'FORBIDDEN');
   assert.equal(blocked.error.retry, false);
   assert.equal(runCalls.length, 0);
+});
+
+test('live decision ratings reject unverified endpoints, paid credentials, invalid scores and non-zero costs', async (t) => {
+  const { DECIDER_MODEL, DECIDER_CATALOG, rateWithDecider } = await import('../../src/local/admin/free-decider.mjs');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-free-decisions-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const ledger = createFreeUsageLedger({ filePath: path.join(root, 'usage.json'), perUserDailyLimit: 1 });
+  const items = [{ id: 'Q1', input: { section: 'MATH', view: {} } }];
+  let price = '1', cost = 0, score = 4, requests = 0;
+  const env = { OPENROUTER_API_KEY: 'paid', OPENROUTER_FREE_ALLOW_SHARED_KEY: 'true' };
+  const fetchImpl = async (url) => {
+    if (url === DECIDER_CATALOG) return Response.json({ data: { id: DECIDER_MODEL, endpoints: [
+      { model_id: DECIDER_MODEL, pricing: { prompt: '0', completion: '0', request: price } },
+    ] } });
+    requests++;
+    return Response.json({ model: 'perplexity/pplx-decider-v1.3-20261112', usage: { cost },
+      answers: { level: { type: 'score', score } } });
+  };
+  const rate = (username = 'adminbao') => rateWithDecider(items, { env, ledger, username, fetchImpl });
+  price = '0';
+  assert.equal((await rate()).size, 0);
+  env.OPENROUTER_FREE_API_KEY = 'free';
+  price = '1';
+  assert.equal((await rate()).size, 0);
+  assert.equal(requests, 0);
+  price = '0';
+  assert.equal((await rate('writer')).size, 0);
+  score = 1;
+  assert.equal((await rate('writer')).size, 0);
+  assert.equal(requests, 1);
+  assert.equal((await rate()).get('Q1').level, 'MEDIUM');
+  cost = 0.01;
+  assert.equal((await rate()).size, 0);
+  assert.equal((await ledger.status()).circuitTripped, true);
+  assert.equal((await ledger.reserve('AdminBao')).reason, 'CIRCUIT_TRIPPED');
 });

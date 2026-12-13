@@ -1,5 +1,21 @@
 # Architectural decisions and open questions
 
+## Owner decision on AdminBao free AI usage — 2026-12-13
+
+The human owner specified in Codex on 2026-12-13 (Asia/Bangkok) that AdminBao has no free AI call limit.
+This amends ADR-011 C for the authenticated AdminBao account. Record every request, but apply neither site daily
+cap to this account. Contributor limits, OpenRouter limits, free-only pricing and the cost breaker remain in force.
+The owner also requested on-demand admin status and visual coverage. No deployment was requested.
+
+### Live difficulty and recheck metadata
+
+The same owner approved a free live equivalent of local Jev and requested recheck flags for live generation in the
+follow-up Codex message on 2026-12-13. Use Perplexity Decider V1.3 Free through the existing Decisions API with
+the same difficulty rubric. No paid fallback. Retain the writer label when unavailable. These are provisional
+difficulty assessments only. Never alter keys or approve publication. Live Bank drafts get an additive GENERATE
+event in the existing recheck log. Existing entries need no migration. Older clients ignore the new event until
+a publication event arrives. Update the PC client before pulling for draft recheck. No change to HTTP routes.
+
 ## Owner decision: GitHub Copilot as an implementing agent — 2026-12-11
 
 Approval identity: human project owner in a Claude Code conversation, Asia/Bangkok, 2026-12-11, 13:10-13:13.

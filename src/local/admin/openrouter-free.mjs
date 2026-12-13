@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { OWNER_CANONICAL } from './admin-auth.mjs';
 
 export const OPENROUTER_FREE_PROVIDER_ID = 'openrouter-free';
 export const OPENROUTER_FREE_LABEL = 'Free AI (OpenRouter)';
@@ -38,7 +39,7 @@ const defaultCatalogCache = { entry: null };
 
 const canonicalUser = (username) => {
   const value = typeof username === 'string' ? username.trim().toLowerCase() : '';
-  return value || 'adminbao';
+  return value || 'unknown';
 };
 
 /**
@@ -144,6 +145,8 @@ export async function fetchFreeModels({
     const filtered = payload.data
       .filter((item) => typeof item?.id === 'string'
         && (item.id === OPENROUTER_FREE_ROUTER_MODEL || item.id.endsWith(':free'))
+        // Perplexity Decider requires the Decisions API and cannot return a chat completion.
+        && !item.id.startsWith('perplexity/pplx-decider-')
         && isZeroPricing(item.pricing))
       .map((item) => ({
         id: item.id,
@@ -273,7 +276,7 @@ export function createFreeUsageLedger({
 
   return Object.freeze({
     ready,
-    async reserve(username = 'adminbao') {
+    async reserve(username) {
       await ready;
       // Critical section: zero awaits between check and counter increment so concurrent callers cannot exceed limits.
       rolloverIfNeeded();
@@ -283,12 +286,13 @@ export function createFreeUsageLedger({
       if (state.circuitTripped) {
         return { ok: false, reason: 'CIRCUIT_TRIPPED', message: 'Free AI is paused because a non-zero cost was detected.' };
       }
-      if (state.callsToday >= globalCfg.value) {
+      const user = canonicalUser(username);
+      const exempt = user === OWNER_CANONICAL;
+      if (!exempt && state.callsToday >= globalCfg.value) {
         return { ok: false, reason: 'DAILY_LIMIT', message: OPENROUTER_FREE_RATE_LIMIT_MESSAGE };
       }
-      const user = canonicalUser(username);
       const userCalls = state.byUser[user] ?? 0;
-      if (userCalls >= userCfg.value) {
+      if (!exempt && userCalls >= userCfg.value) {
         return { ok: false, reason: 'USER_DAILY_LIMIT', message: OPENROUTER_FREE_RATE_LIMIT_MESSAGE };
       }
       state.callsToday += 1;
@@ -326,6 +330,7 @@ export function createFreeUsageLedger({
       const user = username ? canonicalUser(username) : null;
       return {
         day: state.day,
+        exempt: user === OWNER_CANONICAL,
         callsToday: state.callsToday,
         dailyLimit: globalCfg.value,
         userCallsToday: user ? (state.byUser[user] ?? 0) : 0,
@@ -359,7 +364,7 @@ export async function askOpenRouterFree({
   signal = null,
   timeoutMs = 120_000,
   ledger = null,
-  username = 'adminbao',
+  username,
   isPublic = false,
   catalog = null,
 } = {}) {

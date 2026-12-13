@@ -52,10 +52,10 @@ export interface QuestionDetail extends Omit<QuestionSummary, 'hasPassage' | 'ha
   studioRating?: StudioRating | null
 }
 
-/** One difficulty rater of the AI studio: A and B the raters of record, C the third rater, J Jev. */
-export interface StudioRater { rater: string; level: Level; reason: string; role?: 'A' | 'B' | 'C' | 'J'; confidence?: number | null }
+/** One difficulty rater of the AI studio: A and B the raters of record, C the third rater, J Jev, D Decider. */
+export interface StudioRater { rater: string; level: Level; reason: string; role?: 'A' | 'B' | 'C' | 'J' | 'D'; confidence?: number | null }
 export interface StudioRating {
-  level: Level; decidedBy: 'ensemble' | 'jev'; raters: StudioRater[]; at: string; batchId: string
+  level: Level; decidedBy: 'ensemble' | 'jev' | 'decider'; raters: StudioRater[]; at: string; batchId: string
   confidence?: string | null; jev?: JevRating | null
 }
 /** Jev's own answer: the most probable level, its probability and the probability of each level. */
@@ -162,7 +162,7 @@ export interface OpenRouterFreeStatus {
   dailyLimit: number
   userCallsToday: number
   userDailyLimit: number
-  /** Free calls this user can still make today; 0 while free AI is paused. */
+  /** Contributor allowance or, for AdminBao, the shared pool remaining for contributors. Zero while paused. */
   remainingToday: number
   circuitTripped: boolean
   circuitReason: string | null
@@ -391,8 +391,8 @@ export interface StudioSettings {
 export interface Review { verdict: 'PASS' | 'FIX' | 'REJECT'; myAnswer: string | null; issues: string[]; reviewer?: string }
 export interface QuestionRating {
   status: 'DECIDED' | 'NEEDS_OWNER' | 'NEEDS_THIRD' | 'PENDING'; level: Level | null; confidence: string | null
-  /** Who decided the level: the raters (with Jev as the tie-breaker) or Jev alone. */
-  decidedBy?: 'ensemble' | 'jev'
+  /** Who decided the level: the raters (with Jev as the tie-breaker) or a single decision model. */
+  decidedBy?: 'ensemble' | 'jev' | 'decider'
   raters: StudioRater[]
   jev?: JevRating | null
 }
