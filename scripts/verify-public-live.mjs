@@ -1,5 +1,5 @@
 // Live checks against a deployed public demo: guest isolation, answer leakage, a concurrent section load
-// and concurrent full 40/20/40 tests. No dependency beyond Node's fetch. Reads only; every guest is synthetic.
+// and concurrent full 40/20/40 tests. No dependency beyond Node's fetch. Every guest is synthetic.
 //   node scripts/verify-public-live.mjs https://<host> [--guests 50] [--full 10] [--skip-load]
 // Needs DEMO_GUESTS_PER_HOUR on the server to be at least guests + full + 4, or creation answers 429.
 import { randomUUID } from 'node:crypto';
@@ -151,6 +151,9 @@ const created = await alice.call('POST', fullApi + '/attempts', { blueprintVersi
 note(created.status === 201, 'guest A creates a full test', `status ${created.status} ${created.status === 201 ? '' : created.text.slice(0, 200)}`);
 if (created.status !== 201) process.exit(1);
 const aBase = `${fullApi}/attempts/${created.json.attemptId}`;
+const held = await alice.call('GET', aBase);
+const preparationMs = Date.parse(held.json?.startBefore) - Date.parse(held.json?.serverNow);
+note(held.status === 200 && preparationMs > 0 && preparationMs <= 300000, 'the server limits preparation to five minutes', `${preparationMs} ms remaining`);
 await alice.call('POST', `${aBase}/start`, {});
 const view = await alice.call('GET', aBase);
 note(view.status === 200 && view.json.slots?.length === 40, 'first section delivers 40 slots', `slots ${view.json?.slots?.length}`);
@@ -166,6 +169,9 @@ const earlyResult = await alice.call('GET', `${aBase}/result`);
 note(earlyResult.status >= 400 || earlyResult.json?.correctCount === undefined, 'no result before submission', `status ${earlyResult.status}`);
 const sections = await alice.call('GET', `${aBase}`);
 note(!JSON.stringify(sections.json).includes('"reading"') || sections.json.slots.every((s) => s.sectionId === 'math'), 'later sections are not delivered early');
+
+const closed = await alice.call('POST', `${aBase}/submit`, {});
+note(closed.status >= 200 && closed.status < 300, 'guest A closes the smoke-test attempt', `status ${closed.status}`);
 
 if (!SKIP_LOAD) {
   // ---- 2. Concurrent section attempts ----

@@ -13,7 +13,8 @@ Restarting with the prior release restores its previous timing rules.
 
 The human owner accepted the VPS-authoritative design in Codex with “ok then do it” on 2026-12-13 Asia/Bangkok,
 then authorized comparison, backup and rollout only after safe reconciliation and successful tests.
-The PC uses an SSH-authenticated private API, a cached admin snapshot and durable pending operations.
+On December 13 at 21:04 +07 the owner selected a generated strong PC-only password saved in a private local file
+in Codex. Keep the VPS login unchanged. The PC uses an SSH-authenticated private API, a cached admin snapshot and durable pending operations.
 Live and PC writes go through the existing validated Bank jobs. A conflict retains the local request for review.
 Keep local AI credentials on the PC and student delivery on the existing snapshots. Code releases must preserve
 the authoritative Bank. This supersedes routine full-Bank transfer in ADR-011 for connected installations.

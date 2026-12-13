@@ -1,6 +1,6 @@
 # Shared admin Bank
 
-Owner approval on 2026-12-13. Release built and staged. Restart pending an owner decision on an open attempt. Keep exams on their existing snapshots.
+Owner approval on 2026-12-13. Deployed and verified on December 13 after owner approval to clear the old attempt. Keep exams on their existing snapshots.
 
 1. Expose the authoritative admin snapshot and validated jobs through a private Unix socket over authenticated SSH.
 2. Add the PC cache, durable outbox, conflict detection, retry receipts, online refresh and status. Preserve separate studios.

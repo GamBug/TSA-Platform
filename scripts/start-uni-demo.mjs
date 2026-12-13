@@ -2,6 +2,7 @@
 //   npm run demo:uni             published Bank items only (honest shortage report)
 //   npm run demo:uni:rehearsal   explicit synthetic rehearsal inventory, labelled on every page
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -129,6 +130,11 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
     const localMarker = path.join(ROOT, '.local', 'bank-sync-enabled');
     if (!publicDemo && !env.TRACK_B_DATA_DIRECTORY && env.DEMO_BANK_SYNC === undefined && existsSync(localMarker)) {
       env = { ...env, DEMO_BANK_SYNC: 'true' };
+    }
+    if (!publicDemo && !env.TRACK_B_DATA_DIRECTORY && env.DEMO_BANK_SYNC === 'true'
+        && !env.DEMO_ADMIN_PASSWORD && !env.DEMO_ADMIN_PASSWORD_HASH && existsSync(localMarker)) {
+      const password = await readFile(path.join(ROOT, '.local', 'adminbao-password'), 'utf8');
+      env = { ...env, DEMO_ADMIN_PASSWORD: password.trim() };
     }
     return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),

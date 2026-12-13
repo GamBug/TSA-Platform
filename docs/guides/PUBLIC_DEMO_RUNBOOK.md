@@ -50,12 +50,16 @@ The VPS holds the authoritative Bank. The following Bank upload and pull instruc
    changed during comparison. Stop on unexplained differences. Keep verified backups of both Banks, images and
    sibling state before enabling. Never infer equality from counts or generation alone.
 2. Deploy matching committed code using the manual release procedure. Keep the strong owner password on each host.
-   In `/etc/tsa/demo.env` enable both `DEMO_LIVE_ADMIN_ENABLED=true` and `DEMO_BANK_SYNC=true`. Restart the demo
+   Keep `DEMO_LIVE_ADMIN_ENABLED=true` in the service environment. The December 13 deployment sets
+   `Environment=DEMO_BANK_SYNC=true` under `[Service]` in `/etc/systemd/system/tsa-demo.service.d/shared-bank.conf`.
+   Run `sudo systemctl daemon-reload` after changing the drop-in. Restart the demo
    when no attempts are active. Check health and `sudo -u tsa test -S /var/lib/tsa/bank.sock`.
 3. On the PC verify the SSH host key and access with `ssh -o BatchMode=yes vps true`. Use the existing deploy alias
    or set `SSH_TARGET`. Enable `DEMO_BANK_SYNC=true` for the published local demo and restart it.
    With the default PC Bank, a private `.local/bank-sync-enabled` marker also enables this mode on
-   `npm start` when no explicit setting is present. Disable it with `DEMO_BANK_SYNC=false` for rollback. The PC uses SSH
+   `npm start` when no explicit setting is present. The owner-approved PC password lives in
+   `.local/adminbao-password` (0600). Only the default connected PC launcher with the marker and no explicit
+   password or password hash uses this file. Keep the SSH deploy identity unlocked in the same session. Disable it with `DEMO_BANK_SYNC=false` for rollback. The PC uses SSH
    to run [the relay](../../scripts/bank-relay.mjs) as `tsa`. The socket is private (0600). No nginx change is needed.
    Check the same version and recheck state in both admin pages and confirm the PC reports synced.
 4. Keep the private PC `bank-sync/<target>/` folder beside the retained cluster. It holds question keys, cached
@@ -64,7 +68,7 @@ The VPS holds the authoritative Bank. The following Bank upload and pull instruc
 5. Use code-only releases. The persistent `bank-sync-enabled` marker prevents an old PC workflow from switching
    the Bank with the updated upload script. Do not use older upload scripts, pull commands or local CLI writers.
    For rollback, stop the PC client, preserve its queue, disable sync on both hosts and restore the previous
-   release. Keep the marker and reconcile outstanding work before resuming any standalone transfers.
+   release. Remove the shared service drop-in and reload systemd before that restart. Keep the VPS marker and reconcile outstanding work before resuming any standalone transfers.
 
 ## Publish a release and Bank
 

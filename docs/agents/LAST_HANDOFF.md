@@ -8,15 +8,15 @@ Science drafts. Both hosts have verified `track-b-backups/shared-261213-2050` co
 The VPS backup contains a separate `prepared/` folder with 145 merged review entries and eight generation
 flags verified by the staged release. No draft was published.
 
-Release `demo-261213-rc1` at `8b43d68` built on the VPS. The previous release `demo-261212-rc1` remains active.
-One untimed attempt started on December 12 at 10:54 +07. Before switching, check active attempts again,
-confirm the owner accepts losing that attempt if still open, and recheck both Banks and metadata against
-their backups. Keep the VPS Bank intact. Check local configuration before enabling the PC client.
+The owner approved clearing the old untimed attempt. The deployment rechecked for other active attempts
+and compared both Banks against their backups. Release `demo-261213-rc2` at `a74b275` replaced `demo-261212-rc1`.
+The new five-minute limits apply to reservations and waiting between sections. The VPS login is unchanged.
+The PC launcher now uses the owner-approved private password file as documented in the runbook.
 
-Verification used disposable Banks and the private socket. See the commit for final commands and results.
-The first half-closed socket test failed before the response was written. The regression test now passes.
-The first PC media check used a disabled adapter. The corrected run validated every reference.
-No production SSH relay or real Decider call has been verified.
+The live smoke check verified the five-minute reservation and submitted its synthetic attempt. The subsequent
+active count was zero. A PC launcher using a disposable Bank copy and the real SSH relay signed in, showed
+2,269 versions and eight flagged drafts, retrieved a verified image and refreshed. No production question edit
+or real Decider call was made. The local password fallback and smoke cleanup are PC-side follow-ups.
 
 ## Previous admin workspace changes
 
