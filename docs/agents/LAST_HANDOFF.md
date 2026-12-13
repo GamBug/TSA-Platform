@@ -2,10 +2,16 @@
 
 Codex, 2026-12-13 +07:00. Owner request on main at `7c20ac5`. See the
 [plan](../../plans/261213-1532-shared-bank/plan.md) and [rollout procedure](../guides/PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank).
-The owner authorized read-only comparison and conditional backup and activation. Batch SSH to `vps` failed
-with `Permission denied (publickey)`. No rollout, configuration change, production backup or push.
-The PC copy contained 2,261 versions and 84 verified image references. The owner's screenshot showed 2,269
-versions. Treat server contents as unknown until verified. Do not replace either Bank.
+The owner authorized read-only comparison and conditional backup and activation. After the owner unlocked SSH,
+the PC and VPS copies matched on all 2,261 common versions and 84 images. The VPS also has eight free AI
+Science drafts. Both hosts have verified `track-b-backups/shared-261213-2050` copies beside their Banks.
+The VPS backup contains a separate `prepared/` folder with 145 merged review entries and eight generation
+flags verified by the staged release. No draft was published.
+
+Release `demo-261213-rc1` at `8b43d68` built on the VPS. The previous release `demo-261212-rc1` remains active.
+One untimed attempt started on December 12 at 10:54 +07. Before switching, check active attempts again,
+confirm the owner accepts losing that attempt if still open, and recheck both Banks and metadata against
+their backups. Keep the VPS Bank intact. Check local configuration before enabling the PC client.
 
 Verification used disposable Banks and the private socket. See the commit for final commands and results.
 The first half-closed socket test failed before the response was written. The regression test now passes.
