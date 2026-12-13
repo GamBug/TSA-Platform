@@ -72,21 +72,22 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
   // Server clock: remaining time is derived from the server's deadline and its reported time.
   useEffect(() => {
-    if (attempt.state !== 'IN_PROGRESS') return
+    if (attempt.state !== 'IN_PROGRESS' && attempt.state !== 'CREATED') return
     const timer = window.setInterval(() => setNow(Date.now()), 500)
     return () => window.clearInterval(timer)
   }, [attempt.state])
+  const preparation = attempt.startBefore ? Math.max(0, Math.ceil((Date.parse(attempt.startBefore) - now - offset) / 1000)) : 0
   const remaining = attempt.deadlineAt ? Math.max(0, Math.floor((Date.parse(attempt.deadlineAt) - (now + offset)) / 1000)) : 0
 
   // At the deadline, or while grading, ask the server for the authoritative state.
   useEffect(() => {
-    const waiting = attempt.state === 'SUBMITTED' || attempt.state === 'EXPIRED' || (attempt.state === 'IN_PROGRESS' && attempt.deadlineAt && remaining <= 0)
+    const waiting = (attempt.state === 'CREATED' && preparation === 0) || attempt.state === 'SUBMITTED' || attempt.state === 'EXPIRED' || (attempt.state === 'IN_PROGRESS' && attempt.deadlineAt && remaining <= 0)
     if (!waiting) return
     const timer = window.setTimeout(async () => {
       try { adopt((await api.readAttempt(attempt.attemptId)).attempt) } catch (error) { void handleError(error) }
     }, attempt.state === 'IN_PROGRESS' ? 300 : 1500)
     return () => window.clearTimeout(timer)
-  }, [adopt, api, attempt, handleError, remaining])
+  }, [adopt, api, attempt, handleError, remaining, preparation])
 
   const answers = useMemo(() => new Map(attempt.answers.map((answer) => [answer.slotId, answer])), [attempt.answers])
   const slots = attempt.slots
@@ -163,12 +164,12 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   if (attempt.state === 'CREATED') {
     return (
       <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]" data-testid="attempt-created">
-        <p className="text-xs font-semibold text-pen-red uppercase tracking-wide">Bài đã được giữ</p>
+        <p className="text-xs font-semibold text-pen-red tabular-figures" data-testid="preparation-clock">Còn {formatClockMMSS(preparation)} để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">{title}</h1>
         <p className="mt-3 tabular-figures text-sm text-ink-secondary">{attempt.questionCount} câu · đồng hồ bắt đầu khi bạn bấm “Bắt đầu làm bài”</p>
         {message && <div className="mt-5"><Notice tone={message.tone}>{message.text}</Notice></div>}
         <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" className={buttonClass.primary} disabled={saving} onClick={start} data-testid="attempt-start">Bắt đầu làm bài</button>
+          <button type="button" className={buttonClass.primary} disabled={saving || preparation === 0} onClick={start} data-testid="attempt-start">Bắt đầu làm bài</button>
           <button type="button" className={buttonClass.secondary} onClick={() => onExit()}>Về mục lục</button>
         </div>
       </main>

@@ -22,6 +22,11 @@ On every start the launcher backs up the Bank into `/var/lib/tsa/track-b-backups
 disposable database, and seeds offerings that stay open for `DEMO_OFFERING_DAYS` days (14). Guest attempts live only in
 that disposable database, so a restart clears them. Restart rarely, and not while visitors are mid-test.
 
+Demo reservations expire after five minutes or at the end of admission, whichever comes first.
+After a full test starts, five minutes of total waiting between exhausted sections is allowed.
+The server grades saved responses when this allowance runs out, even if the browser has closed.
+Section budgets stay unchanged. See [the timing decision](../decisions/OPEN_DECISIONS.md#adr-014--five-minute-demo-preparation-approved-2026-12-13).
+
 ## One-time setup
 
 1. **DNS.** Add an `A` record `tsa.smartnovi.tech` pointing to `103.72.56.139`. Check: `getent hosts tsa.smartnovi.tech`.
@@ -48,7 +53,9 @@ The VPS holds the authoritative Bank. The following Bank upload and pull instruc
    In `/etc/tsa/demo.env` enable both `DEMO_LIVE_ADMIN_ENABLED=true` and `DEMO_BANK_SYNC=true`. Restart the demo
    when no attempts are active. Check health and `sudo -u tsa test -S /var/lib/tsa/bank.sock`.
 3. On the PC verify the SSH host key and access with `ssh -o BatchMode=yes vps true`. Use the existing deploy alias
-   or set `SSH_TARGET`. Enable `DEMO_BANK_SYNC=true` for the published local demo and restart it. The PC uses SSH
+   or set `SSH_TARGET`. Enable `DEMO_BANK_SYNC=true` for the published local demo and restart it.
+   With the default PC Bank, a private `.local/bank-sync-enabled` marker also enables this mode on
+   `npm start` when no explicit setting is present. Disable it with `DEMO_BANK_SYNC=false` for rollback. The PC uses SSH
    to run [the relay](../../scripts/bank-relay.mjs) as `tsa`. The socket is private (0600). No nginx change is needed.
    Check the same version and recheck state in both admin pages and confirm the PC reports synced.
 4. Keep the private PC `bank-sync/<target>/` folder beside the retained cluster. It holds question keys, cached

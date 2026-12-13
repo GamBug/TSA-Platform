@@ -179,3 +179,50 @@ test('the mixed full simulation delivers, saves and grades numeric, cloze and ma
  assert.equal(result.correctCount,14);
  assert.deepEqual(new Set(result.items.map(item=>item.correctAnswer.type)),new Set(['SINGLE_CHOICE','NUMERIC_RESPONSE','CLOZE','MATCHING']));
 });
+
+test('demo preparation caps reservations and expires a simulation left between sections even offline', {timeout:60000}, async t => {
+ const {installDemoPreparation}=await import('../../../src/local/demo-preparation.mjs');
+ const f=await createSimulationFixture();
+ let pool;
+ t.after(async()=>{await pool?.end();await f.close();});
+ await installDemoPreparation(f.pool);
+ const s=service(f),owner=f.principals.studentA;
+ const id=(await s.create(owner,randomUUID(),{blueprintVersionId:f.blueprint.versionId})).body.attemptId;
+ const reservation=await f.pool.query('SELECT extract(epoch FROM start_before_at-created_at)::int AS seconds FROM tsa.attempts WHERE id=$1',[id]);
+ assert.equal(reservation.rows[0].seconds,300);
+ await s.start(owner,id,randomUUID());
+ const view=await s.read(owner,id);
+ assert.equal(view.activeSectionId,'math');
+ pool=await grader(f);
+ const sweeper=createExamSweeper({workerPool:pool,executorId:'demo-preparation',batchSize:10});
+ // Shorten only the fixture's running budget to reach a real pause without a one-hour wait.
+ await f.pool.query("UPDATE tsa_private.simulation_section_clocks SET budget_seconds=1,opened_at=clock_timestamp()-interval '2 seconds' WHERE attempt_id=$1 AND section_id='math'",[id]);
+ await sweeper.sweepOnce();
+ const state=await f.pool.query(`SELECT state,
+   tsa_private.simulation_remaining(id,started_at+interval '300 seconds') AS before,
+   tsa_private.simulation_remaining(id,started_at+interval '301 seconds') AS after
+   FROM tsa.attempts WHERE id=$1`,[id]);
+ assert.equal(state.rows[0].state,'IN_PROGRESS');
+ assert.ok(Number(state.rows[0].before)>0);
+ assert.equal(Number(state.rows[0].after),0);
+});
+
+test('demo sweeper grades an abandoned inter-section pause without a browser request', {timeout:60000}, async t => {
+ const {installDemoPreparation}=await import('../../../src/local/demo-preparation.mjs');
+ const f=await createSimulationFixture();
+ let pool;
+ t.after(async()=>{await pool?.end();await f.close();});
+ await installDemoPreparation(f.pool,3);
+ const s=service(f),owner=f.principals.studentA;
+ const id=(await s.create(owner,randomUUID(),{blueprintVersionId:f.blueprint.versionId})).body.attemptId;
+ await s.start(owner,id,randomUUID());
+ await f.pool.query("UPDATE tsa_private.simulation_section_clocks SET budget_seconds=1 WHERE attempt_id=$1 AND section_id='math'",[id]);
+ pool=await grader(f);
+ const sweeper=createExamSweeper({workerPool:pool,executorId:'demo-offline',batchSize:10});
+ await f.pool.query('SELECT pg_sleep(1.1)');
+ await sweeper.sweepOnce();
+ await f.pool.query('SELECT pg_sleep(3)');
+ await sweeper.sweepOnce();
+ assert.equal((await f.pool.query('SELECT state FROM tsa.attempts WHERE id=$1',[id])).rows[0].state,'EXPIRED');
+ assert.equal((await createExamWorker({workerPool:pool,executorId:'demo-offline',leaseSeconds:30,retrySeconds:1}).runOnce()).status,'GRADED');
+});

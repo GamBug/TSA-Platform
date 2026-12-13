@@ -114,13 +114,20 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   // Only the open section's clock runs; at zero, or while grading, read the authoritative state.
   const remaining = (clock: SimulationView['sections'][number]) =>
     Math.max(0, clock.remainingSeconds - (clock.isOpen ? (performance.now() - syncedAt) / 1000 : 0))
+  const waiting = view?.state === 'CREATED' || (view?.state === 'IN_PROGRESS' && !view.activeSectionId)
+  const preparation = () => {
+    if (!view || !waiting) return 0
+    const spent = view.sections.reduce((sum, item) => sum + item.budgetSeconds - item.remainingSeconds, 0)
+    const end = view.startBefore ? Date.parse(view.startBefore) : Date.parse(view.startedAt!) + (spent + 300) * 1000
+    return Math.max(0, Math.ceil((end - Date.parse(view.serverNow) - (performance.now() - syncedAt)) / 1000))
+  }
   useEffect(() => {
-    if (!view || !['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(view.state)) return
+    if (!view || !['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(view.state)) return
     const timer = window.setInterval(() => {
       setTick((value) => value + 1)
       const due = view.state === 'IN_PROGRESS' && view.sections.some((clock) => clock.isOpen && remaining(clock) <= 0)
-      if ((due || view.state !== 'IN_PROGRESS') && !busy) void load(view.attemptId).catch(fail)
-    }, view.state === 'IN_PROGRESS' ? 1000 : 2000)
+      if ((due || (waiting ? preparation() === 0 : view.state !== 'IN_PROGRESS')) && !busy) void load(view.attemptId).catch(fail)
+    }, waiting || view.state === 'IN_PROGRESS' ? 1000 : 2000)
     return () => window.clearInterval(timer)
   })
 
@@ -251,9 +258,11 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
     return (
       <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]">
         <h1 tabIndex={-1} className="font-display text-[34px] font-semibold">Bài thi thử đã được giữ</h1>
+        <p className="mt-3 font-semibold text-pen-red tabular-figures" data-testid="preparation-clock">Còn {formatClockMMSS(preparation())} để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
+        <p className="mt-2 text-sm">Khi một phần hết giờ, bạn có tổng cộng 5 phút cho cả bài để chọn phần tiếp theo. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</p>
         <p className="mt-3 text-sm text-ink-secondary">Đồng hồ phần Toán học bắt đầu khi bạn bấm “Bắt đầu”.</p>
         {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
-        <button type="button" className={`${buttonClass.primary} mt-8`} disabled={busy} data-testid="demo-start"
+        <button type="button" className={`${buttonClass.primary} mt-8`} disabled={busy || preparation() === 0} data-testid="demo-start"
           onClick={() => run(async () => { await simulationApi.start(view.attemptId); await load(view.attemptId) })}>Bắt đầu bài thi thử</button>
       </main>
     )
@@ -404,6 +413,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
         <main className={`question-oly-surface min-w-0 ${layout.main}`} role="tabpanel" aria-label={SECTION_NAMES[section]}>
           <div className={`mx-auto px-4 sm:px-8 py-4 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="simulation-notice">{message.text}</Notice></div>}
+            {waiting && <div className="mb-4 tabular-figures" data-testid="preparation-clock"><Notice tone="info">Chọn phần tiếp theo trong {formatClockMMSS(preparation())}. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</Notice></div>}
             {locked && <div className="mb-4"><Notice tone="info">Phần thi này đã hết giờ. Bạn chỉ xem lại được, không sửa câu trả lời.</Notice></div>}
             {slot && (
               <div className={slot.stimulus?.content?.length ? layout.split : ''}>

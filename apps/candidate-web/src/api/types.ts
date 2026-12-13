@@ -46,6 +46,7 @@ export interface Attempt {
   state: AttemptState
   practiceProfile: CatalogProfile | null
   serverNow: string
+  startBefore: string | null
   startedAt: string | null
   deadlineAt: string | null
   closedAt: string | null

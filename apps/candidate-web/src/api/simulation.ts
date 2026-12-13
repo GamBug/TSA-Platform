@@ -7,6 +7,7 @@ export type SectionId = 'math' | 'reading' | 'science'
 
 export interface SectionClock {
   sectionId: SectionId
+  budgetSeconds: number
   remainingSeconds: number
   isOpen: boolean
   isLocked: boolean
@@ -16,6 +17,9 @@ export interface SectionClock {
 export interface SimulationView {
   attemptId: string
   state: 'CREATED' | 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED' | 'GRADED' | 'CANCELLED' | 'INVALIDATED'
+  serverNow: string
+  startedAt: string | null
+  startBefore: string | null
   activeSectionId: SectionId | null
   sections: SectionClock[]
   slots: (Slot & { sectionId: SectionId })[]

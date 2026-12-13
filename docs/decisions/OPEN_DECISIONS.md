@@ -1,5 +1,14 @@
 # Architectural decisions and open questions
 
+## ADR-014 — Five-minute demo preparation (approved 2026-12-13)
+
+The owner approved clearing the single old untimed attempt during rollout and requested five minutes to prepare
+in Codex on December 13 at 20:56 +07. Recheck for other attempts before restart. In the local and public demo,
+cap reservations at five minutes. For a started full simulation, cap combined gaps with no running section at
+five minutes. Use the existing expiration and grading path for saved answers. Preserve the section budgets.
+Install the time limits on the disposable runtime database only. No retained migration or API shape changes.
+Restarting with the prior release restores its previous timing rules.
+
 ## ADR-013 — Shared admin Bank (approved 2026-12-13)
 
 The human owner accepted the VPS-authoritative design in Codex with “ok then do it” on 2026-12-13 Asia/Bangkok,

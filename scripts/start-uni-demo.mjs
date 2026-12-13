@@ -1,6 +1,7 @@
 // One-command university demo: database, server, staff and student URLs.
 //   npm run demo:uni             published Bank items only (honest shortage report)
 //   npm run demo:uni:rehearsal   explicit synthetic rehearsal inventory, labelled on every page
+import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -125,6 +126,10 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   const maxActiveDevices = parseOptionalBoundedInteger('DEMO_MAX_ACTIVE_DEVICES', env.DEMO_MAX_ACTIVE_DEVICES, 100_000);
   const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled, onLiveApply } : {};
   if (!rehearsal) {
+    const localMarker = path.join(ROOT, '.local', 'bank-sync-enabled');
+    if (!publicDemo && !env.TRACK_B_DATA_DIRECTORY && env.DEMO_BANK_SYNC === undefined && existsSync(localMarker)) {
+      env = { ...env, DEMO_BANK_SYNC: 'true' };
+    }
     return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),
       imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),

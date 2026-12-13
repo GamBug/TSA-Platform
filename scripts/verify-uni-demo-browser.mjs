@@ -427,6 +427,8 @@ try {
   await readNotice('simulation offering');
   await capture('04-full-simulation-offering');
   await click('simulation-create');
+  await waitFor(`Boolean(${query('preparation-clock')})`, 'five-minute preparation countdown');
+  assert.match(await evaluate(`${query('preparation-clock')}.innerText`), /05:00|04:[0-5][0-9]/);
   await click('demo-start');
   await waitFor(`Boolean(${query('section-math')})&&Boolean(document.querySelector('#question-title'))`, 'mathematics opened');
   await waitFor(`!${query('admin-link')}&&!${query('mode-practice')}&&!document.querySelector('header a[href="/student/"]')`,

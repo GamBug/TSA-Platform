@@ -1,3 +1,4 @@
+import { installDemoPreparation } from './demo-preparation.mjs';
 // University demo runtime. The demo always runs on a disposable copy of a source
 // Bank: the source is backed up first and is never migrated, seeded or written.
 // Students receive published versions only; see uni-demo-seed.mjs.
@@ -328,6 +329,7 @@ export async function startUniDemo({
         snapshot = await readBankSnapshot(ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) });
         // The demo runs on a disposable copy, and the speedup caches cover only APPROVED delivery-checked versions.
         const speedups = await applyPublicDemoSpeedups(ownerPool);
+        await installDemoPreparation(ownerPool);
         const report = await seedUniDemoOfferings(ownerPool, { offeringDays });
         report.speedups = speedups;
         notice = buildDemoNotice({ mode, report, sourceCredit });
