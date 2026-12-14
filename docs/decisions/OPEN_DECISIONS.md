@@ -1,5 +1,57 @@
 # Architectural decisions and open questions
 
+## ADR-015 — Persistent serving storage, low-cost runtime optimizations, and reporting guardrails (approved 2026-12-14)
+
+Approval identity: human project owner in an Antigravity session, Asia/Bangkok (`+07:00`), 2026-12-14 at 20:36 and 21:12.
+Evidence: after reviewing Tasks A and A2 ([report](../../plans/reports/live-data-and-admin-architecture-261214-2112.md)) and an external corrective review of Task A, the owner accepted the low-cost architectural direction with mandatory storage/privacy/budget corrections ("Task A2 reviewed. Accept the low-cost architectural direction with the following decisions and corrections...") and confirmed recording the Storage ADR, report, and updated task prompts ("Confirm.").
+Scope: architecture, storage ADR, resource acceptance gates, and task prompts for [live data and admin visibility](../../plans/261214-2004-live-data-and-admin/plan.md) (Tasks B–J). No live server operation, push, merge, deployment, or Bank publication is authorized by this record.
+
+### A. Low-cost VPS architecture and infrastructure budget
+
+- Zero additional monthly infrastructure cost and zero additional always-running services/daemons. Reuse existing Node.js (`tsa-demo.service`), single always-running PostgreSQL 18 runtime, and shared `nginx`.
+- Conservative design assumption (`ASSUMPTION`, not verified VPS spec): `1 vCPU`, `1 GB RAM`, shared hosting, limited disk/I/O. Never hardcode concurrency limits from estimates; keep `DEMO_MAX_ACTIVE_DEVICES` and pool settings env-configured and calibrated from measured hardware.
+- VPS must operate autonomously when the owner's PC is offline. Heavy administrative analysis runs locally on the PC using authenticated read-only summaries over the existing private SSH/Unix-socket channel (`bank-channel.mjs`) with explicit `Live` vs `Local` labels. Never replicate `admin-accounts.json`, password/TOTP hashes, session tokens, raw unmasked IPs, or AI studio secrets across hosts.
+- Graceful degradation priority order: (1) existing student saves and submissions, (2) existing exam continuity and grading, (3) new student admission (bounded by `capacityGate` + static `waiting-room.html`), (4) administrative operations, (5) reporting, exports, and optional analytics.
+- Adopted validation targets: `$0` extra monthly cost; `0` extra always-running services; additional idle RAM `<= 50 MB`; additional idle CPU `<= 1 percentage point`; answer-save `p95` regression `<= 5%` or `+5 ms` (whichever is larger) with `0` failed student saves under supported load; exam-generation `p95` regression `<= 10%`; `>= 25%` free disk reserve; sufficient memory preserved for OS and co-hosted apps.
+
+### B. Storage ADR — Persistent single serving PostgreSQL cluster (Task D, Option A)
+
+Convert the existing always-running serving PostgreSQL 18 cluster from ephemeral `PrivateTmp` storage to an opt-in persistent serving cluster (`/var/lib/tsa/serving-db`, separate from the authoritative retained Bank `/var/lib/tsa/track-b`). Reject a second always-on serving PostgreSQL instance, separate write-journal replay, and merging runtime attempts into the retained Bank.
+
+Mandatory resolutions incorporated from the Task A corrective review before implementation:
+
+1. **Synthetic identity bootstrap (`bootstrapLocalSyntheticIdentity`)**: add opt-in persistent-serving validation that verifies all 7 fixed `LOCAL_SYNTHETIC_ACTORS` plus strict synthetic `CANDIDATE`-only namespace checks on existing guest rows (fail-closed on any unexpected actor or elevated role).
+2. **Active guest session preservation (`preparePublicGuestIdentity`)**: keep full session revocation on fresh Bank-derived initialization; add explicit `preserveActiveSessions` mode when reopening an existing persistent serving DB so active non-expired `CANDIDATE` guest sessions survive restart (while still revoking any non-guest staff sessions in `guestsOnly` mode).
+3. **Immutable history (`attempts_no_delete` and append-only triggers)**: never weaken triggers or `DELETE` historical rows from `tsa.attempts`, `tsa.attempt_answers`, or `tsa_private.local_auth_sessions`. Bound serving-DB disk growth via **planned drained serving-DB epoch rotation** under Task C maintenance lock (once `CREATED + IN_PROGRESS == 0` and ungraded jobs `== 0`), flushing Task E hourly rollups first and pruning expired closed epoch archives.
+4. **Strict non-recycling of guest identities**: never recycle any `tsa.users` guest identity that has had a session or attempt. Add additive migration `038_*` for on-demand single-use synthetic guest minting (`urn:tsa:local-synthetic`, `CANDIDATE`-only role) so persistent epochs never exhaust the static `9,999` pool and never expose prior students' history or results.
+5. **Idempotent startup and Bank sync**: make `installDemoPreparation()`, `seedUniDemoOfferings()`, and `public-demo-speedups.mjs` cache refresh idempotent across warm restarts and incremental Bank syncs without altering `question_versions` or `forms` referenced by active or completed attempts.
+6. **Rollback preserving acknowledged student writes**: code rollback (release `N` -> `N-1`) keeps `/var/lib/tsa/serving-db` mounted via additive-only schema compatibility; disabling persistent mode is allowed only after Task C maintenance drain confirms `0` active attempts/reservations and `0` ungraded jobs and archives `/var/lib/tsa/serving-db` intact; backup restore freezes writes, compares committed watermarks/receipts, and archives newer state before restoring.
+
+### C. Independently reversible low-cost runtime optimizations (Task D)
+
+Implement as separately toggleable and measurable changes while preserving grading correctness, deadline enforcement, automatic expiration, and exactly-once processing:
+
+1. Adaptive idle worker polling (`DEMO_WORKER_IDLE_POLL_MS`).
+2. Immediate worker wake-up when grading is required (SQL lease remains sole authority).
+3. Configurable DB connection pool limits (`examPool`, `identityPool`, `workerPool`).
+4. Configurable PostgreSQL memory settings (`shared_buffers`, `work_mem`, `max_connections`, `maintenance_work_mem`; full ACID/`fsync` preserved).
+5. Benchmarkable `DEMO_PG_JIT` toggle (`on` vs `off`).
+6. Release unused `bankPool` after startup seeding in `publicMode` where `bankHandler` is `null`.
+7. Lower-memory PostgreSQL profile for transient admin Bank spawns (`exportBankArchive`, `adminJobs`, `refreshLiveSnapshot`).
+
+### D. Reporting, access control, geographic policy, and student UX consistency
+
+- **Exam traffic reporting (Tasks E & F)**: server-confirmed attempt lifecycle events only (off the answer-save path; rehearsals and smoke runs excluded; failures isolated from exams), incremental hourly aggregation, `30-day` pseudonymous event retention and `12-month` hourly aggregate retention, zero student answers/keys/IPs/fingerprints, `OWNER`-only server-side access, lazy-loaded admin UI, and on-demand CSV streaming.
+- **Admin login history (Task G)**: `OWNER`-only; separate `claimedUsername` from authenticated `actor`; audit all login outcomes including `ORIGIN_REJECTED`; handle `.1` rotation and surface audit write failures; mask raw IP addresses after permitted processing.
+- **Geographic reporting (Task H)**: keep in roadmap. Prefer **Country + Region** when measured VPS capacity and an approved offline database license support it, with **Country-only** as the low-resource fallback. Admin login events only; zero student geolocation, zero GPS/precise location, zero external IP API; lazy file-backed bounded-memory lookup; mask raw IPs after permitted processing; `OWNER`-only access and export (unadvertised `Ctrl+Alt+Shift+L` + accessible menu item, fresh re-auth + TOTP when enabled, preview + explicit confirmation, formula-safe UTF-8 CSV, `no-store`, audited); `30-day` geographic retention; independent kill-switches for enrichment and export; preserve core login auditing when GeoIP is unavailable.
+- **Student save indicator consistency (Phase 4 follow-up)**: `AttemptScreen` already renders a saved timestamp (`Đã lưu lúc HH:MM`); if follow-up `9a` is executed, unify save status and offline/reconnect guidance across `AttemptScreen` and `SimulationScreen` instead of duplicating UI.
+
+### E. Contracts, migrations, impact, and remaining gates
+
+- **Contracts and routes**: zero changes to `packages/contracts` or student `/api/v1`–`/api/v5` routes. Additive owner-only admin routes (`/local/admin/maintenance`, `/local/admin/traffic`, `/local/admin/traffic.csv`, extended login history, gated geo export), additive SSH summary ops on `bank-channel.mjs`, and additive optional `support` fields on `/local/demo-notice`.
+- **Migrations**: additive migration `038_*` (on-demand single-use synthetic guest minting and optional serving-DB metadata/idempotent helpers); existing applied migrations `001`–`037` and retained Bank schema remain unchanged.
+- **Still pending before respective tasks**: (1) owner-run read-only VPS baseline measurements before live tuning/cutover; (2) explicit approval of the offline GeoIP database vendor/license and any MMDB reader dependency before implementing Task H; (3) owner-supplied private contact email and Zalo group invite URL (kept out of Git) plus scope confirmation before Task I.
+
 ## ADR-014 — Five-minute demo preparation (approved 2026-12-13)
 
 The owner approved clearing the single old untimed attempt during rollout and requested five minutes to prepare
