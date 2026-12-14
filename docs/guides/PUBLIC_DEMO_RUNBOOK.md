@@ -20,7 +20,29 @@ The site launched on 2026-11-24; the checklist used for the launch days is in Gi
 
 On every start the launcher backs up the Bank into `/var/lib/tsa/track-b-backups/before-start-*`, restores it into a
 disposable database, and seeds offerings that stay open for `DEMO_OFFERING_DAYS` days (14). Guest attempts live only in
-that disposable database, so a restart clears them. Restart rarely, and not while visitors are mid-test.
+that disposable database, so a restart clears them. Restart only through a drained maintenance window.
+
+## Planned maintenance window and crash limitations
+
+Planned restarts (`npm run publish:live`, `infra/server/deploy.sh`, and AdminBao's `live-apply` reload) use a
+maintenance lock exposed over `/var/lib/tsa/maintenance.sock` (`scripts/bank-activity.mjs`) and owner-only
+`/local/admin/maintenance`:
+
+1. **Close new admissions atomically:** New guest logins without an active session and new attempt creations (`CREATED`
+   reservations) are blocked (`503`), while in-flight admissions settle before reading counts.
+2. **Drain active work:** Students already in progress keep saving, switching sections, and submitting normally, and
+   existing `CREATED` reservations and ungraded grading jobs (`QUEUED`, `RUNNING`, `FAILED_RETRYABLE`) are counted until
+   they finish or expire (5-minute preparation TTL).
+3. **Recheck under the same lock and reopen safely:** Right before switching `current` or restarting `tsa-demo.service`,
+   the lock rechecks zero active attempts, zero reservations, zero ungraded jobs, and zero in-flight starts. On drain
+   timeout, missing activity data, cancellation, or a failed restart before shutdown, maintenance cancels and reopens
+   admissions safely without restarting.
+4. **Crash limitations:** Planned maintenance cannot protect against sudden crashes (`SIGKILL`, OOM kills, power loss,
+   PostgreSQL crashes, or host reboots) or a direct `systemctl restart tsa-demo` invoked without draining. Until
+   persistent serving storage (`/var/lib/tsa/serving-db`, [ADR-015](../decisions/OPEN_DECISIONS.md#adr-015--persistent-serving-storage-low-cost-runtime-optimizations-and-reporting-guardrails-approved-2026-12-14))
+   ships, any ungraceful stop or crash still clears guest sessions and attempts in the ephemeral `PrivateTmp` cluster.
+   If `tsa-demo.service` is active on an older release that lacks `scripts/bank-activity.mjs`, `deploy.sh`,
+   `upload-bank.sh`, and `publish:live` fail closed until the service is stopped safely by the owner.
 
 Demo reservations expire after five minutes or at the end of admission, whichever comes first.
 After a full test starts, five minutes of total waiting between exhausted sections is allowed.
@@ -141,7 +163,7 @@ Implemented in phase 5 (`CONTENT-107`) with unit tests for the tag file, the mer
 |------|---------|
 | Status | `ssh vps 'systemctl status tsa-demo --no-pager'` |
 | Live log | `ssh vps 'journalctl -u tsa-demo -f'` |
-| Restart (clears every guest attempt) | `ssh vps 'sudo systemctl restart tsa-demo'` |
+| Restart (drain first; direct restart clears guest attempts) | `ssh vps 'sudo -n -u tsa /opt/node/bin/node /opt/tsa-platform/current/scripts/bank-activity.mjs'` then `sudo systemctl restart tsa-demo` |
 | Health | `curl -fsS https://tsa.smartnovi.tech/healthz` |
 | Disk | `ssh vps 'df -h / ; sudo du -sh /var/lib/tsa/*'` |
 | Pull live edits back to local PC | `npm run bank:pull-live` |

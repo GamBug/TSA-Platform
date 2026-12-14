@@ -350,7 +350,11 @@ test('Step 2: live-only draft with image, offline conflict, lost ack retry, and 
       if (cmd.includes('bank-sync-enabled')) return 'shared:socket';
       if (cmd.includes('bank-generation.json')) return '';
       if (cmd.includes('bank-activity.mjs')) {
-        return JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() });
+        const activity = { available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() };
+        if (cmd.includes(' begin ')) return JSON.stringify({ ok: true, available: true, state: 'draining', lockToken: 'safeguard-token-1234', activity });
+        if (cmd.includes(' lock ')) return JSON.stringify({ ok: true, available: true, state: 'locked', lockToken: 'safeguard-token-1234', activity });
+        if (cmd.includes(' cancel ')) return JSON.stringify({ ok: true, state: 'open', reopened: true });
+        return JSON.stringify(activity);
       }
       if (cmd === 'ls -1 /opt/tsa-platform/releases') return (await readdir(releasesDir)).join('\n');
       const fullCmd = args.join(' ');

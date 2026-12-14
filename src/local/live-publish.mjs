@@ -28,6 +28,10 @@ export const PUBLISH_CONFIRMATION = 'PUBLISH TO LIVE';
 export const PUBLISH_WARNING = 'Publishing restarts the public demo and clears all guest attempts in progress.';
 export const ACTIVITY_MAX_AGE_MS = 60_000;
 export const SSH_PROBE_TIMEOUT_MS = 15_000;
+export const DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_MS = 120_000;
+export const DEFAULT_MAINTENANCE_DRAIN_POLL_MS = 1_000;
+export const DEFAULT_MAINTENANCE_LOCK_HOLD_MS = 180_000;
+const LOCK_TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** `run` with the caller's `env` for every command that names none, so no command falls back to this process's environment. */
 const withCallerEnv = (run, env) => (file, args, options = {}) => run(file, args, { env, ...options });
@@ -344,6 +348,91 @@ async function readRemoteActivityDefault(ssh, { now, maxAgeMs }) {
     'sudo -n -u tsa /opt/node/bin/node /opt/tsa-platform/current/scripts/bank-activity.mjs 2>/dev/null || true',
   );
   return parseRemoteActivity(raw, { now, maxAgeMs });
+}
+
+function parseMaintenanceJson(raw, fallbackMessage) {
+  if (!raw || typeof raw !== 'string' || !raw.trim()) {
+    return { ok: false, code: 'ACTIVITY_UNAVAILABLE', message: fallbackMessage };
+  }
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch { return { ok: false, code: 'ACTIVITY_UNAVAILABLE', message: 'Maintenance response from target could not be parsed.' }; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, code: 'ACTIVITY_UNAVAILABLE', message: 'Maintenance response from target is invalid.' };
+  }
+  return parsed;
+}
+
+async function beginRemoteMaintenanceDefault(ssh, { timeoutMs, reason = 'publish-live' }) {
+  const safeReason = /^[A-Za-z0-9._-]+$/.test(reason) ? reason : 'publish-live';
+  const raw = await ssh.probe(
+    `sudo -n -u tsa /opt/node/bin/node /opt/tsa-platform/current/scripts/bank-activity.mjs begin --owner publish-live --timeout-ms ${timeoutMs} --reason ${safeReason} 2>/dev/null || true`,
+  );
+  return parseMaintenanceJson(raw, 'Could not enter maintenance window on target (missing or unavailable bank-activity signal).');
+}
+
+async function lockRemoteMaintenanceDefault(ssh, { lockToken, holdMs }) {
+  if (!LOCK_TOKEN.test(lockToken)) throw new Error('Invalid maintenance lock token.');
+  const raw = await ssh.probe(
+    `sudo -n -u tsa /opt/node/bin/node /opt/tsa-platform/current/scripts/bank-activity.mjs lock --token ${lockToken} --hold-ms ${holdMs} 2>/dev/null || true`,
+  );
+  return parseMaintenanceJson(raw, 'Could not confirm maintenance lock on target.');
+}
+
+async function cancelRemoteMaintenanceDefault(ssh, { lockToken, reason = 'publish-aborted' }) {
+  if (!LOCK_TOKEN.test(lockToken)) return { ok: false };
+  const safeReason = /^[A-Za-z0-9._-]+$/.test(reason) ? reason : 'publish-aborted';
+  const raw = await ssh.probe(
+    `sudo -n -u tsa /opt/node/bin/node /opt/tsa-platform/current/scripts/bank-activity.mjs cancel --token ${lockToken} --reason ${safeReason} 2>/dev/null || true`,
+  );
+  return parseMaintenanceJson(raw, 'Could not cancel maintenance window on target.');
+}
+
+async function acquireAndDrainMaintenance({
+  ssh,
+  now,
+  pause,
+  report,
+  drainTimeoutMs,
+  drainPollMs,
+  lockHoldMs,
+  beginRemoteMaintenance,
+  lockRemoteMaintenance,
+  cancelRemoteMaintenance,
+}) {
+  const beginFn = beginRemoteMaintenance ?? beginRemoteMaintenanceDefault;
+  const lockFn = lockRemoteMaintenance ?? lockRemoteMaintenanceDefault;
+  const cancelFn = cancelRemoteMaintenance ?? cancelRemoteMaintenanceDefault;
+  const began = await beginFn(ssh, { timeoutMs: drainTimeoutMs, reason: 'publish-live' });
+  if (!began || began.ok !== true || !LOCK_TOKEN.test(began.lockToken ?? '')) {
+    throw new Error(began?.message || began?.reason || 'Could not acquire remote maintenance lock before publish.');
+  }
+  const lockToken = began.lockToken;
+  const deadline = now().getTime() + drainTimeoutMs;
+  report('Entered remote maintenance window; draining active student work before restart.');
+  try {
+    while (true) {
+      const locked = await lockFn(ssh, { lockToken, holdMs: lockHoldMs });
+      if (locked?.ok === true && locked.state === 'locked') {
+        const activity = parseRemoteActivity(locked.activity, { now });
+        if (!activity.reliable || activity.totalActive !== 0) {
+          throw new Error(activity.reason || 'Remote maintenance lock reported unexpected active student work.');
+        }
+        return lockToken;
+      }
+      if (locked?.code !== 'ACTIVE_WORK') {
+        throw new Error(locked?.message || locked?.reason || 'Remote maintenance lock recheck failed before restart.');
+      }
+      const remaining = deadline - now().getTime();
+      if (remaining <= 0) {
+        throw new Error('Maintenance drain timed out before active student work finished.');
+      }
+      await pause(Math.min(drainPollMs, remaining));
+    }
+  } catch (error) {
+    await cancelFn(ssh, { lockToken, reason: 'drain-aborted' }).catch(() => {});
+    throw error;
+  }
 }
 
 function evaluateAuthority({ env, localMarker, remoteAuthority, healthy }) {
@@ -799,12 +888,18 @@ export async function publishLive({
   readLocalSync,
   readReplicaSync,
   writeLocalSync,
+  beginRemoteMaintenance,
+  lockRemoteMaintenance,
+  cancelRemoteMaintenance,
+  drainTimeoutMs = parsePositiveInt(env.DEMO_MAINTENANCE_DRAIN_TIMEOUT_MS, DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_MS),
+  drainPollMs = parsePositiveInt(env.DEMO_MAINTENANCE_DRAIN_POLL_MS, DEFAULT_MAINTENANCE_DRAIN_POLL_MS),
+  lockHoldMs = DEFAULT_MAINTENANCE_LOCK_HOLD_MS,
 } = {}) {
   run = withCallerEnv(run, env);
   if (dryRun && rollback) throw new Error('--rollback requires a confirmed publish.');
   const ssh = sshFor(run, env);
   const unlock = await lock();
-  let entry, installedBank = false, releaseStarted = false;
+  let entry, installedBank = false, releaseStarted = false, activeLockToken = null;
   let previous, shared = false;
   try {
     report('Checking Git, SSH and public /healthz.');
@@ -864,6 +959,19 @@ export async function publishLive({
     const current = await readLiveRelease(ssh, env, run);
     if (current.release !== previous.release || current.commit !== previous.commit) throw new Error('The live release changed during preflight. Run the check again.');
 
+    activeLockToken = await acquireAndDrainMaintenance({
+      ssh,
+      now,
+      pause,
+      report,
+      drainTimeoutMs,
+      drainPollMs,
+      lockHoldMs,
+      beginRemoteMaintenance,
+      lockRemoteMaintenance,
+      cancelRemoteMaintenance,
+    });
+
     const recheck = await inspectPreflight({
       env,
       run,
@@ -889,7 +997,25 @@ export async function publishLive({
       report('Deploying code release ' + release + '.');
       await run('git', ['tag', release, commit]);
       releaseStarted = true;
-      await run('bash', ['infra/server/release.sh', release], { env: shellEnv });
+      await run('bash', ['infra/server/release.sh', release], {
+        env: { ...shellEnv, TSA_MAINTENANCE_TOKEN: activeLockToken },
+      });
+      activeLockToken = null;
+      if (!shared) {
+        await waitForHealth(run, env, pause);
+        activeLockToken = await acquireAndDrainMaintenance({
+          ssh,
+          now,
+          pause,
+          report,
+          drainTimeoutMs,
+          drainPollMs,
+          lockHoldMs,
+          beginRemoteMaintenance,
+          lockRemoteMaintenance,
+          cancelRemoteMaintenance,
+        });
+      }
     }
     if (!shared) {
       report('Uploading and switching the Bank.');
@@ -901,6 +1027,7 @@ export async function publishLive({
           ...(forceOverwriteLive ? { FORCE_OVERWRITE_LIVE: '1' } : {}),
         },
       });
+      activeLockToken = null;
       installedBank = true;
     }
     report('Waiting for public /healthz and running the public smoke test.');
@@ -916,6 +1043,16 @@ export async function publishLive({
     report('Published and verified ' + release + '.');
     return entry;
   } catch (error) {
+    if (activeLockToken) {
+      const cancelFn = cancelRemoteMaintenance ?? cancelRemoteMaintenanceDefault;
+      const cancelled = await cancelFn(ssh, { lockToken: activeLockToken, reason: 'publish-aborted' }).catch(() => ({ ok: false }));
+      if (cancelled?.ok) {
+        report('Cancelled maintenance window and reopened student admissions.');
+      } else {
+        report('Could not confirm remote maintenance cancellation; verify /local/admin/maintenance or restart status.');
+      }
+      activeLockToken = null;
+    }
     // A disconnected upload may have switched the Bank. Only automate rollback
     // after the upload acknowledges both directories.
     const commands = [

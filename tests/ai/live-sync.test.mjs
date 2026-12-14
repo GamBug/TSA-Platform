@@ -56,7 +56,12 @@ test('publishLive aborts before snapshot/upload when remote live Bank has newer 
     if (args.some((a) => a.includes('.tsa-track-b-cluster'))) return 'ok';
     if (args.some((a) => a.includes('bank-sync-enabled'))) return 'standalone:nosock';
     if (args.some((a) => a.includes('bank-activity.mjs'))) {
-      return JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() });
+      const cmd = args.join(' ');
+      const activity = { available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() };
+      if (cmd.includes(' begin ')) return JSON.stringify({ ok: true, available: true, state: 'draining', lockToken: 'sync-test-token-1234', activity });
+      if (cmd.includes(' lock ')) return JSON.stringify({ ok: true, available: true, state: 'locked', lockToken: 'sync-test-token-1234', activity });
+      if (cmd.includes(' cancel ')) return JSON.stringify({ ok: true, state: 'open', reopened: true });
+      return JSON.stringify(activity);
     }
     if (args.some((a) => a.includes('bank-generation.json'))) {
       return JSON.stringify({ generation: 4, updatedBy: 'AdminBao', updatedAt: '2026-12-10T08:00:00Z' });

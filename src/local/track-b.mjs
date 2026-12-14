@@ -149,8 +149,8 @@ function notFoundResponse(pathname) {
   return response(404, { error: 'NOT_FOUND' });
 }
 
-function asError(code, message, requestId) {
-  return response(503, { error: { code, message, requestId, details: {} } }, { 'x-request-id': requestId });
+function asError(code, message, requestId, extraHeaders = {}) {
+  return response(503, { error: { code, message, requestId, details: {} } }, { 'x-request-id': requestId, ...extraHeaders });
 }
 
 /**
@@ -176,6 +176,7 @@ export async function createTrackBRuntime({
   // Paths under / (not only /local/) that the loopback demo routes to localRoutes, e.g. the admin API.
   localRoutePrefix = null,
   capacityGate = null,
+  maintenance = null,
 } = {}) {
   assertLocalEnvironment(env);
   const publicMode = normalizePublicDemo(publicDemo);
@@ -261,6 +262,21 @@ export async function createTrackBRuntime({
     await ensureLocalTaxonomy(ownerPool);
     const sourceSeedState = await inspectLocalSourceSeed(ownerPool);
     await ensureRuntimeRoles(ownerPool, { student: studentEnabled });
+    if (studentEnabled) {
+      await ownerPool.query(`
+        CREATE OR REPLACE FUNCTION tsa.demo_activity_counts() RETURNS jsonb
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, tsa AS $fn$
+          SELECT jsonb_build_object(
+            'activeAttempts', (SELECT count(*)::integer FROM tsa.attempts WHERE state = 'IN_PROGRESS'),
+            'reservations', (SELECT count(*)::integer FROM tsa.attempts WHERE state = 'CREATED'),
+            'ungradedJobs', (SELECT count(*)::integer FROM tsa.jobs
+                             WHERE kind = 'exam_grade_attempt' AND state IN ('QUEUED', 'RUNNING', 'FAILED_RETRYABLE'))
+          );
+        $fn$;
+        REVOKE ALL ON FUNCTION tsa.demo_activity_counts() FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION tsa.demo_activity_counts() TO tsa_exam_worker;
+      `);
+    }
     const prepared = prepareDatabase ? await prepareDatabase(ownerPool) : null;
 
     identityPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_identity', 'tsa-track-b-identity'), {
@@ -300,6 +316,29 @@ export async function createTrackBRuntime({
         || pathname.startsWith('/api/v2/attempts/')))
       || (clozeMatchingEnabled && (pathname === '/api/v4/catalog' || pathname === '/api/v4/attempts'
         || pathname.startsWith('/api/v4/attempts/'))));
+    const isNewAttemptPath = (pathname) => /^\/api\/v[1-5]\/attempts$/.test(pathname) || pathname === '/api/v1/topic-practice';
+    const isStartAttemptPath = (pathname) => /^\/api\/v[1-5]\/attempts\/[^/]+\/start$/.test(pathname);
+    const handleStudentApi = async (request, pathname) => {
+      if (maintenance && request.method === 'POST') {
+        if (isNewAttemptPath(pathname)) {
+          const requestId = randomUUID();
+          const admitted = await maintenance.runAdmission(() => routeHandlers.attemptHandler(request));
+          if (!admitted.allowed) {
+            return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId, { 'retry-after': '20' });
+          }
+          return admitted.result;
+        }
+        if (isStartAttemptPath(pathname)) {
+          const requestId = randomUUID();
+          const started = await maintenance.runStartTransition(() => routeHandlers.attemptHandler(request));
+          if (!started.allowed) {
+            return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId, { 'retry-after': '20' });
+          }
+          return started.result;
+        }
+      }
+      return routeHandlers.attemptHandler(request);
+    };
     const integratedRequestHandler = async (request, context = {}) => {
       if (!routeHandlers) {
         const requestId = randomUUID();
@@ -317,7 +356,7 @@ export async function createTrackBRuntime({
         if (localRoutePrefix && pathname.startsWith(localRoutePrefix) && Object.hasOwn(localRoutes, localRoutePrefix)) {
           return localRoutes[localRoutePrefix](request, context);
         }
-        if (isStudentApiPath(pathname)) return routeHandlers.attemptHandler(request);
+        if (isStudentApiPath(pathname)) return handleStudentApi(request, pathname);
         return notFoundResponse(pathname);
       }
       if (pathname.startsWith('/local-auth/')) return routeHandlers.authHandler(request, context);
@@ -326,7 +365,7 @@ export async function createTrackBRuntime({
       if (localRoutePrefix && pathname.startsWith(localRoutePrefix) && Object.hasOwn(localRoutes, localRoutePrefix)) {
         return localRoutes[localRoutePrefix](request, context);
       }
-      if (isStudentApiPath(pathname)) return routeHandlers.attemptHandler(request);
+      if (isStudentApiPath(pathname)) return handleStudentApi(request, pathname);
       if (clozeMatchingEnabled && pathname.startsWith('/api/v4/')) return routeHandlers.clozeMatchingBankHandler(request);
       if (numericEnabled && pathname.startsWith('/api/v2/')) return routeHandlers.numericBankHandler(request);
       if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) return routeHandlers.bankHandler(request);
@@ -352,6 +391,7 @@ export async function createTrackBRuntime({
     const identityService = await createLocalSyntheticIdentityService(identityPool,
       { env: handlerEnv, guestPool, guestsOnly: Boolean(publicMode) });
     const authHandler = await createLocalAuthHandler({ pool: identityPool, env: handlerEnv,
+      guardGuestAdmission: maintenance ? (fn) => maintenance.runAdmission(fn) : null,
       publicGuests: publicMode ? { guestPool: publicMode.guestPool,
         limiter: createSlidingWindowLimiter({ limit: publicMode.guestsPerHour, windowMilliseconds: 3_600_000 }) } : null,
       // Loopback only: every request shares one address, so the limit only stops a runaway client.
@@ -411,14 +451,36 @@ export async function createTrackBRuntime({
       prepared,
       identityPool,
       bankPool,
-      async countActiveAttempts() {
-        if (!examPool) return 0;
-        try {
-          const res = await examPool.query("SELECT count(*)::integer AS n FROM tsa.attempts WHERE state = 'IN_PROGRESS'");
-          return Number(res.rows[0]?.n ?? 0);
-        } catch {
-          return 0;
+      async getActivityCounts() {
+        if (!studentEnabled || !workerPool) {
+          return { available: false, reason: 'Student exam runtime is not enabled.' };
         }
+        try {
+          const res = await workerPool.query('SELECT tsa.demo_activity_counts() AS counts');
+          const row = res.rows[0]?.counts;
+          if (!row || typeof row !== 'object') return { available: false, reason: 'Activity query returned no rows.' };
+          const activeAttempts = Number(row.activeAttempts);
+          const reservations = Number(row.reservations);
+          const ungradedJobs = Number(row.ungradedJobs);
+          if (!Number.isSafeInteger(activeAttempts) || activeAttempts < 0
+              || !Number.isSafeInteger(reservations) || reservations < 0
+              || !Number.isSafeInteger(ungradedJobs) || ungradedJobs < 0) {
+            return { available: false, reason: 'Activity query returned invalid counts.' };
+          }
+          return {
+            available: true,
+            activeAttempts,
+            reservations,
+            ungradedJobs,
+            totalActive: activeAttempts + reservations + ungradedJobs,
+          };
+        } catch {
+          return { available: false, reason: 'Could not query active exam counts from PostgreSQL.' };
+        }
+      },
+      async countActiveAttempts() {
+        const counts = await this.getActivityCounts();
+        return counts.available ? counts.activeAttempts : 0;
       },
       async resolveAttemptSlot(request, { attemptId, slotId, apiVersion } = {}) {
         if (!studentEnabled || !examPool) return { ok: false, status: 404, code: 'NOT_FOUND' };

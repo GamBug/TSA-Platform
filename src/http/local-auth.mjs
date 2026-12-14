@@ -131,7 +131,7 @@ export const GUEST_POOL_EXHAUSTED_MESSAGE = 'Bản demo đã đủ lượt truy 
  * `localGuests` ({ guestPool, limiter }) keeps the staff profile on loopback and adds
  * POST /local-auth/guest, so the local student app starts one-click guests too.
  */
-export async function createLocalAuthHandler({ pool, env = process.env, publicGuests = null, localGuests = null, guestPool = 0 } = {}) {
+export async function createLocalAuthHandler({ pool, env = process.env, publicGuests = null, localGuests = null, guestPool = 0, guardGuestAdmission = null } = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A configured PostgreSQL pool is required');
   }
@@ -160,16 +160,38 @@ export async function createLocalAuthHandler({ pool, env = process.env, publicGu
       if (!checked) return jsonResponse(403, { error: 'CSRF_REJECTED' });
       return jsonResponse(200, { authenticated: true, principal: publicPrincipal(checked) });
     }
-    const verdict = guests.limiter.take(context.clientIp ?? 'unknown');
-    if (!verdict.allowed) {
-      return new Response(JSON.stringify({ error: 'GUEST_RATE_LIMITED' }), { status: 429, headers: {
-        'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
-        'x-content-type-options': 'nosniff', 'retry-after': String(verdict.retryAfterSeconds) } });
+    const admitNewGuest = async () => {
+      const verdict = guests.limiter.take(context.clientIp ?? 'unknown');
+      if (!verdict.allowed) {
+        return new Response(JSON.stringify({ error: 'GUEST_RATE_LIMITED' }), { status: 429, headers: {
+          'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff', 'retry-after': String(verdict.retryAfterSeconds) } });
+      }
+      const session = await identity.startGuestSession();
+      if (!session) return jsonResponse(503, { error: 'GUEST_POOL_EXHAUSTED', message: GUEST_POOL_EXHAUSTED_MESSAGE });
+      return jsonResponse(201, { authenticated: true, principal: publicPrincipal(session.principal), csrfToken: session.csrf },
+        sessionCookies(session.token, session.csrf, undefined, { publicOrigin: publicGuests !== null }));
+    };
+    if (typeof guardGuestAdmission === 'function') {
+      const gated = await guardGuestAdmission(admitNewGuest);
+      if (!gated.allowed) {
+        return new Response(JSON.stringify({
+          error: 'SITE_AT_CAPACITY',
+          retryAfterSeconds: 20,
+          waitingRoomPath: '/waiting-room.html',
+        }), {
+          status: 503,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+            'retry-after': '20',
+          },
+        });
+      }
+      return gated.result;
     }
-    const session = await identity.startGuestSession();
-    if (!session) return jsonResponse(503, { error: 'GUEST_POOL_EXHAUSTED', message: GUEST_POOL_EXHAUSTED_MESSAGE });
-    return jsonResponse(201, { authenticated: true, principal: publicPrincipal(session.principal), csrfToken: session.csrf },
-      sessionCookies(session.token, session.csrf, undefined, { publicOrigin: publicGuests !== null }));
+    return await admitNewGuest();
   }
 
   return async function handleLocalAuth(request, context = {}) {

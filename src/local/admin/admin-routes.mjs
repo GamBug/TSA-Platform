@@ -45,14 +45,14 @@ const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
   'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
-  'bulk-change', 'live-apply', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
+  'bulk-change', 'live-apply', 'maintenance', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
   'sessions/revoke', 'sessions/revoke-all',
 ]);
 
 const OWNER_ONLY_GET_ROUTES = new Set([
-  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp',
+  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp', 'maintenance',
 ]);
 
 // Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
@@ -167,6 +167,7 @@ export function createAdminRoutes({
   getPendingLiveReload = null,
   getActiveExamSessions = null,
   getTrafficStats = null,
+  maintenance = null,
   livePublishTags = null,
   backupsDirectory = null,
   restoreBackup = null,
@@ -270,6 +271,7 @@ export function createAdminRoutes({
       ...(liveAdminEnabled ? {
         pendingLiveReload: getPendingLiveReload ? getPendingLiveReload() : { count: 0, lastChangedAt: null },
         activeExamSessions: getActiveExamSessions ? await getActiveExamSessions() : 0,
+        ...(maintenance ? { maintenance: maintenance.status() } : {}),
       } : {}),
       ...(getTrafficStats ? { traffic: getTrafficStats() } : {}),
       health: {
@@ -475,6 +477,10 @@ export function createAdminRoutes({
         return json(200, { enabled: accountStore.isTotpEnabled(), recoveryRemaining: accountStore.recoveryRemainingCount() });
       }
 
+      if (maintenance && route === 'maintenance') {
+        const activity = await maintenance.readActivity({ waitForInFlight: false });
+        return json(200, { ...maintenance.status(), activity });
+      }
       if (!readOnly && route === 'feedback') {
         if (!isOwner && !permissions.canViewFeedback) return forbiddenRole('Student feedback is restricted.');
         if (!feedbackStore) return json(200, { items: [], counts: { total: 0, NEW: 0, REVIEWED: 0, RESOLVED: 0 } });
@@ -726,11 +732,51 @@ export function createAdminRoutes({
       }
       return json(200, expected ? { ...result, expected } : result);
     }
+    if (route === 'maintenance') {
+      if (!maintenance) return error(404, 'NOT_FOUND');
+      const action = typeof input.action === 'string' ? input.action : '';
+      if (action === 'begin') {
+        const result = await maintenance.begin({
+          owner: `admin:${session.username}`,
+          reason: typeof input.reason === 'string' ? input.reason : 'manual-maintenance',
+          timeoutMs: input.timeoutMs,
+        });
+        if (!result.ok) {
+          if (result.code === 'MAINTENANCE_ALREADY_ACTIVE') return error(409, result.code, result.message);
+          if (result.code === 'ACTIVITY_UNAVAILABLE') return error(503, result.code, result.message);
+          return error(400, result.code || 'INVALID_REQUEST', result.message);
+        }
+        await audit(context, { actor: session.username, role, action: 'MAINTENANCE_BEGIN', outcome: 'SUCCESS',
+          detail: { owner: result.owner, reason: result.reason, deadlineAt: result.deadlineAt } });
+        const { lockToken: _hidden, ...safeResult } = result;
+        return json(200, safeResult);
+      }
+      if (action === 'cancel') {
+        const result = await maintenance.cancel({
+          force: true,
+          reason: typeof input.reason === 'string' ? input.reason : 'admin-cancelled',
+        });
+        await audit(context, { actor: session.username, role, action: 'MAINTENANCE_CANCEL', outcome: 'SUCCESS',
+          detail: { reason: result.reason ?? 'admin-cancelled' } });
+        return json(200, result);
+      }
+      return error(400, 'INVALID_REQUEST', 'action must be begin or cancel.');
+    }
     if (route === 'live-apply') {
       if (!liveAdminEnabled || typeof onLiveApply !== 'function') return error(404, 'NOT_FOUND');
       await audit(context, { actor: session.username, role, action: 'LIVE_APPLY', outcome: 'STARTED' });
-      const outcome = await onLiveApply();
-      return json(202, { reloading: true, ...(outcome && typeof outcome === 'object' ? outcome : {}) });
+      try {
+        const outcome = await onLiveApply(input);
+        if (outcome?.scheduled === false && outcome?.error === 'MAINTENANCE_ALREADY_ACTIVE') {
+          return error(409, 'MAINTENANCE_ALREADY_ACTIVE', outcome.message || 'A maintenance window is already active.');
+        }
+        return json(202, { reloading: true, ...(outcome && typeof outcome === 'object' ? outcome : {}) });
+      } catch (failure) {
+        if (failure?.code === 'ACTIVITY_UNAVAILABLE') {
+          return error(503, 'ACTIVITY_UNAVAILABLE', failure.message || 'Live student activity counts are unavailable.');
+        }
+        return error(500, 'LIVE_APPLY_FAILED', failure?.message || 'Could not apply live changes.');
+      }
     }
     if (route === 'feedback/status') {
       if (!feedbackStore) return error(404, 'NOT_FOUND');

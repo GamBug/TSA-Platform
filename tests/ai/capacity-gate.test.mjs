@@ -97,3 +97,35 @@ test('capacity gate admits up to maxActiveDevices, protects active sessions & ad
   assert.equal(gate.checkRequest({ method: 'GET', url: '/student/', headers: { accept: 'text/html' } }).allow, true);
   assert.deepEqual(gate.stats(), { enabled: true, activeDevices: 1, maxActiveDevices: 2, waitingRoomHits: 2 });
 });
+
+test('admissionsClosed blocks new visitors even when maxActiveDevices is null and reopens cleanly', () => {
+  const gate = createCapacityGate({
+    maxActiveDevices: null,
+    waitingRoomHtml: waitingHtml,
+  });
+  const tok = 'ddddddddddddddddddddddddddddddddddddddddddd';
+  gate.registerSession(tok);
+
+  assert.equal(gate.isAdmissionsClosed(), false);
+  gate.setAdmissionsClosed(true);
+  assert.equal(gate.isAdmissionsClosed(), true);
+
+  // New HTML entry and new guest start are blocked with 503 waiting-room.
+  const htmlBlocked = gate.checkRequest({ method: 'GET', url: '/student/', headers: { accept: 'text/html' } });
+  assert.equal(htmlBlocked.allow, false);
+  assert.equal(htmlBlocked.status, 503);
+  const guestBlocked = gate.checkRequest({ method: 'POST', url: '/local-auth/guest' });
+  assert.equal(guestBlocked.allow, false);
+  assert.equal(guestBlocked.status, 503);
+  assert.equal(JSON.parse(guestBlocked.body).error, 'SITE_AT_CAPACITY');
+
+  // Existing session, /healthz, /waiting-room.html, and admin paths stay allowed.
+  assert.equal(gate.checkRequest({ method: 'GET', url: '/student/', headers: { accept: 'text/html', cookie: `tsa_local_session=${tok}` } }).allow, true);
+  assert.equal(gate.checkRequest({ method: 'GET', url: '/healthz' }).allow, true);
+  assert.equal(gate.checkRequest({ method: 'GET', url: '/local/admin/overview' }).allow, true);
+
+  gate.setAdmissionsClosed(false);
+  assert.equal(gate.isAdmissionsClosed(), false);
+  assert.equal(gate.checkRequest({ method: 'GET', url: '/student/', headers: { accept: 'text/html' } }).allow, true);
+  assert.equal(gate.checkRequest({ method: 'POST', url: '/local-auth/guest' }).allow, true);
+});

@@ -755,6 +755,8 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     assert.equal(applyRes.status, 202);
     assert.equal(applyRes.json().reloading, true);
     assert.equal(liveApplyCalls, 1);
+    assert.equal((await newGuest(demo)).response.status, 503);
+    assert.equal((await admin('maintenance', { method: 'POST', headers: ownerHeaders, body: { action: 'cancel' } })).status, 200);
 
     step = 'studentFeedbackPublic';
     const generalFb = await call(demo, '/local/feedback', {

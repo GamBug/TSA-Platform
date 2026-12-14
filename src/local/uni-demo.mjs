@@ -13,6 +13,11 @@ import { startPersistentPostgres } from './postgres.mjs';
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
 import { createCapacityGate } from '../http/capacity-gate.mjs';
+import {
+  createMaintenanceController,
+  DEFAULT_DRAIN_POLL_MS,
+  DEFAULT_DRAIN_TIMEOUT_MS,
+} from './maintenance.mjs';
 import { DEMO_SECTIONS, seedUniDemoOfferings } from './uni-demo-seed.mjs';
 import { createAdminAccounts } from './admin/admin-accounts.mjs';
 import { createAdminAudit } from './admin/admin-audit.mjs';
@@ -268,6 +273,10 @@ export async function startUniDemo({
   onLiveApply = null,
   maxActiveDevices = null,
   enableDifficultyShaping = adminEnv.DEMO_SHAPED_TESTS !== 'false',
+  maintenanceSocketPath = undefined,
+  maintenanceDrainTimeoutMs = undefined,
+  maintenanceDrainPollMs = DEFAULT_DRAIN_POLL_MS,
+  getActivityCountsOverride = null,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -290,9 +299,27 @@ export async function startUniDemo({
   const waitingRoomFile = fileURLToPath(new URL('../../infra/server/waiting-room.html', import.meta.url));
   const waitingRoomHtml = await readFile(waitingRoomFile).catch(() => '');
   const capacityGate = createCapacityGate({ maxActiveDevices, waitingRoomHtml });
+  const rawDrainTimeout = maintenanceDrainTimeoutMs ?? adminEnv.DEMO_MAINTENANCE_DRAIN_TIMEOUT_MS;
+  const drainTimeoutMs = rawDrainTimeout !== undefined && rawDrainTimeout !== ''
+    ? Number(rawDrainTimeout)
+    : DEFAULT_DRAIN_TIMEOUT_MS;
+  if (!Number.isSafeInteger(drainTimeoutMs) || drainTimeoutMs < 1 || drainTimeoutMs > 24 * 60 * 60 * 1000) {
+    throw new RangeError('DEMO_MAINTENANCE_DRAIN_TIMEOUT_MS must be a positive integer');
+  }
   const exported = mode === 'PUBLISHED' ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin }) : sourceArchive;
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
-  let runtime, notice, closing, stopBank;
+  const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
+  const effectiveMaintenanceSocket = maintenanceSocketPath !== undefined
+    ? maintenanceSocketPath
+    : (publicOrigin !== undefined ? path.join(adminStateDir, 'maintenance.sock') : null);
+  let runtime, notice, closing, stopBank, stopMaintenanceSocket;
+  const maintenance = createMaintenanceController({
+    getActivityCounts: () => (getActivityCountsOverride
+      ? getActivityCountsOverride()
+      : (runtime ? runtime.getActivityCounts() : { available: false, reason: 'Runtime is starting.' })),
+    onAdmissionsChange: (closed) => capacityGate.setAdmissionsClosed(closed),
+    defaultDrainTimeoutMs: drainTimeoutMs,
+  });
   const local = publicOrigin === undefined;
   let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
@@ -312,6 +339,7 @@ export async function startUniDemo({
       imageStore,
       studentSecurityHeaders: true,
       capacityGate,
+      maintenance,
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
         LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false' },
@@ -344,7 +372,9 @@ export async function startUniDemo({
       [FEEDBACK_PATH]: (request, context) => (feedbackHandler ? feedbackHandler(request, context) : ADMIN_UNAVAILABLE()),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },
     });
-    const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
+    if (effectiveMaintenanceSocket) {
+      stopMaintenanceSocket = await serveBank(effectiveMaintenanceSocket, (request) => maintenance.handleSocketRequest(request));
+    }
     const accountsFile = adminEnv.TSA_ADMIN_ACCOUNTS_FILE || path.join(adminStateDir, 'admin-accounts.json');
     const auditFile = adminEnv.TSA_ADMIN_AUDIT_FILE || path.join(adminStateDir, 'admin-audit.jsonl');
     const feedbackFile = adminEnv.TSA_FEEDBACK_FILE || path.join(adminStateDir, 'student-feedback.jsonl');
@@ -447,12 +477,77 @@ export async function startUniDemo({
             tags: livePublishTags, studio: liveStudio, imageStore, audit: auditLog });
           stopBank = await serveBank(path.join(adminStateDir, 'bank.sock'), authority);
         }
-        const triggerLiveApply = async () => {
+        const triggerLiveApply = async (input = {}) => {
           for (let waited = 0; waited < 60_000 && liveJobs.status().running; waited += 250) {
             await new Promise((resolve) => setTimeout(resolve, 250));
           }
-          if (typeof onLiveApply === 'function') return onLiveApply();
-          return { scheduled: true };
+          const requestedTimeout = Number.isSafeInteger(Number(input?.timeoutMs)) && Number(input.timeoutMs) > 0
+            ? Number(input.timeoutMs)
+            : drainTimeoutMs;
+          const began = await maintenance.begin({
+            owner: 'live-apply',
+            reason: 'AdminBao live exam reload',
+            timeoutMs: requestedTimeout,
+          });
+          if (!began.ok) {
+            if (began.code === 'ACTIVITY_UNAVAILABLE') {
+              throw Object.assign(new Error(began.message || 'Live student activity counts are unavailable.'), { code: 'ACTIVITY_UNAVAILABLE' });
+            }
+            return { scheduled: false, error: began.code, state: began.state, message: began.message };
+          }
+          const lockToken = began.lockToken;
+          const immediate = await maintenance.lock({ lockToken });
+          if (immediate.ok) {
+            try {
+              const outcome = typeof onLiveApply === 'function' ? await onLiveApply() : { scheduled: true };
+              await auditLog.append({ actor: 'AdminBao', role: 'OWNER', action: 'LIVE_APPLY_READY', outcome: 'SUCCESS' }).catch(() => {});
+              return { scheduled: true, draining: false, state: 'locked', ...(outcome && typeof outcome === 'object' ? outcome : {}) };
+            } catch (failure) {
+              await maintenance.cancel({ lockToken, reason: 'live-apply-failed' });
+              await auditLog.append({ actor: 'AdminBao', role: 'OWNER', action: 'LIVE_APPLY_FAILED', outcome: 'FAILED',
+                detail: { error: failure?.message ?? 'Live apply failed' } }).catch(() => {});
+              throw failure;
+            }
+          }
+          if (immediate.code !== 'ACTIVE_WORK') {
+            await maintenance.cancel({ lockToken, reason: immediate.code || 'activity-unavailable' });
+            await auditLog.append({ actor: 'AdminBao', role: 'OWNER', action: 'LIVE_APPLY_BLOCKED', outcome: 'FAILED',
+              detail: { code: immediate.code } }).catch(() => {});
+            throw Object.assign(new Error(immediate.message || 'Live student activity counts are unavailable.'), {
+              code: immediate.code || 'ACTIVITY_UNAVAILABLE',
+            });
+          }
+          void (async () => {
+            const drained = await maintenance.drainAndLock({
+              lockToken,
+              timeoutMs: requestedTimeout,
+              pollIntervalMs: maintenanceDrainPollMs,
+            });
+            if (!drained.ok) {
+              await auditLog.append({
+                actor: 'AdminBao',
+                role: 'OWNER',
+                action: drained.code === 'DRAIN_TIMEOUT' ? 'LIVE_APPLY_TIMEOUT' : 'LIVE_APPLY_CANCELLED',
+                outcome: 'REOPENED',
+                detail: { code: drained.code, activity: drained.activity ?? null },
+              }).catch(() => {});
+              return;
+            }
+            try {
+              if (typeof onLiveApply === 'function') await onLiveApply();
+              await auditLog.append({ actor: 'AdminBao', role: 'OWNER', action: 'LIVE_APPLY_READY', outcome: 'SUCCESS' }).catch(() => {});
+            } catch (failure) {
+              await maintenance.cancel({ lockToken, reason: 'live-apply-failed' });
+              await auditLog.append({ actor: 'AdminBao', role: 'OWNER', action: 'LIVE_APPLY_FAILED', outcome: 'FAILED',
+                detail: { error: failure?.message ?? 'Live apply failed' } }).catch(() => {});
+            }
+          })();
+          return {
+            scheduled: true,
+            draining: true,
+            state: 'draining',
+            activity: immediate.activity,
+          };
         };
         adminHandler = createAdminRoutes({
           auth,
@@ -476,6 +571,7 @@ export async function startUniDemo({
           getPendingLiveReload: () => ({ ...pendingLiveReload }),
           getActiveExamSessions: () => runtime.countActiveAttempts(),
           getTrafficStats: () => capacityGate.stats(),
+          maintenance,
           livePublishTags,
           backupsDirectory: liveBankDir ? `${liveBankDir}-backups` : null,
           restoreBackup: liveBankDir && !shared ? (backupName) => restoreBankBackupArchive({ dataDirectory: liveBankDir, backupName, pgBin }) : null,
@@ -494,10 +590,13 @@ export async function startUniDemo({
           accountStore,
           auditLog,
           getTrafficStats: () => capacityGate.stats(),
+          maintenance,
         });
       }
     }
   } catch (error) {
+    maintenance.dispose();
+    await stopMaintenanceSocket?.();
     await stopBank?.();
     await runtime?.close();
     // A failed database stop may leave a live postmaster; keep its directory for inspection then.
@@ -510,6 +609,9 @@ export async function startUniDemo({
     publicOrigin: publicOrigin ?? null,
     liveAdminEnabled: liveAdmin,
     maxActiveDevices,
+    maintenanceSocketPath: effectiveMaintenanceSocket,
+    maintenanceStatus: () => maintenance.status(),
+    activity: () => maintenance.readActivity({ waitForInFlight: false }),
     trafficStats: () => capacityGate.stats(),
     port: runtime.port,
     report: runtime.prepared,
@@ -537,6 +639,8 @@ export async function startUniDemo({
     close() {
       closing ??= (async () => {
         // The demo copy is removed only after its database process has exited.
+        maintenance.dispose();
+        await stopMaintenanceSocket?.();
         await stopBank?.();
         await runtime.close();
         await rm(root, { recursive: true, force: true });

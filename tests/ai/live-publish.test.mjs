@@ -60,7 +60,22 @@ function setup({
     if (args.some((arg) => arg.includes('track-b-backups'))) return remoteBackup;
     if (args.some((arg) => arg.includes('.tsa-track-b-cluster'))) return remoteCluster;
     if (args.some((arg) => arg.includes('bank-sync-enabled'))) return authOutput;
-    if (args.some((arg) => arg.includes('bank-activity.mjs'))) return remoteActivity;
+    if (args.some((arg) => arg.includes('bank-activity.mjs'))) {
+      const cmd = args.join(' ');
+      if (cmd.includes(' begin ')) {
+        return JSON.stringify({ ok: true, available: true, state: 'draining', lockToken: 'test-lock-token-1234', activity: JSON.parse(remoteActivity) });
+      }
+      if (cmd.includes(' lock ')) {
+        const parsed = JSON.parse(remoteActivity);
+        const total = (parsed.activeAttempts ?? 0) + (parsed.reservations ?? 0) + (parsed.ungradedJobs ?? 0);
+        if (total > 0) return JSON.stringify({ ok: false, code: 'ACTIVE_WORK', activity: parsed });
+        return JSON.stringify({ ok: true, available: true, state: 'locked', lockToken: 'test-lock-token-1234', activity: remoteActivity });
+      }
+      if (cmd.includes(' cancel ')) {
+        return JSON.stringify({ ok: true, state: 'open', reopened: true });
+      }
+      return remoteActivity;
+    }
     if (args.some((arg) => arg.includes('bank-generation.json'))) return remoteGeneration;
     if (file === 'curl') return '{"ok":true}';
     return '';
@@ -476,4 +491,102 @@ test('upload-bank.sh blocks protected targets (even with --force-overwrite-live)
     assert.match(err.stderr, /timed out/);
     return true;
   });
+});
+
+test('publishLive drains racing student, passes TSA_MAINTENANCE_TOKEN to release.sh, and cancels maintenance on timeout or failure', async () => {
+  // 1. Student starts racing confirm: drain waits until totalActive === 0, then passes TSA_MAINTENANCE_TOKEN.
+  let lockPolls = 0;
+  let passedToken = null;
+  let releaseCalled = false;
+  const s = setup({ protectedBank: true, localMarker: true });
+  await publishLive({
+    readLocalMarker: async () => ({ present: true, corrupt: false }),
+    readReplicaSync: async () => ({ present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 0, conflicts: 0, affected: [], corrupt: false }),
+    writeLocalSync: async () => {},
+    env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    now: fixedNow,
+    pause: async () => {},
+    drainTimeoutMs: 5000,
+    drainPollMs: 10,
+    lock: async () => () => {},
+    record: async () => {},
+    confirm: async () => PUBLISH_CONFIRMATION,
+    beginRemoteMaintenance: async () => ({
+      ok: true, available: true, state: 'draining', lockToken: 'drain-token-9999',
+      activity: { available: true, activeAttempts: 1, reservations: 0, ungradedJobs: 0, measuredAt: '2026-12-06T09:59:55Z' },
+    }),
+    lockRemoteMaintenance: async (_ssh, { lockToken }) => {
+      lockPolls += 1;
+      if (lockPolls < 2) {
+        return { ok: false, code: 'ACTIVE_WORK', activity: { available: true, activeAttempts: 1, reservations: 0, ungradedJobs: 0, measuredAt: '2026-12-06T09:59:56Z' } };
+      }
+      return { ok: true, available: true, state: 'locked', lockToken, activity: { available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: '2026-12-06T09:59:57Z' } };
+    },
+    run: async (file, args, options = {}) => {
+      if (file === 'bash' && args[0] === 'infra/server/release.sh') {
+        releaseCalled = true;
+        passedToken = options.env?.TSA_MAINTENANCE_TOKEN;
+        return '';
+      }
+      return s.run(file, args, options);
+    },
+  });
+  assert.equal(lockPolls, 2);
+  assert.equal(releaseCalled, true);
+  assert.equal(passedToken, 'drain-token-9999');
+
+  // 2. Drain timeout cancels maintenance and reopens without releasing.
+  let cancelledOnTimeout = null;
+  let clockMs = Date.parse('2026-12-06T10:00:00Z');
+  await assert.rejects(
+    publishLive({
+      readLocalMarker: async () => ({ present: true, corrupt: false }),
+      readReplicaSync: async () => ({ present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 0, conflicts: 0, affected: [], corrupt: false }),
+      writeLocalSync: async () => {},
+      env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+      now: () => new Date(clockMs),
+      pause: async (ms) => { clockMs += ms; },
+      drainTimeoutMs: 50,
+      drainPollMs: 25,
+      lock: async () => () => {},
+      record: async () => {},
+      confirm: async () => PUBLISH_CONFIRMATION,
+      beginRemoteMaintenance: async () => ({ ok: true, available: true, state: 'draining', lockToken: 'timeout-token-1234' }),
+      lockRemoteMaintenance: async () => ({ ok: false, code: 'ACTIVE_WORK', activity: { available: true, activeAttempts: 1, reservations: 0, ungradedJobs: 0, measuredAt: new Date(clockMs).toISOString() } }),
+      cancelRemoteMaintenance: async (_ssh, { lockToken }) => { cancelledOnTimeout = lockToken; return { ok: true, state: 'open' }; },
+      run: async (file, args, options = {}) => {
+        if (file === 'bash' && args[0] === 'infra/server/release.sh') assert.fail('must not release after timeout');
+        return s.run(file, args, options);
+      },
+    }),
+    /timed out/i,
+  );
+  assert.equal(cancelledOnTimeout, 'timeout-token-1234');
+
+  // 3. Failed release.sh cancels maintenance and reopens.
+  let cancelledOnFail = null;
+  await assert.rejects(
+    publishLive({
+      readLocalMarker: async () => ({ present: true, corrupt: false }),
+      readReplicaSync: async () => ({ present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 0, conflicts: 0, affected: [], corrupt: false }),
+      writeLocalSync: async () => {},
+      env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+      now: fixedNow,
+      lock: async () => () => {},
+      record: async () => {},
+      confirm: async () => PUBLISH_CONFIRMATION,
+      beginRemoteMaintenance: async () => ({ ok: true, available: true, state: 'draining', lockToken: 'fail-token-5678' }),
+      lockRemoteMaintenance: async (_ssh, { lockToken }) => ({
+        ok: true, available: true, state: 'locked', lockToken,
+        activity: { available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: '2026-12-06T09:59:57Z' },
+      }),
+      cancelRemoteMaintenance: async (_ssh, { lockToken }) => { cancelledOnFail = lockToken; return { ok: true, state: 'open' }; },
+      run: async (file, args, options = {}) => {
+        if (file === 'bash' && args[0] === 'infra/server/release.sh') throw new Error('deploy build failed');
+        return s.run(file, args, options);
+      },
+    }),
+    /deploy build failed/,
+  );
+  assert.equal(cancelledOnFail, 'fail-token-5678');
 });

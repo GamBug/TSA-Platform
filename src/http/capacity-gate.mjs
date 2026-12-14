@@ -69,6 +69,7 @@ export function createCapacityGate({
 
   const sessions = new Map();
   let waitingRoomHits = 0;
+  let admissionsClosed = false;
 
   function prune(currentTime = now()) {
     let removed = 0;
@@ -144,8 +145,8 @@ export function createCapacityGate({
       return { allow: true, existingSession: true };
     }
 
-    if (maxActiveDevices === null) return { allow: true };
-    if (sessions.size < maxActiveDevices) return { allow: true };
+    const overCapacity = maxActiveDevices !== null && sessions.size >= maxActiveDevices;
+    if (!admissionsClosed && !overCapacity) return { allow: true };
 
     if (method === 'POST' && pathname === '/local-auth/guest') {
       waitingRoomHits += 1;
@@ -216,5 +217,7 @@ export function createCapacityGate({
     touchSession,
     prune,
     stats,
+    setAdmissionsClosed(closed) { admissionsClosed = Boolean(closed); },
+    isAdmissionsClosed: () => admissionsClosed,
   });
 }

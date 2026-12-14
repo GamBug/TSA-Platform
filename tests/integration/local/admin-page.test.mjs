@@ -650,13 +650,13 @@ test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, s
 
   // Sub-admin gets 403 ROLE_FORBIDDEN on every OWNER-only route.
   for (const getRoute of ['/local/admin/coverage', '/local/admin/inbox', '/local/admin/accounts', '/local/admin/sessions',
-    '/local/admin/audit', '/local/admin/security/totp', '/local/admin/feedback', '/api/admin/live/status']) {
+    '/local/admin/audit', '/local/admin/security/totp', '/local/admin/maintenance', '/local/admin/feedback', '/api/admin/live/status']) {
     const res = await callRoute(getRoute, { cookie: subCookie });
     assert.equal(res.status, 403, `GET ${getRoute}`);
     assert.equal((await res.json()).error, 'ROLE_FORBIDDEN');
   }
   for (const postRoute of ['publish', 'question/change', 'inbox/run', 'pool/setup', 'refresh', 'generate', 'bulk-change',
-    'live-apply', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
+    'live-apply', 'maintenance', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
     'accounts/create', 'accounts/update', 'accounts/disable', 'security/totp/setup',
     'sessions/revoke-all', 'ai/session/publish', 'ai/session/fill', 'ai/session/review-drafts']) {
     const res = await callRoute(`/local/admin/${postRoute}`, { method: 'POST', cookie: subCookie, csrf: subJson.csrf, body: {} });
