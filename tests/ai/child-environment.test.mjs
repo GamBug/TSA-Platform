@@ -46,6 +46,12 @@ test('the demo isolates secrets: routes, livePublish allowlist, and agent CLIs n
     calls.push({ file, args, options });
     if (file === 'git' && args[0] === 'rev-parse') return commit;
     if (file === 'ssh' && args.at(-1).startsWith('readlink ')) return '/opt/tsa-platform/releases/demo-261208-rc1';
+    if (file === 'ssh' && args.at(-1).includes('track-b-backups')) return `before-start-abc ${Math.floor(Date.now() / 1000) - 60}`;
+    if (file === 'ssh' && args.at(-1).includes('.tsa-track-b-cluster')) return 'ok';
+    if (file === 'ssh' && args.at(-1).includes('bank-sync-enabled')) return 'standalone:nosock';
+    if (file === 'ssh' && args.at(-1).includes('bank-activity.mjs')) {
+      return JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() });
+    }
     if (file === 'curl') return '{"ok":true}';
     // git status, ssh true, and an older live release without a commit file (git finds the commit of its tag).
     return '';

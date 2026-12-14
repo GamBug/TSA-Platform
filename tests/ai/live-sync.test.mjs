@@ -52,6 +52,12 @@ test('publishLive aborts before snapshot/upload when remote live Bank has newer 
     if (args.includes('readlink /opt/tsa-platform/current')) return `/opt/tsa-platform/releases/${previous}`;
     if (args.includes('cat /opt/tsa-platform/current/.tsa-release-commit 2>/dev/null || true')) return commit;
     if (file === 'curl') return '{"ok":true}';
+    if (args.some((a) => a.includes('track-b-backups'))) return `before-start-abc ${Math.floor(Date.now() / 1000) - 60}`;
+    if (args.some((a) => a.includes('.tsa-track-b-cluster'))) return 'ok';
+    if (args.some((a) => a.includes('bank-sync-enabled'))) return 'standalone:nosock';
+    if (args.some((a) => a.includes('bank-activity.mjs'))) {
+      return JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() });
+    }
     if (args.some((a) => a.includes('bank-generation.json'))) {
       return JSON.stringify({ generation: 4, updatedBy: 'AdminBao', updatedAt: '2026-12-10T08:00:00Z' });
     }
@@ -66,6 +72,7 @@ test('publishLive aborts before snapshot/upload when remote live Bank has newer 
       env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
       lock: async () => () => {},
       snapshot: async () => { snapCalled = true; return { bank: '/x', images: '/y', counts: {} }; },
+      readLocalMarker: async () => ({ present: false, corrupt: false }),
       readLocalSync: async () => ({ generation: 2 }),
       writeLocalSync: async () => {},
     }),
@@ -82,6 +89,7 @@ test('publishLive aborts before snapshot/upload when remote live Bank has newer 
     snapshot: async ({ onStock }) => { onStock({ MATH: 1, READING: 1, SCIENCE: 1 }); return { bank: '/b', images: '/i', counts: { MATH: 1, READING: 1, SCIENCE: 1 } }; },
     confirm: async () => PUBLISH_CONFIRMATION,
     record: async () => {},
+    readLocalMarker: async () => ({ present: false, corrupt: false }),
     readLocalSync: async () => ({ generation: 2 }),
     writeLocalSync: async (entry) => { synced = entry; },
   });

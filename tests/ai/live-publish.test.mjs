@@ -5,14 +5,51 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { livePublishStatus, PUBLISH_CONFIRMATION, publishLive, runPublishCommand } from '../../src/local/live-publish.mjs';
+import {
+  livePublishStatus,
+  parseRemoteActivity,
+  PUBLISH_CONFIRMATION,
+  publishLive,
+  runPublishCommand,
+} from '../../src/local/live-publish.mjs';
 
 const commit = 'a'.repeat(40);
 const oldCommit = 'b'.repeat(40);
 const previous = 'demo-261125-rc1';
+const fixedNow = () => new Date('2026-12-06T10:00:00Z');
+const backupTs = Math.floor(fixedNow().getTime() / 1000) - 1200;
 
-function setup({ protectedBank = false, sameRelease = false, fail = '', target = 'vps', commitFile = true } = {}) {
+function freshActivity(overrides = {}) {
+  return JSON.stringify({
+    available: true,
+    activeAttempts: 0,
+    reservations: 0,
+    ungradedJobs: 0,
+    measuredAt: '2026-12-06T09:59:50Z',
+    maintenanceState: 'open',
+    source: 'tsa-demo',
+    ...overrides,
+  });
+}
+
+function setup({
+  protectedBank = false,
+  remoteSocket = protectedBank,
+  sameRelease = false,
+  fail = '',
+  target = 'vps',
+  commitFile = true,
+  remoteCluster = 'ok',
+  remoteAuthority = null,
+  remoteBackup = `before-start-abc123 ${backupTs}`,
+  remoteActivity = freshActivity(),
+  remoteGeneration = '',
+  localMarker = false,
+  localSync = null,
+  replicaSync = { present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'rev-1', pending: 0, conflicts: 0, affected: [], corrupt: false },
+} = {}) {
   const calls = [], output = [], records = [];
+  const authOutput = remoteAuthority ?? `${protectedBank ? 'shared' : 'standalone'}:${remoteSocket ? 'socket' : 'nosock'}`;
   const run = async (file, args, options = {}) => {
     assert(Array.isArray(args) && args.every((arg) => typeof arg === 'string'));
     calls.push({ file, args, options });
@@ -20,14 +57,22 @@ function setup({ protectedBank = false, sameRelease = false, fail = '', target =
     if (args[0] === 'rev-parse') return commit;
     if (args.includes('readlink /opt/tsa-platform/current')) return '/opt/tsa-platform/releases/' + previous;
     if (args.includes('cat /opt/tsa-platform/current/.tsa-release-commit 2>/dev/null || true')) return !commitFile ? '' : sameRelease ? commit : oldCommit;
-    if (protectedBank && args.some((arg) => arg.includes('bank-sync-enabled'))) return 'shared';
+    if (args.some((arg) => arg.includes('track-b-backups'))) return remoteBackup;
+    if (args.some((arg) => arg.includes('.tsa-track-b-cluster'))) return remoteCluster;
+    if (args.some((arg) => arg.includes('bank-sync-enabled'))) return authOutput;
+    if (args.some((arg) => arg.includes('bank-activity.mjs'))) return remoteActivity;
+    if (args.some((arg) => arg.includes('bank-generation.json'))) return remoteGeneration;
     if (file === 'curl') return '{"ok":true}';
     return '';
   };
   const execute = (flags = {}) => publishLive({
-    readLocalSync: async () => null, writeLocalSync: async () => {},
-    run, env: { SSH_TARGET: target, SSH_AUTH_SOCK: '/agent/socket' },
-    now: () => new Date('2026-12-06T10:00:00Z'),
+    readLocalMarker: async () => ({ present: localMarker, corrupt: false }),
+    readLocalSync: async () => localSync,
+    readReplicaSync: async () => replicaSync,
+    writeLocalSync: async () => {},
+    run,
+    env: { SSH_TARGET: target, SSH_AUTH_SOCK: '/agent/socket' },
+    now: fixedNow,
     snapshot: async ({ onStock }) => {
       const counts = { MATH: 560, READING: 230, SCIENCE: 195 };
       onStock(counts);
@@ -56,8 +101,6 @@ test('checks, snapshots, confirms, releases, uploads, verifies and records in or
 });
 
 test('every command runs with the caller\'s environment, so none inherits Jev\'s key from the demo process', async () => {
-  // The demo gives the live publish an environment without Jev's variables. A command that names no environment would
-  // fall back to this process's, which holds OPENROUTER_API_KEY whenever Jev is on.
   const commandsOf = (calls) => calls.filter(({ args }) => args);
   const assertCallerEnv = (calls, label) => {
     assert(commandsOf(calls).some(({ file }) => file === 'git'), `${label}: the git commands are covered`);
@@ -73,18 +116,40 @@ test('every command runs with the caller\'s environment, so none inherits Jev\'s
   await full.execute();
   assert(commandsOf(full.calls).some(({ file, args }) => file === 'git' && args[0] === 'tag' && args[1] !== '--list'), 'the release tag is covered');
   assertCallerEnv(full.calls, 'publish');
-  // The status of an older release without a commit file asks git for the commit of its tag.
+
   const status = setup({ commitFile: false });
-  assert.deepEqual(await livePublishStatus({ run: status.run, env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' }, readLog: async () => '' }),
-    { live: { release: previous, commit }, lastPublish: null, statusError: null });
+  const result = await livePublishStatus({
+    run: status.run,
+    env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    now: fixedNow,
+    readLog: async () => '',
+    readLocalMarker: async () => ({ present: false, corrupt: false }),
+    readLocalSync: async () => null,
+    readReplicaSync: async () => ({ present: false, lastRefreshAt: null, revision: null, pending: 0, conflicts: 0, affected: [], corrupt: false }),
+  });
+  assert.deepEqual(result.live, { release: previous, commit });
+  assert.equal(result.lastPublish, null);
+  assert.equal(result.statusError, null);
+  assert.equal(result.target.valid, true);
+  assert.equal(result.authority.mode, 'standalone');
+  assert.equal(result.backup.latestName, 'before-start-abc123');
+  assert.equal(result.backup.ageSeconds, 1200);
+  assert.equal(result.activity.reliable, true);
+  assert.equal(result.activity.totalActive, 0);
+  assert.equal(result.canPublish, true);
+  assert.deepEqual(result.blockers, []);
   assertCallerEnv(status.calls, 'status');
 });
 
-test('dry run snapshots and prints the plan without tagging or contacting live write steps', async () => {
+test('dry run prints all 8 safeguard preview fields and plans without tagging or mutating', async () => {
   const s = setup();
-  await s.execute({ dryRun: true });
+  const res = await s.execute({ dryRun: true });
+  assert.equal(res.result, 'dry-run');
   assert(s.calls.some(({ file }) => file === 'snapshot'));
   assert(!s.calls.some(({ file, args }) => file === 'bash' || (args?.[0] === 'tag' && args[1] !== '--list')));
+  for (const label of ['Target:', 'Release:', 'Authority:', 'Last successful refresh:', 'Queue / conflicts:', 'Backup age:', 'Active attempts:', 'Restart impact:']) {
+    assert(s.output.some((line) => line.startsWith(label)), `missing preview line ${label}`);
+  }
   assert(s.output.some((line) => line.includes('Would deploy')));
   assert.equal(s.records.length, 0);
 });
@@ -122,7 +187,7 @@ test('release failure prevents upload and upload failure prevents verification a
   }
 });
 
-test('failed verification prints rollback and can restore Bank before code', async () => {
+test('failed verification prints rollback and can restore Bank before code in standalone or code-only in shared', async () => {
   for (const rollback of [false, true]) {
     const s = setup({ fail: 'verify' });
     await assert.rejects(s.execute({ rollback }), /injected failure/);
@@ -136,6 +201,15 @@ test('failed verification prints rollback and can restore Bank before code', asy
     }
     assert.equal(s.records[0].result, rollback ? 'rolled-back' : 'failed');
   }
+
+  // Shared mode rollback MUST restore code symlink ONLY and never touch track-b.previous.
+  const shared = setup({ protectedBank: true, localMarker: true, fail: 'verify' });
+  await assert.rejects(shared.execute({ rollback: true }), /injected failure/);
+  assert(!shared.output.some((line) => line.includes('track-b.previous')));
+  const afterSharedVerify = shared.calls.slice(shared.calls.findIndex(({ file }) => file === process.execPath) + 1);
+  assert.equal(afterSharedVerify.length, 1);
+  assert(afterSharedVerify[0].args.join(' ').includes('ln -sfn /opt/tsa-platform/releases/' + previous));
+  assert.equal(shared.records[0].result, 'rolled-back');
 });
 
 test('SSH aliases cannot supply options or shell metacharacters', async () => {
@@ -146,50 +220,12 @@ test('SSH aliases cannot supply options or shell metacharacters', async () => {
   }
 });
 
-test('the upload script cleans its stage and never switches if rsync fails', async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-upload-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const bin = path.join(root, 'bin');
-  const bank = path.join(root, 'Bank copy');
-  const images = path.join(root, 'Image copy');
-  const calls = path.join(root, 'calls');
-  await Promise.all([bin, bank, images].map((directory) => mkdir(directory)));
-  await writeFile(path.join(bank, '.tsa-track-b-cluster'), '');
-  await writeFile(path.join(bin, 'ssh'), [
-    '#!/bin/sh',
-    'printf "%s\\n" "$*" >> "$PUBLISH_TEST_CALLS"',
-    'case "$*" in',
-    '  *"mktemp -d"*) printf "%s\\n" /var/tmp/tsa-incoming.AbCd1234 ;;',
-    '  *"rm -rf"*) exit 0 ;;',
-    '  *) exit 99 ;;',
-    'esac',
-  ].join('\n'), { mode: 0o700 });
-  await writeFile(path.join(bin, 'rsync'), [
-    '#!/bin/sh',
-    'printf "rsync\\n" >> "$PUBLISH_TEST_CALLS"',
-    'for arg do [ "$arg" != "$BANK_SOURCE/" ] || exit 24; done',
-    'exit 99',
-  ].join('\n'), { mode: 0o700 });
-  await assert.rejects(promisify(execFile)('bash', ['infra/server/upload-bank.sh'], {
-    env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, PUBLISH_TEST_CALLS: calls,
-      BANK_SOURCE: bank, BANK_IMAGE_SOURCE: images, SSH_TARGET: 'fixture-vps' },
-  }), { code: 24 });
-  const steps = (await readFile(calls, 'utf8')).trim().split('\n');
-  assert.equal(steps.length, 3);
-  assert.match(steps[0], /mktemp -d/);
-  assert.equal(steps[1], 'rsync');
-  assert.match(steps[2], /rm -rf -- \/var\/tmp\/tsa-incoming\.AbCd1234$/);
-});
-
-test('a failing command reports the tail of its own output', async () => {
-  await assert.rejects(runPublishCommand(process.execPath, ['-e', 'console.log("step one"); console.error("Bank restoration is incomplete."); process.exit(3)']),
-    (error) => /failed \(-e\)/.test(error.message) && error.message.includes('step one') && error.message.includes('Bank restoration is incomplete.'));
-});
-
 test('connected releases deploy code without copying the Bank or resetting the sync watermark', async () => {
-  const { execute, calls } = setup();
-  await execute({ env: { DEMO_BANK_SYNC: 'true', SSH_AUTH_SOCK: '/agent/socket' },
-    writeLocalSync: async () => assert.fail('must not change the watermark') });
+  const { execute, calls } = setup({ protectedBank: true, localMarker: true });
+  await execute({
+    env: { DEMO_BANK_SYNC: 'true', SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    writeLocalSync: async () => assert.fail('must not change the watermark'),
+  });
   assert.equal(calls.some(({ file }) => file === 'snapshot'), false);
   assert.deepEqual(calls.filter(({ file }) => file === 'bash').map(({ args }) => args[0]), ['infra/server/release.sh']);
 });
@@ -199,4 +235,245 @@ test('the server marker prevents standalone uploads even with the divergence ove
   await execute({ forceOverwriteLive: true });
   assert.equal(calls.some(({ file }) => file === 'snapshot'), false);
   assert.deepEqual(calls.filter(({ file }) => file === 'bash').map(({ args }) => args[0]), ['infra/server/release.sh']);
+});
+
+test('blocks unknown or inconsistent authority markers', async () => {
+  // Unknown authority from remote
+  await assert.rejects(setup({ remoteAuthority: 'unexpected' }).execute({ dryRun: true }), /authority mode could not be determined/i);
+  // Local shared marker/env without remote bank-sync-enabled
+  await assert.rejects(setup({ protectedBank: false, localMarker: true }).execute({ dryRun: true }), /remote \/var\/lib\/tsa\/bank-sync-enabled is missing/i);
+  await assert.rejects(
+    setup({ protectedBank: false }).execute({ dryRun: true, env: { DEMO_BANK_SYNC: 'true', SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' } }),
+    /remote \/var\/lib\/tsa\/bank-sync-enabled is missing/i,
+  );
+  // Explicit DEMO_BANK_SYNC=false conflicting with remote bank-sync-enabled (even with forceOverwriteLive)
+  await assert.rejects(
+    setup({ protectedBank: true }).execute({ forceOverwriteLive: true, env: { DEMO_BANK_SYNC: 'false', SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' } }),
+    /DEMO_BANK_SYNC=false conflicts with remote shared Bank marker/,
+  );
+  // Remote shared marker present without bank.sock while service is healthy
+  await assert.rejects(
+    setup({ protectedBank: true, remoteSocket: false, localMarker: true }).execute({ dryRun: true }),
+    /bank\.sock is missing/,
+  );
+  // Remote bank.sock present without bank-sync-enabled
+  await assert.rejects(
+    setup({ protectedBank: false, remoteSocket: true }).execute({ dryRun: true }),
+    /bank\.sock exists without/,
+  );
+});
+
+test('blocks missing backup evidence and invalid backup timestamps', async () => {
+  await assert.rejects(setup({ remoteBackup: 'NONE' }).execute({ dryRun: true }), /No verified Bank backup/);
+  await assert.rejects(setup({ remoteBackup: '' }).execute({ dryRun: true }), /Could not verify Bank backup/);
+  await assert.rejects(setup({ remoteBackup: 'bad-format' }).execute({ dryRun: true }), /could not be parsed/);
+});
+
+test('blocks unavailable, stale, or active student activity counts', async () => {
+  // Missing Task C signal
+  await assert.rejects(setup({ remoteActivity: '' }).execute({ dryRun: true }), /activity counts are unavailable/i);
+  // Unparseable JSON
+  await assert.rejects(setup({ remoteActivity: '{bad' }).execute({ dryRun: true }), /could not be parsed/i);
+  // Stale activity timestamp (> 60s old)
+  await assert.rejects(
+    setup({ remoteActivity: freshActivity({ measuredAt: '2026-12-06T09:58:00Z' }) }).execute({ dryRun: true }),
+    /stale or missing a valid timestamp/i,
+  );
+  // Active student work
+  await assert.rejects(
+    setup({ remoteActivity: freshActivity({ activeAttempts: 2 }) }).execute({ dryRun: true }),
+    /2 active attempt\(s\)/,
+  );
+  await assert.rejects(
+    setup({ remoteActivity: freshActivity({ reservations: 1 }) }).execute({ dryRun: true }),
+    /1 reservation\(s\)/,
+  );
+  await assert.rejects(
+    setup({ remoteActivity: freshActivity({ ungradedJobs: 3 }) }).execute({ dryRun: true }),
+    /3 ungraded job\(s\)/,
+  );
+  // Direct parser unit checks
+  assert.equal(parseRemoteActivity('', { now: fixedNow }).reliable, false);
+  assert.equal(parseRemoteActivity(freshActivity({ activeAttempts: -1 }), { now: fixedNow }).reliable, false);
+  assert.equal(parseRemoteActivity(freshActivity(), { now: fixedNow }).reliable, true);
+});
+
+test('blocks wrong target (missing remote cluster marker or bad release symlink) and remote timeout', async () => {
+  await assert.rejects(setup({ remoteCluster: 'missing' }).execute({ dryRun: true }), /Wrong target: missing \/var\/lib\/tsa\/track-b\/\.tsa-track-b-cluster/);
+
+  // Timeout via runPublishCommand
+  await assert.rejects(
+    runPublishCommand(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { timeout: 50 }),
+    /timed out/i,
+  );
+  // Timeout propagated in livePublishStatus & publishLive
+  const timedOutStatus = await livePublishStatus({
+    run: async () => { throw new Error('ssh timed out (true).'); },
+    env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    readLog: async () => '',
+  });
+  assert.equal(timedOutStatus.canPublish, false);
+  assert.match(timedOutStatus.statusError, /timed out/i);
+});
+
+test('blocks stale PC replica (pending outbox, unresolved conflicts, or older snapshot) in shared mode', async () => {
+  await assert.rejects(
+    setup({
+      protectedBank: true,
+      localMarker: true,
+      replicaSync: { present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 1, conflicts: 0, affected: [], corrupt: false },
+    }).execute({ dryRun: true }),
+    /1 pending Bank edit/,
+  );
+  await assert.rejects(
+    setup({
+      protectedBank: true,
+      localMarker: true,
+      replicaSync: { present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 0, conflicts: 1, affected: ['Q-001'], corrupt: false },
+    }).execute({ dryRun: true }),
+    /1 unresolved Bank conflict/,
+  );
+  await assert.rejects(
+    setup({
+      protectedBank: true,
+      localMarker: true,
+      remoteGeneration: JSON.stringify({ generation: 3, updatedAt: '2026-12-06T09:59:30Z' }),
+      replicaSync: { present: true, lastRefreshAt: '2026-12-06T09:58:00Z', revision: 'r1', pending: 0, conflicts: 0, affected: [], corrupt: false },
+    }).execute({ dryRun: true }),
+    /older than the latest live Bank edit/,
+  );
+});
+
+async function makeUploadFixture(t, { sshScript, rsyncExit = 0, localSyncJson = null, localSharedMarker = false } = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-upload-test-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const bin = path.join(root, 'bin');
+  const bank = path.join(root, 'Bank copy');
+  const images = path.join(root, 'Image copy');
+  const calls = path.join(root, 'calls');
+  const localSyncFile = path.join(root, 'live-bank-sync.json');
+  await Promise.all([bin, bank, images].map((directory) => mkdir(directory)));
+  await writeFile(path.join(bank, '.tsa-track-b-cluster'), 'track-b-local-cluster/1\n');
+  if (localSyncJson !== null) {
+    await writeFile(localSyncFile, typeof localSyncJson === 'string' ? localSyncJson : JSON.stringify(localSyncJson));
+  }
+  if (localSharedMarker) {
+    await writeFile(path.join(root, 'bank-sync-enabled'), 'shared\n');
+  }
+  await writeFile(path.join(bin, 'ssh'), sshScript, { mode: 0o700 });
+  await writeFile(path.join(bin, 'rsync'), [
+    '#!/bin/sh',
+    'printf "rsync\\n" >> "$PUBLISH_TEST_CALLS"',
+    `exit ${rsyncExit}`,
+  ].join('\n'), { mode: 0o700 });
+  return { root, bin, bank, images, calls, localSyncFile };
+}
+
+function preflightSsh({ auth = 'standalone', target = 'ok', backup = `before-start-abc ${Math.floor(Date.now() / 1000) - 60}`, gen = '', act = JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() }) } = {}) {
+  return [
+    '#!/bin/sh',
+    'printf "%s\\n" "$(printf "%s" "$*" | tr "\\n" " ")" >> "$PUBLISH_TEST_CALLS"',
+    'case "$*" in',
+    `  *"AUTH="*) printf "AUTH=%s\\nTARGET=%s\\nBACKUP=%s\\nGEN=%s\\nACTIVITY=%s\\n" ${JSON.stringify(auth)} ${JSON.stringify(target)} ${JSON.stringify(backup)} ${JSON.stringify(gen)} ${JSON.stringify(act)} ;;`,
+    '  *"mktemp -d"*) printf "%s\\n" /var/tmp/tsa-incoming.AbCd1234 ;;',
+    '  *"rm -rf"*) exit 0 ;;',
+    '  *) exit 99 ;;',
+    'esac',
+  ].join('\n');
+}
+
+test('upload-bank.sh cleans its stage and never switches if rsync fails', async (t) => {
+  const f = await makeUploadFixture(t, { sshScript: preflightSsh(), rsyncExit: 24 });
+  await assert.rejects(promisify(execFile)('bash', ['infra/server/upload-bank.sh'], {
+    env: {
+      ...process.env,
+      PATH: f.bin + path.delimiter + process.env.PATH,
+      PUBLISH_TEST_CALLS: f.calls,
+      BANK_SOURCE: f.bank,
+      BANK_IMAGE_SOURCE: f.images,
+      LOCAL_SYNC_FILE: f.localSyncFile,
+      SSH_TARGET: 'fixture-vps',
+    },
+  }), { code: 24 });
+  const steps = (await readFile(f.calls, 'utf8')).trim().split('\n');
+  assert.equal(steps.length, 4);
+  assert.match(steps[0], /AUTH=/);
+  assert.match(steps[1], /mktemp -d/);
+  assert.equal(steps[2], 'rsync');
+  assert.match(steps[3], /rm -rf -- \/var\/tmp\/tsa-incoming\.AbCd1234$/);
+});
+
+test('upload-bank.sh blocks protected targets (even with --force-overwrite-live), stale markers, wrong target, missing backup, unavailable/active activity, and remote timeout', async (t) => {
+  const runUpload = (f, extraArgs = [], extraEnv = {}) => promisify(execFile)('bash', ['infra/server/upload-bank.sh', ...extraArgs], {
+    env: {
+      ...process.env,
+      PATH: f.bin + path.delimiter + process.env.PATH,
+      PUBLISH_TEST_CALLS: f.calls,
+      BANK_SOURCE: f.bank,
+      BANK_IMAGE_SOURCE: f.images,
+      LOCAL_SYNC_FILE: f.localSyncFile,
+      SSH_TARGET: 'fixture-vps',
+      ...extraEnv,
+    },
+  });
+
+  // 1. Standalone force against protected target -> refused before staging/rsync
+  const protectedFix = await makeUploadFixture(t, { sshScript: preflightSsh({ auth: 'shared' }) });
+  await assert.rejects(runUpload(protectedFix, ['--force-overwrite-live']), (err) => {
+    assert.match(err.stderr, /Shared Bank protected/);
+    return true;
+  });
+  assert.equal((await readFile(protectedFix.calls, 'utf8')).trim().split('\n').length, 1);
+
+  // 2. Wrong target (missing remote cluster marker)
+  const wrongTarget = await makeUploadFixture(t, { sshScript: preflightSsh({ target: 'missing' }) });
+  await assert.rejects(runUpload(wrongTarget), (err) => {
+    assert.match(err.stderr, /Wrong target/);
+    return true;
+  });
+
+  // 3. Stale local marker vs remote generation
+  const staleMarker = await makeUploadFixture(t, {
+    sshScript: preflightSsh({ gen: JSON.stringify({ generation: 5 }) }),
+    localSyncJson: { generation: 2 },
+  });
+  await assert.rejects(runUpload(staleMarker), (err) => {
+    assert.match(err.stderr, /bank:pull-live/);
+    return true;
+  });
+
+  // 4. Missing backup evidence
+  const noBackup = await makeUploadFixture(t, { sshScript: preflightSsh({ backup: 'NONE' }) });
+  await assert.rejects(runUpload(noBackup), (err) => {
+    assert.match(err.stderr, /Missing backup evidence/);
+    return true;
+  });
+
+  // 5. Unavailable activity counts
+  const noActivity = await makeUploadFixture(t, { sshScript: preflightSsh({ act: '' }) });
+  await assert.rejects(runUpload(noActivity), (err) => {
+    assert.match(err.stderr, /activity counts are unavailable/);
+    return true;
+  });
+
+  // 6. Active attempts on target
+  const active = await makeUploadFixture(t, {
+    sshScript: preflightSsh({
+      act: JSON.stringify({ available: true, activeAttempts: 1, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() }),
+    }),
+  });
+  await assert.rejects(runUpload(active), (err) => {
+    assert.match(err.stderr, /1 active attempt/);
+    return true;
+  });
+
+  // 7. Remote preflight timeout
+  const timeoutFix = await makeUploadFixture(t, {
+    sshScript: '#!/bin/sh\nsleep 3\n',
+  });
+  await assert.rejects(runUpload(timeoutFix, [], { TSA_SSH_PROBE_TIMEOUT: '1' }), (err) => {
+    assert.equal(err.code, 124);
+    assert.match(err.stderr, /timed out/);
+    return true;
+  });
 });

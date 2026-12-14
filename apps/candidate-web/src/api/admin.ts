@@ -226,9 +226,68 @@ export interface GenerationProvider { id: string; label: string; available: bool
 
 export interface JobResult { expected?: string; ok: boolean; code?: string; exitCode?: number; output: string; confirmation: string | null }
 
+export interface LivePublishBlocker {
+  code: string
+  message: string
+}
+
 export interface LivePublishStatus {
+  target?: { sshTarget: string; origin: string; bankPath: string; valid: boolean; error: string | null } | null
   live?: { release: string; commit: string | null } | null
+  planned?: { commit: string | null; release: string | null; codeChanged: boolean | null } | null
   lastPublish?: { release: string; at: string; result: string } | null
+  authority?: {
+    mode: 'shared' | 'standalone' | 'conflict' | 'unknown'
+    localMode: string
+    remoteMode: string
+    localMarkerPresent: boolean
+    remoteMarkerPresent: boolean | null
+    remoteSocketPresent: boolean | null
+    consistent: boolean
+    reason: string | null
+  } | null
+  sync?: {
+    lastRefreshAt: string | null
+    pendingQueue: number
+    conflicts: number
+    affected: string[]
+    revision: string | null
+    localGeneration: number | null
+    remoteGeneration: number | null
+    stale: boolean
+    reason: string | null
+  } | null
+  backup?: {
+    available: boolean
+    latestName: string | null
+    latestAt: string | null
+    ageSeconds: number | null
+    maxAgeSeconds: number | null
+    stale: boolean
+    reason: string | null
+  } | null
+  activity?: {
+    available: boolean
+    reliable: boolean
+    activeAttempts: number | null
+    reservations: number | null
+    ungradedJobs: number | null
+    totalActive: number | null
+    maintenanceState: string | null
+    measuredAt: string | null
+    persistentServingDb: boolean
+    source: string | null
+    reason: string | null
+  } | null
+  restartImpact?: {
+    mode: string
+    bankReplaced: boolean
+    restartsService: boolean
+    clearsGuestAttempts: boolean
+    summary: string
+  } | null
+  blockers?: LivePublishBlocker[]
+  canPublish?: boolean
   statusError?: string | null
   job: { state: 'running' | 'succeeded' | 'failed'; lines: string[] } | null
   confirmation: string

@@ -413,7 +413,12 @@ test('the local admin can upload a 2 MiB figure and check live publishing throug
           if (file === 'ssh' && args.at(-1) === 'true') return '';
           if (file === 'ssh' && args.at(-1).startsWith('readlink ')) return '/opt/tsa-platform/releases/demo-fixture';
           if (file === 'ssh' && args.at(-1).startsWith('cat ')) return commit;
-          if (file === 'ssh' && args.at(-1) === 'sudo -n -u tsa test ! -e /var/lib/tsa/bank-sync-enabled || echo shared') return '';
+          if (file === 'ssh' && args.at(-1).includes('track-b-backups')) return `before-start-abc ${Math.floor(Date.now() / 1000) - 60}`;
+          if (file === 'ssh' && args.at(-1).includes('.tsa-track-b-cluster')) return 'ok';
+          if (file === 'ssh' && args.at(-1).includes('bank-sync-enabled')) return 'standalone:nosock';
+          if (file === 'ssh' && args.at(-1).includes('bank-activity.mjs')) {
+            return JSON.stringify({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: new Date().toISOString() });
+          }
           if (file === 'ssh' && args.at(-1).includes('bank-generation.json')) return '';
           throw new Error('Unexpected publish operation in the dry-run fixture');
         },
