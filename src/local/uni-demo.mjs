@@ -24,6 +24,7 @@ import {
 import { DEMO_SECTIONS, seedUniDemoOfferings } from './uni-demo-seed.mjs';
 import { createAdminAccounts } from './admin/admin-accounts.mjs';
 import { createAdminAudit } from './admin/admin-audit.mjs';
+import { createAdminGeoLookup, createAdminGeoStore } from './admin/admin-geoip.mjs';
 import { createAdminAuth, resolveOwnerPasswordHash } from './admin/admin-auth.mjs';
 import { readBankSnapshot } from './admin/admin-bank.mjs';
 import { goldRatingsToHide } from './difficulty-store.mjs';
@@ -53,6 +54,31 @@ const ADMIN_UNAVAILABLE = () => Response.json({ error: 'ADMIN_UNAVAILABLE' }, { 
 const DEMO_OWNER_ROLE = 'tsa_local_owner';
 const TOOL_TIMEOUT_MS = 60_000;
 const MAX_CREDIT_LENGTH = 500;
+const SUPPORT_EMAIL_PATTERN = /^[^\s@<>'"]+@[^\s@<>'"]+\.[^\s@<>'"]+$/;
+
+export function sanitizeSupportConfig({ email = null, zaloUrl = null } = {}) {
+  let cleanEmail = null;
+  if (typeof email === 'string') {
+    const trimmed = email.trim();
+    if (trimmed.length >= 3 && trimmed.length <= 200 && !/[\u0000-\u001f\u007f]/.test(trimmed) && SUPPORT_EMAIL_PATTERN.test(trimmed)) {
+      cleanEmail = trimmed;
+    }
+  }
+  let cleanZaloUrl = null;
+  if (typeof zaloUrl === 'string') {
+    const trimmed = zaloUrl.trim();
+    if (trimmed.length >= 10 && trimmed.length <= 300 && !/[\u0000-\u001f\u007f]/.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:' && (parsed.hostname === 'zalo.me' || parsed.hostname.endsWith('.zalo.me'))) {
+          cleanZaloUrl = parsed.toString();
+        }
+      } catch {}
+    }
+  }
+  if (!cleanEmail && !cleanZaloUrl) return null;
+  return Object.freeze({ email: cleanEmail, zaloUrl: cleanZaloUrl });
+}
 
 const REHEARSAL_CREDIT = Object.freeze({
   vi: 'Câu hỏi tổng hợp do dự án tự biên soạn để diễn tập; không phải câu hỏi từ bộ đề mẫu.',
@@ -170,15 +196,17 @@ function validateCredit(value) {
 }
 
 /** Decide the visible content-source line; published corpus content must carry the owner's credit. */
-export function buildDemoNotice({ mode, report, sourceCredit }) {
-  if (mode === 'REHEARSAL') return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { ...REHEARSAL_CREDIT } };
+export function buildDemoNotice({ mode, report, sourceCredit, support = null }) {
+  const cleanSupport = support ? sanitizeSupportConfig(support) : null;
+  const supportField = cleanSupport ? { support: cleanSupport } : {};
+  if (mode === 'REHEARSAL') return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { ...REHEARSAL_CREDIT }, ...supportField };
   const publishedTotal = DEMO_SECTIONS.reduce((sum, section) => sum + report.published[section], 0);
-  if (publishedTotal === 0) return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { ...EMPTY_CREDIT } };
+  if (publishedTotal === 0) return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { ...EMPTY_CREDIT }, ...supportField };
   const credit = validateCredit(sourceCredit);
   if (!credit) {
     throw new Error('Published items need a visible source credit: set DEMO_UNI_SOURCE_CREDIT to the credit line (1-500 characters)');
   }
-  return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { vi: credit, en: credit } };
+  return { schemaVersion: 'demo-notice/1', contentMode: mode, sourceCredit: { vi: credit, en: credit }, ...supportField };
 }
 
 /**
@@ -190,7 +218,7 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  * owner's .local folder. `createRoutes` is injectable for tests.
  */
 export function createLocalAdmin({ replica = null, origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
-  inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, feedbackStore = null,
+  inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, geoLookup = null, geoStore = null, feedbackStore = null,
   getTrafficStats = null, trafficReporter = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const localJobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
@@ -231,6 +259,8 @@ export function createLocalAdmin({ replica = null, origin, mode, retained, refre
     env: routesEnv,
     accountStore: store,
     auditLog: audit,
+    geoLookup,
+    geoStore,
     feedbackStore,
     getTrafficStats,
     trafficReporter,
@@ -296,6 +326,8 @@ export async function startUniDemo({
   trafficEnabled = adminEnv.DEMO_TRAFFIC_ENABLED !== 'false',
   trafficExcludedOrigins = adminEnv.DEMO_TRAFFIC_EXCLUDE_ORIGINS ?? null,
   trafficExcludeSecret = adminEnv.DEMO_TRAFFIC_EXCLUDE_SECRET ?? null,
+  supportEmail = adminEnv.DEMO_SUPPORT_EMAIL ?? null,
+  supportZaloUrl = adminEnv.DEMO_SUPPORT_ZALO_URL ?? null,
   trafficNow = undefined,
   recordRehearsals = false,
 } = {}) {
@@ -394,7 +426,7 @@ export async function startUniDemo({
   if (publicOrigin !== undefined) {
     try { publicHost = new URL(publicOrigin).host; } catch { publicHost = null; }
   }
-  let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null, auditLog = null;
+  let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null, auditLog = null, geoLookup = null, geoStore = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
     ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
       (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
@@ -453,6 +485,30 @@ export async function startUniDemo({
       ) : null,
       onPublicOriginRejected: publicOrigin === undefined ? null : async ({ clientIp }) => {
         if (!auditLog) return;
+        let region = null;
+        if (geoLookup) {
+          try {
+            const geo = await geoLookup.lookup(clientIp);
+            if (geo?.regionLabel) region = geo.regionLabel;
+            if (geoStore && geoLookup.isEnrichmentEnabled()) {
+              await geoStore.append({
+                at: new Date().toISOString(),
+                actor: null,
+                claimedUsername: null,
+                role: null,
+                host: publicHost,
+                source: 'live',
+                outcome: 'ORIGIN_REJECTED',
+                geoStatus: geo.geoStatus,
+                precision: geo.precision,
+                countryCode: geo.countryCode,
+                countryName: geo.countryName,
+                regionName: geo.regionName,
+                regionLabel: geo.regionLabel,
+              }).catch(() => {});
+            }
+          } catch {}
+        }
         await auditLog.append({
           actor: null,
           claimedUsername: null,
@@ -460,6 +516,7 @@ export async function startUniDemo({
           ip: clientIp,
           host: publicHost,
           source: 'live',
+          ...(region ? { region } : {}),
           action: 'AUTH_LOGIN',
           outcome: 'ORIGIN_REJECTED',
           detail: { reason: 'PUBLIC_EDGE_ORIGIN_REJECTED' },
@@ -513,7 +570,12 @@ export async function startUniDemo({
         await installDemoPreparation(ownerPool, demoPreparationSeconds);
         const report = await seedUniDemoOfferings(ownerPool, { offeringDays });
         report.speedups = speedups;
-        notice = buildDemoNotice({ mode, report, sourceCredit });
+        notice = buildDemoNotice({
+          mode,
+          report,
+          sourceCredit,
+          support: { email: supportEmail, zaloUrl: supportZaloUrl },
+        });
         return report;
       },
       localRoutes: { ...liveRoutes, '/local/demo-notice': (request) => request.method === 'GET'
@@ -582,6 +644,16 @@ export async function startUniDemo({
       defaultHost: publicHost,
       defaultSource: local ? 'local' : 'live',
     });
+    const geoDbPath = adminEnv.DEMO_GEOIP_DB_PATH || null;
+    geoLookup = createAdminGeoLookup({
+      dbPath: geoDbPath,
+      enabled: adminEnv.DEMO_GEOIP_ENABLED === 'false' ? false : (adminEnv.DEMO_GEOIP_ENABLED === 'true' || Boolean(geoDbPath)),
+      exportEnabled: adminEnv.DEMO_GEOIP_EXPORT_ENABLED !== 'false',
+      preferRegion: adminEnv.DEMO_GEOIP_PREFER_REGION !== 'false',
+    });
+    const geoFile = adminEnv.TSA_ADMIN_GEO_FILE || path.join(adminStateDir, 'admin-geo-history.jsonl');
+    geoStore = createAdminGeoStore({ filePath: geoFile });
+    await geoStore.purgeExpired().catch(() => {});
     if (local) {
       // Admin jobs write the owner's retained Bank (PUBLISHED mode only); this demo keeps serving its start-time copy.
       const retained = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
@@ -595,7 +667,7 @@ export async function startUniDemo({
       }) : null;
       stopBank = replica?.close;
       adminHandler = createLocalAdmin({ replica, origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
-        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, feedbackStore,
+        imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, geoLookup, geoStore, feedbackStore,
         getTrafficStats: () => capacityGate.stats(), trafficReporter, adminEnv, adminRunCommand, adminPublishOptions });
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
@@ -759,6 +831,8 @@ export async function startUniDemo({
           source: 'live',
           accountStore,
           auditLog,
+          geoLookup,
+          geoStore,
           feedbackStore,
           bodyLimits: ADMIN_LIVE_BODY_LIMITS,
           onLiveApply: triggerLiveApply,
@@ -786,6 +860,8 @@ export async function startUniDemo({
           source: 'live',
           accountStore,
           auditLog,
+          geoLookup,
+          geoStore,
           getTrafficStats: () => capacityGate.stats(),
           trafficReporter,
           maintenance,
@@ -794,6 +870,7 @@ export async function startUniDemo({
     }
   } catch (error) {
     if (trafficMaintenanceTimer) clearInterval(trafficMaintenanceTimer);
+    await geoLookup?.close().catch(() => {});
     await trafficTracker.close().catch(() => {});
     maintenance.dispose();
     await stopMaintenanceSocket?.();
@@ -846,6 +923,7 @@ export async function startUniDemo({
       closing ??= (async () => {
         // The demo copy is removed only after its database process has exited.
         if (trafficMaintenanceTimer) clearInterval(trafficMaintenanceTimer);
+        await geoLookup?.close().catch(() => {});
         await trafficTracker.close().catch(() => {});
         maintenance.dispose();
         await stopMaintenanceSocket?.();

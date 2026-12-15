@@ -1,5 +1,6 @@
 import React from 'react'
 import { buttonClass, DemoNoticePanel } from '@/ui/Shell'
+import { SupportContact } from '@/ui/SupportContact'
 
 export function AboutScreen() {
   return (
@@ -14,7 +15,10 @@ export function AboutScreen() {
           <p>Phát hiện câu hỏi sai hoặc lỗi hiển thị? Hãy báo cho người đã gửi bạn liên kết này.</p>
           <p>Mỗi trình duyệt nhận một phiên khách tạm thời. Trang không yêu cầu tên, email hay thông tin cá nhân. Bài làm chỉ phục vụ việc chấm và xem lại trong phiên, không được lưu lâu dài và sẽ bị xóa khi máy chủ khởi động lại.</p>
         </div>
-        <div className="mt-8"><DemoNoticePanel /></div>
+        <div className="mt-8 space-y-4">
+          <DemoNoticePanel />
+          <SupportContact />
+        </div>
         <p className="mt-8"><a href="/student/" className={buttonClass.secondary} data-testid="about-back">Quay lại trang luyện tập</a></p>
       </section>
     </main>

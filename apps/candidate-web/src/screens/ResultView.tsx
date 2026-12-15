@@ -4,6 +4,7 @@ import { recordPracticeHistory } from '@/attempt/history'
 import { ReviewList } from '@/attempt/ReviewList'
 import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 import { buttonClass, DemoNoticePanel, Notice } from '@/ui/Shell'
+import { SupportContact } from '@/ui/SupportContact'
 import { IconArrowLeft } from '@/components/Icons'
 
 const DOMAIN_NAMES: Record<string, string> = { MATH: 'Tư duy Toán học', READING: 'Tư duy Đọc hiểu', SCIENCE: 'Tư duy Khoa học' }
@@ -65,7 +66,10 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
         <p className="text-xs font-semibold text-ink-secondary">Kết quả tự luyện</p>
         <h1 tabIndex={-1} className="mt-1 font-display text-[30px] sm:text-[38px] font-semibold leading-tight">{title}</h1>
         <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng do máy chủ chấm cho bài luyện tập này. Đây không phải điểm TSA chính thức và không quy đổi sang thang điểm nào.</p>
-        <div className="mt-5"><DemoNoticePanel /></div>
+        <div className="mt-5 space-y-3">
+          <DemoNoticePanel />
+          <SupportContact />
+        </div>
         {message && <div className="mt-4 print:hidden"><Notice tone={message.tone}>{message.text}</Notice></div>}
 
         {!review ? (

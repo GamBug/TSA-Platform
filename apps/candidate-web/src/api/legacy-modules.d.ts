@@ -6,6 +6,7 @@ declare module '@legacy/persistent-api.js' {
 }
 
 declare module '@legacy/demo-notice.js' {
-  export interface DemoNotice { contentMode: 'PUBLISHED' | 'REHEARSAL'; sourceCredit: { vi: string; en: string } }
+  export interface DemoNoticeSupport { email: string | null; zaloUrl: string | null }
+  export interface DemoNotice { contentMode: 'PUBLISHED' | 'REHEARSAL'; sourceCredit: { vi: string; en: string }; support?: DemoNoticeSupport }
   export function loadDemoNotice(): Promise<DemoNotice | null>
 }

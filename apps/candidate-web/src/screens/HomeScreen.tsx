@@ -4,6 +4,7 @@ import { modeHref } from '@/api/mode'
 import { clearPracticeHistory, readPracticeHistory } from '@/attempt/history'
 import { DeckHero, DeckStatus, FullTestCard, SectionCards, type DeckMessage } from '@/components/MagicCards'
 import { buttonClass, DemoNoticePanel } from '@/ui/Shell'
+import { SupportContact } from '@/ui/SupportContact'
 
 /** Which server the visitor is on: the public site, the local demo with one-click guests, or synthetic accounts. */
 export type HomeIntro = 'public' | 'guest' | 'accounts'
@@ -88,7 +89,10 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
             <h2 className="font-display text-xl font-semibold text-ink">Về trang luyện tập này</h2>
             <Intro intro={intro} />
           </div>
-          <DemoNoticePanel />
+          <div className="space-y-4">
+            <DemoNoticePanel />
+            <SupportContact />
+          </div>
         </div>
       </section>
     </main>

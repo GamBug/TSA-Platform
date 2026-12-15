@@ -9,6 +9,7 @@ import { GeneralFeedbackModal, QuestionFeedbackButton } from '@/components/Feedb
 import { formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight, IconClock, IconFlag, IconLock } from '@/components/Icons'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
+import { SupportContact } from '@/ui/SupportContact'
 
 export { FullTestGate } from './FullTestGate'
 
@@ -299,7 +300,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
           <p className="text-xs font-semibold text-ink-secondary">Kết quả thi thử</p>
           <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Phiếu chấm bút đỏ</h1>
           <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng theo từng phần và tổng 100 câu, chấm đúng/sai từng câu. Đây là luyện tập không chính thức, không phải điểm TSA và không quy đổi sang thang điểm nào.</p>
-          <div className="mt-5"><DemoNoticePanel /></div>
+          <div className="mt-5 space-y-3">
+            <DemoNoticePanel />
+            <SupportContact />
+          </div>
           {normalizedReview.review.length > 0 && (
             <ReviewList
               attemptId={view.attemptId}

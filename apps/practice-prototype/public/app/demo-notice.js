@@ -33,14 +33,34 @@ function isCredit(value) {
   return length >= 1 && length <= MAX_CREDIT_LENGTH;
 }
 
+function parseSupport(value) {
+  if (!isRecord(value)) return null;
+  const email = typeof value.email === 'string' && value.email.trim().length >= 3 && value.email.trim().length <= 200
+    ? value.email.trim()
+    : null;
+  let zaloUrl = null;
+  if (typeof value.zaloUrl === 'string' && value.zaloUrl.trim().length >= 10 && value.zaloUrl.trim().length <= 300) {
+    try {
+      const parsed = new URL(value.zaloUrl.trim());
+      if (parsed.protocol === 'https:' && (parsed.hostname === 'zalo.me' || parsed.hostname.endsWith('.zalo.me'))) {
+        zaloUrl = parsed.toString();
+      }
+    } catch {}
+  }
+  if (!email && !zaloUrl) return null;
+  return Object.freeze({ email, zaloUrl });
+}
+
 export function parseDemoNotice(value) {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) return null;
   const { contentMode, sourceCredit } = value;
   if (!CONTENT_MODES.has(contentMode) || !isRecord(sourceCredit)) return null;
   if (!isCredit(sourceCredit.vi) || !isCredit(sourceCredit.en)) return null;
+  const support = parseSupport(value.support);
   return Object.freeze({
     contentMode,
     sourceCredit: Object.freeze({ vi: sourceCredit.vi, en: sourceCredit.en }),
+    ...(support ? { support } : {}),
   });
 }
 
