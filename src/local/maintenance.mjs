@@ -457,6 +457,37 @@ export function createMaintenanceController({
           activity: lastActivity,
         };
       }
+      // Peek activity while still in 'draining' so poll ticks do not flap state to 'locked'
+      // and reject legitimate reserved-attempt starts while student work is still active.
+      const peek = await readActivity({ waitForInFlight: false });
+      if (disposed || state === 'open' || lockToken !== token) {
+        return {
+          ok: false,
+          code: lastOutcome?.action === 'TIMEOUT' ? 'DRAIN_TIMEOUT' : 'MAINTENANCE_CANCELLED',
+          message: 'Maintenance window was cancelled or expired while draining.',
+          state,
+          activity: lastActivity,
+        };
+      }
+      if (!peek.available) {
+        if (lockToken === token) {
+          await cancel({ lockToken: token, reason: 'ACTIVITY_UNAVAILABLE' });
+        }
+        return {
+          ok: false,
+          code: 'ACTIVITY_UNAVAILABLE',
+          message: peek.reason,
+          state,
+          activity: peek,
+        };
+      }
+      if (peek.totalActive > 0) {
+        lastActivity = peek;
+        const remaining = deadline - now();
+        if (remaining <= 0) break;
+        await waitForPollOrWake(Math.min(pollIntervalMs, remaining));
+        continue;
+      }
       const locked = await lock({ lockToken: token, holdMs });
       if (locked.ok) return locked;
       if (locked.code !== 'ACTIVE_WORK') {

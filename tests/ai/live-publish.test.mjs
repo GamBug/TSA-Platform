@@ -589,4 +589,50 @@ test('publishLive drains racing student, passes TSA_MAINTENANCE_TOKEN to release
     /deploy build failed/,
   );
   assert.equal(cancelledOnFail, 'fail-token-5678');
+
+  // 4. Shared mode with no code change skips acquiring maintenance lock so live admissions stay open.
+  let noOpBeginCalls = 0;
+  const sSame = setup({ sameRelease: true, protectedBank: true, localMarker: true });
+  const noOpEntry = await publishLive({
+    readLocalMarker: async () => ({ present: true, corrupt: false }),
+    readReplicaSync: async () => ({ present: true, lastRefreshAt: '2026-12-06T09:59:00Z', revision: 'r1', pending: 0, conflicts: 0, affected: [], corrupt: false }),
+    writeLocalSync: async () => {},
+    env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    now: fixedNow,
+    lock: async () => () => {},
+    record: async () => {},
+    confirm: async () => PUBLISH_CONFIRMATION,
+    beginRemoteMaintenance: async () => { noOpBeginCalls += 1; return { ok: true, lockToken: 'should-not-happen' }; },
+    run: sSame.run,
+  });
+  assert.equal(noOpEntry.result, 'published');
+  assert.equal(noOpBeginCalls, 0);
+
+  // 5. Standalone upload receives TSA_MAINTENANCE_TOKEN so upload-bank.sh rechecks lock after rsync.
+  let uploadToken = null;
+  const sStandalone = setup({ sameRelease: true, protectedBank: false, localMarker: false });
+  await publishLive({
+    readLocalMarker: async () => ({ present: false, corrupt: false }),
+    readLocalSync: async () => ({ generation: 0 }),
+    writeLocalSync: async () => {},
+    env: { SSH_TARGET: 'vps', SSH_AUTH_SOCK: '/agent/socket' },
+    now: fixedNow,
+    lock: async () => () => {},
+    record: async () => {},
+    snapshot: async () => ({ bank: '/tmp/b', images: '/tmp/i', counts: { MATH: 40 } }),
+    confirm: async () => PUBLISH_CONFIRMATION,
+    beginRemoteMaintenance: async () => ({ ok: true, available: true, state: 'draining', lockToken: 'upload-token-7777' }),
+    lockRemoteMaintenance: async (_ssh, { lockToken }) => ({
+      ok: true, available: true, state: 'locked', lockToken,
+      activity: { available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0, measuredAt: '2026-12-06T09:59:57Z' },
+    }),
+    run: async (file, args, options = {}) => {
+      if (file === 'bash' && args[0] === 'infra/server/upload-bank.sh') {
+        uploadToken = options.env?.TSA_MAINTENANCE_TOKEN;
+        return '';
+      }
+      return sStandalone.run(file, args, options);
+    },
+  });
+  assert.equal(uploadToken, 'upload-token-7777');
 });

@@ -84,6 +84,32 @@ test('maintenance controller blocks concurrent admissions atomically, tracks in-
   assert.equal(lockedAfterRace.code, 'ACTIVE_WORK');
   assert.equal(lockedAfterRace.state, 'draining', 'reverts back to draining when active work remains');
 
+  // 2b. While active work remains, drainAndLock() polls stay in 'draining' and never reject reserved starts.
+  let releaseQuery;
+  const slowMaint = createMaintenanceController({
+    getActivityCounts: async () => {
+      if (releaseQuery) {
+        await new Promise((resolve) => { const r = releaseQuery; releaseQuery = null; r(resolve); });
+      }
+      return { available: true, activeAttempts: 0, reservations: 1, ungradedJobs: 0 };
+    },
+  });
+  const slowBegan = await slowMaint.begin({ owner: 'drain-flap-check', timeoutMs: 5_000 });
+  assert.equal(slowBegan.ok, true);
+  let resumeActivityQuery;
+  releaseQuery = (resolve) => { resumeActivityQuery = resolve; };
+  const drainPromise = slowMaint.drainAndLock({ lockToken: slowBegan.lockToken, timeoutMs: 120, pollIntervalMs: 25 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(slowMaint.status().state, 'draining', 'drainAndLock poll must not flip to locked while totalActive > 0');
+  const reservedStart = await slowMaint.runStartTransition(async () => 'reserved-ok');
+  assert.equal(reservedStart.allowed, true);
+  assert.equal(reservedStart.result, 'reserved-ok');
+  resumeActivityQuery();
+  const drainResult = await drainPromise;
+  assert.equal(drainResult.ok, false);
+  assert.equal(drainResult.code, 'DRAIN_TIMEOUT');
+  slowMaint.dispose();
+
   // 3. Once activeAttempts, reservations, and ungradedJobs reach 0, lock() succeeds.
   counts = { available: true, activeAttempts: 0, reservations: 1, ungradedJobs: 0 };
   assert.equal((await maintenance.lock({ lockToken: began.lockToken })).code, 'ACTIVE_WORK');

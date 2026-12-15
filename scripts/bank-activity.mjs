@@ -128,6 +128,27 @@ export async function runBankActivityCli({
     const deadline = now() + timeoutMs;
     let lastPayload = null;
     while (true) {
+      let peek;
+      try {
+        peek = await call(sockPath, { op: 'activity' }, rpcTimeoutMs);
+      } catch (error) {
+        await call(sockPath, { op: 'cancel', lockToken, reason: 'drain-rpc-error' }, rpcTimeoutMs).catch(() => {});
+        return { exitCode: 1, payload: unreachable(error) };
+      }
+      if (peek?.available !== true) {
+        await call(sockPath, { op: 'cancel', lockToken, reason: 'ACTIVITY_UNAVAILABLE' }, rpcTimeoutMs).catch(() => {});
+        return { exitCode: 1, payload: { ok: false, available: false, code: 'ACTIVITY_UNAVAILABLE', message: peek?.reason || 'Activity unavailable.', activity: peek ?? null } };
+      }
+      if (peek.maintenanceState === 'open') {
+        return { exitCode: 1, payload: { ok: false, available: true, code: 'MAINTENANCE_CANCELLED', message: 'Maintenance window was cancelled while draining.', activity: peek } };
+      }
+      if (peek.totalActive > 0) {
+        lastPayload = { ok: false, code: 'ACTIVE_WORK', activity: peek };
+        const remaining = deadline - now();
+        if (remaining <= 0) break;
+        await pause(Math.min(pollMs, remaining));
+        continue;
+      }
       let response;
       try {
         response = await call(sockPath, { op: 'lock', lockToken, ...(holdMs ? { holdMs } : {}) }, rpcTimeoutMs);

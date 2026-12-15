@@ -18,10 +18,16 @@ BANK=${BANK_SOURCE:-.local/track-b}
 IMAGES=${BANK_IMAGE_SOURCE:-.local/track-b-images}
 LOCAL_SYNC=${LOCAL_SYNC_FILE:-.local/live-bank-sync.json}
 PROBE_TIMEOUT=${TSA_SSH_PROBE_TIMEOUT:-15}
+DRAIN_TIMEOUT_MS=${TSA_MAINTENANCE_DRAIN_TIMEOUT_MS:-120000}
+DRAIN_POLL_MS=${TSA_MAINTENANCE_DRAIN_POLL_MS:-250}
 ssh_options=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
 [[ $SSH_TARGET =~ ^([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] ||
   { echo 'Invalid SSH alias.' >&2; exit 1; }
 [[ $PROBE_TIMEOUT =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid TSA_SSH_PROBE_TIMEOUT.' >&2; exit 1; }
+[[ -z ${TSA_MAINTENANCE_TOKEN:-} || $TSA_MAINTENANCE_TOKEN =~ ^[A-Za-z0-9_-]{8,64}$ ]] ||
+  { echo 'Invalid TSA_MAINTENANCE_TOKEN.' >&2; exit 1; }
+[[ $DRAIN_TIMEOUT_MS =~ ^[1-9][0-9]*$ && $DRAIN_POLL_MS =~ ^[1-9][0-9]*$ ]] ||
+  { echo 'Invalid maintenance drain timing.' >&2; exit 1; }
 
 [ -f "$BANK/.tsa-track-b-cluster" ] || { echo "No private Bank at $BANK" >&2; exit 1; }
 [ -d "$IMAGES" ] || { echo "No image store at $IMAGES" >&2; exit 1; }
@@ -166,15 +172,18 @@ rsync -a -e "ssh ${ssh_options[*]}" -- "$IMAGES/" "$SSH_TARGET:$STAGE/track-b-im
 
 # The remote process owns the stage from here, including recovery after a disconnect.
 trap - EXIT
-ssh "${ssh_options[@]}" "$SSH_TARGET" 'bash -s' -- "$STAGE" "$stamp" <<'REMOTE'
+ssh "${ssh_options[@]}" "$SSH_TARGET" 'bash -s' -- "$STAGE" "$stamp" "${TSA_MAINTENANCE_TOKEN:-}" "$DRAIN_TIMEOUT_MS" "$DRAIN_POLL_MS" <<'REMOTE'
 set -euo pipefail
-stage=$1 stamp=$2 root=/var/lib/tsa
+stage=$1 stamp=$2 maint_token=${3:-} drain_timeout_ms=${4:-120000} drain_poll_ms=${5:-250} root=/var/lib/tsa
 lock=/var/tmp/tsa-bank-switch.lock
 mkdir "$lock" || { echo 'A Bank switch is already running or left a lock.' >&2; rm -rf -- "$stage"; exit 1; }
 names=(track-b track-b-images)
 saved=() retired=() installed=()
 running=false
 switched=false
+own_lock_token=""
+activity_script=/opt/tsa-platform/current/scripts/bank-activity.mjs
+node_bin=/opt/node/bin/node
 cleanup() {
   status=$?
   trap - EXIT
@@ -187,6 +196,10 @@ cleanup() {
       for name in "${retired[@]}"; do sudo -n mv "$stage/$name.older" "$root/$name.previous" || restored=false; done
     fi
     if $running && $restored; then sudo -n systemctl start tsa-demo || restored=false; fi
+    if [ -n "$own_lock_token" ] && [ -f "$activity_script" ]; then
+      sudo -n -u tsa "$node_bin" "$activity_script" cancel --token "$own_lock_token" --reason upload-aborted >/dev/null 2>&1 || true
+      own_lock_token=""
+    fi
     if ! $restored; then
       echo "Bank restoration is incomplete. Inspect $root and $stage before retrying." >&2
     fi
@@ -200,7 +213,33 @@ sudo -n -u tsa test ! -e "$root/bank-sync-enabled" || { echo 'Shared Bank protec
 trap 'exit 1' HUP INT TERM
 sudo -n chown -R tsa:tsa "$stage/track-b" "$stage/track-b-images"
 sudo -n chmod 700 "$stage/track-b"
-if systemctl is-active --quiet tsa-demo; then running=true; sudo -n systemctl stop tsa-demo; fi
+if systemctl is-active --quiet tsa-demo; then
+  [ -f "$activity_script" ] || { echo "Missing live activity signal ($activity_script); refusing unsafe Bank switch." >&2; exit 1; }
+  if [ -n "$maint_token" ]; then
+    if ! lock_out=$(sudo -n -u tsa "$node_bin" "$activity_script" lock --token "$maint_token"); then
+      echo "Maintenance lock recheck failed before Bank switch: ${lock_out:-unavailable}" >&2
+      exit 1
+    fi
+  else
+    if ! begin_out=$(sudo -n -u tsa "$node_bin" "$activity_script" begin --owner upload-bank --reason upload-bank --timeout-ms "$drain_timeout_ms"); then
+      echo "Could not enter maintenance mode before Bank switch: ${begin_out:-unavailable}" >&2
+      exit 1
+    fi
+    own_lock_token=$(printf '%s' "$begin_out" | "$node_bin" -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const j=JSON.parse(s);if(j&&j.ok&&typeof j.lockToken==="string"&&/^[A-Za-z0-9_-]{8,64}$/.test(j.lockToken))process.stdout.write(j.lockToken);}catch{}})')
+    if [ -z "$own_lock_token" ]; then
+      echo "Maintenance begin returned invalid lock token; refusing Bank switch." >&2
+      exit 1
+    fi
+    if ! drain_out=$(sudo -n -u tsa "$node_bin" "$activity_script" drain --token "$own_lock_token" --timeout-ms "$drain_timeout_ms" --poll-ms "$drain_poll_ms"); then
+      echo "Maintenance drain failed or timed out before Bank switch: ${drain_out:-unavailable}" >&2
+      own_lock_token=""
+      exit 1
+    fi
+  fi
+  running=true
+  sudo -n systemctl stop tsa-demo
+  own_lock_token=""
+fi
 for name in "${names[@]}"; do
   if sudo -n test -e "$root/$name.previous"; then
     sudo -n mv "$root/$name.previous" "$stage/$name.older"

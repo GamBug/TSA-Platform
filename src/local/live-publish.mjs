@@ -959,36 +959,39 @@ export async function publishLive({
     const current = await readLiveRelease(ssh, env, run);
     if (current.release !== previous.release || current.commit !== previous.commit) throw new Error('The live release changed during preflight. Run the check again.');
 
-    activeLockToken = await acquireAndDrainMaintenance({
-      ssh,
-      now,
-      pause,
-      report,
-      drainTimeoutMs,
-      drainPollMs,
-      lockHoldMs,
-      beginRemoteMaintenance,
-      lockRemoteMaintenance,
-      cancelRemoteMaintenance,
-    });
+    const needsRestart = changeCode || !shared;
+    if (needsRestart) {
+      activeLockToken = await acquireAndDrainMaintenance({
+        ssh,
+        now,
+        pause,
+        report,
+        drainTimeoutMs,
+        drainPollMs,
+        lockHoldMs,
+        beginRemoteMaintenance,
+        lockRemoteMaintenance,
+        cancelRemoteMaintenance,
+      });
 
-    const recheck = await inspectPreflight({
-      env,
-      run,
-      now,
-      forceOverwriteLive,
-      readRemoteTarget,
-      readRemoteAuthority,
-      readRemoteGeneration,
-      readRemoteBackup,
-      readRemoteActivity,
-      readLocalMarker,
-      readLocalSync,
-      readReplicaSync,
-      requireHealth: true,
-    });
-    if (!recheck.canPublish) {
-      throw new Error(recheck.blockers.map((blocker) => blocker.message).join('\n'));
+      const recheck = await inspectPreflight({
+        env,
+        run,
+        now,
+        forceOverwriteLive,
+        readRemoteTarget,
+        readRemoteAuthority,
+        readRemoteGeneration,
+        readRemoteBackup,
+        readRemoteActivity,
+        readLocalMarker,
+        readLocalSync,
+        readReplicaSync,
+        requireHealth: true,
+      });
+      if (!recheck.canPublish) {
+        throw new Error(recheck.blockers.map((blocker) => blocker.message).join('\n'));
+      }
     }
 
     entry = { at: date.toISOString(), commit, release, counts: copy.counts, result: 'failed' };
@@ -1024,6 +1027,7 @@ export async function publishLive({
           ...shellEnv,
           BANK_SOURCE: copy.bank,
           BANK_IMAGE_SOURCE: copy.images,
+          ...(activeLockToken ? { TSA_MAINTENANCE_TOKEN: activeLockToken } : {}),
           ...(forceOverwriteLive ? { FORCE_OVERWRITE_LIVE: '1' } : {}),
         },
       });
