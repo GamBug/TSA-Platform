@@ -6,7 +6,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 describe('PublishLivePreview', () => {
-  let server, PublishLivePreview
+  let server, PublishLivePreview, summarizeQuietAndPeakHours, formatQuietWindowLine
 
   before(async () => {
     server = await createServer({
@@ -16,6 +16,7 @@ describe('PublishLivePreview', () => {
       logLevel: 'silent',
     })
     ;({ PublishLivePreview } = await server.ssrLoadModule('/src/screens/PublishLivePanel.tsx'))
+    ;({ summarizeQuietAndPeakHours, formatQuietWindowLine } = await server.ssrLoadModule('/src/admin/traffic-format.ts'))
   })
 
   after(() => server?.close())
@@ -148,5 +149,33 @@ describe('PublishLivePreview', () => {
     const html = render({ status: minimal, lang: 'en' })
     assert.match(html, /rehearsal-canned-release/)
     assert.doesNotMatch(html, /data-testid="publish-preview-blockers"/)
+  })
+
+  it('connects quiet periods and peak open-attempt hours in Vietnam time without triggering releases', () => {
+    const quietWindows = summarizeQuietAndPeakHours({
+      timezone: 'Asia/Ho_Chi_Minh',
+      dayDetail: {
+        date: '2026-12-15',
+        quietHours: [
+          { hour: 2, label: '02:00', peakConcurrent: 0, starts: 0 },
+          { hour: 3, label: '03:00', peakConcurrent: 0, starts: 0 },
+        ],
+        hours: [
+          { hour: 2, label: '02:00', dataStatus: 'OK', peakConcurrent: 0, starts: 0 },
+          { hour: 3, label: '03:00', dataStatus: 'OK', peakConcurrent: 0, starts: 0 },
+          { hour: 20, label: '20:00', dataStatus: 'OK', peakConcurrent: 14, starts: 9 },
+        ],
+      },
+    })
+    assert.match(formatQuietWindowLine(quietWindows, 'en'), /02:00 \(0\), 03:00 \(0\).*20:00 \(14\)/)
+    const enHtml = render({ status: baseStatus, lang: 'en', quietWindows, onOpenTraffic: () => {} })
+    assert.match(enHtml, /data-testid="publish-preview-quiet"/)
+    assert.match(enHtml, /data-testid="publish-preview-open-traffic"/)
+    assert.match(enHtml, /02:00 \(0\)/)
+    assert.match(enHtml, /20:00 \(14\)/)
+
+    const viHtml = render({ status: baseStatus, lang: 'vi', quietWindows, onOpenTraffic: () => {} })
+    assert.match(viHtml, /Khung giờ êm/)
+    assert.match(viHtml, /Mở lịch lưu lượng/)
   })
 })

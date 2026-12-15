@@ -231,6 +231,167 @@ export interface LivePublishBlocker {
   message: string
 }
 
+export type TrafficSectionFilter = 'ALL' | 'MATH' | 'READING' | 'SCIENCE' | 'FULL'
+export type TrafficPracticeModeFilter =
+  | 'ALL'
+  | 'FULL_SIMULATION'
+  | 'SECTION_PRACTICE'
+  | 'NUMERIC_PRACTICE'
+  | 'TOPIC_PRACTICE'
+  | 'STANDARD_PRACTICE'
+export type TrafficSourceFilter = 'auto' | 'local' | 'live'
+export type TrafficDataStatus = 'OK' | 'MISSING' | 'SHED' | 'PARTIAL' | 'BEFORE_COLLECTION' | 'FUTURE'
+
+export interface TrafficCohort {
+  started: number | null
+  submitted: number | null
+  timedOut: number | null
+  invalidated: number | null
+  pending: number | null
+}
+
+export interface TrafficSummaryCounts {
+  reservations: number | null
+  starts: number | null
+  submissions: number | null
+  timeouts: number | null
+  cancellations: number | null
+  invalidations: number | null
+  peakConcurrent: number | null
+  waitingRoomHits: number | null
+  cohort: TrafficCohort
+  dataStatus: TrafficDataStatus
+  missingHours: number
+  shedHours: number
+  uncollectedHours: number
+}
+
+export interface TrafficCalendarDay {
+  date: string
+  starts: number | null
+  reservations: number | null
+  submissions: number | null
+  timeouts: number | null
+  cancellations: number | null
+  invalidations: number | null
+  peakConcurrent: number | null
+  waitingRoomHits: number | null
+  cohort: TrafficCohort
+  dataStatus: TrafficDataStatus
+  gapHours: number
+  shedHours: number
+}
+
+export interface TrafficHourRow {
+  hour: number
+  hourUtc: string
+  label: string
+  reservations: number | null
+  starts: number | null
+  submissions: number | null
+  timeouts: number | null
+  cancellations: number | null
+  invalidations: number | null
+  peakConcurrent: number | null
+  waitingRoomHits: number | null
+  cohort: TrafficCohort
+  dataStatus: TrafficDataStatus
+  shedCount: number
+}
+
+export interface TrafficQuietHour {
+  hour: number
+  label: string
+  peakConcurrent: number
+  starts: number
+}
+
+export interface TrafficComparisonWindow {
+  from: string
+  to: string
+  starts: number | null
+  submissions: number | null
+  timeouts: number | null
+  peakConcurrent: number | null
+  waitingRoomHits: number | null
+  dataStatus: TrafficDataStatus
+  previous: {
+    from: string
+    to: string
+    starts: number | null
+    submissions: number | null
+    timeouts: number | null
+    peakConcurrent: number | null
+    waitingRoomHits: number | null
+    dataStatus: TrafficDataStatus
+  }
+  deltas: {
+    starts: number | null
+    submissions: number | null
+    timeouts: number | null
+    peakConcurrent: number | null
+  }
+}
+
+export interface TrafficGap {
+  fromHourUtc: string
+  toHourUtc: string
+  status: 'MISSING' | 'SHED'
+  shedCount: number
+  reason: string
+}
+
+export interface TrafficReport {
+  schemaVersion: string
+  source: 'live' | 'local'
+  timezone: string
+  generatedAt: string
+  lastRefreshAt: string
+  collectionStartedAt: string
+  reporting: {
+    enabled: boolean
+    excludedRehearsal: boolean
+    degraded: boolean
+    stale: boolean
+    staleReason: string | null
+    shedEvents: number
+    writeFailures: number
+    eventRetentionDays: number
+    hourlyRetentionMonths: number
+    waitingRoomMeasured: boolean
+    openAttemptsNote: string
+  }
+  filters: {
+    from: string
+    to: string
+    day: string
+    section: TrafficSectionFilter
+    practiceMode: TrafficPracticeModeFilter
+  }
+  totals: TrafficSummaryCounts
+  comparisons: {
+    last7Days: TrafficComparisonWindow
+    last30Days: TrafficComparisonWindow
+  }
+  calendar: TrafficCalendarDay[]
+  dayDetail: {
+    date: string
+    totals: TrafficSummaryCounts
+    hours: TrafficHourRow[]
+    quietHours: TrafficQuietHour[]
+  }
+  gaps: TrafficGap[]
+}
+
+export interface TrafficQueryFilters {
+  from?: string
+  to?: string
+  day?: string
+  section?: TrafficSectionFilter
+  practiceMode?: TrafficPracticeModeFilter
+  source?: TrafficSourceFilter
+}
+
 export interface LivePublishStatus {
   target?: { sshTarget: string; origin: string; bankPath: string; valid: boolean; error: string | null } | null
   live?: { release: string; commit: string | null } | null
@@ -437,6 +598,28 @@ export const loadFeedback = (filters: { status?: string; priority?: string; scop
   if (filters.scope) params.set('scope', filters.scope)
   const qs = params.toString()
   return call<AdminFeedbackResponse>(`feedback${qs ? `?${qs}` : ''}`)
+}
+
+export function buildTrafficQueryParams(filters: TrafficQueryFilters & { granularity?: 'daily' | 'hourly' } = {}): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
+  if (filters.day) params.set('day', filters.day)
+  if (filters.section && filters.section !== 'ALL') params.set('section', filters.section)
+  if (filters.practiceMode && filters.practiceMode !== 'ALL') params.set('practiceMode', filters.practiceMode)
+  if (filters.source && filters.source !== 'auto') params.set('source', filters.source)
+  if (filters.granularity) params.set('granularity', filters.granularity)
+  return params
+}
+
+export const loadTrafficReport = (filters: TrafficQueryFilters = {}) => {
+  const qs = buildTrafficQueryParams(filters).toString()
+  return call<TrafficReport>(`traffic${qs ? `?${qs}` : ''}`)
+}
+
+export const trafficCsvUrl = (filters: TrafficQueryFilters & { granularity: 'daily' | 'hourly' }) => {
+  const qs = buildTrafficQueryParams(filters).toString()
+  return `/local/admin/traffic.csv${qs ? `?${qs}` : ''}`
 }
 
 export const updateFeedbackStatus = (id: string, status: FeedbackStatus) =>

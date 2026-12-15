@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ADMIN_STATES, AdminError, adminImageUrl, adminLogin, adminLogout, adminSession, applyLiveChanges, bulkChangeQuestions,
   changeQuestion, difficultyLine, loadBankSync, loadOverview, loadQuestion, loadQuestions, recheckQuestion, refreshBank, SECTIONS,
@@ -14,8 +14,10 @@ import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
+  IconCalendar, IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
+
+const TrafficPanel = lazy(() => import('./TrafficPanel').then((m) => ({ default: m.TrafficPanel })))
 import {
   ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
   type AdminLang,
@@ -50,7 +52,7 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
 }
 
 type NavTab = 'questions' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
-type WorkspaceView = NavTab | 'accounts'
+type WorkspaceView = NavTab | 'accounts' | 'traffic'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
   questions: IconList,
@@ -194,7 +196,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   }, [fail])
   useEffect(() => { void reloadOverview() }, [reloadOverview])
 
-  const role = overview?.role ?? initialSession?.role ?? 'OWNER'
+  const role = overview?.role ?? initialSession?.role ?? (initialSession?.username === 'AdminBao' ? 'OWNER' : null)
   const isOwner = role === 'OWNER'
   const permissions = overview?.permissions ?? initialSession?.permissions
   const username = overview?.username ?? initialSession?.username ?? 'AdminBao'
@@ -213,9 +215,12 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   ]
   // Accounts and security are managed on the local PC only; the live web does not offer them.
   const canManageAccounts = writable && isOwner && !overview?.liveAdminEnabled
+  const canViewTraffic = isOwner
   const activeTab: WorkspaceView = tab === 'accounts' && canManageAccounts
     ? 'accounts'
-    : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
+    : tab === 'traffic' && canViewTraffic
+      ? 'traffic'
+      : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
 
   const open = (next: WorkspaceView) => { setError(null); setTab(next) }
   const toStudio = (next: StudioDraft) => { setDraft(next); open('ai') }
@@ -300,6 +305,17 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           )
         })}
         <div className="ml-auto flex flex-wrap items-center gap-1.5 py-1">
+          {canViewTraffic && (
+            <button
+              type="button"
+              onClick={() => open(activeTab === 'traffic' ? (tabs[0] ?? 'questions') : 'traffic')}
+              aria-pressed={activeTab === 'traffic'}
+              data-testid="admin-traffic-button"
+              className={`${toolButton} ${activeTab === 'traffic' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}
+            >
+              <IconCalendar size={13} />{lang === 'vi' ? 'Lưu lượng' : 'Traffic'}
+            </button>
+          )}
           {sync && (
             <button type="button" data-testid="bank-sync" onClick={() => setShowStatus(true)}
               className={`inline-flex items-center gap-1 text-xs font-semibold cursor-pointer ${sync.state === 'synced' ? 'text-ink-green' : sync.state === 'syncing' ? 'text-ochre-text' : 'text-pen-red'}`}>
@@ -461,7 +477,20 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         )}
         {activeTab === 'live' && writable && isOwner && overview?.livePublish && (
           <div className="flex-1 admin-scroll">
-            <PublishLivePanel lang={lang} onError={fail} />
+            <PublishLivePanel lang={lang} onError={fail} onOpenTraffic={() => open('traffic')} />
+          </div>
+        )}
+        {activeTab === 'traffic' && canViewTraffic && (
+          <div className="flex-1 admin-scroll pr-0.5">
+            <Suspense fallback={<p role="status" className="text-sm text-ink-secondary py-6">{lang === 'vi' ? 'Đang tải lịch lưu lượng…' : 'Loading traffic calendar…'}</p>}>
+              <TrafficPanel
+                lang={lang}
+                hasLiveChannel={Boolean(overview?.bankSync && !overview?.liveAdminEnabled && !overview?.readOnly)}
+                canOpenReleasePreview={Boolean(writable && isOwner && overview?.livePublish)}
+                onOpenReleasePreview={() => open('live')}
+                onError={fail}
+              />
+            </Suspense>
           </div>
         )}
         {activeTab === 'accounts' && canManageAccounts && (

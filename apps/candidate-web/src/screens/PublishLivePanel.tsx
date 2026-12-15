@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
-import { loadLivePublish, startLivePublish, type LivePublishStatus } from '@/api/admin'
+import React, { useEffect, useMemo, useState } from 'react'
+import { loadLivePublish, loadTrafficReport, startLivePublish, type LivePublishStatus, type TrafficReport } from '@/api/admin'
 import type { AdminLang } from '@/admin/admin-i18n'
+import { formatQuietWindowLine, summarizeQuietAndPeakHours, type QuietAndPeakWindows } from '@/admin/traffic-format'
 import { buttonClass, Notice } from '@/ui/Shell'
 
 function formatBackupAge(seconds: number | null | undefined, lang: AdminLang): string {
@@ -42,7 +43,17 @@ function formatAuthority(authority: LivePublishStatus['authority'], lang: AdminL
     : `Unknown authority (${authority.reason ?? 'unavailable'})`
 }
 
-export function PublishLivePreview({ status, lang = 'en' }: { status: LivePublishStatus; lang?: AdminLang }) {
+export function PublishLivePreview({
+  status,
+  lang = 'en',
+  quietWindows,
+  onOpenTraffic,
+}: {
+  status: LivePublishStatus
+  lang?: AdminLang
+  quietWindows?: QuietAndPeakWindows | null
+  onOpenTraffic?: () => void
+}) {
   const isVi = lang === 'vi'
   const blockers = status.blockers ?? []
   const locale = isVi ? 'vi-VN' : 'en-US'
@@ -145,19 +156,43 @@ export function PublishLivePreview({ status, lang = 'en' }: { status: LivePublis
             {status.restartImpact?.summary ?? (isVi ? 'Khởi động lại dịch vụ công khai.' : 'Restarts the public demo service.')}
           </dd>
         </div>
+        {(quietWindows || onOpenTraffic) && (
+          <div className="sm:col-span-2 pt-1.5 border-t border-rule flex flex-wrap items-center justify-between gap-2" data-testid="publish-preview-quiet">
+            <div>
+              <dt className="font-semibold text-ink-secondary">{isVi ? 'Khung giờ êm theo giờ Việt Nam (UTC+7)' : 'Quieter release windows (Vietnam time · UTC+7)'}</dt>
+              <dd className="mt-0.5 text-ink tabular-figures">
+                {formatQuietWindowLine(quietWindows, lang)}
+              </dd>
+            </div>
+            {onOpenTraffic && (
+              <button
+                type="button"
+                onClick={onOpenTraffic}
+                data-testid="publish-preview-open-traffic"
+                className="inline-flex items-center px-2.5 h-8 text-xs font-semibold border border-rule-strong bg-paper-sheet text-ink hover:border-ink rounded-[4px] cursor-pointer shrink-0"
+              >
+                {isVi ? 'Mở lịch lưu lượng' : 'Open traffic calendar'}
+              </button>
+            )}
+          </div>
+        )}
       </dl>
     </div>
   )
 }
 
-export function PublishLivePanel({ lang = 'en', onError }: { lang?: AdminLang; onError: (error: unknown) => void }) {
+export function PublishLivePanel({ lang = 'en', onError, onOpenTraffic }: {
+  lang?: AdminLang; onError: (error: unknown) => void; onOpenTraffic?: () => void
+}) {
   const isVi = lang === 'vi'
   const [status, setStatus] = useState<LivePublishStatus | null>(null)
+  const [trafficReport, setTrafficReport] = useState<TrafficReport | null>(null)
   const [confirm, setConfirm] = useState('')
   const [starting, setStarting] = useState(false)
   const running = status?.job?.state === 'running'
   const busy = starting || running
   const canPublish = status ? (status.canPublish ?? (!status.statusError && (status.blockers?.length ?? 0) === 0)) : false
+  const quietWindows = useMemo(() => summarizeQuietAndPeakHours(trafficReport), [trafficReport])
 
   useEffect(() => {
     let active = true
@@ -175,6 +210,21 @@ export function PublishLivePanel({ lang = 'en', onError }: { lang?: AdminLang; o
     void update(!running)
     return () => { active = false; clearTimeout(timer) }
   }, [running, onError])
+
+  useEffect(() => {
+    if (!status) return
+    let active = true
+    const preferredSource = status.authority?.mode === 'shared' ? 'live' : 'auto'
+    void loadTrafficReport({ source: preferredSource })
+      .catch(() => (preferredSource === 'live' ? loadTrafficReport({ source: 'auto' }) : null))
+      .then((report) => {
+        if (active && report) setTrafficReport(report)
+      })
+      .catch(() => {
+        // Traffic visibility is read-only and must never block or trigger release actions.
+      })
+    return () => { active = false }
+  }, [status?.authority?.mode, status?.live?.release])
 
   async function start(mode: 'check' | 'publish') {
     setStarting(true)
@@ -207,7 +257,7 @@ export function PublishLivePanel({ lang = 'en', onError }: { lang?: AdminLang; o
       <div className="p-5 space-y-4">
         {status?.statusError && <Notice tone="error">{status.statusError}</Notice>}
         {status && <>
-          <PublishLivePreview status={status} lang={lang} />
+          <PublishLivePreview status={status} lang={lang} quietWindows={quietWindows} onOpenTraffic={onOpenTraffic} />
           <p className="text-sm border border-rule border-l-[3px] border-l-pen-red bg-pen-red-wash rounded-[4px] px-3.5 py-2.5">{status.warning}</p>
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="grid gap-1 text-xs font-semibold text-ink-secondary">

@@ -80,3 +80,9 @@ export const IconSliders = (props: IconProps) => (
 export const IconArrowUp = (props: IconProps) => (
   <Icon {...props}><path d="M8 13V3M3.8 7.2 8 3l4.2 4.2" /></Icon>
 )
+export const IconCalendar = (props: IconProps) => (
+  <Icon {...props}><rect x="2.2" y="3.2" width="11.6" height="10.6" rx="1.5" /><path d="M2.2 6.6h11.6M5.2 1.8v2.4M10.8 1.8v2.4" /></Icon>
+)
+export const IconDownload = (props: IconProps) => (
+  <Icon {...props}><path d="M8 2.5v7.8M5 7.5 8 10.5l3-3M2.8 13.2h10.4" /></Icon>
+)
