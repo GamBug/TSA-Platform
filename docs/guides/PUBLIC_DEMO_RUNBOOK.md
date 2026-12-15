@@ -49,6 +49,41 @@ After a full test starts, five minutes of total waiting between exhausted sectio
 The server grades saved responses when this allowance runs out, even if the browser has closed.
 Section budgets stay unchanged. See [the timing decision](../decisions/OPEN_DECISIONS.md#adr-014--five-minute-demo-preparation-approved-2026-12-13).
 
+## Persistent serving database and low-cost tuning (ADR-015)
+
+By default the demo restores the Bank into an ephemeral temporary cluster. To preserve acknowledged student attempts,
+guest sessions, and scores across restarts without running a second PostgreSQL service ([ADR-015](../decisions/OPEN_DECISIONS.md#adr-015--persistent-serving-storage-low-cost-runtime-optimizations-and-reporting-guardrails-approved-2026-12-14)):
+
+- **Enable opt-in persistent serving storage:** set `DEMO_PERSISTENT_SERVING_DB=true` (defaults to `/var/lib/tsa/serving-db`
+  beside `/var/lib/tsa/track-b`) or an explicit `DEMO_SERVING_DB_DIRECTORY`. The serving cluster stays strictly separate
+  from the retained Bank, backs up into `<serving-db>-backups/before-start-*` on startup, mints single-use `CANDIDATE`
+  guests on demand (`038_persistent_serving_guests.sql`), and incrementally syncs Bank deltas on restart without mutating
+  active/completed attempt snapshots.
+- **Independently reversible runtime tuning flags** (keep calibrated to measured VPS hardware; never hardcode concurrency caps):
+  - Worker polling: `DEMO_WORKER_POLL_MS` (active, default `100`), `DEMO_WORKER_IDLE_POLL_MS` (idle backoff),
+    `DEMO_WORKER_IMMEDIATE_WAKE=true` (wake grading immediately on submission/expiry).
+  - Pool limits: `DEMO_PG_EXAM_POOL_MAX`, `DEMO_PG_IDENTITY_POOL_MAX`, `DEMO_PG_BANK_POOL_MAX`, `DEMO_PG_WORKER_POOL_MAX`,
+    and `DEMO_RELEASE_UNUSED_BANK_POOL=true` (closes unused `bankPool` after public startup seeding).
+  - Serving PostgreSQL memory/JIT: `DEMO_PG_SHARED_BUFFERS`, `DEMO_PG_WORK_MEM`, `DEMO_PG_MAINTENANCE_WORK_MEM`,
+    `DEMO_PG_MAX_CONNECTIONS`, `DEMO_PG_JIT` (`on` or `off`; full ACID/`fsync` preserved).
+  - Transient admin Bank spawns: `DEMO_TRANSIENT_LOW_MEM` (default `true`; uses 16 MB `shared_buffers`, 2 MB `work_mem`,
+    `max_connections=16`, `jit=off` for short-lived Bank reads/exports).
+- **Disk growth and rollback:** never delete rows from `tsa.attempts` or weaken immutability triggers. Bound serving-DB
+  disk growth via planned drained epoch rotation (`rotateServingDbEpoch`) under a maintenance lock after confirming zero
+  active attempts, reservations, and ungraded jobs. Code rollbacks keep `/var/lib/tsa/serving-db` mounted; disabling
+  persistent mode requires draining first and archiving the cluster intact (`deactivateServingDb`).
+
+## Exam traffic and admin login history
+
+- **Exam traffic reporting:** enabled by default (`DEMO_TRAFFIC_ENABLED=true`, stored under `TSA_TRAFFIC_DIRECTORY` or
+  `<state-dir>/traffic`, 30-day pseudonymous lifecycle events and 12-month hourly rollups, off the answer-save path).
+  Set `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS and PC smoke runner (`scripts/verify-public-live.mjs`) to authenticate
+  `x-tsa-traffic-origin: smoke` headers. `GET /local/admin/traffic` and `GET /local/admin/traffic.csv` are `OWNER`-only;
+  the PC reads live VPS summaries over the existing SSH channel with explicit `Live` vs `Local` labels.
+- **Admin login history:** `OWNER`-only (`GET /local/admin/audit`), records every login outcome including public-edge
+  `ORIGIN_REJECTED`, separates `claimedUsername` from verified `actor`, masks raw IPs (`/24` IPv4, `/48` IPv6) after
+  rate-limit/lockout processing, reads `.1` rotation, and surfaces incomplete coverage or audit write failures.
+
 ## One-time setup
 
 1. **DNS.** Add an `A` record `tsa.smartnovi.tech` pointing to `103.72.56.139`. Check: `getent hosts tsa.smartnovi.tech`.
