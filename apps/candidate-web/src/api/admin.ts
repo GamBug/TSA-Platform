@@ -193,6 +193,46 @@ export interface AdminAuditResponse {
   writeStatus?: AuditWriteStatus
 }
 
+export interface AdminGeoStatus {
+  enrichmentEnabled: boolean
+  exportEnabled: boolean
+  dbAvailable: boolean
+  dbPrecision: 'COUNTRY_REGION' | 'COUNTRY_ONLY' | null
+  retentionDays: number
+  accuracyNote: string
+  totpEnabled: boolean
+}
+
+export interface AdminGeoPreviewRow {
+  at: string
+  actor: string | null
+  claimedUsername: string | null
+  role: string | null
+  host: string | null
+  source: 'local' | 'live'
+  outcome: string
+  geoStatus: string
+  precision: 'COUNTRY_REGION' | 'COUNTRY_ONLY' | null
+  countryCode: string | null
+  countryName: string | null
+  regionName: string | null
+  regionLabel: string | null
+}
+
+export interface AdminGeoExportPreview {
+  ok: true
+  exportToken: string
+  expiresAt: string
+  totalRows: number
+  totalMatched: number
+  capped: boolean
+  range: { from: string; to: string }
+  precision: string
+  retentionDays: number
+  accuracyNote: string
+  previewRows: AdminGeoPreviewRow[]
+}
+
 export interface TotpStatus {
   enabled: boolean
   recoveryRemaining: number
@@ -605,6 +645,37 @@ export const loadAuditLog = (limitOrFilters: number | AuditQueryFilters = 100) =
     : limitOrFilters
   const qs = buildAuditQueryParams({ limit: 100, ...filters }).toString()
   return call<AdminAuditResponse>(`audit${qs ? `?${qs}` : ''}`)
+}
+
+export const loadAdminGeoStatus = () => call<AdminGeoStatus>('audit/geo-status')
+
+export const previewAdminGeoExport = (payload: {
+  password: string
+  totpCode?: string
+  from?: string
+  to?: string
+  account?: string
+  outcome?: string
+  source?: AuditSourceFilter
+}) => call<AdminGeoExportPreview>('audit/geo-export/preview', { method: 'POST', body: payload })
+
+export async function downloadAdminGeoExport(exportToken: string): Promise<{ filename: string; csv: string }> {
+  const headers: Record<string, string> = { accept: 'text/csv', 'content-type': 'application/json' }
+  if (csrf) headers['x-admin-csrf'] = csrf
+  const response = await fetch('/local/admin/audit/geo-export/download', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers,
+    body: JSON.stringify({ exportToken, confirm: true }),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new AdminError(body.message || body.error || `HTTP ${response.status}`, body.error || `HTTP_${response.status}`, response.status)
+  }
+  const cd = response.headers.get('content-disposition') ?? ''
+  const match = /filename="([^"]+)"/.exec(cd)
+  return { filename: match?.[1] ?? 'admin-login-geo.csv', csv: await response.text() }
 }
 
 /** Undo the newest Bank change by restoring the backup taken right before it. */

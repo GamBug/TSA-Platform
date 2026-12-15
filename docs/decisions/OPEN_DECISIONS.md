@@ -1,5 +1,13 @@
 # Architectural decisions and open questions
 
+## Owner decision: Task H (GeoIP reader & license) and Task I (student contact scope) — 2026-12-15
+
+Approval identity: human project owner in an Antigravity session, Asia/Bangkok (`+07:00`), 2026-12-15.
+Evidence: owner confirmed implementing Tasks H and I ("Ok confirm do task H and I.") and selected:
+1. **Task H (Geographic report & shortcut):** Zero-dependency built-in lazy file-backed MMDB v2 reader (no new npm dependency) supporting **DB-IP Lite (CC BY 4.0)** or **MaxMind GeoLite2** supplied outside Git via `DEMO_GEOIP_DB_PATH`, auto-detecting Country + Region (`City` DB) with Country-only fallback, independent enrichment/export kill-switches (`DEMO_GEOIP_ENABLED`, `DEMO_GEOIP_EXPORT_ENABLED`), 30-day automatic purge, `OWNER`-only server-side enforcement, fresh re-auth + TOTP when configured, preview + confirmation, and unadvertised `Ctrl+Alt+Shift+L` + accessible owner menu item.
+2. **Task I (Student contact options):** Core scope only (no Phase 4 follow-up `9a`): Vietnamese `Liên hệ hỗ trợ` section on Home, Help, and Results with `Gửi email`, `Sao chép email` (with selectable fallback), and optional `Tham gia nhóm Zalo` (`target="_blank"`, `rel="noopener noreferrer"`), supplied solely via deployment env config (`DEMO_SUPPORT_EMAIL`, optional `DEMO_SUPPORT_ZALO_URL`) via additive optional `support` fields on `/local/demo-notice`. Actual contact values stay outside Git.
+Scope: local implementation and tests only; no live server operation, push, merge, deployment, or Bank publication is authorized by this record.
+
 ## ADR-015 — Persistent serving storage, low-cost runtime optimizations, and reporting guardrails (approved 2026-12-14)
 
 Approval identity: human project owner in an Antigravity session, Asia/Bangkok (`+07:00`), 2026-12-14 at 20:36 and 21:12.

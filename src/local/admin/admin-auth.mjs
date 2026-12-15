@@ -364,6 +364,45 @@ export function createAdminAuth({
         secondFactor: secondFactorUsed,
       };
     },
+    /** Verify AdminBao's password (and TOTP when enabled) for sensitive actions without creating a new session. */
+    verifyOwnerCredentials({ password, totpCode } = {}, clientIp = null) {
+      const time = now();
+      const client = typeof clientIp === 'string' && clientIp ? clientIp : 'local';
+      pruneLocks(time);
+      const ipLockEnd = lockedUntil.get(`ip:${client}`) ?? 0;
+      const userLockEnd = lockedUntil.get(`user:${ADMIN_USERNAME.toLowerCase()}`) ?? 0;
+      const lockEnd = Math.max(ipLockEnd, userLockEnd);
+      if (lockEnd > time) {
+        return { ok: false, code: 'LOCKED', retryAfterSeconds: Math.ceil((lockEnd - time) / 1000) };
+      }
+      const ownerRecord = accountStore ? accountStore.findForAuth(OWNER_CANONICAL) : {
+        username: ADMIN_USERNAME,
+        role: 'OWNER',
+        active: true,
+        passwordHash: ownerPasswordHash,
+      };
+      const passwordMatches = typeof password === 'string' && password.length > 0 && ownerRecord?.active
+        ? verifyPassword(password, ownerRecord.passwordHash)
+        : false;
+      if (!passwordMatches) {
+        recordFailure(`ip:${client}`, MAX_IP_FAILURES, time);
+        recordFailure(`user:${ADMIN_USERNAME.toLowerCase()}`, MAX_USER_FAILURES, time);
+        return { ok: false, code: 'INVALID_CREDENTIALS' };
+      }
+      let secondFactorUsed = 'none';
+      if (accountStore?.isTotpEnabled()) {
+        const sf = accountStore.verifyOwnerSecondFactor(totpCode, time);
+        if (!sf.ok) {
+          if (sf.code === 'INVALID_TOTP') {
+            recordFailure(`ip:${client}`, MAX_IP_FAILURES, time);
+            recordFailure(`user:${ADMIN_USERNAME.toLowerCase()}`, MAX_USER_FAILURES, time);
+          }
+          return { ok: false, code: sf.code, totpRequired: true };
+        }
+        secondFactorUsed = sf.used ?? 'totp';
+      }
+      return { ok: true, secondFactor: secondFactorUsed };
+    },
     logout(session) { if (session?.token) sessions.delete(session.token); },
     revokeUser,
     revokeAll,

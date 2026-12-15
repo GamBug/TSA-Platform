@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  loadAuditLog, loadQuestions, undoLatestChange, undoReverseChange,
-  type AdminAuditEntry, type AdminAuditResponse, type AuditCategoryFilter, type AuditIdentityFilter,
+  loadAdminGeoStatus, loadAuditLog, loadQuestions, undoLatestChange, undoReverseChange,
+  type AdminAuditEntry, type AdminAuditResponse, type AdminGeoStatus, type AuditCategoryFilter, type AuditIdentityFilter,
   type AuditQueryFilters, type AuditSourceFilter, type Overview,
 } from '@/api/admin'
 import { ADMIN_COPY, type AdminLang } from '@/admin/admin-i18n'
 import { ConfirmModal, type ConfirmModalState } from '@/admin/ConfirmModal'
+import { GeoExportModal, isGeoExportShortcut } from '@/admin/GeoExportModal'
 import {
   describeAuditEntry, formatAuditTime, formatIdentityBadge, formatOutcomeLabel, formatSourceLabel,
   isBankChange, latestBankChange, reloadedAfter, reverseUndoFor,
@@ -94,6 +95,8 @@ export function HistoryView({
   const [toFilter, setToFilter] = useState('')
   const [limitFilter, setLimitFilter] = useState(200)
   const [modal, setModal] = useState<ConfirmModalState | null>(null)
+  const [geoStatus, setGeoStatus] = useState<AdminGeoStatus | null>(null)
+  const [geoModalOpen, setGeoModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(initialResponse === null)
 
@@ -116,8 +119,23 @@ export function HistoryView({
         if (!cancelled) setNames(Object.fromEntries(questions.items.map((item) => [item.versionId, item.displayId])))
       })
       .catch(() => {})
+    loadAdminGeoStatus()
+      .then((st) => { if (!cancelled) setGeoStatus(st) })
+      .catch(() => {})
     return () => { cancelled = true }
   }, [initialResponse])
+
+  useEffect(() => {
+    if (overview.role !== 'OWNER' || geoStatus?.exportEnabled === false) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isGeoExportShortcut(event as unknown as Parameters<typeof isGeoExportShortcut>[0])) {
+        event.preventDefault()
+        setGeoModalOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [overview.role, geoStatus?.exportEnabled])
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -281,6 +299,12 @@ export function HistoryView({
               {c.clearFilters}
             </button>
           )}
+          {overview.role === 'OWNER' && geoStatus?.exportEnabled !== false && (
+            <button type="button" onClick={() => setGeoModalOpen(true)} data-testid="admin-history-geo-export"
+              className="h-7 px-2.5 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper-sheet text-ink hover:border-ink cursor-pointer">
+              {isVi ? 'Xuất khu vực (CSV)' : 'Geo export (CSV)'}
+            </button>
+          )}
           <button type="button" onClick={() => void reload()} disabled={loading} data-testid="admin-history-refresh"
             className="h-7 px-2.5 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper-sheet text-ink hover:border-ink cursor-pointer disabled:opacity-50">
             {isVi ? 'Làm mới' : 'Refresh'}
@@ -424,6 +448,20 @@ export function HistoryView({
         </ul>
       )}
       {modal && <ConfirmModal lang={lang} modal={modal} busy={busy} onClose={() => setModal(null)} />}
+      {geoModalOpen && overview.role === 'OWNER' && (
+        <GeoExportModal
+          lang={lang}
+          geoStatus={geoStatus}
+          filters={{
+            from: fromFilter || undefined,
+            to: toFilter || undefined,
+            account: accountFilter.trim() || undefined,
+            outcome: outcomeFilter || undefined,
+            source: sourceFilter,
+          }}
+          onClose={() => setGeoModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

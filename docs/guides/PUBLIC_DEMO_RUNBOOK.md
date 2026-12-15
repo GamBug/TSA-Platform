@@ -83,6 +83,18 @@ guest sessions, and scores across restarts without running a second PostgreSQL s
 - **Admin login history:** `OWNER`-only (`GET /local/admin/audit`), records every login outcome including public-edge
   `ORIGIN_REJECTED`, separates `claimedUsername` from verified `actor`, masks raw IPs (`/24` IPv4, `/48` IPv6) after
   rate-limit/lockout processing, reads `.1` rotation, and surfaces incomplete coverage or audit write failures.
+- **Admin login geographic enrichment and export (Task H):** opt-in via `DEMO_GEOIP_DB_PATH` pointing to an offline
+  **DB-IP Lite (CC BY 4.0)** or **MaxMind GeoLite2** `.mmdb` file kept outside Git (lazy file-backed reader; supports
+  Country + Region `City` DB with automatic Country-only fallback; set `DEMO_GEOIP_PREFER_REGION=false` for Country-only).
+  Independent kill-switches: `DEMO_GEOIP_ENABLED=false` disables enrichment while preserving core login auditing;
+  `DEMO_GEOIP_EXPORT_ENABLED=false` disables export while preserving auditing/enrichment. Records expire automatically
+  after 30 days (`TSA_ADMIN_GEO_FILE`, default `<state-dir>/admin-geo-history.jsonl`), store zero raw IP addresses, and
+  export only for `OWNER` via `Xuất khu vực (CSV)` or unadvertised `Ctrl+Alt+Shift+L` after fresh password (+ TOTP when
+  enabled), preview, and explicit confirmation.
+- **Student contact options (Task I):** set `DEMO_SUPPORT_EMAIL` and optional `DEMO_SUPPORT_ZALO_URL` (`https://zalo.me/...`)
+  in `/etc/tsa/demo.env` (never in Git) to display the Vietnamese **Liên hệ hỗ trợ** section on Home, About/Help, and
+  Results (never during timed work). Removing `DEMO_SUPPORT_ZALO_URL` disables the Zalo link without rebuilding or
+  removing email.
 
 ## One-time setup
 

@@ -4,6 +4,7 @@
 import { ADMIN_USERNAME, OWNER_PERMISSIONS } from './admin-auth.mjs';
 import { cleanPermissions, DEFAULT_SUB_ADMIN_PERMISSIONS } from './admin-accounts.mjs';
 import { maskIpAddress } from './admin-audit.mjs';
+import { buildAdminGeoCsv, GEO_ACCURACY_NOTE } from './admin-geoip.mjs';
 import { resolveClientIp } from '../../http/client-ip.mjs';
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { precondition } from './shared-bank.mjs';
@@ -52,10 +53,11 @@ const OWNER_ONLY_POST_ROUTES = new Set([
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
   'sessions/revoke', 'sessions/revoke-all',
+  'audit/geo-export/preview', 'audit/geo-export/download',
 ]);
 
 const OWNER_ONLY_GET_ROUTES = new Set([
-  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp', 'maintenance', 'traffic', 'traffic.csv',
+  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'audit/geo-status', 'security/totp', 'maintenance', 'traffic', 'traffic.csv',
 ]);
 
 // Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
@@ -206,6 +208,8 @@ export function createAdminRoutes({
   source = null,
   accountStore = null,
   auditLog = null,
+  geoLookup = null,
+  geoStore = null,
   bodyLimits = BODY_LIMITS,
   feedbackStore = null,
   onLiveApply = null,
@@ -256,12 +260,36 @@ export function createAdminRoutes({
   const audit = async (request, context, entry) => {
     if (!auditLog) return true;
     const rawIp = resolveTrustedClientIp(request, context);
+    let region = entry.region ?? null;
+    if (entry.action === 'AUTH_LOGIN' && geoLookup) {
+      try {
+        const geo = await geoLookup.lookup(rawIp);
+        if (geo?.regionLabel) region = geo.regionLabel;
+        if (geoStore && geoLookup.isEnrichmentEnabled()) {
+          await geoStore.append({
+            actor: entry.actor ?? null,
+            claimedUsername: entry.claimedUsername ?? null,
+            role: entry.role ?? null,
+            host: resolveAuditHost(request),
+            source: auditSource,
+            outcome: entry.outcome ?? 'UNKNOWN',
+            geoStatus: geo.geoStatus,
+            precision: geo.precision,
+            countryCode: geo.countryCode,
+            countryName: geo.countryName,
+            regionName: geo.regionName,
+            regionLabel: geo.regionLabel,
+          }).catch(() => {});
+        }
+      } catch {}
+    }
     try {
       await auditLog.append({
         ip: maskIpAddress(rawIp),
         host: resolveAuditHost(request),
         source: auditSource,
         ...entry,
+        ...(region ? { region } : {}),
       });
       return true;
     } catch (failure) {
@@ -677,6 +705,15 @@ export function createAdminRoutes({
           writeStatus: getAuditWriteStatus(),
         });
       }
+      if (route === 'audit/geo-status') {
+        const geoStatus = geoLookup
+          ? await geoLookup.status()
+          : { enrichmentEnabled: false, exportEnabled: false, dbAvailable: false, dbPrecision: null, retentionDays: 30, accuracyNote: GEO_ACCURACY_NOTE };
+        return json(200, {
+          ...geoStatus,
+          totpEnabled: accountStore?.isTotpEnabled() ?? false,
+        });
+      }
       if (!readOnly && accountStore && route === 'security/totp') {
         return json(200, { enabled: accountStore.isTotpEnabled(), recoveryRemaining: accountStore.recoveryRemainingCount() });
       }
@@ -803,6 +840,131 @@ export function createAdminRoutes({
       auth.logout(session);
       await audit(request, context, { actor: session.username, role, action: 'AUTH_LOGOUT', outcome: 'SUCCESS' });
       return sessionResponse({ authenticated: false }, auth.clearedCookie, true);
+    }
+
+    // Owner-only geographic login export works even on read-only live admin (requires fresh auth + confirmation).
+    if (route === 'audit/geo-export/preview' || route === 'audit/geo-export/download') {
+      if (!isOwner) {
+        await audit(request, context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
+        return forbiddenRole();
+      }
+      if (!geoLookup || !geoStore || !geoLookup.isExportEnabled()) {
+        return error(403, 'GEO_EXPORT_DISABLED', 'Geographic login export is disabled on this host.');
+      }
+      const geoBody = await readBody(request);
+      if (geoBody.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
+      if (!geoBody.ok) return error(400, 'INVALID_REQUEST');
+      const geoInput = geoBody.value;
+      const clientIp = resolveTrustedClientIp(request, context);
+
+      if (route === 'audit/geo-export/preview') {
+        if (typeof auth.verifyOwnerCredentials !== 'function') {
+          return error(503, 'REAUTH_UNAVAILABLE', 'Fresh owner authentication is unavailable.');
+        }
+        const reauth = auth.verifyOwnerCredentials(
+          { password: geoInput.password, totpCode: geoInput.totpCode },
+          clientIp,
+        );
+        if (!reauth.ok) {
+          await audit(request, context, {
+            actor: session.username,
+            role,
+            action: 'ADMIN_GEO_EXPORT_REAUTH',
+            outcome: reauth.code,
+            detail: { reason: reauth.code },
+          });
+          if (reauth.code === 'LOCKED') {
+            return json(429, { error: 'LOCKED', message: 'Too many wrong attempts. Try again later.' }, { 'retry-after': String(reauth.retryAfterSeconds ?? 60) });
+          }
+          if (reauth.code === 'TOTP_REQUIRED' || reauth.code === 'INVALID_TOTP') {
+            return json(401, {
+              error: reauth.code,
+              totpRequired: true,
+              message: reauth.code === 'TOTP_REQUIRED'
+                ? 'Enter your 6-digit authenticator code to preview geographic export.'
+                : 'Invalid authenticator or recovery code.',
+            });
+          }
+          return error(401, 'INVALID_CREDENTIALS', 'Fresh owner password verification failed.');
+        }
+
+        try {
+          const filters = {
+            from: typeof geoInput.from === 'string' ? geoInput.from : '',
+            to: typeof geoInput.to === 'string' ? geoInput.to : '',
+            account: typeof geoInput.account === 'string' ? geoInput.account : '',
+            outcome: typeof geoInput.outcome === 'string' ? geoInput.outcome : '',
+            source: typeof geoInput.source === 'string' ? geoInput.source : 'all',
+          };
+          const queryResult = await geoStore.query(filters);
+          const geoStatus = await geoLookup.status();
+          const issued = geoStore.issueExportToken({
+            sessionToken: session.token,
+            result: queryResult,
+            filters,
+          });
+          await audit(request, context, {
+            actor: session.username,
+            role,
+            action: 'ADMIN_GEO_EXPORT_PREVIEW',
+            outcome: 'SUCCESS',
+            detail: {
+              from: queryResult.range.from,
+              to: queryResult.range.to,
+              rowCount: queryResult.rows.length,
+              source: filters.source,
+            },
+          });
+          return json(200, {
+            ok: true,
+            exportToken: issued.exportToken,
+            expiresAt: issued.expiresAt,
+            totalRows: queryResult.rows.length,
+            totalMatched: queryResult.totalMatched,
+            capped: queryResult.capped,
+            range: queryResult.range,
+            precision: geoStatus.dbPrecision ?? 'UNAVAILABLE',
+            retentionDays: geoStatus.retentionDays,
+            accuracyNote: geoStatus.accuracyNote,
+            previewRows: queryResult.rows.slice(0, 25),
+          });
+        } catch (failure) {
+          if (failure instanceof TypeError || failure instanceof RangeError) {
+            return error(400, 'INVALID_REQUEST', failure.message);
+          }
+          throw failure;
+        }
+      }
+
+      if (geoInput.confirm !== true) {
+        return error(400, 'CONFIRMATION_REQUIRED', 'Explicit confirmation is required before downloading geographic CSV.');
+      }
+      const consumed = geoStore.consumeExportToken(geoInput.exportToken, session.token);
+      if (!consumed) {
+        return error(403, 'INVALID_EXPORT_TOKEN', 'Export preview token is missing, expired, or already used. Preview again.');
+      }
+      const csv = buildAdminGeoCsv(consumed.result.rows);
+      const stamp = new Date().toISOString().slice(0, 10);
+      await audit(request, context, {
+        actor: session.username,
+        role,
+        action: 'ADMIN_GEO_EXPORT',
+        outcome: 'SUCCESS',
+        detail: {
+          from: consumed.result.range.from,
+          to: consumed.result.range.to,
+          rowCount: consumed.result.rows.length,
+          source: consumed.filters.source,
+        },
+      });
+      return new Response(csv, {
+        status: 200,
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': `attachment; filename="admin-login-geo-${stamp}.csv"`,
+          ...ADMIN_SECURITY_HEADERS,
+        },
+      });
     }
 
     // Default public mode (when DEMO_LIVE_ADMIN_ENABLED is off): every write route is absent.
