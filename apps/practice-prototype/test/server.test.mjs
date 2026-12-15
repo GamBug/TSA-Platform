@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { request as httpRequest } from "node:http";
 import { describe, it } from "node:test";
 
-import { createPrototypeHandler, legacyStudentRedirect } from "../server.mjs";
+import { createPrototypeHandler, createPrototypeServer, legacyStudentRedirect } from "../server.mjs";
 import { privateQuestionFixture, privateTrueFalseGroupFixture } from "../src/private-question-fixture.mjs";
 
 const privateExplanationSentinels = [privateQuestionFixture, privateTrueFalseGroupFixture]
@@ -98,5 +100,58 @@ describe("local static server public-file boundary", () => {
     assert.deepEqual(JSON.parse(catalog.body).domains.map((domain) => domain.domain), ["MATH", "READING", "SCIENCE"]);
     const privatePath = await handler({ method: "GET", url: "/src/private-question-fixture.mjs" });
     assert.equal(privatePath.status, 404);
+  });
+
+  it("invokes onPublicOriginRejected with trusted clientIp only for rejected POST /local/admin/login requests", async (t) => {
+    const rejectedEvents = [];
+    const server = createPrototypeServer({
+      port: 0,
+      publicOrigin: "https://demo.example",
+      onPublicOriginRejected: async (event) => {
+        rejectedEvents.push(event);
+        if (event.origin === "https://throw.example") throw new Error("audit failed");
+      },
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    const { port } = server.address();
+
+    const send = (method, pathname, headers = {}, body = "") => new Promise((resolve, reject) => {
+      const req = httpRequest({ host: "127.0.0.1", port, method, path: pathname, headers }, (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString("utf8") }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+
+    // Rejected POST /local/admin/login notifies hook with proxy-appended last XFF entry
+    const badLogin = await send("POST", "/local/admin/login", {
+      host: "demo.example",
+      origin: "https://evil.example",
+      "x-forwarded-for": "198.51.100.1, 203.0.113.45",
+      "content-type": "application/json",
+    }, JSON.stringify({ username: "AdminBao", password: "nope" }));
+    assert.equal(badLogin.status, 403);
+    assert.deepEqual(JSON.parse(badLogin.text), { error: "ORIGIN_REJECTED" });
+    assert.equal(rejectedEvents.length, 1);
+    assert.equal(rejectedEvents[0].clientIp, "203.0.113.45");
+    assert.equal(rejectedEvents[0].pathname, "/local/admin/login");
+
+    // Non-login rejected requests do not invoke the admin login rejection hook
+    const badStudent = await send("GET", "/student/", { host: "evil.example" });
+    assert.equal(badStudent.status, 403);
+    assert.equal(rejectedEvents.length, 1);
+
+    // Hook errors never break the 403 ORIGIN_REJECTED response
+    const throwingHook = await send("POST", "/local/admin/login", {
+      host: "demo.example",
+      origin: "https://throw.example",
+    });
+    assert.equal(throwingHook.status, 403);
+    assert.deepEqual(JSON.parse(throwingHook.text), { error: "ORIGIN_REJECTED" });
+    assert.equal(rejectedEvents.length, 2);
   });
 });

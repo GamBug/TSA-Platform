@@ -228,10 +228,14 @@ export function createPrototypeServer({
   studentSecurityHeaders = false,
   // Public demo: an https origin served by a reverse proxy; see mapPublicRequest.
   publicOrigin = null,
+  onPublicOriginRejected = null,
   capacityGate = null,
 } = {}) {
   if (authorizeLargePost !== null && typeof authorizeLargePost !== "function") {
     throw new TypeError("authorizeLargePost must be a function or null");
+  }
+  if (onPublicOriginRejected !== null && typeof onPublicOriginRejected !== "function") {
+    throw new TypeError("onPublicOriginRejected must be a function or null");
   }
   if (publicOrigin !== null) {
     let parsed;
@@ -277,6 +281,19 @@ export function createPrototypeServer({
       if (publicOrigin !== null) {
         edge = mapPublicRequest({ headers: requestHeaders(incoming), port: incoming.socket.localPort, publicOrigin });
         if (edge === null) {
+          if (onPublicOriginRejected && method === "POST" && pathname === "/local/admin/login") {
+            const clientIp = resolveClientIp({
+              remoteAddress: incoming.socket.remoteAddress,
+              forwardedFor: incoming.headers["x-forwarded-for"],
+            });
+            await Promise.resolve(onPublicOriginRejected({
+              method,
+              pathname,
+              clientIp,
+              host: typeof incoming.headers.host === "string" ? incoming.headers.host : null,
+              origin: typeof incoming.headers.origin === "string" ? incoming.headers.origin : null,
+            })).catch(() => {});
+          }
           await sendResponse(outgoing, method, result(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff" }, JSON.stringify({ error: "ORIGIN_REJECTED" })), extraHeaders);
           return;

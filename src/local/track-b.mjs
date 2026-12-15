@@ -214,6 +214,7 @@ export async function createTrackBRuntime({
   releaseUnusedBankPool = undefined,
   onAttemptLifecycle = null,
   onSweepReconciled = null,
+  onPublicOriginRejected = null,
 } = {}) {
   assertLocalEnvironment(env);
   if (typeof persistentServing !== 'boolean') throw new TypeError('persistentServing must be boolean');
@@ -519,6 +520,7 @@ export async function createTrackBRuntime({
       integratedRequestHandler,
       studentSecurityHeaders,
       publicOrigin: publicMode?.origin ?? null,
+      onPublicOriginRejected,
       capacityGate,
     });
     const address = await listen(server, port);

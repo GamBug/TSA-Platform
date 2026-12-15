@@ -388,7 +388,11 @@ export async function startUniDemo({
     defaultDrainTimeoutMs: drainTimeoutMs,
   });
   const local = publicOrigin === undefined;
-  let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null;
+  let publicHost = null;
+  if (publicOrigin !== undefined) {
+    try { publicHost = new URL(publicOrigin).host; } catch { publicHost = null; }
+  }
+  let snapshot = null, adminHandler = null, liveAdminAuth = null, feedbackHandler = null, auditLog = null;
   const liveRoutes = local && mode === 'PUBLISHED' && imageStoreDirectory !== null
     ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
       (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
@@ -445,6 +449,20 @@ export async function startUniDemo({
       authorizeLargePost: liveAdmin ? (headers, pathname) => Boolean(
         liveAdminAuth && Object.hasOwn(ADMIN_LIVE_POST_BODY_LIMITS, pathname) && liveAdminAuth.mutationHeaders(headers),
       ) : null,
+      onPublicOriginRejected: publicOrigin === undefined ? null : async ({ clientIp }) => {
+        if (!auditLog) return;
+        await auditLog.append({
+          actor: null,
+          claimedUsername: null,
+          role: null,
+          ip: clientIp,
+          host: publicHost,
+          source: 'live',
+          action: 'AUTH_LOGIN',
+          outcome: 'ORIGIN_REJECTED',
+          detail: { reason: 'PUBLIC_EDGE_ORIGIN_REJECTED' },
+        }).catch(() => {});
+      },
       prepareDatabase: async (ownerPool) => {
         if (resolvedServingDb) {
           if (reopeningServingDb) {
@@ -557,7 +575,11 @@ export async function startUniDemo({
       requireExplicitOwnerPassword: liveAdmin || shared,
     });
     await accountStore.ready;
-    const auditLog = createAdminAudit({ filePath: auditFile });
+    auditLog = createAdminAudit({
+      filePath: auditFile,
+      defaultHost: publicHost,
+      defaultSource: local ? 'local' : 'live',
+    });
     if (local) {
       // Admin jobs write the owner's retained Bank (PUBLISHED mode only); this demo keeps serving its start-time copy.
       const retained = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
@@ -731,6 +753,8 @@ export async function startUniDemo({
           env: scrubEnv(adminEnv),
           readOnly: false,
           liveAdminEnabled: true,
+          host: publicHost,
+          source: 'live',
           accountStore,
           auditLog,
           feedbackStore,
@@ -756,6 +780,8 @@ export async function startUniDemo({
           env: scrubEnv(adminEnv),
           readOnly: true,
           liveAdminEnabled: false,
+          host: publicHost,
+          source: 'live',
           accountStore,
           auditLog,
           getTrafficStats: () => capacityGate.stats(),

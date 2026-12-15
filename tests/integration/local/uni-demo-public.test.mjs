@@ -215,7 +215,12 @@ test('public mode serves the student app only, to one guest per browser', { time
     assert.deepEqual((await admin('session')).json(), { authenticated: false });
     assert.equal((await admin('questions')).status, 401);
     assert.equal((await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'wrong' } })).status, 401);
-    assert.equal((await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'public-secret' }, origin: 'https://evil.example' })).status, 403);
+    assert.equal((await admin('login', {
+      method: 'POST',
+      body: { username: 'AdminBao', password: 'public-secret' },
+      origin: 'https://evil.example',
+      headers: { 'x-forwarded-for': '198.51.100.9, 203.0.113.45' },
+    })).status, 403);
     const login = await admin('login', { method: 'POST', body: { username: 'AdminBao', password: 'public-secret' } });
     assert.equal(login.status, 200, login.text);
     const cookie = login.setCookies.find((value) => value.startsWith('tsa_admin_session='));
@@ -234,6 +239,26 @@ test('public mode serves the student app only, to one guest per browser', { time
     assert.ok(detail.answerKey, 'the owner sees the key');
     assert.equal(detail.displayId, items[0].displayId);
     assert.equal(detail.studioRating, null, 'the public site has no studio');
+
+    const auditRes = await admin('audit?category=login&limit=50', { headers });
+    assert.equal(auditRes.status, 200);
+    const auditBody = auditRes.json();
+    assert.equal(auditBody.source, 'live');
+    assert.equal(auditBody.host, 'demo.example');
+    assert.equal(auditRes.text.includes('203.0.113.45'), false, 'raw client IP never reaches audit view');
+    assert.equal(auditRes.text.includes('198.51.100.9'), false, 'forged XFF IP never reaches audit view');
+    assert.equal(auditRes.text.includes('public-secret'), false, 'password never reaches audit view');
+    const edgeRejected = auditBody.items.find((entry) => entry.outcome === 'ORIGIN_REJECTED');
+    assert.ok(edgeRejected, 'public-edge ORIGIN_REJECTED login attempt is audited');
+    assert.equal(edgeRejected.actor, null);
+    assert.equal(edgeRejected.claimedUsername, null);
+    assert.equal(edgeRejected.role, null);
+    assert.equal(edgeRejected.ip, '203.0.113.0/24');
+    assert.equal(edgeRejected.host, 'demo.example');
+    assert.equal(edgeRejected.source, 'live');
+    assert.equal(edgeRejected.detail?.reason, 'PUBLIC_EDGE_ORIGIN_REJECTED');
+    assert.ok(auditBody.items.some((entry) => entry.outcome === 'FAILED' && entry.actor === null && entry.claimedUsername === 'AdminBao'));
+    assert.ok(auditBody.items.some((entry) => entry.outcome === 'SUCCESS' && entry.actor === 'AdminBao' && entry.role === 'OWNER'));
 
     const mutation = { ...headers, 'x-admin-csrf': login.json().csrf };
     assert.equal(overview.livePublish, undefined);
