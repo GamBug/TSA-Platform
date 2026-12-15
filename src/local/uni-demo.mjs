@@ -15,6 +15,7 @@ import { computeBankFingerprint, syncBankIntoServingDb, upsertServingDbState } f
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
 import { createCapacityGate } from '../http/capacity-gate.mjs';
+import { createExamTrafficTracker } from './exam-traffic.mjs';
 import {
   createMaintenanceController,
   DEFAULT_DRAIN_POLL_MS,
@@ -190,7 +191,7 @@ export function buildDemoNotice({ mode, report, sourceCredit }) {
  */
 export function createLocalAdmin({ replica = null, origin, mode, retained, refreshSnapshot = null, getSnapshot, imageStore = null, imageStoreDirectory = null, pgBin,
   inboxDirectory, aiStudioDirectory = null, accountsFile = null, auditFile = null, accountStore = null, auditLog = null, feedbackStore = null,
-  getTrafficStats = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
+  getTrafficStats = null, trafficReporter = null, adminEnv = process.env, adminRunCommand, adminPublishOptions, createRoutes = createAdminRoutes }) {
   const localJobs = createAdminJobs({ dataDirectory: retained, inboxDirectory, imageStoreDirectory: imageStoreDirectory ?? undefined,
     ...(adminRunCommand ? { runCommand: adminRunCommand } : {}), onBankChanged: refreshSnapshot ?? undefined });
   const jobs = replica ? { ...localJobs, ...replica.jobs, reviewOf: replica.reviewOf } : localJobs;
@@ -232,6 +233,8 @@ export function createLocalAdmin({ replica = null, origin, mode, retained, refre
     auditLog: audit,
     feedbackStore,
     getTrafficStats,
+    trafficReporter,
+    getLiveTrafficSummary: replica?.getTrafficSummary ?? null,
     livePublishTags,
     backupsDirectory: retained && !replica ? `${path.resolve(retained)}-backups` : null,
     restoreBackup: retained && !replica ? (backupName) => restoreBankBackupArchive({ dataDirectory: retained, backupName, pgBin }) : null,
@@ -289,6 +292,11 @@ export async function startUniDemo({
   releaseUnusedBankPool = undefined,
   transientLowMem = adminEnv.DEMO_TRANSIENT_LOW_MEM !== 'false',
   demoPreparationSeconds = 300,
+  trafficDirectory = undefined,
+  trafficEnabled = adminEnv.DEMO_TRAFFIC_ENABLED !== 'false',
+  trafficExcludedOrigins = adminEnv.DEMO_TRAFFIC_EXCLUDE_ORIGINS ?? null,
+  trafficNow = undefined,
+  recordRehearsals = false,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -324,9 +332,28 @@ export async function startUniDemo({
     // Fail fast before touching Bank archives or PostgreSQL if writable live admin lacks an explicit strong password.
     resolveOwnerPasswordHash({ env: adminEnv, requireExplicitOwnerPassword: true });
   }
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
+  const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
+  const resolvedTrafficDir = trafficDirectory !== undefined
+    ? trafficDirectory
+    : (mode === 'PUBLISHED' ? (adminEnv.TSA_TRAFFIC_DIRECTORY || path.join(adminStateDir, 'traffic')) : null);
+  const trafficTracker = createExamTrafficTracker({
+    fileDirectory: resolvedTrafficDir,
+    enabled: trafficEnabled,
+    excludeRehearsalMode: mode === 'REHEARSAL' && !recordRehearsals,
+    excludedOrigins: trafficExcludedOrigins,
+    waitingRoomMeasured: true,
+    reconcileReader: (sinceIso) => (runtime ? runtime.readTrafficAttemptsSince(sinceIso, 5000) : []),
+    ...(trafficNow ? { now: trafficNow } : {}),
+  });
+  await trafficTracker.init();
   const waitingRoomFile = fileURLToPath(new URL('../../infra/server/waiting-room.html', import.meta.url));
   const waitingRoomHtml = await readFile(waitingRoomFile).catch(() => '');
-  const capacityGate = createCapacityGate({ maxActiveDevices, waitingRoomHtml });
+  const capacityGate = createCapacityGate({
+    maxActiveDevices,
+    waitingRoomHtml,
+    onWaitingRoomHit: (hitAtMs) => trafficTracker.recordWaitingRoomHit(hitAtMs),
+  });
   const rawDrainTimeout = maintenanceDrainTimeoutMs ?? adminEnv.DEMO_MAINTENANCE_DRAIN_TIMEOUT_MS;
   const drainTimeoutMs = rawDrainTimeout !== undefined && rawDrainTimeout !== ''
     ? Number(rawDrainTimeout)
@@ -349,12 +376,10 @@ export async function startUniDemo({
   const exported = (!reopeningServingDb && mode === 'PUBLISHED')
     ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin, transient: transientLowMem })
     : (mode === 'REHEARSAL' ? sourceArchive : null);
-  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
-  const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
   const effectiveMaintenanceSocket = maintenanceSocketPath !== undefined
     ? maintenanceSocketPath
     : (publicOrigin !== undefined ? path.join(adminStateDir, 'maintenance.sock') : null);
-  let runtime, notice, closing, stopBank, stopMaintenanceSocket;
+  let runtime, notice, closing, stopBank, stopMaintenanceSocket, trafficMaintenanceTimer, trafficReporter;
   const maintenance = createMaintenanceController({
     getActivityCounts: () => (getActivityCountsOverride
       ? getActivityCountsOverride()
@@ -406,6 +431,8 @@ export async function startUniDemo({
       immediateWake: effectiveImmediateWake,
       poolLimits: effectivePoolLimits,
       releaseUnusedBankPool: effectiveReleaseBankPool,
+      onAttemptLifecycle: (event) => trafficTracker.recordTransition(event),
+      onSweepReconciled: () => { void trafficTracker.reconcileFromDatabase().catch(() => {}); },
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
         LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false' },
@@ -481,6 +508,33 @@ export async function startUniDemo({
     if (effectiveMaintenanceSocket) {
       stopMaintenanceSocket = await serveBank(effectiveMaintenanceSocket, (request) => maintenance.handleSocketRequest(request));
     }
+    let lastReportReconcileAt = 0;
+    const ensureFreshTraffic = async () => {
+      const nowMs = Date.now();
+      if (trafficTracker.isEnabled() && nowMs - lastReportReconcileAt >= 1_000) {
+        await trafficTracker.reconcileFromDatabase().catch(() => {});
+        lastReportReconcileAt = Date.now();
+      }
+    };
+    await ensureFreshTraffic();
+    trafficMaintenanceTimer = setInterval(() => {
+      trafficTracker.heartbeat();
+      void trafficTracker.pruneRetention().catch(() => {});
+    }, 60_000);
+    trafficMaintenanceTimer.unref?.();
+    trafficReporter = Object.freeze({
+      async getReport(query = {}) {
+        await ensureFreshTraffic();
+        return trafficTracker.queryReport({
+          ...query,
+          source: query.source ?? (local ? 'local' : 'live'),
+        });
+      },
+      async streamCsv(query = {}) {
+        await ensureFreshTraffic();
+        return trafficTracker.streamCsv(query);
+      },
+    });
     const accountsFile = adminEnv.TSA_ADMIN_ACCOUNTS_FILE || path.join(adminStateDir, 'admin-accounts.json');
     const auditFile = adminEnv.TSA_ADMIN_AUDIT_FILE || path.join(adminStateDir, 'admin-audit.jsonl');
     const feedbackFile = adminEnv.TSA_FEEDBACK_FILE || path.join(adminStateDir, 'student-feedback.jsonl');
@@ -518,7 +572,7 @@ export async function startUniDemo({
       stopBank = replica?.close;
       adminHandler = createLocalAdmin({ replica, origin: runtime.origin, mode, retained, refreshSnapshot, getSnapshot: () => snapshot, imageStore,
         imageStoreDirectory, pgBin, inboxDirectory, aiStudioDirectory, accountsFile, auditFile, accountStore, auditLog, feedbackStore,
-        getTrafficStats: () => capacityGate.stats(), adminEnv, adminRunCommand, adminPublishOptions });
+        getTrafficStats: () => capacityGate.stats(), trafficReporter, adminEnv, adminRunCommand, adminPublishOptions });
     } else {
       const auth = createAdminAuth({ trustedOrigin: runtime.origin, env: adminEnv, secureCookie: true, accountStore, liveAdminEnabled: liveAdmin });
       if (liveAdmin) {
@@ -579,8 +633,16 @@ export async function startUniDemo({
         if (shared) {
           await liveStudio.ready;
           await writeFile(path.join(adminStateDir, 'bank-sync-enabled'), 'shared\n', { mode: 0o600 });
-          authority = createBankAuthority({ directory: adminStateDir, jobs: liveJobs, getSnapshot: () => snapshot,
-            tags: livePublishTags, studio: liveStudio, imageStore, audit: auditLog });
+          authority = createBankAuthority({
+            directory: adminStateDir,
+            jobs: liveJobs,
+            getSnapshot: () => snapshot,
+            tags: livePublishTags,
+            studio: liveStudio,
+            imageStore,
+            audit: auditLog,
+            getTrafficSummary: (query) => trafficReporter.getReport({ ...query, source: 'live' }),
+          });
           stopBank = await serveBank(path.join(adminStateDir, 'bank.sock'), authority);
         }
         const triggerLiveApply = async (input = {}) => {
@@ -677,6 +739,7 @@ export async function startUniDemo({
           getPendingLiveReload: () => ({ ...pendingLiveReload }),
           getActiveExamSessions: () => runtime.countActiveAttempts(),
           getTrafficStats: () => capacityGate.stats(),
+          trafficReporter,
           maintenance,
           livePublishTags,
           backupsDirectory: liveBankDir ? `${liveBankDir}-backups` : null,
@@ -696,11 +759,14 @@ export async function startUniDemo({
           accountStore,
           auditLog,
           getTrafficStats: () => capacityGate.stats(),
+          trafficReporter,
           maintenance,
         });
       }
     }
   } catch (error) {
+    if (trafficMaintenanceTimer) clearInterval(trafficMaintenanceTimer);
+    await trafficTracker.close().catch(() => {});
     maintenance.dispose();
     await stopMaintenanceSocket?.();
     await stopBank?.();
@@ -719,6 +785,10 @@ export async function startUniDemo({
     maintenanceStatus: () => maintenance.status(),
     activity: () => maintenance.readActivity({ waitForInFlight: false }),
     trafficStats: () => capacityGate.stats(),
+    trafficReport: (query) => trafficReporter.getReport(query),
+    flushTraffic: () => trafficTracker.flush(),
+    reconcileTraffic: () => trafficTracker.reconcileFromDatabase(),
+    pruneTrafficRetention: (nowMs) => trafficTracker.pruneRetention(nowMs),
     port: runtime.port,
     report: runtime.prepared,
     notice,
@@ -747,6 +817,8 @@ export async function startUniDemo({
     close() {
       closing ??= (async () => {
         // The demo copy is removed only after its database process has exited.
+        if (trafficMaintenanceTimer) clearInterval(trafficMaintenanceTimer);
+        await trafficTracker.close().catch(() => {});
         maintenance.dispose();
         await stopMaintenanceSocket?.();
         await stopBank?.();

@@ -155,7 +155,7 @@ async function readJson(request) {
 }
 
 /** Loopback-only student create/start/save/submit/GET adapter using frozen routes. */
-export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, onWorkEnqueued = null } = {}) {
+export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, onWorkEnqueued = null, onAttemptLifecycle = null } = {}) {
   if (!identityService || typeof identityService.authenticate !== 'function'
       || typeof identityService.validateMutation !== 'function'
       || typeof identityService.mayPerform !== 'function') {
@@ -306,6 +306,42 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
           : await service.submit(principal, submitMatch[1], key, body);
       if (typeof onWorkEnqueued === 'function' && result.status >= 200 && result.status < 300) {
         try { onWorkEnqueued(submitMatch ? 'grade' : 'active'); } catch {}
+      }
+      if (typeof onAttemptLifecycle === 'function' && !switchMatch && result.status >= 200 && result.status < 300 && !result.replayed) {
+        try {
+          const trafficOrigin = request.headers.get('x-tsa-traffic-origin') || request.headers.get('origin') || null;
+          const practiceMode = enableFullSimulation ? 'FULL_SIMULATION'
+            : enableClozeMatching ? 'SECTION_PRACTICE'
+            : enableNumericPractice ? 'NUMERIC_PRACTICE'
+            : 'STANDARD_PRACTICE';
+          const section = enableFullSimulation ? 'FULL' : result.body?.domain;
+          if (isCreate && result.body?.attemptId) {
+            const startBeforeMs = Date.parse(result.body.startBefore);
+            const at = Number.isFinite(startBeforeMs) ? new Date(startBeforeMs - 600_000).toISOString() : new Date().toISOString();
+            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'RESERVE', at, section, practiceMode, origin: trafficOrigin });
+          } else if (startMatch && result.body?.attemptId) {
+            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'START', at: result.body.startedAt, section, practiceMode, origin: trafficOrigin });
+          } else if (submitMatch && result.body?.attemptId && result.body?.closedAt) {
+            const st = result.body.state;
+            const tr = result.body.terminalReason;
+            const transition = (st === 'SUBMITTED' || (st === 'GRADED' && tr === 'EXPLICIT_SUBMIT')) ? 'SUBMIT'
+              : (st === 'EXPIRED' || (st === 'GRADED' && tr === 'DEADLINE')) ? 'TIMEOUT'
+              : st === 'CANCELLED' ? 'CANCEL'
+              : st === 'INVALIDATED' ? 'INVALIDATE'
+              : null;
+            if (transition) {
+              onAttemptLifecycle({
+                attemptId: result.body.attemptId,
+                transition,
+                at: result.body.closedAt,
+                section,
+                practiceMode,
+                reason: result.body.cancellationReason ?? tr ?? null,
+                origin: trafficOrigin,
+              });
+            }
+          }
+        } catch {}
       }
       return routeResponse(operation, result.status, result.body, requestId, result.status === 429
         ? { 'Retry-After': String(result.body?.error?.details?.retryAfterSeconds ?? 1) }

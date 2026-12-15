@@ -64,6 +64,23 @@ export async function socketRequest(socketPath, message) {
   } finally { socket.destroy(); }
 }
 
+export const READ_ONLY_SUMMARY_OPS = Object.freeze(['snapshot', 'image', 'trafficSummary']);
+
+/**
+ * Execute an authenticated read-only summary operation over an existing Bank transport (`send` function
+ * or Unix socket path). Refuses any mutation operation.
+ */
+export async function requestReadOnlySummary(transport, op, args = {}) {
+  if (!READ_ONLY_SUMMARY_OPS.includes(op)) {
+    throw new TypeError(`Refusing non-read-only Bank channel summary op: ${String(op)}`);
+  }
+  const safeArgs = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+  const payload = { op, args: safeArgs };
+  if (typeof transport === 'function') return transport(payload);
+  if (typeof transport === 'string' && transport) return socketRequest(transport, payload);
+  throw new TypeError('A Bank transport function or socket path is required');
+}
+
 export function sshBank(env) {
   const target = env.SSH_TARGET || 'vps';
   if (!/^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(target)) throw new Error('Invalid SSH_TARGET');

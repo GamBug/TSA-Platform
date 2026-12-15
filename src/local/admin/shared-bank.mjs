@@ -43,7 +43,7 @@ const conflict = { ok: false, code: 'BANK_CONFLICT', output: 'Kho đề đã tha
 const busy = { ok: false, code: 'JOB_RUNNING', output: 'Kho đề đang cập nhật.' };
 export const interactiveOperations = new Set(['change', 'bulkChange', 'publish', 'setupPool']);
 const operations = new Set([...interactiveOperations, 'publishVersions', 'checkAndImportOne', 'ensurePool', 'recheck', 'reviews']);
-export function createBankAuthority({ directory, jobs, getSnapshot, imageStore, tags, studio, audit }) {
+export function createBankAuthority({ directory, jobs, getSnapshot, imageStore, tags, studio, audit, getTrafficSummary = null }) {
   let writing = false;
   async function execute({ op, args, files, expected }) {
     if (expected !== precondition(getSnapshot(), args)) return conflict;
@@ -99,6 +99,28 @@ export function createBankAuthority({ directory, jobs, getSnapshot, imageStore, 
       if (!meta) return { ok: false };
       const object = await imageStore.read(meta);
       return { bytes: Buffer.from(object.bytes).toString('base64') };
+    }
+    if (op === 'trafficSummary') {
+      if (typeof getTrafficSummary !== 'function') {
+        return { ok: false, code: 'TRAFFIC_UNAVAILABLE', message: 'Exam traffic summary is not enabled on this host.' };
+      }
+      try {
+        const safeArgs = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+        const summary = await getTrafficSummary({
+          from: typeof safeArgs.from === 'string' ? safeArgs.from : undefined,
+          to: typeof safeArgs.to === 'string' ? safeArgs.to : undefined,
+          day: typeof safeArgs.day === 'string' ? safeArgs.day : undefined,
+          section: typeof safeArgs.section === 'string' ? safeArgs.section : undefined,
+          practiceMode: typeof safeArgs.practiceMode === 'string' ? safeArgs.practiceMode : undefined,
+        });
+        return { ok: true, source: 'live', summary };
+      } catch (failure) {
+        return {
+          ok: false,
+          code: failure instanceof TypeError || failure instanceof RangeError ? 'INVALID_REQUEST' : 'TRAFFIC_UNAVAILABLE',
+          message: failure?.message ?? 'Exam traffic summary could not be computed.',
+        };
+      }
     }
     if (!operations.has(op) || !/^[a-f0-9-]{36}$/.test(id)) return conflict;
     if (writing || jobs.status().running) return busy;

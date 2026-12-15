@@ -5,6 +5,7 @@ import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { FIGURE_EXTENSIONS, imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { interactiveOperations, digest, precondition, readJson, restoreSnapshot, saveJson } from './shared-bank.mjs';
+import { requestReadOnlySummary } from './bank-channel.mjs';
 
 const offline = { ok: false, code: 'OFFLINE', output: 'Mất kết nối với kho đề.' };
 const queued = { ok: false, code: 'QUEUED', output: 'Đã xếp hàng đồng bộ. Kiểm tra kho đề khi kết nối lại.' };
@@ -129,6 +130,18 @@ export async function createBankReplica({ directory, inboxDirectory, send, initi
   return {
     status, refresh, getSnapshot: () => snapshot,
     reviewOf: (id) => cache?.reviews?.[id],
+    async getTrafficSummary(args = {}) {
+      try {
+        const response = await requestReadOnlySummary(send, 'trafficSummary', args);
+        if (!response?.ok || !response.summary) {
+          return { ok: false, source: 'live', code: response?.code ?? 'TRAFFIC_UNAVAILABLE', message: response?.message ?? 'Live exam traffic summary is unavailable.' };
+        }
+        return { ok: true, source: 'live', summary: response.summary };
+      } catch {
+        online = false;
+        return { ok: false, source: 'live', code: 'OFFLINE', message: 'Live exam traffic summary is offline.' };
+      }
+    },
     async close() { closed = true; clearInterval(timer); await chain; },
     jobs: {
       sharedBank: true, available: true, status: () => ({ available: Boolean(cache), running: null }),

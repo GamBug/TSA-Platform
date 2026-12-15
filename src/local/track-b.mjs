@@ -212,6 +212,8 @@ export async function createTrackBRuntime({
   immediateWake = undefined,
   poolLimits = null,
   releaseUnusedBankPool = undefined,
+  onAttemptLifecycle = null,
+  onSweepReconciled = null,
 } = {}) {
   assertLocalEnvironment(env);
   if (typeof persistentServing !== 'boolean') throw new TypeError('persistentServing must be boolean');
@@ -345,6 +347,59 @@ export async function createTrackBRuntime({
         $fn$;
         REVOKE ALL ON FUNCTION tsa.demo_activity_counts() FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION tsa.demo_activity_counts() TO tsa_exam_worker;
+
+        CREATE OR REPLACE FUNCTION tsa.demo_traffic_attempts(since_at timestamptz DEFAULT NULL, max_rows integer DEFAULT 5000) RETURNS jsonb
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, tsa AS $fn$
+          SELECT COALESCE(jsonb_agg(row_obj ORDER BY row_obj->>'updatedAt', row_obj->>'attemptId'), '[]'::jsonb)
+          FROM (
+            SELECT jsonb_build_object(
+              'attemptId', a.id,
+              'state', a.state::text,
+              'createdAt', tsa.exam_instant(a.created_at),
+              'startedAt', CASE WHEN a.started_at IS NOT NULL THEN tsa.exam_instant(a.started_at) ELSE NULL END,
+              'deadlineAt', CASE WHEN a.deadline_at IS NOT NULL THEN tsa.exam_instant(a.deadline_at) ELSE NULL END,
+              'closedAt', CASE WHEN a.closed_at IS NOT NULL THEN tsa.exam_instant(a.closed_at) ELSE NULL END,
+              'terminalReason', a.terminal_reason,
+              'cancellationReason', a.cancellation_reason,
+              'schemaVersion', bv.schema_version,
+              'profileKind', bv.config->>'profileKind',
+              'topicPractice', COALESCE((bv.config->>'topicPractice')::boolean, false),
+              'isShort', COALESCE((bv.config->>'isShort')::boolean, false),
+              'section', CASE
+                WHEN bv.schema_version IN ('blueprint/3', 'blueprint/5') OR bv.config->>'profileKind' = 'FULL_SIMULATION' THEN 'FULL'
+                ELSE COALESCE(
+                  (SELECT fs.section::text FROM tsa.form_sections fs WHERE fs.form_id = a.form_id ORDER BY fs.ordinal LIMIT 1),
+                  bv.config->'sections'->0->>'section',
+                  'MATH'
+                )
+              END,
+              'updatedAt', tsa.exam_instant(GREATEST(
+                a.created_at,
+                COALESCE(a.started_at, a.created_at),
+                COALESCE(a.closed_at, a.created_at),
+                COALESCE(a.finalized_at, a.created_at)
+              ))
+            ) AS row_obj
+            FROM tsa.attempts a
+            JOIN tsa.forms f ON f.id = a.form_id
+            JOIN tsa.blueprint_versions bv ON bv.id = f.blueprint_version_id
+            WHERE since_at IS NULL OR GREATEST(
+              a.created_at,
+              COALESCE(a.started_at, a.created_at),
+              COALESCE(a.closed_at, a.created_at),
+              COALESCE(a.finalized_at, a.created_at)
+            ) >= since_at
+            ORDER BY GREATEST(
+              a.created_at,
+              COALESCE(a.started_at, a.created_at),
+              COALESCE(a.closed_at, a.created_at),
+              COALESCE(a.finalized_at, a.created_at)
+            ) ASC, a.id ASC
+            LIMIT LEAST(GREATEST(COALESCE(max_rows, 5000), 1), 10000)
+          ) sub;
+        $fn$;
+        REVOKE ALL ON FUNCTION tsa.demo_traffic_attempts(timestamptz, integer) FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION tsa.demo_traffic_attempts(timestamptz, integer) TO tsa_exam_worker;
       `);
     }
     const prepared = prepareDatabase ? await prepareDatabase(ownerPool) : null;
@@ -388,6 +443,8 @@ export async function createTrackBRuntime({
       createRate: rate, saveRate: { user: rate, attempt: rate }, enableNumericPractice: numericEnabled,
       enableClozeMatching: clozeMatchingEnabled, enableFullSimulation: fullSimulationEnabled,
       enableDifficultyShaping: difficultyShapingEnabled,
+      onAttemptLifecycle,
+      onSweepReconciled,
     }) : null;
 
     const isStudentApiPath = (pathname) => student && (
@@ -576,6 +633,14 @@ export async function createTrackBRuntime({
       async countActiveAttempts() {
         const counts = await this.getActivityCounts();
         return counts.available ? counts.activeAttempts : 0;
+      },
+      async readTrafficAttemptsSince(sinceAt = null, maxRows = 5000) {
+        if (!studentEnabled || !workerPool) return [];
+        const res = await workerPool.query(
+          'SELECT tsa.demo_traffic_attempts($1::timestamptz, $2::integer) AS rows',
+          [sinceAt, maxRows],
+        );
+        return Array.isArray(res.rows[0]?.rows) ? res.rows[0].rows : [];
       },
       async resolveAttemptSlot(request, { attemptId, slotId, apiVersion } = {}) {
         if (!studentEnabled || !examPool) return { ok: false, status: 404, code: 'NOT_FOUND' };

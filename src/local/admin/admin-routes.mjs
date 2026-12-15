@@ -11,6 +11,7 @@ import { LIVE_STATUS_PATH, LIVE_PUBLISH_PATH } from './admin-publish.mjs';
 import { coverageReport } from './bank-coverage.mjs';
 import { listBackups } from '../database-backup.mjs';
 import { summarizeLiveTags } from './live-publish-tags.mjs';
+import { streamCsvFromReport } from '../exam-traffic.mjs';
 
 export const ADMIN_ROUTE_PREFIX = '/local/admin/';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -52,7 +53,7 @@ const OWNER_ONLY_POST_ROUTES = new Set([
 ]);
 
 const OWNER_ONLY_GET_ROUTES = new Set([
-  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp', 'maintenance',
+  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'security/totp', 'maintenance', 'traffic', 'traffic.csv',
 ]);
 
 // Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
@@ -167,6 +168,8 @@ export function createAdminRoutes({
   getPendingLiveReload = null,
   getActiveExamSessions = null,
   getTrafficStats = null,
+  trafficReporter = null,
+  getLiveTrafficSummary = null,
   maintenance = null,
   livePublishTags = null,
   backupsDirectory = null,
@@ -404,7 +407,12 @@ export function createAdminRoutes({
       if (route === 'overview') return json(200, await overview(session, role, permissions));
       if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
-      if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) return forbiddenRole();
+      if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) {
+        if (route === 'traffic' || route === 'traffic.csv') {
+          await audit(context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
+        }
+        return forbiddenRole();
+      }
 
       if (route === 'questions') {
         if (!isOwner && !permissions.canViewBank) return forbiddenRole('Bank search is disabled for this contributor account.');
@@ -480,6 +488,65 @@ export function createAdminRoutes({
       if (maintenance && route === 'maintenance') {
         const activity = await maintenance.readActivity({ waitForInFlight: false });
         return json(200, { ...maintenance.status(), activity });
+      }
+      if (route === 'traffic' || route === 'traffic.csv') {
+        const requestedSource = url.searchParams.get('source') ?? 'auto';
+        if (!['auto', 'local', 'live'].includes(requestedSource)) {
+          return error(400, 'INVALID_REQUEST', 'source must be auto, local, or live.');
+        }
+        const query = {
+          from: url.searchParams.get('from') || undefined,
+          to: url.searchParams.get('to') || undefined,
+          day: url.searchParams.get('day') || undefined,
+          section: url.searchParams.get('section') || undefined,
+          practiceMode: url.searchParams.get('practiceMode') || undefined,
+        };
+        const useLiveChannel = requestedSource === 'live'
+          || (requestedSource === 'auto' && typeof getLiveTrafficSummary === 'function' && !trafficReporter);
+        let reportPayload = null;
+        if (useLiveChannel) {
+          if (typeof getLiveTrafficSummary !== 'function') {
+            return error(503, 'LIVE_TRAFFIC_UNAVAILABLE', 'Live exam traffic channel is not configured.');
+          }
+          const liveResult = await getLiveTrafficSummary(query);
+          if (!liveResult?.ok || !liveResult.summary) {
+            return error(liveResult?.code === 'INVALID_REQUEST' ? 400 : 503,
+              liveResult?.code || 'LIVE_TRAFFIC_UNAVAILABLE',
+              liveResult?.message || 'Live exam traffic summary is unavailable.');
+          }
+          reportPayload = { ...liveResult.summary, source: 'live' };
+        } else {
+          if (!trafficReporter) return error(404, 'NOT_FOUND');
+          try {
+            reportPayload = await trafficReporter.getReport({
+              ...query,
+              ...(requestedSource === 'local' ? { source: 'local' } : {}),
+            });
+          } catch (failure) {
+            if (failure instanceof TypeError || failure instanceof RangeError) {
+              return error(400, 'INVALID_REQUEST', failure.message);
+            }
+            throw failure;
+          }
+        }
+        if (route === 'traffic') {
+          return json(200, reportPayload);
+        }
+        const granularity = url.searchParams.get('granularity') || 'daily';
+        if (granularity !== 'daily' && granularity !== 'hourly') {
+          return error(400, 'INVALID_REQUEST', 'granularity must be daily or hourly.');
+        }
+        const dateTag = (granularity === 'hourly' ? reportPayload.filters?.day : `${reportPayload.filters?.from}-to-${reportPayload.filters?.to}`)
+          ?.replace(/[^0-9A-Za-z_-]/g, '') || 'export';
+        const stream = streamCsvFromReport(reportPayload, { granularity });
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition': `attachment; filename="exam-traffic-${granularity}-${dateTag}.csv"`,
+            ...ADMIN_SECURITY_HEADERS,
+          },
+        });
       }
       if (!readOnly && route === 'feedback') {
         if (!isOwner && !permissions.canViewFeedback) return forbiddenRole('Student feedback is restricted.');

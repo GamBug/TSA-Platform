@@ -52,6 +52,7 @@ export function createCapacityGate({
   retryAfterSeconds = DEFAULT_RETRY_AFTER_SECONDS,
   waitingRoomHtml = '',
   now = () => Date.now(),
+  onWaitingRoomHit = null,
 } = {}) {
   if (maxActiveDevices !== null && (!Number.isSafeInteger(maxActiveDevices) || maxActiveDevices < 1 || maxActiveDevices > 100_000)) {
     throw new RangeError('maxActiveDevices must be an integer from 1 through 100000');
@@ -150,6 +151,9 @@ export function createCapacityGate({
 
     if (method === 'POST' && pathname === '/local-auth/guest') {
       waitingRoomHits += 1;
+      if (typeof onWaitingRoomHit === 'function') {
+        try { onWaitingRoomHit(currentTime); } catch {}
+      }
       return {
         allow: false,
         status: 503,
@@ -169,6 +173,9 @@ export function createCapacityGate({
 
     if (isHtmlEntry(method, pathname, headers)) {
       waitingRoomHits += 1;
+      if (typeof onWaitingRoomHit === 'function') {
+        try { onWaitingRoomHit(currentTime); } catch {}
+      }
       return {
         allow: false,
         status: 503,

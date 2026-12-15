@@ -144,6 +144,7 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
   idlePollMilliseconds = pollMilliseconds,
   immediateWake = false,
   hasActiveWork = null,
+  onSweepReconciled = null,
 } = {}) {
   let stopped = false;
   let timer;
@@ -177,6 +178,9 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
       let worked = null;
       try {
         swept = await sweeper.sweepOnce();
+        if (swept?.reconciled > 0 && typeof onSweepReconciled === 'function') {
+          try { onSweepReconciled(swept); } catch {}
+        }
       } catch {
         // Sweep errors are isolated so already-queued grading remains available.
       }
@@ -247,6 +251,8 @@ export async function prepareStudentComponents({
   enableClozeMatching = false,
   enableDifficultyShaping = false,
   imageStore = null,
+  onAttemptLifecycle = null,
+  onSweepReconciled = null,
 } = {}) {
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
   if (typeof enableReadingExperiment !== 'boolean') throw new TypeError('Reading experiment opt-in must be boolean');
@@ -271,19 +277,19 @@ export async function prepareStudentComponents({
     env: config.env,
     createHandler({ identityService, trustedOrigin }) {
       const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableDifficultyShaping, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork });
-      const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate, onWorkEnqueued: notifyWork });
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle });
+      const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate, onWorkEnqueued: notifyWork, onAttemptLifecycle });
       const numeric = enableNumericPractice ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableNumericPractice: true, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       const simulation = enableFullSimulation ? createAttemptHandler({examPool,identityService,trustedOrigin,
-        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate, onWorkEnqueued: notifyWork}) : null;
+        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle}) : null;
       // The mixed full simulation (all six question types) is served beside the choice-only one.
       const mixedSimulation = enableFullSimulation ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableFullSimulation: true, enableMixedSimulation: true, enableDifficultyShaping, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
-        enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
+        enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       return (request) => {
         const pathname = new URL(request.url).pathname;
         if (simulation && pathname.startsWith('/api/v3/')) return simulation(request);
@@ -298,6 +304,7 @@ export async function prepareStudentComponents({
         idlePollMilliseconds: effectiveIdlePoll,
         immediateWake,
         hasActiveWork,
+        onSweepReconciled,
       });
       activeLoop = loop;
       return async () => {
