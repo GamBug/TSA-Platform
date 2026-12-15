@@ -310,17 +310,17 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
       if (typeof onAttemptLifecycle === 'function' && !switchMatch && result.status >= 200 && result.status < 300 && !result.replayed) {
         try {
           const trafficOrigin = request.headers.get('x-tsa-traffic-origin') || request.headers.get('origin') || null;
+          const originToken = request.headers.get('x-tsa-traffic-token') || null;
           const practiceMode = enableFullSimulation ? 'FULL_SIMULATION'
             : enableClozeMatching ? 'SECTION_PRACTICE'
             : enableNumericPractice ? 'NUMERIC_PRACTICE'
             : 'STANDARD_PRACTICE';
           const section = enableFullSimulation ? 'FULL' : result.body?.domain;
           if (isCreate && result.body?.attemptId) {
-            const startBeforeMs = Date.parse(result.body.startBefore);
-            const at = Number.isFinite(startBeforeMs) ? new Date(startBeforeMs - 600_000).toISOString() : new Date().toISOString();
-            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'RESERVE', at, section, practiceMode, origin: trafficOrigin });
+            const at = new Date().toISOString();
+            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'RESERVE', at, section, practiceMode, origin: trafficOrigin, originToken });
           } else if (startMatch && result.body?.attemptId) {
-            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'START', at: result.body.startedAt, section, practiceMode, origin: trafficOrigin });
+            onAttemptLifecycle({ attemptId: result.body.attemptId, transition: 'START', at: result.body.startedAt, section, practiceMode, origin: trafficOrigin, originToken });
           } else if (submitMatch && result.body?.attemptId && result.body?.closedAt) {
             const st = result.body.state;
             const tr = result.body.terminalReason;
@@ -338,6 +338,7 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
                 practiceMode,
                 reason: result.body.cancellationReason ?? tr ?? null,
                 origin: trafficOrigin,
+                originToken,
               });
             }
           }

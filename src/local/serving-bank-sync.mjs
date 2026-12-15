@@ -10,7 +10,7 @@ import { LOCAL_SOURCE_TITLE } from './seed.mjs';
 export async function computeBankFingerprint(pool) {
   const { rows: [row] } = await pool.query(`
     SELECT jsonb_build_object(
-      'migrations', COALESCE((SELECT jsonb_agg(version ORDER BY version) FROM tsa_meta.schema_migrations), '[]'::jsonb),
+      'migrations', COALESCE((SELECT jsonb_agg(version ORDER BY version) FROM tsa_meta.schema_migrations WHERE version <> '038_persistent_serving_guests.sql'), '[]'::jsonb),
       'bankState', (SELECT eligibility_revision FROM tsa.bank_state WHERE id = 1),
       'questions', COALESCE((SELECT jsonb_agg(jsonb_build_array(id, eligible_version_id) ORDER BY id) FROM tsa.questions), '[]'::jsonb),
       'workflow', COALESCE((SELECT jsonb_agg(jsonb_build_array(question_version_id, state, revision, approved_review_id) ORDER BY question_version_id) FROM tsa.question_workflow), '[]'::jsonb),

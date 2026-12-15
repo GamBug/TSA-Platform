@@ -697,7 +697,7 @@ export function createAdminRoutes({
           section: url.searchParams.get('section') || undefined,
           practiceMode: url.searchParams.get('practiceMode') || undefined,
         };
-        const useLiveChannel = requestedSource === 'live'
+        const useLiveChannel = (requestedSource === 'live' && auditSource !== 'live')
           || (requestedSource === 'auto' && typeof getLiveTrafficSummary === 'function' && !trafficReporter);
         let reportPayload = null;
         if (useLiveChannel) {

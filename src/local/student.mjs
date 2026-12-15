@@ -151,6 +151,7 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
   let wakeTimer;
   let wakePending = false;
   let activeHint = true;
+  let lastActiveCheckAt = 0;
   let loopPromise;
 
   const waitForPoll = (delayMs) => new Promise((resolve) => {
@@ -160,7 +161,10 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
 
   const wake = ({ active = true } = {}) => {
     if (stopped) return;
-    if (active) activeHint = true;
+    if (active) {
+      activeHint = true;
+      lastActiveCheckAt = 0;
+    }
     if (!immediateWake) return;
     wakePending = true;
     if (timer !== undefined) {
@@ -190,6 +194,9 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
         // Worker transport errors are retried on the next bounded poll.
       }
       if (stopped) break;
+      if ((swept?.reconciled ?? 0) > 0 || (worked && worked.status !== 'IDLE')) {
+        lastActiveCheckAt = 0;
+      }
       if (wakePending) {
         wakePending = false;
         continue;
@@ -199,7 +206,10 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds, {
       }
       let nextDelay = pollMilliseconds;
       if (idlePollMilliseconds > pollMilliseconds && (swept?.reconciled ?? 0) === 0 && worked?.status === 'IDLE') {
-        if (activeHint && typeof hasActiveWork === 'function') {
+        const nowMs = Date.now();
+        const checkIntervalMs = Math.max(1_000, pollMilliseconds * 5);
+        if (activeHint && typeof hasActiveWork === 'function' && (nowMs - lastActiveCheckAt >= checkIntervalMs)) {
+          lastActiveCheckAt = nowMs;
           try {
             activeHint = await hasActiveWork();
           } catch {

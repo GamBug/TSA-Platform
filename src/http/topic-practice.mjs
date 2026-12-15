@@ -57,8 +57,8 @@ export function createTopicPracticeHandler({ examPool, identityService, trustedO
       if (typeof onAttemptLifecycle === 'function' && result.status >= 200 && result.status < 300 && !result.replayed && result.body?.attemptId) {
         try {
           const trafficOrigin = request.headers.get('x-tsa-traffic-origin') || request.headers.get('origin') || null;
-          const startBeforeMs = Date.parse(result.body.startBefore);
-          const at = Number.isFinite(startBeforeMs) ? new Date(startBeforeMs - 600_000).toISOString() : new Date().toISOString();
+          const originToken = request.headers.get('x-tsa-traffic-token') || null;
+          const at = new Date().toISOString();
           onAttemptLifecycle({
             attemptId: result.body.attemptId,
             transition: 'RESERVE',
@@ -66,6 +66,7 @@ export function createTopicPracticeHandler({ examPool, identityService, trustedO
             section: result.body.domain,
             practiceMode: 'TOPIC_PRACTICE',
             origin: trafficOrigin,
+            originToken,
           });
         } catch {}
       }

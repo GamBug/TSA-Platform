@@ -523,3 +523,68 @@ test('VN timezone date helpers handle UTC+7 midnight boundaries cleanly', () => 
     dayDetail: { date: '2026-12-15', hours: [] },
   }));
 });
+
+test('excludeOriginSecret blocks spoofed smoke header and live host serves source=live directly', async () => {
+  const nowMs = Date.parse('2026-12-15T05:00:00.000Z');
+  const tracker = createExamTrafficTracker({
+    fileDirectory: null,
+    excludeOriginSecret: 'smoke-secret-xyz',
+    now: () => nowMs,
+  });
+  await tracker.init();
+
+  const spoofed = tracker.recordTransition({
+    attemptId: 'f3333333-3333-4333-8333-333333333331',
+    transition: 'START',
+    at: '2026-12-15T04:00:00.000Z',
+    section: 'MATH',
+    practiceMode: 'SECTION_PRACTICE',
+    origin: 'smoke',
+    originToken: 'wrong-token',
+  });
+  assert.equal(spoofed.recorded, true, 'spoofed smoke header without valid secret must not be excluded');
+
+  const legitimate = tracker.recordTransition({
+    attemptId: 'f3333333-3333-4333-8333-333333333332',
+    transition: 'START',
+    at: '2026-12-15T04:01:00.000Z',
+    section: 'MATH',
+    practiceMode: 'SECTION_PRACTICE',
+    origin: 'smoke',
+    originToken: 'smoke-secret-xyz',
+  });
+  assert.equal(legitimate.recorded, false);
+  assert.equal(legitimate.excluded, true);
+
+  const auth = createAdminAuth({
+    trustedOrigin: 'http://127.0.0.1:4180',
+    env: { DEMO_ADMIN_PASSWORD: 'owner-live-traffic-pass' },
+  });
+  const loginRes = auth.login(
+    new Request('http://127.0.0.1:4180/local/admin/login', {
+      method: 'POST',
+      headers: { origin: 'http://127.0.0.1:4180' },
+    }),
+    { username: 'AdminBao', password: 'owner-live-traffic-pass' },
+  );
+  assert.equal(loginRes.ok, true);
+  const cookie = auth.cookie(loginRes.token, loginRes.expiresAt).split(';')[0];
+
+  const handler = createAdminRoutes({
+    auth,
+    readOnly: true,
+    source: 'live',
+    getSnapshot: () => ({ readAt: new Date(nowMs).toISOString(), total: 0, counts: {}, summaries: [], detail: () => null, image: () => null }),
+    trafficReporter: {
+      getReport: async (query) => tracker.queryReport({ ...query, source: 'live' }),
+    },
+  });
+
+  const liveQuery = await handler(new Request('http://127.0.0.1:4180/local/admin/traffic?source=live&from=2026-12-15&to=2026-12-15&day=2026-12-15', {
+    headers: { cookie },
+  }));
+  assert.equal(liveQuery.status, 200);
+  const body = await liveQuery.json();
+  assert.equal(body.source, 'live');
+  assert.equal(body.totals.starts, 1);
+});

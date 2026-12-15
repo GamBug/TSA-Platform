@@ -2,7 +2,7 @@
 // Records committed attempt transitions only (never per-answer saves), excludes rehearsals/smoke runs by explicit
 // origin, deduplicates by attempt/transition key, isolates reporting failures/backpressure off the student path,
 // enforces 30-day event and 12-month hourly retention, and exposes zero personal data.
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFile, chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -282,6 +282,7 @@ export function createExamTrafficTracker({
   enabled = true,
   excludeRehearsalMode = false,
   excludedOrigins = null,
+  excludeOriginSecret = null,
   waitingRoomMeasured = true,
   maxPendingEvents = DEFAULT_MAX_PENDING_EVENTS,
   flushIntervalMs = DEFAULT_FLUSH_INTERVAL_MS,
@@ -296,6 +297,9 @@ export function createExamTrafficTracker({
 
   let isEnabled = Boolean(enabled);
   const excludedOriginSet = normalizeExcludedOrigins(excludedOrigins);
+  const exclusionSecretBuf = typeof excludeOriginSecret === 'string' && excludeOriginSecret.trim().length > 0
+    ? Buffer.from(excludeOriginSecret.trim(), 'utf8')
+    : null;
   const eventsFile = fileDirectory ? path.join(fileDirectory, 'exam-traffic-events.jsonl') : null;
   const rollupsFile = fileDirectory ? path.join(fileDirectory, 'exam-traffic-rollups.json') : null;
 
@@ -342,11 +346,18 @@ export function createExamTrafficTracker({
     return bucket;
   }
 
-  function isExcludedOrigin(origin) {
+  function hasValidExclusionToken(token) {
+    if (!exclusionSecretBuf) return true;
+    if (typeof token !== 'string' || !token) return false;
+    const supplied = Buffer.from(token, 'utf8');
+    return supplied.length === exclusionSecretBuf.length && timingSafeEqual(supplied, exclusionSecretBuf);
+  }
+
+  function isExcludedOrigin(origin, originToken = null) {
     if (excludeRehearsalMode) return true;
     if (typeof origin !== 'string' || !origin.trim()) return false;
     const normalized = origin.trim().toLowerCase();
-    if (EXCLUDED_ORIGIN_LABELS.has(normalized)) return true;
+    if (EXCLUDED_ORIGIN_LABELS.has(normalized)) return hasValidExclusionToken(originToken);
     return excludedOriginSet.has(normalized);
   }
 
@@ -409,7 +420,7 @@ export function createExamTrafficTracker({
     if (!attemptId || !TRAFFIC_TRANSITIONS.includes(transition)) return { recorded: false, reason: 'INVALID_EVENT' };
     const atMs = parseInstantMs(event.at) ?? now();
 
-    if (isExcludedOrigin(event.origin)) {
+    if (isExcludedOrigin(event.origin, event.originToken)) {
       recordExcluded(attemptId, atMs);
       return { recorded: false, excluded: true };
     }
@@ -708,7 +719,7 @@ export function createExamTrafficTracker({
       const atMs = parseInstantMs(event.at) ?? now();
       ensureInitializedMeta(atMs, { allowEarlierStart: true });
 
-      if (isExcludedOrigin(event.origin)) {
+      if (isExcludedOrigin(event.origin, event.originToken)) {
         recordExcluded(attemptId, atMs);
         return { recorded: false, excluded: true };
       }

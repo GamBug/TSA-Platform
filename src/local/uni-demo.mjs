@@ -295,6 +295,7 @@ export async function startUniDemo({
   trafficDirectory = undefined,
   trafficEnabled = adminEnv.DEMO_TRAFFIC_ENABLED !== 'false',
   trafficExcludedOrigins = adminEnv.DEMO_TRAFFIC_EXCLUDE_ORIGINS ?? null,
+  trafficExcludeSecret = adminEnv.DEMO_TRAFFIC_EXCLUDE_SECRET ?? null,
   trafficNow = undefined,
   recordRehearsals = false,
 } = {}) {
@@ -342,6 +343,7 @@ export async function startUniDemo({
     enabled: trafficEnabled,
     excludeRehearsalMode: mode === 'REHEARSAL' && !recordRehearsals,
     excludedOrigins: trafficExcludedOrigins,
+    excludeOriginSecret: trafficExcludeSecret,
     waitingRoomMeasured: true,
     reconcileReader: (sinceIso) => (runtime ? runtime.readTrafficAttemptsSince(sinceIso, 5000) : []),
     ...(trafficNow ? { now: trafficNow } : {}),
