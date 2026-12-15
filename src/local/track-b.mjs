@@ -22,7 +22,7 @@ import {
 import { createPrototypeServer } from '../../apps/practice-prototype/server.mjs';
 import { privateQuestionFixture } from '../../apps/practice-prototype/src/private-question-fixture.mjs';
 import { LOCAL_SOURCE_VERSION_HASH, ensureLocalSourceSeed, ensureLocalTaxonomy, inspectLocalSourceSeed, createPrivateTemplate } from './seed.mjs';
-import { ensureRuntimeRoles, runtimePoolConfig, startPersistentPostgres, validateTrackBDataPath } from './postgres.mjs';
+import { ensureRuntimeRoles, resolveServingPgSettingsFromEnv, runtimePoolConfig, startPersistentPostgres, validateTrackBDataPath } from './postgres.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_PORT = 4174;
@@ -153,6 +153,31 @@ function asError(code, message, requestId, extraHeaders = {}) {
   return response(503, { error: { code, message, requestId, details: {} } }, { 'x-request-id': requestId, ...extraHeaders });
 }
 
+function parsePoolMax(value, fallback, name) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 100) {
+    throw new RangeError(`${name} must be an integer from 1 through 100`);
+  }
+  return parsed;
+}
+
+function parsePollSetting(value, fallback, name, min = 10, max = 60_000) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    throw new RangeError(`${name} must be an integer from ${min} through ${max}`);
+  }
+  return parsed;
+}
+
+function parseOptionalBoolean(value, fallback, name) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (value === true || value === 'true') return true;
+  if (value === false || value === 'false') return false;
+  throw new TypeError(`${name} must be true or false`);
+}
+
 /**
  * Create the persistent local stack without starting listening sockets until the
  * production-mode guard, cluster checks, migrations and synthetic bootstrap pass.
@@ -162,6 +187,7 @@ export async function createTrackBRuntime({
   dataDirectory = path.join(ROOT, '.local', 'track-b'),
   port = DEFAULT_PORT,
   pgBin,
+  pgSettings = null,
   prepareDatabase,
   imageStore = null,
   localRoutes = {},
@@ -177,11 +203,46 @@ export async function createTrackBRuntime({
   localRoutePrefix = null,
   capacityGate = null,
   maintenance = null,
+  persistentServing = false,
+  preserveActiveSessions = false,
+  mintGuestsOnDemand = false,
+  allowMintedGuests = mintGuestsOnDemand || persistentServing,
+  pollMilliseconds = undefined,
+  idlePollMilliseconds = undefined,
+  immediateWake = undefined,
+  poolLimits = null,
+  releaseUnusedBankPool = undefined,
 } = {}) {
   assertLocalEnvironment(env);
+  if (typeof persistentServing !== 'boolean') throw new TypeError('persistentServing must be boolean');
+  if (typeof preserveActiveSessions !== 'boolean') throw new TypeError('preserveActiveSessions must be boolean');
+  if (typeof mintGuestsOnDemand !== 'boolean') throw new TypeError('mintGuestsOnDemand must be boolean');
+  if (typeof allowMintedGuests !== 'boolean') throw new TypeError('allowMintedGuests must be boolean');
   const publicMode = normalizePublicDemo(publicDemo);
   const localGuestMode = normalizeLocalGuests(localGuests, publicMode);
   const guestPool = publicMode?.guestPool ?? localGuestMode?.guestPool ?? 0;
+  const effectivePgSettings = pgSettings ?? resolveServingPgSettingsFromEnv(env);
+  const effectivePollMs = parsePollSetting(pollMilliseconds ?? env.DEMO_WORKER_POLL_MS, 100, 'DEMO_WORKER_POLL_MS');
+  const effectiveIdlePollMs = parsePollSetting(
+    idlePollMilliseconds ?? env.DEMO_WORKER_IDLE_POLL_MS,
+    effectivePollMs,
+    'DEMO_WORKER_IDLE_POLL_MS',
+    effectivePollMs,
+  );
+  const effectiveImmediateWake = parseOptionalBoolean(
+    immediateWake ?? env.DEMO_WORKER_IMMEDIATE_WAKE,
+    false,
+    'DEMO_WORKER_IMMEDIATE_WAKE',
+  );
+  const effectiveReleaseBankPool = parseOptionalBoolean(
+    releaseUnusedBankPool ?? env.DEMO_RELEASE_UNUSED_BANK_POOL,
+    false,
+    'DEMO_RELEASE_UNUSED_BANK_POOL',
+  );
+  const examPoolMax = parsePoolMax(poolLimits?.exam ?? env.DEMO_PG_EXAM_POOL_MAX, 16, 'DEMO_PG_EXAM_POOL_MAX');
+  const identityPoolMax = parsePoolMax(poolLimits?.identity ?? env.DEMO_PG_IDENTITY_POOL_MAX, 8, 'DEMO_PG_IDENTITY_POOL_MAX');
+  const bankPoolMax = parsePoolMax(poolLimits?.bank ?? env.DEMO_PG_BANK_POOL_MAX, 6, 'DEMO_PG_BANK_POOL_MAX');
+  const workerPoolMax = parsePoolMax(poolLimits?.worker ?? env.DEMO_PG_WORKER_POOL_MAX, 4, 'DEMO_PG_WORKER_POOL_MAX');
   if (localRoutePrefix !== null && (typeof localRoutePrefix !== 'string' || !/^\/local\/[a-z-]+\/$/.test(localRoutePrefix))) {
     throw new TypeError('localRoutePrefix must look like /local/<name>/');
   }
@@ -224,7 +285,7 @@ export async function createTrackBRuntime({
   const bootstrapEnv = { ...env, LOCAL_AUTH_TRUSTED_ORIGIN: env.LOCAL_AUTH_TRUSTED_ORIGIN ?? expectedOrigin };
   validateLocalSyntheticConfig(bootstrapEnv);
   const absoluteDataDirectory = await checkDataDirectory(dataDirectory);
-  const database = await startPersistentPostgres(absoluteDataDirectory, { pgBin });
+  const database = await startPersistentPostgres(absoluteDataDirectory, { pgBin, pgSettings: effectivePgSettings });
   let ownerPool = database.ownerPool;
   let identityPool;
   let bankPool;
@@ -257,8 +318,17 @@ export async function createTrackBRuntime({
     await backupLocalDatabase({ connectionConfig: database.connectionConfig,
       directory: `${absoluteDataDirectory}-backups`, pgBin });
     await migrate(ownerPool);
-    await bootstrapLocalSyntheticIdentity(ownerPool, { env: bootstrapEnv });
-    if (guestPool > 0) await preparePublicGuestIdentity(ownerPool, { env: bootstrapEnv, guestPool });
+    await bootstrapLocalSyntheticIdentity(ownerPool, {
+      env: bootstrapEnv,
+      allowExistingGuests: persistentServing || allowMintedGuests,
+    });
+    if (guestPool > 0) {
+      await preparePublicGuestIdentity(ownerPool, {
+        env: bootstrapEnv,
+        guestPool,
+        preserveActiveSessions,
+      });
+    }
     await ensureLocalTaxonomy(ownerPool);
     const sourceSeedState = await inspectLocalSourceSeed(ownerPool);
     await ensureRuntimeRoles(ownerPool, { student: studentEnabled });
@@ -280,17 +350,19 @@ export async function createTrackBRuntime({
     const prepared = prepareDatabase ? await prepareDatabase(ownerPool) : null;
 
     identityPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_identity', 'tsa-track-b-identity'), {
-      max: 8, connectionTimeoutMillis: 10_000, applicationName: 'tsa-track-b-identity',
+      max: identityPoolMax, connectionTimeoutMillis: 10_000, applicationName: 'tsa-track-b-identity',
     });
     bankPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_bank', 'tsa-track-b-bank'), {
-      max: 6, connectionTimeoutMillis: 2_000, applicationName: 'tsa-track-b-bank',
+      max: bankPoolMax, connectionTimeoutMillis: 2_000, applicationName: 'tsa-track-b-bank',
     });
 
     if (studentEnabled) {
       examPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam', 'tsa-track-b-exam'), {
-        max: 16, connectionTimeoutMillis: 15_000, applicationName: 'tsa-track-b-exam',
+        max: examPoolMax, connectionTimeoutMillis: 15_000, applicationName: 'tsa-track-b-exam',
       });
-      workerPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam_worker', 'tsa-track-b-exam-worker'));
+      workerPool = createDatabasePool(runtimePoolConfig(database.connectionConfig, 'tsa_track_b_exam_worker', 'tsa-track-b-exam-worker'), {
+        max: workerPoolMax, applicationName: 'tsa-track-b-exam-worker',
+      });
     }
 
     // Requests must never run with the migration owner pool still open.
@@ -298,9 +370,20 @@ export async function createTrackBRuntime({
     ownerPool = null;
 
     const rate = Object.freeze({ capacity: 100, refillPerSecond: 10 });
+    const hasActiveWork = async () => {
+      if (!workerPool) return false;
+      const res = await workerPool.query('SELECT tsa.demo_activity_counts() AS counts');
+      const row = res.rows[0]?.counts;
+      if (!row || typeof row !== 'object') return true;
+      return (Number(row.activeAttempts) + Number(row.reservations) + Number(row.ungradedJobs)) > 0;
+    };
     const student = studentEnabled ? await prepareStudentComponents({
       identityPool, examPool, workerPool, env, port, imageStore,
-      pollMilliseconds: 100, sweepBatchSize: 10, executorId: 'local-retained-student',
+      pollMilliseconds: effectivePollMs,
+      idlePollMilliseconds: effectiveIdlePollMs,
+      immediateWake: effectiveImmediateWake,
+      hasActiveWork,
+      sweepBatchSize: 10, executorId: 'local-retained-student',
       leaseSeconds: 30, retrySeconds: 1,
       createRate: rate, saveRate: { user: rate, attempt: rate }, enableNumericPractice: numericEnabled,
       enableClozeMatching: clozeMatchingEnabled, enableFullSimulation: fullSimulationEnabled,
@@ -388,26 +471,37 @@ export async function createTrackBRuntime({
       throw new Error('Configured LOCAL_AUTH_TRUSTED_ORIGIN does not match the bound loopback address');
     }
     validateLocalSyntheticConfig(handlerEnv);
-    const identityService = await createLocalSyntheticIdentityService(identityPool,
-      { env: handlerEnv, guestPool, guestsOnly: Boolean(publicMode) });
+    const identityService = await createLocalSyntheticIdentityService(identityPool, {
+      env: handlerEnv,
+      guestPool,
+      guestsOnly: Boolean(publicMode),
+      mintGuestsOnDemand,
+      allowMintedGuests,
+    });
     const authHandler = await createLocalAuthHandler({ pool: identityPool, env: handlerEnv,
       guardGuestAdmission: maintenance ? (fn) => maintenance.runAdmission(fn) : null,
-      publicGuests: publicMode ? { guestPool: publicMode.guestPool,
+      mintGuestsOnDemand,
+      allowMintedGuests,
+      publicGuests: publicMode ? { guestPool: publicMode.guestPool, mintGuestsOnDemand, allowMintedGuests,
         limiter: createSlidingWindowLimiter({ limit: publicMode.guestsPerHour, windowMilliseconds: 3_600_000 }) } : null,
       // Loopback only: every request shares one address, so the limit only stops a runaway client.
-      localGuests: localGuestMode ? { guestPool: localGuestMode.guestPool,
+      localGuests: localGuestMode ? { guestPool: localGuestMode.guestPool, mintGuestsOnDemand, allowMintedGuests,
         limiter: createSlidingWindowLimiter({ limit: 10_000, windowMilliseconds: 3_600_000 }) } : null });
     let bankHandler = null, numericBankHandler = null, clozeMatchingBankHandler = null, templateHandler = null;
     // Public mode creates its staff handlers only for the startup seed, and never routes them.
     const staffIdentity = publicMode
-      ? await createLocalSyntheticIdentityService(identityPool, { env: handlerEnv, guestPool: publicMode.guestPool, guestsOnly: false })
+      ? await createLocalSyntheticIdentityService(identityPool, { env: handlerEnv, guestPool: publicMode.guestPool, guestsOnly: false, allowMintedGuests })
       : identityService;
     const staffAuth = publicMode
-      ? await createLocalAuthHandler({ pool: identityPool, env: handlerEnv, guestPool: publicMode.guestPool }) : authHandler;
+      ? await createLocalAuthHandler({ pool: identityPool, env: handlerEnv, guestPool: publicMode.guestPool, allowMintedGuests }) : authHandler;
     const seedBankHandler = await createBankHandler({ bankPool, identityService: staffIdentity, trustedOrigin: origin, imageStore, enableReviewContext: true, enableReviewEvidence: true, enableReviewHistory: true, enableDatasetPreflight: true, enableFixedDiagnostics: true, enableFixedStockRehearsal: true, enableFixedSealMetadata: true });
     const sourceSeed = await ensureLocalSourceSeed({
       authHandler: staffAuth, bankHandler: seedBankHandler, origin, existing: sourceSeedState,
     });
+    if (publicMode && effectiveReleaseBankPool && bankPool) {
+      await endPoolBounded(bankPool, 'Bank');
+      bankPool = null;
+    }
     if (!publicMode) {
       bankHandler = seedBankHandler;
       numericBankHandler = numericEnabled ? await createBankHandler({ bankPool, identityService, trustedOrigin: origin, imageStore,
@@ -473,6 +567,7 @@ export async function createTrackBRuntime({
             reservations,
             ungradedJobs,
             totalActive: activeAttempts + reservations + ungradedJobs,
+            persistentServingDb: persistentServing,
           };
         } catch {
           return { available: false, reason: 'Could not query active exam counts from PostgreSQL.' };

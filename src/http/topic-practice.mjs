@@ -27,7 +27,7 @@ async function readBody(request) {
 }
 
 /** Additive local interfaces; all attempts continue through the frozen lifecycle. */
-export function createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate }) {
+export function createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate, onWorkEnqueued = null }) {
   const service = createTopicPracticeService({ examPool, identityService, createRate });
   return async (request) => {
     const requestId = randomUUID();
@@ -51,6 +51,9 @@ export function createTopicPracticeHandler({ examPool, identityService, trustedO
       const current = await identityService.validateMutation(request);
       if (!current || current.userId !== principal.userId) throw new BankCommandError(403, 'CSRF_FAILED');
       const result = await service.create(current, request.headers.get('idempotency-key'), await readBody(request));
+      if (typeof onWorkEnqueued === 'function' && result.status >= 200 && result.status < 300) {
+        try { onWorkEnqueued('active'); } catch {}
+      }
       return reply(result.status, result.body, requestId);
     } catch (error) {
       const known = error instanceof BankCommandError && [400,401,403,404,405,409,410,413,422,429,503].includes(error.status);

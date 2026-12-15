@@ -3,13 +3,15 @@ import { installDemoPreparation } from './demo-preparation.mjs';
 // Bank: the source is backed up first and is never migrated, seeded or written.
 // Students receive published versions only; see uni-demo-seed.mjs.
 import { spawn } from 'node:child_process';
-import { lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, mkdtemp, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLocalImageStore } from '../modules/media/local-image-store.mjs';
 import { backupLocalDatabase, restoreLocalDatabase } from './database-backup.mjs';
-import { startPersistentPostgres } from './postgres.mjs';
+import { resolveServingPgSettingsFromEnv, startPersistentPostgres, validatePgSettings, validateTrackBDataPath } from './postgres.mjs';
+import { computeBankFingerprint, syncBankIntoServingDb, upsertServingDbState } from './serving-bank-sync.mjs';
 import { createTrackBRuntime, PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from './track-b.mjs';
 import { applyPublicDemoSpeedups } from './public-demo-speedups.mjs';
 import { createCapacityGate } from '../http/capacity-gate.mjs';
@@ -92,14 +94,14 @@ function connectionArguments(config) {
 }
 
 /** Back up an existing private Bank cluster without changing its schema or data. */
-export async function exportBankArchive({ dataDirectory, pgBin } = {}) {
+export async function exportBankArchive({ dataDirectory, pgBin, transient = process.env.DEMO_TRANSIENT_LOW_MEM !== 'false' } = {}) {
   if (typeof dataDirectory !== 'string' || dataDirectory.length === 0) throw new TypeError('A source Bank data directory is required');
   const absolute = path.resolve(dataDirectory);
   // Opening a missing path would initialize a new empty cluster there.
   const info = await lstat(absolute).catch((error) => error?.code === 'ENOENT' ? null : Promise.reject(error));
   const marker = info?.isDirectory() ? await lstat(path.join(absolute, '.tsa-track-b-cluster')).catch(() => null) : null;
   if (!marker?.isFile()) throw new Error(`No private Bank data was found at ${absolute}`);
-  const database = await startPersistentPostgres(absolute, { pgBin });
+  const database = await startPersistentPostgres(absolute, { pgBin, transient });
   try {
     return await backupLocalDatabase({ connectionConfig: database.connectionConfig, directory: `${absolute}-backups`, pgBin });
   } finally {
@@ -107,9 +109,9 @@ export async function exportBankArchive({ dataDirectory, pgBin } = {}) {
   }
 }
 
-export async function restoreArchive({ archive, roles, clusterDirectory, workDirectory, pgBin }) {
+export async function restoreArchive({ archive, roles, clusterDirectory, workDirectory, pgBin, transient = false }) {
   const binDirectory = await resolveBinDirectory(pgBin);
-  const database = await startPersistentPostgres(clusterDirectory, { pgBin });
+  const database = await startPersistentPostgres(clusterDirectory, { pgBin, transient });
   try {
     await database.closeOwnerPool();
     // The demo cluster already has its bootstrap role; every other source role is recreated.
@@ -137,7 +139,7 @@ const BACKUP_NAME = /^before-start-[A-Za-z0-9_-]+$/;
  * cluster: the cluster is started only for the restore, so no serving pool is disturbed; the caller refreshes its
  * snapshot afterwards. Throws with `code` BACKUP_GONE when the folder or its archive was pruned.
  */
-export async function restoreBankBackupArchive({ dataDirectory, backupName, pgBin } = {}) {
+export async function restoreBankBackupArchive({ dataDirectory, backupName, pgBin, transient = process.env.DEMO_TRANSIENT_LOW_MEM !== 'false' } = {}) {
   if (typeof dataDirectory !== 'string' || !dataDirectory) throw new TypeError('A Bank data directory is required');
   if (typeof backupName !== 'string' || !BACKUP_NAME.test(backupName) || path.basename(backupName) !== backupName) {
     throw new TypeError('Invalid backup name');
@@ -150,7 +152,7 @@ export async function restoreBankBackupArchive({ dataDirectory, backupName, pgBi
     failure.code = 'BACKUP_GONE';
     throw failure;
   }
-  const database = await startPersistentPostgres(absolute, { pgBin });
+  const database = await startPersistentPostgres(absolute, { pgBin, transient });
   try {
     await database.closeOwnerPool();
     await restoreLocalDatabase({ connectionConfig: database.connectionConfig, archive, pgBin });
@@ -277,6 +279,16 @@ export async function startUniDemo({
   maintenanceDrainTimeoutMs = undefined,
   maintenanceDrainPollMs = DEFAULT_DRAIN_POLL_MS,
   getActivityCountsOverride = null,
+  servingDbDirectory = adminEnv.DEMO_SERVING_DB_DIRECTORY || null,
+  mintGuestsOnDemand = undefined,
+  pgSettings = null,
+  pollMilliseconds = undefined,
+  idlePollMilliseconds = undefined,
+  immediateWake = undefined,
+  poolLimits = null,
+  releaseUnusedBankPool = undefined,
+  transientLowMem = adminEnv.DEMO_TRANSIENT_LOW_MEM !== 'false',
+  demoPreparationSeconds = 300,
 } = {}) {
   if (!UNI_DEMO_MODES.includes(mode)) throw new TypeError('mode must be PUBLISHED or REHEARSAL');
   if (mode === 'PUBLISHED' && (sourceArchive !== undefined || typeof sourceDataDirectory !== 'string')) {
@@ -289,6 +301,22 @@ export async function startUniDemo({
   if (publicOrigin !== undefined && (typeof publicOrigin !== 'string' || !/^https:\/\//.test(publicOrigin))) {
     throw new TypeError('The public demo origin must be an https origin');
   }
+  const resolvedServingDb = servingDbDirectory ? await validateTrackBDataPath(servingDbDirectory) : null;
+  if (resolvedServingDb && mode === 'PUBLISHED' && resolvedServingDb === path.resolve(sourceDataDirectory)) {
+    throw new Error('Serving DB directory must stay separate from the retained Bank directory');
+  }
+  const effectiveMintGuestsOnDemand = mintGuestsOnDemand ?? (resolvedServingDb !== null && publicOrigin !== undefined);
+  const effectivePgSettings = pgSettings !== null ? validatePgSettings(pgSettings) : resolveServingPgSettingsFromEnv(adminEnv);
+  const effectivePollMs = pollMilliseconds ?? (adminEnv.DEMO_WORKER_POLL_MS ? Number(adminEnv.DEMO_WORKER_POLL_MS) : 100);
+  const effectiveIdlePollMs = idlePollMilliseconds ?? (adminEnv.DEMO_WORKER_IDLE_POLL_MS ? Number(adminEnv.DEMO_WORKER_IDLE_POLL_MS) : effectivePollMs);
+  const effectiveImmediateWake = immediateWake ?? (adminEnv.DEMO_WORKER_IMMEDIATE_WAKE === 'true');
+  const effectiveReleaseBankPool = releaseUnusedBankPool ?? (adminEnv.DEMO_RELEASE_UNUSED_BANK_POOL === 'true');
+  const effectivePoolLimits = poolLimits ?? {
+    ...(adminEnv.DEMO_PG_EXAM_POOL_MAX ? { exam: Number(adminEnv.DEMO_PG_EXAM_POOL_MAX) } : {}),
+    ...(adminEnv.DEMO_PG_IDENTITY_POOL_MAX ? { identity: Number(adminEnv.DEMO_PG_IDENTITY_POOL_MAX) } : {}),
+    ...(adminEnv.DEMO_PG_BANK_POOL_MAX ? { bank: Number(adminEnv.DEMO_PG_BANK_POOL_MAX) } : {}),
+    ...(adminEnv.DEMO_PG_WORKER_POOL_MAX ? { worker: Number(adminEnv.DEMO_PG_WORKER_POOL_MAX) } : {}),
+  };
   const liveAdmin = publicOrigin !== undefined && liveAdminEnabled === true;
   const shared = mode === 'PUBLISHED' && adminEnv.DEMO_BANK_SYNC === 'true';
   if (shared && publicOrigin !== undefined && !liveAdmin) throw new Error('Shared Bank requires writable live admin');
@@ -306,7 +334,21 @@ export async function startUniDemo({
   if (!Number.isSafeInteger(drainTimeoutMs) || drainTimeoutMs < 1 || drainTimeoutMs > 24 * 60 * 60 * 1000) {
     throw new RangeError('DEMO_MAINTENANCE_DRAIN_TIMEOUT_MS must be a positive integer');
   }
-  const exported = mode === 'PUBLISHED' ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin }) : sourceArchive;
+  let reopeningServingDb = false;
+  if (resolvedServingDb) {
+    const marker = await readFile(path.join(resolvedServingDb, '.tsa-track-b-cluster'), 'utf8').catch(() => null);
+    const version = await readFile(path.join(resolvedServingDb, 'PG_VERSION'), 'utf8').catch(() => null);
+    reopeningServingDb = marker === 'track-b-local-cluster/1\n' && version?.trim() === '18';
+    if (!reopeningServingDb) {
+      const entries = await readdir(resolvedServingDb).catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)));
+      if (entries && entries.length > 0) {
+        throw new Error(`Refusing uninitialized non-empty serving DB directory ${resolvedServingDb}`);
+      }
+    }
+  }
+  const exported = (!reopeningServingDb && mode === 'PUBLISHED')
+    ? await exportBankArchive({ dataDirectory: sourceDataDirectory, pgBin, transient: transientLowMem })
+    : (mode === 'REHEARSAL' ? sourceArchive : null);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-'));
   const adminStateDir = mode === 'PUBLISHED' ? path.dirname(path.resolve(sourceDataDirectory)) : root;
   const effectiveMaintenanceSocket = maintenanceSocketPath !== undefined
@@ -326,8 +368,22 @@ export async function startUniDemo({
     ? Object.fromEntries([LIVE_STATUS_PATH, LIVE_PUBLISH_PATH].map((route) => [route,
       (request, context) => adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()])) : {};
   try {
-    const clusterDirectory = path.join(root, 'cluster');
-    await restoreArchive({ archive: exported.archive, roles: exported.roles, clusterDirectory, workDirectory: root, pgBin });
+    const clusterDirectory = resolvedServingDb ?? path.join(root, 'cluster');
+    if (!reopeningServingDb) {
+      if (resolvedServingDb) {
+        const stagingDir = `${resolvedServingDb}.init-${randomUUID().slice(0, 8)}`;
+        try {
+          await restoreArchive({ archive: exported.archive, roles: exported.roles, clusterDirectory: stagingDir, workDirectory: root, pgBin, transient: false });
+          await rmdir(resolvedServingDb).catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)));
+          await rename(stagingDir, resolvedServingDb);
+        } catch (error) {
+          await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+          throw error;
+        }
+      } else {
+        await restoreArchive({ archive: exported.archive, roles: exported.roles, clusterDirectory, workDirectory: root, pgBin, transient: false });
+      }
+    }
     // Open existing private library objects only; a demo never creates an image library.
     const imageDirectory = imageStoreDirectory === null ? null : await lstat(imageStoreDirectory).catch(error => {
       if (error.code === 'ENOENT') return null;
@@ -340,6 +396,16 @@ export async function startUniDemo({
       studentSecurityHeaders: true,
       capacityGate,
       maintenance,
+      persistentServing: Boolean(resolvedServingDb),
+      preserveActiveSessions: reopeningServingDb,
+      mintGuestsOnDemand: effectiveMintGuestsOnDemand,
+      allowMintedGuests: effectiveMintGuestsOnDemand || Boolean(resolvedServingDb),
+      pgSettings: effectivePgSettings,
+      pollMilliseconds: effectivePollMs,
+      idlePollMilliseconds: effectiveIdlePollMs,
+      immediateWake: effectiveImmediateWake,
+      poolLimits: effectivePoolLimits,
+      releaseUnusedBankPool: effectiveReleaseBankPool,
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
         LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false' },
@@ -353,11 +419,51 @@ export async function startUniDemo({
         liveAdminAuth && Object.hasOwn(ADMIN_LIVE_POST_BODY_LIMITS, pathname) && liveAdminAuth.mutationHeaders(headers),
       ) : null,
       prepareDatabase: async (ownerPool) => {
+        if (resolvedServingDb) {
+          if (reopeningServingDb) {
+            const servingState = await upsertServingDbState(ownerPool);
+            if (mode === 'PUBLISHED') {
+              const sourceDb = await startPersistentPostgres(path.resolve(sourceDataDirectory), { pgBin, transient: transientLowMem });
+              try {
+                const sourceFingerprint = await computeBankFingerprint(sourceDb.ownerPool);
+                if (sourceFingerprint !== servingState.bankFingerprint) {
+                  await syncBankIntoServingDb({ servingOwnerPool: ownerPool, sourceOwnerPool: sourceDb.ownerPool });
+                  await upsertServingDbState(ownerPool, { bankFingerprint: sourceFingerprint, synced: true });
+                }
+              } finally {
+                await sourceDb.stop();
+              }
+            } else {
+              const archiveBytes = await readFile(sourceArchive.archive);
+              const archiveFingerprint = `sha256:${createHash('sha256').update(archiveBytes).digest('hex')}`;
+              if (archiveFingerprint !== servingState.bankFingerprint) {
+                const syncDir = path.join(root, 'rehearsal-sync');
+                await restoreArchive({ archive: sourceArchive.archive, roles: sourceArchive.roles, clusterDirectory: syncDir, workDirectory: root, pgBin, transient: transientLowMem });
+                const sourceDb = await startPersistentPostgres(syncDir, { pgBin, transient: transientLowMem });
+                try {
+                  await syncBankIntoServingDb({ servingOwnerPool: ownerPool, sourceOwnerPool: sourceDb.ownerPool });
+                  await upsertServingDbState(ownerPool, { bankFingerprint: archiveFingerprint, synced: true });
+                } finally {
+                  await sourceDb.stop();
+                }
+              }
+            }
+          } else {
+            let initialFingerprint = null;
+            if (mode === 'PUBLISHED') {
+              initialFingerprint = await computeBankFingerprint(ownerPool);
+            } else {
+              const archiveBytes = await readFile(sourceArchive.archive);
+              initialFingerprint = `sha256:${createHash('sha256').update(archiveBytes).digest('hex')}`;
+            }
+            await upsertServingDbState(ownerPool, { bankFingerprint: initialFingerprint, synced: true });
+          }
+        }
         // The admin page reads the whole Bank once here, while the migration-owner connection is still open.
         snapshot = await readBankSnapshot(ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) });
         // The demo runs on a disposable copy, and the speedup caches cover only APPROVED delivery-checked versions.
         const speedups = await applyPublicDemoSpeedups(ownerPool);
-        await installDemoPreparation(ownerPool);
+        await installDemoPreparation(ownerPool, demoPreparationSeconds);
         const report = await seedUniDemoOfferings(ownerPool, { offeringDays });
         report.speedups = speedups;
         notice = buildDemoNotice({ mode, report, sourceCredit });
@@ -402,7 +508,7 @@ export async function startUniDemo({
       // Admin jobs write the owner's retained Bank (PUBLISHED mode only); this demo keeps serving its start-time copy.
       const retained = mode === 'PUBLISHED' ? path.resolve(sourceDataDirectory) : null;
       const refreshSnapshot = retained ? async () => {
-        const database = await startPersistentPostgres(retained, { pgBin });
+        const database = await startPersistentPostgres(retained, { pgBin, transient: transientLowMem });
         try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); } finally { await database.stop(); }
       } : null;
       const replica = shared ? await createBankReplica({
@@ -423,7 +529,7 @@ export async function startUniDemo({
         const generationFile = path.join(adminStateDir, BANK_GENERATION_FILENAME);
         const pendingLiveReload = { count: 0, lastChangedAt: null };
         const refreshLiveSnapshot = liveBankDir ? async () => {
-          const database = await startPersistentPostgres(liveBankDir, { pgBin });
+          const database = await startPersistentPostgres(liveBankDir, { pgBin, transient: transientLowMem });
           try { snapshot = await readBankSnapshot(database.ownerPool, { hideRatingsOf: await goldRatingsToHide(difficultyDirectory) }); }
           finally { await database.stop(); }
         } : null;
@@ -616,8 +722,10 @@ export async function startUniDemo({
     port: runtime.port,
     report: runtime.prepared,
     notice,
-    sourceBackup: mode === 'PUBLISHED' ? exported.archive : null,
-    demoDirectory: root,
+    sourceBackup: mode === 'PUBLISHED' && exported ? exported.archive : null,
+    demoDirectory: resolvedServingDb ?? root,
+    servingDbDirectory: resolvedServingDb,
+    persistentServing: Boolean(resolvedServingDb),
     urls: publicOrigin === undefined ? Object.freeze({
       // The old staff workspace is not offered; the bare origin redirects to the student app.
       staff: null,

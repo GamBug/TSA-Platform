@@ -51,7 +51,7 @@ async function openBank(directory, pgBin) {
     throw error;
   });
   if (pid === null) {
-    const database = await startPersistentPostgres(directory, { pgBin });
+    const database = await startPersistentPostgres(directory, { pgBin, transient: true });
     return { ...database, wasClosed: true };
   }
   const [, dataPath, , port, host] = pid.split('\n');
@@ -118,7 +118,7 @@ export async function snapshotBank({ run, env, onStock = () => {} }) {
     // Library objects are immutable. Copy after the database snapshot so image
     // bytes committed during the backup can also be included.
     await cp(images, imageCopy, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-    const check = await startPersistentPostgres(bank, { pgBin });
+    const check = await startPersistentPostgres(bank, { pgBin, transient: true });
     try {
       const verified = await inspectBank(check.ownerPool, bank);
       if (!isDeepStrictEqual(verified, sourceStock)) throw new Error('Bank inventory changed during snapshot. Run the check again.');

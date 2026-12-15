@@ -399,10 +399,12 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
 /** Run one repository script with Node; output (stdout and stderr) is capped. API keys are not passed on. */
 export function runNodeScript(args, extraEnv) {
   return new Promise((resolve) => {
-    const keep = extraEnv && typeof extraEnv.TRACK_B_DATA_DIRECTORY === 'string' && extraEnv.TRACK_B_DATA_DIRECTORY.length > 0
-      ? ['TRACK_B_DATA_DIRECTORY']
-      : [];
-    const env = scrubEnv({ ...process.env, ...extraEnv }, { keep });
+    const keep = ['TSA_TRANSIENT_LOW_MEM'];
+    if (extraEnv && typeof extraEnv.TRACK_B_DATA_DIRECTORY === 'string' && extraEnv.TRACK_B_DATA_DIRECTORY.length > 0) {
+      keep.push('TRACK_B_DATA_DIRECTORY');
+    }
+    const transientLowMem = extraEnv?.TSA_TRANSIENT_LOW_MEM ?? (process.env.DEMO_TRANSIENT_LOW_MEM === 'false' ? 'false' : 'true');
+    const env = scrubEnv({ ...process.env, ...extraEnv, TSA_TRANSIENT_LOW_MEM: transientLowMem }, { keep });
     const child = spawn(process.execPath, args, { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false });
     let output = '';
     const append = (chunk) => { if (output.length < MAX_OUTPUT) output += chunk; };

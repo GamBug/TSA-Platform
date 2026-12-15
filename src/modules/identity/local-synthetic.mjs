@@ -50,9 +50,10 @@ const POLICY_ROLES = Object.freeze({
   'exam.fixed-form.read': ['EXAM_MANAGER'],
 });
 
-// Public demo guests: pre-created synthetic candidates, one per visitor browser.
+// Public demo guests: pre-created synthetic candidates, plus optional on-demand single-use minting.
 export const LOCAL_GUEST_MAX_POOL = 9_999;
 const GUEST_SUBJECT_PATTERN = /^guest-(\d{4})$/;
+const MINTED_GUEST_SUBJECT_PATTERN = /^guest-mint-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
 
 export function localGuestActor(index) {
   if (!Number.isSafeInteger(index) || index < 1 || index > LOCAL_GUEST_MAX_POOL) {
@@ -82,6 +83,20 @@ function guestActorForRow({ userId, issuer, subject }, guestPool) {
   if (index < 1 || index > guestPool) return null;
   const actor = localGuestActor(index);
   return actor.id === userId ? { ...actor, key: 'guest' } : null;
+}
+
+/** Return an on-demand minted single-use guest actor when the row matches the minted namespace. */
+function mintedGuestActorForRow({ userId, issuer, subject }) {
+  if (issuer !== LOCAL_SYNTHETIC_ISSUER || !isCanonicalUuid(userId)) return null;
+  const match = MINTED_GUEST_SUBJECT_PATTERN.exec(subject ?? '');
+  if (!match || match[1] !== userId) return null;
+  return Object.freeze({
+    id: userId,
+    subject,
+    displayName: `Demo Guest ${userId.slice(0, 8)}`,
+    roles: Object.freeze(['CANDIDATE']),
+    key: 'guest',
+  });
 }
 
 function expectedUserRows(guestPool) {
@@ -231,7 +246,47 @@ async function assertSafeIdentityConnection(pool) {
   return true;
 }
 
-async function assertSyntheticOnlyDatabase(pool, guestPool = 0) {
+async function loadUsersWithRoles(client) {
+  const result = await client.query(`
+    SELECT u.id, u.issuer, u.subject,
+           COALESCE(array_agg(r.role::text ORDER BY r.role::text) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+      FROM tsa.users u
+      LEFT JOIN tsa.user_roles r ON r.user_id = u.id
+     GROUP BY u.id
+     ORDER BY u.id
+  `);
+  return result.rows;
+}
+
+function assertStrictSyntheticActorsAndGuests(rows, { allowExistingGuests = false, allowMintedGuests = false, maxStaticGuest = 0 } = {}) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const baseActors = Object.values(LOCAL_SYNTHETIC_ACTORS);
+  const baseIds = new Set(baseActors.map((actor) => actor.id));
+  for (const actor of baseActors) {
+    const row = byId.get(actor.id);
+    const expectedRoles = [...actor.roles].sort();
+    if (!row || row.issuer !== LOCAL_SYNTHETIC_ISSUER || row.subject !== actor.subject
+        || JSON.stringify(row.roles ?? []) !== JSON.stringify(expectedRoles)) {
+      throw new Error('Database contains an unknown or modified identity; local synthetic mode is refused');
+    }
+  }
+  for (const row of rows) {
+    if (baseIds.has(row.id)) continue;
+    const isStatic = maxStaticGuest > 0
+      && guestActorForRow({ userId: row.id, issuer: row.issuer, subject: row.subject }, maxStaticGuest) !== null;
+    const isMinted = allowMintedGuests
+      && mintedGuestActorForRow({ userId: row.id, issuer: row.issuer, subject: row.subject }) !== null;
+    if (!allowExistingGuests && maxStaticGuest === 0) {
+      throw new Error('Database contains an unknown or modified identity; local synthetic mode is refused');
+    }
+    if ((!isStatic && !isMinted) || row.roles?.length !== 1 || row.roles[0] !== 'CANDIDATE') {
+      throw new Error('Database contains an unexpected guest identity or elevated role; local synthetic mode is refused');
+    }
+  }
+  return byId;
+}
+
+async function assertSyntheticOnlyDatabase(pool, guestPool = 0, { allowMintedGuests = false } = {}) {
   return withTransaction(pool, async (client) => {
     const marker = await client.query(
       'SELECT profile, seed_version FROM tsa_private.local_synthetic_environment WHERE singleton');
@@ -239,12 +294,26 @@ async function assertSyntheticOnlyDatabase(pool, guestPool = 0) {
         || marker.rows[0].seed_version !== 'local-identity/1') {
       throw new Error('Database is not explicitly initialized as SYNTHETIC_ONLY');
     }
-    const result = await client.query(
-      'SELECT id, issuer, subject FROM tsa.users ORDER BY id');
-    const actual = normalizeActorRows(result.rows);
-    const expected = expectedUserRows(guestPool);
-    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-      throw new Error('Database contains an unknown or modified identity; local synthetic mode is refused');
+    if (!allowMintedGuests) {
+      const result = await client.query(
+        'SELECT id, issuer, subject FROM tsa.users ORDER BY id');
+      const actual = normalizeActorRows(result.rows);
+      const expected = expectedUserRows(guestPool);
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+        throw new Error('Database contains an unknown or modified identity; local synthetic mode is refused');
+      }
+      return true;
+    }
+    const rows = await loadUsersWithRoles(client);
+    const byId = assertStrictSyntheticActorsAndGuests(rows, {
+      allowExistingGuests: true,
+      allowMintedGuests: true,
+      maxStaticGuest: LOCAL_GUEST_MAX_POOL,
+    });
+    for (let index = 1; index <= guestPool; index += 1) {
+      if (!byId.has(localGuestActor(index).id)) {
+        throw new Error('Database is missing an expected synthetic guest identity');
+      }
     }
     return true;
   }, { role: 'tsa_identity' });
@@ -264,7 +333,7 @@ async function assertMigrationOwnerConnection(pool) {
   }
 }
 
-export async function bootstrapLocalSyntheticIdentity(pool, { env = process.env } = {}) {
+export async function bootstrapLocalSyntheticIdentity(pool, { env = process.env, allowExistingGuests = false } = {}) {
   validateLocalSyntheticConfig(env);
   await assertMigrationOwnerConnection(pool);
 
@@ -294,6 +363,15 @@ export async function bootstrapLocalSyntheticIdentity(pool, { env = process.env 
     if (marker.rows[0].profile !== 'SYNTHETIC_ONLY' || marker.rows[0].seed_version !== 'local-identity/1') {
       throw new Error('Existing synthetic environment marker is unsupported');
     }
+    if (allowExistingGuests) {
+      const rows = await loadUsersWithRoles(client);
+      assertStrictSyntheticActorsAndGuests(rows, {
+        allowExistingGuests: true,
+        allowMintedGuests: true,
+        maxStaticGuest: LOCAL_GUEST_MAX_POOL,
+      });
+      return { initialized: false };
+    }
     const actualResult = await client.query('SELECT id, issuer, subject FROM tsa.users ORDER BY id');
     const actual = normalizeActorRows(actualResult.rows);
     const expected = Object.values(LOCAL_SYNTHETIC_ACTORS)
@@ -308,11 +386,12 @@ export async function bootstrapLocalSyntheticIdentity(pool, { env = process.env 
 
 /**
  * Public demo only: on the disposable migration-owner connection, create the guest pool
- * and revoke every session that came with the restored copy. Existing staff and student
- * actors stay (published rows reference them) but a guest-only identity service never
- * authenticates them.
+ * and revoke every session that came with the restored copy unless `preserveActiveSessions`
+ * is explicitly requested for reopening a persistent serving database. Existing staff and
+ * fixed student actors stay (published rows reference them) but a guest-only identity
+ * service never authenticates them.
  */
-export async function preparePublicGuestIdentity(pool, { env = process.env, guestPool } = {}) {
+export async function preparePublicGuestIdentity(pool, { env = process.env, guestPool, preserveActiveSessions = false } = {}) {
   validateLocalSyntheticConfig(env);
   validateGuestPool(guestPool);
   await assertMigrationOwnerConnection(pool);
@@ -323,17 +402,27 @@ export async function preparePublicGuestIdentity(pool, { env = process.env, gues
         || marker.rows[0].seed_version !== 'local-identity/1') {
       throw new Error('Public guests require an explicitly initialized SYNTHETIC_ONLY database');
     }
-    const existing = normalizeActorRows((await client.query('SELECT id, issuer, subject FROM tsa.users ORDER BY id')).rows);
-    const expected = expectedUserRows(guestPool);
-    const known = new Set(expected.map((row) => row.id));
-    const existingById = new Map(existing.map((row) => [row.id, row]));
-    const base = Object.values(LOCAL_SYNTHETIC_ACTORS);
-    for (const row of existing) {
-      if (!known.has(row.id)) throw new Error('Database contains an unknown or modified identity; public guests are refused');
-    }
-    for (const actor of base) {
-      if (existingById.get(actor.id)?.subject !== actor.subject) {
-        throw new Error('Database is missing a synthetic actor; public guests are refused');
+    let existingById;
+    if (preserveActiveSessions) {
+      const rows = await loadUsersWithRoles(client);
+      existingById = assertStrictSyntheticActorsAndGuests(rows, {
+        allowExistingGuests: true,
+        allowMintedGuests: true,
+        maxStaticGuest: LOCAL_GUEST_MAX_POOL,
+      });
+    } else {
+      const existing = normalizeActorRows((await client.query('SELECT id, issuer, subject FROM tsa.users ORDER BY id')).rows);
+      const expected = expectedUserRows(guestPool);
+      const known = new Set(expected.map((row) => row.id));
+      existingById = new Map(existing.map((row) => [row.id, row]));
+      const base = Object.values(LOCAL_SYNTHETIC_ACTORS);
+      for (const row of existing) {
+        if (!known.has(row.id)) throw new Error('Database contains an unknown or modified identity; public guests are refused');
+      }
+      for (const actor of base) {
+        if (existingById.get(actor.id)?.subject !== actor.subject) {
+          throw new Error('Database is missing a synthetic actor; public guests are refused');
+        }
       }
     }
     const missing = [];
@@ -351,9 +440,28 @@ export async function preparePublicGuestIdentity(pool, { env = process.env, gues
         "INSERT INTO tsa.user_roles (user_id, role) SELECT unnest($1::uuid[]), 'CANDIDATE'::tsa.user_role",
         [missing.map((actor) => actor.id)]);
     }
+    if (preserveActiveSessions) {
+      const baseActorIds = Object.values(LOCAL_SYNTHETIC_ACTORS).map((actor) => actor.id);
+      const revoked = await client.query(
+        `UPDATE tsa_private.local_auth_sessions
+            SET revoked_at = clock_timestamp()
+          WHERE revoked_at IS NULL
+            AND (user_id IS NULL OR user_id = ANY($1::uuid[]))`,
+        [baseActorIds]);
+      const preserved = await client.query(
+        `SELECT count(*)::integer AS count
+           FROM tsa_private.local_auth_sessions
+          WHERE revoked_at IS NULL AND expires_at > clock_timestamp() AND user_id IS NOT NULL`);
+      return {
+        guests: guestPool,
+        createdGuests: missing.length,
+        revokedSessions: revoked.rowCount,
+        preservedSessions: preserved.rows[0].count,
+      };
+    }
     const revoked = await client.query(
       'UPDATE tsa_private.local_auth_sessions SET revoked_at = clock_timestamp() WHERE revoked_at IS NULL');
-    return { guests: guestPool, createdGuests: missing.length, revokedSessions: revoked.rowCount };
+    return { guests: guestPool, createdGuests: missing.length, revokedSessions: revoked.rowCount, preservedSessions: 0 };
   });
 }
 
@@ -378,7 +486,7 @@ async function createGuestSession(pool) {
   return { ...session, token, csrf };
 }
 
-async function sessionByToken(pool, token, { guestPool = 0, guestsOnly = false } = {}) {
+async function sessionByToken(pool, token, { guestPool = 0, guestsOnly = false, allowMintedGuests = false } = {}) {
   if (!SESSION_TOKEN_PATTERN.test(token)) return null;
   return withTransaction(pool, async (client) => {
     const result = await client.query(
@@ -394,8 +502,11 @@ async function sessionByToken(pool, token, { guestPool = 0, guestsOnly = false }
     if (row.user_id) {
       // A guest-only service (public demo) never authenticates staff or student actors.
       // The staff profile also authenticates pool guests when the database carries them (local guest start).
-      const guestActor = () => guestPool > 0
-        ? guestActorForRow({ userId: row.user_id, issuer: row.issuer, subject: row.subject }, guestPool) : null;
+      const guestActor = () => {
+        if (guestPool <= 0) return null;
+        return guestActorForRow({ userId: row.user_id, issuer: row.issuer, subject: row.subject }, allowMintedGuests ? LOCAL_GUEST_MAX_POOL : guestPool)
+          ?? (allowMintedGuests ? mintedGuestActorForRow({ userId: row.user_id, issuer: row.issuer, subject: row.subject }) : null);
+      };
       actor = guestsOnly ? guestActor()
         : Object.entries(LOCAL_SYNTHETIC_ACTORS)
           .map(([key, value]) => ({ ...value, key }))
@@ -404,6 +515,7 @@ async function sessionByToken(pool, token, { guestPool = 0, guestsOnly = false }
       if (!actor) return null;
       const roleRows = await client.query('SELECT role FROM tsa.user_roles WHERE user_id = $1 ORDER BY role', [row.user_id]);
       roles = roleRows.rows.map((item) => item.role);
+      if (guestsOnly && (roles.length !== 1 || roles[0] !== 'CANDIDATE')) return null;
     }
     return {
       principal: safePrincipal(actor, roles, row.id, row.expires_at),
@@ -528,26 +640,39 @@ async function loginSyntheticActor(pool, guestPrincipal, actorKey) {
 }
 
 /**
- * Give this browser the next guest nobody has used yet. A guest is never recycled: once it has
+ * Give this browser a single-use guest nobody has used yet. A guest is never recycled: once it has
  * had a session it counts as used. One advisory lock serializes claims so two visitors never
- * share a guest. Returns null when the pool is exhausted.
+ * share a guest. When `mintOnDemand` is enabled, exhaustions of the pre-created pool mint a new
+ * `CANDIDATE`-only synthetic guest via `tsa_private.mint_synthetic_guest()`. Otherwise returns null.
  */
-async function startGuestSession(pool, guestPool) {
+async function startGuestSession(pool, guestPool, { mintOnDemand = false } = {}) {
   const token = createOpaqueToken();
   const csrf = createOpaqueToken();
   return withTransaction(pool, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['tsa-local-guest-claim']);
     const free = await client.query(
       `SELECT u.id, u.issuer, u.subject FROM tsa.users u
-        WHERE u.issuer = $1 AND u.subject ~ '^guest-[0-9]{4}$' AND u.disabled_at IS NULL
+        WHERE u.issuer = $1 AND u.subject ~ '^guest-[0-9]{4}$'
+          AND substring(u.subject from 7)::integer BETWEEN 1 AND $2
+          AND u.disabled_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM tsa_private.local_auth_sessions s WHERE s.user_id = u.id)
-        ORDER BY u.id LIMIT 1`, [LOCAL_SYNTHETIC_ISSUER]);
-    if (free.rows.length === 0) return null;
-    const actor = guestActorForRow({ userId: free.rows[0].id, issuer: free.rows[0].issuer, subject: free.rows[0].subject }, guestPool);
-    if (!actor) throw new Error('Guest pool contains an unexpected identity');
+        ORDER BY u.id LIMIT 1`, [LOCAL_SYNTHETIC_ISSUER, guestPool]);
+    let actor;
+    if (free.rows.length > 0) {
+      actor = guestActorForRow({ userId: free.rows[0].id, issuer: free.rows[0].issuer, subject: free.rows[0].subject }, guestPool);
+      if (!actor) throw new Error('Guest pool contains an unexpected identity');
+    } else if (mintOnDemand) {
+      const minted = (await client.query('SELECT tsa_private.mint_synthetic_guest() AS guest')).rows[0]?.guest;
+      actor = minted
+        ? mintedGuestActorForRow({ userId: minted.id, issuer: minted.issuer, subject: minted.subject })
+        : null;
+      if (!actor) throw new Error('On-demand guest minting returned an unexpected identity');
+    } else {
+      return null;
+    }
     const roles = (await client.query('SELECT role FROM tsa.user_roles WHERE user_id = $1 ORDER BY role', [actor.id]))
       .rows.map((row) => row.role);
-    if (!roles.includes('CANDIDATE')) throw new Error('Guest pool contains an identity without the candidate role');
+    if (roles.length !== 1 || roles[0] !== 'CANDIDATE') throw new Error('Guest pool contains an identity without the candidate-only role');
     const created = await client.query(
       `WITH timestamp_value AS MATERIALIZED (SELECT clock_timestamp() AS created_at)
        INSERT INTO tsa_private.local_auth_sessions
@@ -582,19 +707,28 @@ async function revokeLocalSession(pool, principal) {
  * and the fixed actor login is unavailable. `guestsOnly: false` is the staff profile: fixed actors
  * and pool guests both authenticate (the local demo offers one-click guests beside the API login).
  */
-export async function createLocalSyntheticIdentityService(pool, { env = process.env, guestPool = 0, guestsOnly = guestPool > 0 } = {}) {
+export async function createLocalSyntheticIdentityService(pool, {
+  env = process.env,
+  guestPool = 0,
+  guestsOnly = guestPool > 0,
+  mintGuestsOnDemand = false,
+  allowMintedGuests = mintGuestsOnDemand,
+} = {}) {
   validateLocalSyntheticConfig(env);
+  if (typeof mintGuestsOnDemand !== 'boolean') throw new TypeError('mintGuestsOnDemand must be boolean');
+  if (typeof allowMintedGuests !== 'boolean') throw new TypeError('allowMintedGuests must be boolean');
   if (guestPool !== 0) validateGuestPool(guestPool);
   if (guestsOnly && guestPool === 0) throw new TypeError('guestsOnly needs a guest pool');
+  if (mintGuestsOnDemand && guestPool === 0) throw new TypeError('mintGuestsOnDemand needs a guest pool');
   await assertSafeIdentityConnection(pool);
-  await assertSyntheticOnlyDatabase(pool, guestPool);
-  const guests = Object.freeze({ guestPool, guestsOnly });
+  await assertSyntheticOnlyDatabase(pool, guestPool, { allowMintedGuests });
+  const guests = Object.freeze({ guestPool, guestsOnly, allowMintedGuests });
   return Object.freeze({
     guestMode: guestsOnly,
     createGuestSession: () => createGuestSession(pool),
     startGuestSession: async () => {
       if (guestPool === 0) throw new Error('Guest sessions need a database that carries a guest pool');
-      return startGuestSession(pool, guestPool);
+      return startGuestSession(pool, guestPool, { mintOnDemand: mintGuestsOnDemand });
     },
     authenticate: (request) => authenticateLocalRequest(pool, request, guests),
     validateMutation: (request) => validateLocalMutation(pool, request, env, guests),

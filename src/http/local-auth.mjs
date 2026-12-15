@@ -131,7 +131,7 @@ export const GUEST_POOL_EXHAUSTED_MESSAGE = 'Bản demo đã đủ lượt truy 
  * `localGuests` ({ guestPool, limiter }) keeps the staff profile on loopback and adds
  * POST /local-auth/guest, so the local student app starts one-click guests too.
  */
-export async function createLocalAuthHandler({ pool, env = process.env, publicGuests = null, localGuests = null, guestPool = 0, guardGuestAdmission = null } = {}) {
+export async function createLocalAuthHandler({ pool, env = process.env, publicGuests = null, localGuests = null, guestPool = 0, guardGuestAdmission = null, mintGuestsOnDemand = false, allowMintedGuests = mintGuestsOnDemand } = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A configured PostgreSQL pool is required');
   }
@@ -143,11 +143,14 @@ export async function createLocalAuthHandler({ pool, env = process.env, publicGu
     throw new TypeError('localGuests requires a guestPool size and a limiter, and excludes publicGuests');
   }
   const guests = publicGuests ?? localGuests;
+  const effectiveMint = Boolean(guests?.mintGuestsOnDemand ?? mintGuestsOnDemand);
+  const effectiveAllowMinted = Boolean(guests?.allowMintedGuests ?? allowMintedGuests ?? effectiveMint);
   const trustedOrigin = validateLocalSyntheticConfig(env);
   // `guestPool` without `publicGuests` is the staff profile on a database that carries guests;
   // it exists only for startup work and is never routed to visitors.
   const identity = await createLocalSyntheticIdentityService(pool, publicGuests
-    ? { env, guestPool: publicGuests.guestPool } : { env, guestPool: localGuests?.guestPool ?? guestPool, guestsOnly: false });
+    ? { env, guestPool: publicGuests.guestPool, mintGuestsOnDemand: effectiveMint, allowMintedGuests: effectiveAllowMinted }
+    : { env, guestPool: localGuests?.guestPool ?? guestPool, guestsOnly: false, mintGuestsOnDemand: effectiveMint, allowMintedGuests: effectiveAllowMinted });
 
   async function handleGuest(request, context) {
     const principal = await identity.authenticate(request);

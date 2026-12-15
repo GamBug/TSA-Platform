@@ -228,40 +228,65 @@ export async function readStock(client) {
   return { versions, bundles: new Map(bundleRows.map((row) => [row.id, row.size])), workflow };
 }
 
-async function insertOffering(client, { schemaVersion, taxonomyVersionId, config, offeringDays }) {
+async function ensureOffering(client, { existing, schemaVersion, taxonomyVersionId, config, offeringDays }) {
+  const hash = contentHash(config);
+  const match = existing.find((row) => row.schemaVersion === schemaVersion
+    && row.taxonomyVersionId === taxonomyVersionId
+    && row.contentHash === hash);
+  if (match) {
+    await client.query(
+      `UPDATE tsa.blueprint_offerings
+          SET enabled = true,
+              available_from = LEAST(available_from, clock_timestamp() - interval '1 hour'),
+              available_until = clock_timestamp() + make_interval(days => $2),
+              revision = revision + 1
+        WHERE blueprint_version_id = $1`,
+      [match.blueprintVersionId, offeringDays],
+    );
+    return { blueprintVersionId: match.blueprintVersionId, hash, reused: true };
+  }
   const id = randomUUID(), versionId = randomUUID();
   await client.query('INSERT INTO tsa.blueprints(id,name) VALUES($1,$2)', [id, `uni-demo/${id}`]);
   await client.query(`INSERT INTO tsa.blueprint_versions
     (id,blueprint_id,taxonomy_version_id,version_no,schema_version,config,content_hash)
     VALUES($1,$2,$3,1,$4,$5::jsonb,$6)`,
-  [versionId, id, taxonomyVersionId, schemaVersion, JSON.stringify(config), contentHash(config)]);
+  [versionId, id, taxonomyVersionId, schemaVersion, JSON.stringify(config), hash]);
   await client.query(`INSERT INTO tsa.blueprint_offerings
     (blueprint_version_id,enabled,available_from,available_until,start_ttl_seconds)
     VALUES($1,true,${offeringWindow(offeringDays)},600)`, [versionId]);
-  return versionId;
+  return { blueprintVersionId: versionId, hash, reused: false };
 }
 
 /**
- * Replace the demo copy's offerings with profiles that published stock can fill.
- * Run only against a disposable demo database, with the migration owner pool.
+ * Replace or refresh the demo copy's offerings with profiles that published stock can fill.
+ * Idempotent across warm restarts and incremental Bank syncs; matching blueprint versions are
+ * reused and unreferenced/retired offerings are disabled without altering historical forms/attempts.
+ * Run only against a disposable or serving demo database, with the migration owner pool.
  */
 export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {}) {
   return withTransaction(ownerPool, async (client) => {
     const { versions, bundles, workflow } = await readStock(client);
     const practicePoolTaxonomyId = await findPracticePool(client);
     const plan = planDemoOfferings({ versions, bundles, practicePoolTaxonomyIds: practicePoolTaxonomyId ? [practicePoolTaxonomyId] : [] });
-    // Inherited offerings were not derived from published stock; the demo shows only its own.
-    const disabled = await client.query(
-      'UPDATE tsa.blueprint_offerings SET enabled=false,revision=revision+1,updated_at=clock_timestamp() WHERE enabled');
+    const existing = (await client.query(`
+      SELECT bv.id AS "blueprintVersionId", bv.schema_version AS "schemaVersion",
+             bv.taxonomy_version_id AS "taxonomyVersionId", bv.content_hash AS "contentHash"
+        FROM tsa.blueprints b
+        JOIN tsa.blueprint_versions bv ON bv.blueprint_id = b.id
+        JOIN tsa.blueprint_offerings bo ON bo.blueprint_version_id = bv.id
+       WHERE b.name LIKE 'uni-demo/%'
+       ORDER BY bv.created_at DESC, bv.id DESC`)).rows;
     const base = { evidenceIds: ['uni-demo-published-stock/1'], quotas: [], maxPerSource: null, excludedQuestionIds: [],
       bundlePolicy: 'ALL_OR_NONE', scoringPolicy: 'practice-binary-v1', releasePolicy: 'after-grade-v1' };
     const offerings = [];
+    const keptIds = [];
     if (plan.fullSimulation.offered) {
       const taxonomyVersionId = plan.fullSimulation.taxonomyVersionId;
       // The mixed full simulation (blueprint/5): all six types, each question 0 or 1 under practice-binary-v3.
-      const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/5', taxonomyVersionId, config: {
+      const { blueprintVersionId } = await ensureOffering(client, { existing, offeringDays, schemaVersion: 'blueprint/5', taxonomyVersionId, config: {
         ...base, schemaVersion: 'blueprint/5', scoringPolicy: 'practice-binary-v3', name: SIMULATION_NAME, taxonomyVersionId, profileKind: 'FULL_SIMULATION',
         sections: FULL_SIMULATION_SECTIONS.map((section) => ({ ...section })), allowedTypes: [...DELIVERABLE_TYPES] } });
+      keptIds.push(blueprintVersionId);
       offerings.push({ kind: 'FULL_SIMULATION', blueprintVersionId, taxonomyVersionId });
     }
     // The real-content practice first, then the separate practice pool under its own names.
@@ -274,9 +299,12 @@ export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {})
           taxonomyVersionId: profile.taxonomyVersionId, profileKind: 'INDEPENDENT_PRACTICE', allowedTypes: [...DELIVERABLE_TYPES],
           sections: [{ id: sectionTestId(profile.section), section: profile.section,
             count: profile.required, durationSeconds: profile.durationSeconds }] };
-        const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/4', taxonomyVersionId: profile.taxonomyVersionId, config });
-        await client.query('INSERT INTO tsa_private.cloze_matching_profiles(blueprint_version_id,blueprint_hash) VALUES($1,$2)',
-          [blueprintVersionId, contentHash(config)]);
+        const { blueprintVersionId, hash } = await ensureOffering(client, { existing, offeringDays, schemaVersion: 'blueprint/4', taxonomyVersionId: profile.taxonomyVersionId, config });
+        keptIds.push(blueprintVersionId);
+        await client.query(
+          `INSERT INTO tsa_private.cloze_matching_profiles(blueprint_version_id,blueprint_hash)
+           VALUES($1,$2) ON CONFLICT (blueprint_version_id) DO NOTHING`,
+          [blueprintVersionId, hash]);
         offerings.push({ kind: 'SECTION_PRACTICE', section: profile.section, blueprintVersionId, taxonomyVersionId: profile.taxonomyVersionId, ...mark });
       }
       for (const profile of practice.numericPractice) {
@@ -285,15 +313,24 @@ export async function seedUniDemoOfferings(ownerPool, { offeringDays = 1 } = {})
           profileKind: 'INDEPENDENT_PRACTICE', scoringPolicy: 'practice-binary-v2', allowedTypes: [NUMERIC_TYPE],
           sections: [{ id: `${profile.section.toLowerCase()}-numeric-practice`, section: profile.section,
             count: profile.required, durationSeconds: profile.durationSeconds }] };
-        const blueprintVersionId = await insertOffering(client, { offeringDays, schemaVersion: 'blueprint/2', taxonomyVersionId: profile.taxonomyVersionId, config });
+        const { blueprintVersionId, hash } = await ensureOffering(client, { existing, offeringDays, schemaVersion: 'blueprint/2', taxonomyVersionId: profile.taxonomyVersionId, config });
+        keptIds.push(blueprintVersionId);
         // The private pin is what makes a blueprint/2 offering deliverable; it is bound to the exact config hash.
-        await client.query('INSERT INTO tsa_private.numeric_practice_profiles(blueprint_version_id,blueprint_hash) VALUES($1,$2)',
-          [blueprintVersionId, contentHash(config)]);
+        await client.query(
+          `INSERT INTO tsa_private.numeric_practice_profiles(blueprint_version_id,blueprint_hash)
+           VALUES($1,$2) ON CONFLICT (blueprint_version_id) DO NOTHING`,
+          [blueprintVersionId, hash]);
         offerings.push({ kind: 'NUMERIC_PRACTICE', section: profile.section, blueprintVersionId, taxonomyVersionId: profile.taxonomyVersionId, ...mark });
       }
       // The separate cloze/matching practice is no longer offered: its questions are in the mixed section tests,
       // which share its /api/v4 catalog.
     }
+    const disabled = await client.query(
+      `UPDATE tsa.blueprint_offerings
+          SET enabled = false, revision = revision + 1, updated_at = clock_timestamp()
+        WHERE enabled AND NOT (blueprint_version_id = ANY($1::uuid[]))`,
+      [keptIds],
+    );
     const approved = Object.fromEntries(DEMO_SECTIONS.map((section) => [section,
       workflow.find((row) => row.section === section && row.state === 'APPROVED')?.count ?? 0]));
     return { schemaVersion: 'uni-demo-stock/1', ...plan, approved, workflow, offerings, inheritedOfferingsDisabled: disabled.rowCount };

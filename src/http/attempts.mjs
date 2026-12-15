@@ -155,7 +155,7 @@ async function readJson(request) {
 }
 
 /** Loopback-only student create/start/save/submit/GET adapter using frozen routes. */
-export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false } = {}) {
+export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, onWorkEnqueued = null } = {}) {
   if (!identityService || typeof identityService.authenticate !== 'function'
       || typeof identityService.validateMutation !== 'function'
       || typeof identityService.mayPerform !== 'function') {
@@ -304,6 +304,9 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
           ? await service.start(principal, startMatch[1], key, body)
           : switchMatch ? await service.switchSection(principal,switchMatch[1],key,body)
           : await service.submit(principal, submitMatch[1], key, body);
+      if (typeof onWorkEnqueued === 'function' && result.status >= 200 && result.status < 300) {
+        try { onWorkEnqueued(submitMatch ? 'grade' : 'active'); } catch {}
+      }
       return routeResponse(operation, result.status, result.body, requestId, result.status === 429
         ? { 'Retry-After': String(result.body?.error?.details?.retryAfterSeconds ?? 1) }
         : {});

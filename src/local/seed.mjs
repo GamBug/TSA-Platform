@@ -10,6 +10,7 @@ export const LOCAL_TAXONOMY = Object.freeze({
 });
 
 const SOURCE_TITLE = 'Synthetic local workspace source';
+export const LOCAL_SOURCE_TITLE = SOURCE_TITLE;
 const SOURCE_CANONICAL_URI = null;
 const SOURCE_ORIGIN = 'EXTERNAL';
 export const LOCAL_SOURCE_VERSION_HASH = `sha256:${createHash('sha256').update(JSON.stringify(privateQuestionFixture)).digest('hex')}`;

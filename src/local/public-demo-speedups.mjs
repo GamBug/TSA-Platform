@@ -53,6 +53,21 @@ BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION tsa.bank_question_sources(uuid) TO %I', grantee_role.rolname);
       END LOOP;
     END IF;
+  ELSE
+    INSERT INTO tsa_private.demo_question_sources_done (question_version_id)
+      SELECT q.id FROM tsa.question_versions q
+      JOIN tsa.question_workflow w ON w.question_version_id=q.id AND w.state='APPROVED'
+      JOIN tsa_private.question_delivery_checks c ON c.question_version_id=q.id AND c.input_hash=q.content_hash
+      WHERE NOT EXISTS (SELECT 1 FROM tsa_private.demo_question_sources_done d WHERE d.question_version_id=q.id)
+      ON CONFLICT DO NOTHING;
+    INSERT INTO tsa_private.demo_question_sources (question_version_id, source_version_id)
+      SELECT d.question_version_id, s.id FROM tsa_private.demo_question_sources_done d
+      CROSS JOIN LATERAL tsa.bank_question_sources_uncached(d.question_version_id) s
+      WHERE NOT EXISTS (
+        SELECT 1 FROM tsa_private.demo_question_sources c
+         WHERE c.question_version_id=d.question_version_id AND c.source_version_id=s.id
+      )
+      ON CONFLICT DO NOTHING;
   END IF;
 
   IF to_regclass('tsa_private.demo_question_ancestors') IS NULL THEN
@@ -84,6 +99,21 @@ BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION tsa.bank_question_ancestors(uuid) TO %I', grantee_role.rolname);
       END LOOP;
     END IF;
+  ELSE
+    INSERT INTO tsa_private.demo_question_ancestors_done (question_version_id)
+      SELECT q.id FROM tsa.question_versions q
+      JOIN tsa.question_workflow w ON w.question_version_id=q.id AND w.state='APPROVED'
+      JOIN tsa_private.question_delivery_checks c ON c.question_version_id=q.id AND c.input_hash=q.content_hash
+      WHERE NOT EXISTS (SELECT 1 FROM tsa_private.demo_question_ancestors_done d WHERE d.question_version_id=q.id)
+      ON CONFLICT DO NOTHING;
+    INSERT INTO tsa_private.demo_question_ancestors (question_version_id, ancestor_version_id)
+      SELECT d.question_version_id, a.id FROM tsa_private.demo_question_ancestors_done d
+      CROSS JOIN LATERAL tsa.bank_question_ancestors_uncached(d.question_version_id) a
+      WHERE NOT EXISTS (
+        SELECT 1 FROM tsa_private.demo_question_ancestors c
+         WHERE c.question_version_id=d.question_version_id AND c.ancestor_version_id=a.id
+      )
+      ON CONFLICT DO NOTHING;
   END IF;
 END $speedup$`;
 

@@ -12,6 +12,63 @@ const OWNER_ROLE = 'tsa_local_owner';
 const OWNER_MARKER = '.tsa-track-b-cluster';
 const OWNER_MARKER_CONTENT = 'track-b-local-cluster/1\n';
 const COMMAND_TIMEOUT_MS = 8_000;
+const PG_MEMORY_PATTERN = /^\d+(?:kB|MB|GB)$/;
+export const TRANSIENT_PG_SETTINGS = Object.freeze({
+  shared_buffers: '16MB',
+  work_mem: '2MB',
+  maintenance_work_mem: '16MB',
+  max_connections: 16,
+  jit: 'off',
+});
+
+export function validatePgSettings(pgSettings = null) {
+  if (pgSettings === null || pgSettings === undefined) return Object.freeze({});
+  if (typeof pgSettings !== 'object' || Array.isArray(pgSettings)) {
+    throw new TypeError('pgSettings must be an object or null');
+  }
+  const normalized = {};
+  for (const name of ['shared_buffers', 'work_mem', 'maintenance_work_mem']) {
+    const value = pgSettings[name];
+    if (value === undefined || value === null || value === '') continue;
+    if (typeof value !== 'string' || !PG_MEMORY_PATTERN.test(value)) {
+      throw new RangeError(`${name} must be a PostgreSQL memory setting such as 16MB or 128MB`);
+    }
+    normalized[name] = value;
+  }
+  if (pgSettings.max_connections !== undefined && pgSettings.max_connections !== null && pgSettings.max_connections !== '') {
+    const connections = Number(pgSettings.max_connections);
+    if (!Number.isSafeInteger(connections) || connections < 10 || connections > 500) {
+      throw new RangeError('max_connections must be an integer from 10 through 500');
+    }
+    normalized.max_connections = connections;
+  }
+  if (pgSettings.jit !== undefined && pgSettings.jit !== null && pgSettings.jit !== '') {
+    if (pgSettings.jit !== 'on' && pgSettings.jit !== 'off') {
+      throw new RangeError('jit must be on or off');
+    }
+    normalized.jit = pgSettings.jit;
+  }
+  return Object.freeze(normalized);
+}
+
+export function resolveServingPgSettingsFromEnv(env = process.env) {
+  return validatePgSettings({
+    shared_buffers: env.DEMO_PG_SHARED_BUFFERS,
+    work_mem: env.DEMO_PG_WORK_MEM,
+    maintenance_work_mem: env.DEMO_PG_MAINTENANCE_WORK_MEM,
+    max_connections: env.DEMO_PG_MAX_CONNECTIONS,
+    jit: env.DEMO_PG_JIT,
+  });
+}
+
+function pgSettingArgs(pgSettings) {
+  const args = [];
+  for (const [key, value] of Object.entries(pgSettings)) {
+    args.push('-c', `${key}=${value}`);
+  }
+  return args;
+}
+
 /** The environment of a PostgreSQL program: a copy of `env` (this process's by default) without PG* settings or secrets. */
 export function cleanEnvironment(env = process.env) {
   return scrubEnv(env, { caseInsensitivePrefixes: ['PG'] });
@@ -151,7 +208,20 @@ function waitForChildClose(child, timeoutMs) {
 }
 
 /** Start or reopen the app-owned persistent PostgreSQL cluster, with no TCP listener. */
-export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
+export async function startPersistentPostgres(dataDirectory, {
+  pgBin,
+  pgSettings = null,
+  transient = false,
+  ownerPoolMax = transient ? 2 : 6,
+} = {}) {
+  const effectiveSettings = pgSettings !== null
+    ? validatePgSettings(pgSettings)
+    : (transient || (process.env.TSA_TRANSIENT_LOW_MEM === 'true' && process.env.DEMO_TRANSIENT_LOW_MEM !== 'false'))
+      ? TRANSIENT_PG_SETTINGS
+      : Object.freeze({});
+  if (!Number.isSafeInteger(ownerPoolMax) || ownerPoolMax < 1 || ownerPoolMax > 32) {
+    throw new RangeError('ownerPoolMax must be an integer from 1 through 32');
+  }
   const absoluteDataDirectory = await validateTrackBDataPath(dataDirectory);
   await ensurePrivateParent(absoluteDataDirectory);
   const binaries = await resolveBinaries(pgBin);
@@ -229,6 +299,7 @@ export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
       '-c', `port=${port}`,
       '-c', 'logging_collector=off',
       '-c', 'log_destination=stderr',
+      ...pgSettingArgs(effectiveSettings),
     ], { cwd: absoluteDataDirectory, env: cleanEnvironment(), stdio: ['ignore', 'ignore', 'pipe'], shell: false });
     server.stderr.on('data', (chunk) => {
       serverLog = Buffer.concat([serverLog, chunk]);
@@ -237,7 +308,7 @@ export async function startPersistentPostgres(dataDirectory, { pgBin } = {}) {
     server.once('error', (error) => { spawnError = error; });
 
     const connectionConfig = { host: socketDirectory, port, user: OWNER_ROLE, database: 'postgres', application_name: 'tsa-track-b-owner' };
-    ownerPool = createDatabasePool(connectionConfig, { max: 6, connectionTimeoutMillis: 1_000, applicationName: 'tsa-track-b-owner' });
+    ownerPool = createDatabasePool(connectionConfig, { max: ownerPoolMax, connectionTimeoutMillis: 1_000, applicationName: 'tsa-track-b-owner' });
     const deadline = performance.now() + 15_000;
     let ready = false;
     let serverVersion;

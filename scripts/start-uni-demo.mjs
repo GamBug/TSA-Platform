@@ -121,10 +121,19 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   if (env.DEMO_SHAPED_TESTS !== undefined && !['true', 'false'].includes(env.DEMO_SHAPED_TESTS)) {
     throw new Error('DEMO_SHAPED_TESTS must be true or false');
   }
+  if (env.DEMO_PERSISTENT_SERVING_DB !== undefined && !['true', 'false'].includes(env.DEMO_PERSISTENT_SERVING_DB)) {
+    throw new Error('DEMO_PERSISTENT_SERVING_DB must be true or false');
+  }
   const liveAdminEnabled = publicDemo !== null && env.DEMO_LIVE_ADMIN_ENABLED === 'true';
   const enableDifficultyShaping = env.DEMO_SHAPED_TESTS !== 'false';
   const offeringDays = parseBoundedInteger('DEMO_OFFERING_DAYS', env.DEMO_OFFERING_DAYS, 1, 30);
   const maxActiveDevices = parseOptionalBoundedInteger('DEMO_MAX_ACTIVE_DEVICES', env.DEMO_MAX_ACTIVE_DEVICES, 100_000);
+  const sourceDataDirectory = env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
+  let servingDbDirectory = env.DEMO_SERVING_DB_DIRECTORY || null;
+  if (!servingDbDirectory && env.DEMO_PERSISTENT_SERVING_DB === 'true') {
+    if (rehearsal) throw new Error('DEMO_PERSISTENT_SERVING_DB=true in rehearsal mode requires DEMO_SERVING_DB_DIRECTORY');
+    servingDbDirectory = path.join(path.dirname(path.resolve(sourceDataDirectory)), 'serving-db');
+  }
   const publicOptions = publicDemo ? { publicOrigin: publicDemo.origin, guestPool: publicDemo.guestPool, guestsPerHour: publicDemo.guestsPerHour, liveAdminEnabled, onLiveApply } : {};
   if (!rehearsal) {
     const localMarker = path.join(ROOT, '.local', 'bank-sync-enabled');
@@ -137,7 +146,8 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
       env = { ...env, DEMO_ADMIN_PASSWORD: password.trim() };
     }
     return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
-      sourceDataDirectory: env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b'),
+      sourceDataDirectory,
+      servingDbDirectory,
       imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),
       adminEnv: env });
   }
@@ -145,7 +155,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
   const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
   try {
-    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceArchive: source, adminEnv: env });
+    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceArchive: source, servingDbDirectory, adminEnv: env });
   } finally {
     await source.close();
   }

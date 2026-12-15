@@ -49,7 +49,7 @@ function validateRates(createRate, saveRate) {
 }
 
 function validateConfig({
-  env, port, pollMilliseconds, sweepBatchSize, executorId, leaseSeconds, retrySeconds, createRate, saveRate,
+  env, port, pollMilliseconds, idlePollMilliseconds, sweepBatchSize, executorId, leaseSeconds, retrySeconds, createRate, saveRate,
 }) {
   validateEnvironment(env);
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) {
@@ -58,6 +58,12 @@ function validateConfig({
   if (!Number.isSafeInteger(pollMilliseconds)
       || pollMilliseconds < MIN_POLL_MILLISECONDS || pollMilliseconds > MAX_POLL_MILLISECONDS) {
     throw new RangeError(`pollMilliseconds must be from ${MIN_POLL_MILLISECONDS} through ${MAX_POLL_MILLISECONDS}`);
+  }
+  if (idlePollMilliseconds !== null && idlePollMilliseconds !== undefined) {
+    if (!Number.isSafeInteger(idlePollMilliseconds)
+        || idlePollMilliseconds < pollMilliseconds || idlePollMilliseconds > MAX_POLL_MILLISECONDS) {
+      throw new RangeError(`idlePollMilliseconds must be from ${pollMilliseconds} through ${MAX_POLL_MILLISECONDS}`);
+    }
   }
   if (!Number.isSafeInteger(sweepBatchSize) || sweepBatchSize < 1 || sweepBatchSize > 100) {
     throw new RangeError('sweepBatchSize must be from 1 through 100');
@@ -134,37 +140,77 @@ function closeServer(server) {
   });
 }
 
-function createWorkerLoop(sweeper, worker, pollMilliseconds) {
+function createWorkerLoop(sweeper, worker, pollMilliseconds, {
+  idlePollMilliseconds = pollMilliseconds,
+  immediateWake = false,
+  hasActiveWork = null,
+} = {}) {
   let stopped = false;
   let timer;
   let wakeTimer;
+  let wakePending = false;
+  let activeHint = true;
   let loopPromise;
 
-  const waitForPoll = () => new Promise((resolve) => {
+  const waitForPoll = (delayMs) => new Promise((resolve) => {
     wakeTimer = resolve;
-    timer = setTimeout(resolve, pollMilliseconds);
+    timer = setTimeout(resolve, delayMs);
   });
+
+  const wake = ({ active = true } = {}) => {
+    if (stopped) return;
+    if (active) activeHint = true;
+    if (!immediateWake) return;
+    wakePending = true;
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    const resolve = wakeTimer;
+    wakeTimer = undefined;
+    resolve?.();
+  };
 
   loopPromise = (async () => {
     while (!stopped) {
+      let swept = null;
+      let worked = null;
       try {
-        await sweeper.sweepOnce();
+        swept = await sweeper.sweepOnce();
       } catch {
         // Sweep errors are isolated so already-queued grading remains available.
       }
       try {
-        await worker.runOnce();
+        worked = await worker.runOnce();
       } catch {
         // Worker transport errors are retried on the next bounded poll.
       }
       if (stopped) break;
-      await waitForPoll();
+      if (wakePending) {
+        wakePending = false;
+        continue;
+      }
+      if (immediateWake && ((swept?.expired ?? 0) > 0 || (worked && worked.status !== 'IDLE'))) {
+        continue;
+      }
+      let nextDelay = pollMilliseconds;
+      if (idlePollMilliseconds > pollMilliseconds && (swept?.reconciled ?? 0) === 0 && worked?.status === 'IDLE') {
+        if (activeHint && typeof hasActiveWork === 'function') {
+          try {
+            activeHint = await hasActiveWork();
+          } catch {
+            activeHint = true;
+          }
+        }
+        if (!activeHint) nextDelay = idlePollMilliseconds;
+      }
+      await waitForPoll(nextDelay);
       timer = undefined;
       wakeTimer = undefined;
     }
   })();
 
-  return async function stop() {
+  const stop = async function stop() {
     stopped = true;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
@@ -172,6 +218,7 @@ function createWorkerLoop(sweeper, worker, pollMilliseconds) {
     wakeTimer = undefined;
     await loopPromise;
   };
+  return { stop, wake };
 }
 
 /** Prepare attested student components for an existing local HTTP server. */
@@ -182,6 +229,9 @@ export async function prepareStudentComponents({
   env = process.env,
   port = DEFAULT_PORT,
   pollMilliseconds,
+  idlePollMilliseconds = pollMilliseconds,
+  immediateWake = false,
+  hasActiveWork = null,
   sweepBatchSize,
   executorId,
   leaseSeconds,
@@ -204,30 +254,36 @@ export async function prepareStudentComponents({
   if (typeof enableNumericPractice !== 'boolean') throw new TypeError('Numeric practice opt-in must be boolean');
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
+  if (typeof immediateWake !== 'boolean') throw new TypeError('immediateWake must be boolean');
+  const effectiveIdlePoll = idlePollMilliseconds ?? pollMilliseconds;
   const config = validateConfig({
-    env, port, pollMilliseconds, sweepBatchSize, executorId, leaseSeconds, retrySeconds, createRate, saveRate,
+    env, port, pollMilliseconds, idlePollMilliseconds: effectiveIdlePoll, sweepBatchSize, executorId, leaseSeconds, retrySeconds, createRate, saveRate,
   });
   const worker = createExamWorker({ workerPool, executorId, leaseSeconds, retrySeconds });
   const sweeper = createExamSweeper({ workerPool, executorId, batchSize: sweepBatchSize });
   await assertStudentRuntimePools({ identityPool, examPool, workerPool });
+  let activeLoop = null;
+  const notifyWork = (kind) => {
+    activeLoop?.wake({ active: true, kind });
+  };
 
   return Object.freeze({
     env: config.env,
     createHandler({ identityService, trustedOrigin }) {
       const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableDifficultyShaping, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate });
-      const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate });
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork });
+      const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate, onWorkEnqueued: notifyWork });
       const numeric = enableNumericPractice ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableNumericPractice: true, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
       const simulation = enableFullSimulation ? createAttemptHandler({examPool,identityService,trustedOrigin,
-        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate}) : null;
+        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate, onWorkEnqueued: notifyWork}) : null;
       // The mixed full simulation (all six question types) is served beside the choice-only one.
       const mixedSimulation = enableFullSimulation ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableFullSimulation: true, enableMixedSimulation: true, enableDifficultyShaping, imageStore,
-        createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
-        enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate }) : null;
+        enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork }) : null;
       return (request) => {
         const pathname = new URL(request.url).pathname;
         if (simulation && pathname.startsWith('/api/v3/')) return simulation(request);
@@ -237,7 +293,21 @@ export async function prepareStudentComponents({
         return ['/api/v1/topics', '/api/v1/topic-practice'].includes(pathname) ? topics(request) : attempts(request);
       };
     },
-    startWorker() { return createWorkerLoop(sweeper, worker, pollMilliseconds); },
+    startWorker() {
+      const loop = createWorkerLoop(sweeper, worker, pollMilliseconds, {
+        idlePollMilliseconds: effectiveIdlePoll,
+        immediateWake,
+        hasActiveWork,
+      });
+      activeLoop = loop;
+      return async () => {
+        activeLoop = null;
+        await loop.stop();
+      };
+    },
+    wakeWorker() {
+      activeLoop?.wake({ active: true });
+    },
   });
 }
 
