@@ -20,7 +20,7 @@ class Guest {
   constructor() { this.cookies = new Map(); this.csrf = ''; }
   async call(method, path, body) {
     const headers = { accept: 'application/json', origin, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ') };
-    if (method !== 'GET') { headers['x-csrf-token'] = this.csrf; headers['content-type'] = 'application/json'; headers['idempotency-key'] = randomUUID(); }
+    if (method !== 'GET') { headers['x-csrf-token'] = this.csrf; headers['content-type'] = 'application/json'; headers['idempotency-key'] = randomUUID(); headers['x-tsa-traffic-origin'] = 'smoke'; }
     const started = performance.now();
     let response, text = '';
     try {

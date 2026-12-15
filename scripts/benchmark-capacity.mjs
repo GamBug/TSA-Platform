@@ -81,6 +81,7 @@ function makeClient({ localPort }) {
       headers['x-csrf-token'] = csrf;
       headers['content-type'] = 'application/json';
       headers['idempotency-key'] = randomUUID();
+      headers['x-tsa-traffic-origin'] = 'benchmark';
     }
     const started = performance.now();
     if (remoteOrigin) {
