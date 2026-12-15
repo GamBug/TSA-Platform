@@ -2,6 +2,7 @@
 // Enforces timing-safe scrypt verification, optional RFC 6238 TOTP 2FA, bounded per-IP and per-username sliding
 // lockouts, 5-session-per-user cap, idle timeout, and explicit strong password enforcement in writable live mode.
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { maskIpAddress } from './admin-audit.mjs';
 
 export const ADMIN_USERNAME = 'AdminBao';
 export const OWNER_CANONICAL = 'adminbao';
@@ -155,6 +156,8 @@ export function createAdminAuth({
     try { return new URL(request.url).origin === trustedOrigin; } catch { return false; }
   };
 
+  const isTrustedOrigin = (request) => fromLoopback(request) && request.headers.get('origin') === trustedOrigin;
+
   function currentFromHeaders(headers, { touch = true } = {}) {
     const token = cookieValueFromHeaders(headers, ADMIN_SESSION_COOKIE);
     if (!token || !TOKEN.test(token)) return null;
@@ -224,7 +227,7 @@ export function createAdminAuth({
       canonicalUsername: session.canonicalUsername,
       displayName: session.displayName,
       role: session.role,
-      ip: session.ip,
+      ip: maskIpAddress(session.ip),
       createdAt: new Date(session.createdAt).toISOString(),
       lastSeenAt: new Date(session.lastSeenAt).toISOString(),
       expiresAt: new Date(session.expiresAt).toISOString(),
@@ -233,6 +236,8 @@ export function createAdminAuth({
   }
 
   return Object.freeze({
+    /** Whether `request` has the trusted loopback URL origin and Origin header. */
+    isTrustedOrigin,
     /** The session of this request, or null. */
     session: current,
     /** The session of a state-changing request: same origin and the CSRF header of that session. */
@@ -250,16 +255,28 @@ export function createAdminAuth({
       const csrf = headers.get('x-admin-csrf');
       return csrf && sameText(csrf, session.csrf) ? session : null;
     },
-    /** Returns `{ ok, token, csrf, expiresAt, username, canonicalUsername, displayName, role, permissions }` or `{ ok: false, code, ... }`. */
+    /** Returns `{ ok, token, csrf, expiresAt, username, canonicalUsername, displayName, role, permissions, secondFactor }` or `{ ok: false, code, ... }`. */
     login(request, { username, password, totpCode } = {}, clientIp = null) {
-      if (!fromLoopback(request) || request.headers.get('origin') !== trustedOrigin) return { ok: false, code: 'ORIGIN_REJECTED' };
+      if (!isTrustedOrigin(request)) return { ok: false, code: 'ORIGIN_REJECTED' };
       const time = now();
       const client = typeof clientIp === 'string' && clientIp ? clientIp : 'local';
       const rawUser = typeof username === 'string' ? username.trim() : '';
       const canonical = rawUser.toLowerCase();
       pruneLocks(time);
-      const lockEnd = Math.max(lockedUntil.get(`ip:${client}`) ?? 0, canonical ? (lockedUntil.get(`user:${canonical}`) ?? 0) : 0);
-      if (lockEnd > time) return { ok: false, code: 'LOCKED', retryAfterSeconds: Math.ceil((lockEnd - time) / 1000) };
+      const ipLockEnd = lockedUntil.get(`ip:${client}`) ?? 0;
+      const userLockEnd = canonical ? (lockedUntil.get(`user:${canonical}`) ?? 0) : 0;
+      const lockEnd = Math.max(ipLockEnd, userLockEnd);
+      if (lockEnd > time) {
+        const lockScope = ipLockEnd > time && userLockEnd > time
+          ? 'ip_and_user'
+          : ipLockEnd > time ? 'ip' : 'user';
+        return {
+          ok: false,
+          code: 'LOCKED',
+          lockScope,
+          retryAfterSeconds: Math.ceil((lockEnd - time) / 1000),
+        };
+      }
 
       const account = canonical
         ? (accountStore
@@ -283,9 +300,11 @@ export function createAdminAuth({
       if (!account || !account.active || !passwordMatches) {
         recordFailure(`ip:${client}`, MAX_IP_FAILURES, time);
         if (canonical) recordFailure(`user:${canonical}`, MAX_USER_FAILURES, time);
-        return { ok: false, code: 'INVALID_CREDENTIALS' };
+        const failureReason = !account ? 'unknown_account' : !account.active ? 'account_disabled' : 'invalid_password';
+        return { ok: false, code: 'INVALID_CREDENTIALS', failureReason };
       }
 
+      let secondFactorUsed = 'none';
       if (account.role === 'OWNER' && accountStore?.isTotpEnabled()) {
         const secondFactor = accountStore.verifyOwnerSecondFactor(totpCode, time);
         if (!secondFactor.ok) {
@@ -293,8 +312,14 @@ export function createAdminAuth({
             recordFailure(`ip:${client}`, MAX_IP_FAILURES, time);
             recordFailure(`user:${canonical}`, MAX_USER_FAILURES, time);
           }
-          return { ok: false, code: secondFactor.code, totpRequired: true };
+          return {
+            ok: false,
+            code: secondFactor.code,
+            totpRequired: true,
+            secondFactor: secondFactor.code === 'TOTP_REQUIRED' ? 'required' : 'invalid',
+          };
         }
+        secondFactorUsed = secondFactor.used ?? 'none';
       }
 
       failures.delete(`ip:${client}`);
@@ -313,6 +338,7 @@ export function createAdminAuth({
       const token = randomBytes(32).toString('base64url');
       const csrf = randomBytes(32).toString('base64url');
       const expiresAt = time + SESSION_MILLISECONDS;
+      const maskedIp = maskIpAddress(client);
       sessions.set(token, {
         id: randomBytes(8).toString('hex'),
         username: account.username,
@@ -320,7 +346,7 @@ export function createAdminAuth({
         displayName: account.displayName,
         role: account.role,
         csrf,
-        ip: client,
+        ip: maskedIp,
         createdAt: time,
         lastSeenAt: time,
         expiresAt,
@@ -335,6 +361,7 @@ export function createAdminAuth({
         displayName: account.displayName,
         role: account.role,
         permissions: account.permissions,
+        secondFactor: secondFactorUsed,
       };
     },
     logout(session) { if (session?.token) sessions.delete(session.token); },

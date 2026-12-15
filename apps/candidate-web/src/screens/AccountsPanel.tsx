@@ -485,9 +485,12 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                 <li key={`${entry.at}-${idx}`} className="py-2 flex flex-wrap items-baseline justify-between gap-2">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-ink-muted">{new Date(entry.at).toLocaleString()}</span>
-                    <span className="font-semibold text-ink">{entry.actor ?? 'anonymous'}</span>
+                    <span className={entry.actor ? 'font-semibold text-ink' : 'font-semibold text-ochre-text'}>
+                      {entry.actor ?? (entry.claimedUsername ? `claimed:${entry.claimedUsername}` : 'anonymous')}
+                    </span>
                     <span className="font-mono text-ink-secondary">{entry.action}</span>
                     {entry.targetId && <span className="font-mono text-ink-muted">{entry.targetId}</span>}
+                    {entry.source && <span className="px-1 py-px rounded-[3px] border border-rule text-[10px] text-ink-secondary">{entry.source}</span>}
                   </span>
                   <span className="flex items-center gap-2">
                     <span className={entry.outcome === 'SUCCESS' || entry.outcome === 'STARTED' ? 'text-ink-green font-semibold' : 'text-pen-red font-semibold'}>

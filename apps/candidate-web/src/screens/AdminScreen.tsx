@@ -216,11 +216,14 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   // Accounts and security are managed on the local PC only; the live web does not offer them.
   const canManageAccounts = writable && isOwner && !overview?.liveAdminEnabled
   const canViewTraffic = isOwner
+  const canViewHistory = isOwner && overview !== null
   const activeTab: WorkspaceView = tab === 'accounts' && canManageAccounts
     ? 'accounts'
     : tab === 'traffic' && canViewTraffic
       ? 'traffic'
-      : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
+      : tab === 'history' && canViewHistory
+        ? 'history'
+        : (tabs.includes(tab as NavTab) ? tab : (tabs[0] ?? 'questions'))
 
   const open = (next: WorkspaceView) => { setError(null); setTab(next) }
   const toStudio = (next: StudioDraft) => { setDraft(next); open('ai') }
@@ -314,6 +317,17 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               className={`${toolButton} ${activeTab === 'traffic' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}
             >
               <IconCalendar size={13} />{lang === 'vi' ? 'Lưu lượng' : 'Traffic'}
+            </button>
+          )}
+          {overview?.readOnly && canViewHistory && (
+            <button
+              type="button"
+              onClick={() => open(activeTab === 'history' ? (tabs[0] ?? 'questions') : 'history')}
+              aria-pressed={activeTab === 'history'}
+              data-testid="admin-history-button"
+              className={`${toolButton} ${activeTab === 'history' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}
+            >
+              <IconClock size={13} />{lang === 'vi' ? 'Nhật ký truy cập' : 'Access history'}
             </button>
           )}
           {sync && (
@@ -429,6 +443,16 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
         <SectionStats lang={lang} overview={overview} activeSection={activeTab === 'questions' ? sectionFilter : ''} onSelectSection={pickSection} />
       )}
 
+      {isOwner && (overview?.auditWriteStatus?.failedCount ?? 0) > 0 && activeTab !== 'history' && (
+        <div className="shrink-0 mt-2">
+          <Notice tone="error" testId="admin-audit-write-banner">
+            {lang === 'vi'
+              ? `Cảnh báo: Ghi nhật ký bảo mật thất bại ${overview?.auditWriteStatus?.failedCount} lần. Mở mục Lịch sử để kiểm tra.`
+              : `Warning: Audit log write failed ${overview?.auditWriteStatus?.failedCount} time(s). Open History to inspect.`}
+          </Notice>
+        </div>
+      )}
+
       {error && <div className="shrink-0 mt-3"><Notice tone="error">{error}</Notice></div>}
 
       <div className="mt-2.5 flex-1 min-h-0 flex flex-col">
@@ -498,7 +522,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             <AccountsPanel lang={lang} onError={fail} onSignedOut={onSignedOut} />
           </div>
         )}
-        {activeTab === 'history' && writable && isOwner && overview && (
+        {activeTab === 'history' && isOwner && overview && (
           <HistoryView lang={lang} overview={overview} onChanged={bankChanged} onError={fail} />
         )}
       </div>

@@ -135,12 +135,62 @@ export interface AdminActiveSession {
 export interface AdminAuditEntry {
   at: string
   actor: string | null
+  claimedUsername?: string | null
   role: string | null
   ip: string
+  host?: string | null
+  source?: 'local' | 'live' | null
+  region?: string | null
   action: string
   targetId: string | null
   outcome: string
   detail: Record<string, unknown> | string | null
+}
+
+export interface AuditCoverage {
+  complete: boolean
+  hasRotatedFile: boolean
+  rotatedHistoryPruned: boolean
+  truncatedByLimit: boolean
+  malformedLines: number
+  readError: { code: string; message: string } | null
+  totalScanned: number
+  earliestAt: string | null
+  latestAt: string | null
+  memoryDroppedCount?: number
+}
+
+export interface AuditWriteStatus {
+  writable: boolean
+  failedCount: number
+  lastError: { at: string; code: string; message: string } | null
+  lastSuccessAt: string | null
+}
+
+export type AuditCategoryFilter = 'all' | 'bank' | 'auth' | 'login' | 'accounts' | 'feedback' | 'denied' | 'other'
+export type AuditIdentityFilter = 'all' | 'verified' | 'claimed_only'
+export type AuditSourceFilter = 'all' | 'local' | 'live'
+
+export interface AuditQueryFilters {
+  limit?: number
+  account?: string
+  identityType?: AuditIdentityFilter
+  outcome?: string
+  action?: string
+  category?: AuditCategoryFilter
+  source?: AuditSourceFilter
+  host?: string
+  from?: string
+  to?: string
+}
+
+export interface AdminAuditResponse {
+  items: AdminAuditEntry[]
+  totalMatched?: number
+  source?: 'local' | 'live'
+  host?: string | null
+  coverage?: AuditCoverage
+  writeStatus?: AuditWriteStatus
 }
 
 export interface TotpStatus {
@@ -210,6 +260,8 @@ export interface Overview {
   activeExamSessions?: number
   traffic?: { enabled: boolean; activeDevices: number; maxActiveDevices: number | null; waitingRoomHits: number }
   feedbackNewCount?: number
+  /** Owner-only audit write status. */
+  auditWriteStatus?: AuditWriteStatus
   /** Owner-only health strip fields; each key is present only where the demo can measure it. */
   health?: {
     pendingLiveReload?: { count: number; lastChangedAt: string | null }
@@ -217,6 +269,7 @@ export interface Overview {
     freeAiRemainingToday?: number
     lastBackupAt?: string | null
     activeStudentSessions?: number
+    auditWriteFailures?: number
   }
   /** The newest Bank change and whether its pre-change backup can still restore it (owner only). */
   historyUndo?: { at: string; action: string; backup: string | null; backupExists: boolean } | null
@@ -531,7 +584,28 @@ export async function revokeAllAdminSessions(keepCurrent = false): Promise<{ ok:
   if (res.signedOut) csrf = ''
   return res
 }
-export const loadAuditLog = (limit = 100) => call<{ items: AdminAuditEntry[] }>(`audit?limit=${limit}`)
+export function buildAuditQueryParams(filters: AuditQueryFilters = {}): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.limit !== undefined) params.set('limit', String(filters.limit))
+  if (filters.account?.trim()) params.set('account', filters.account.trim())
+  if (filters.identityType && filters.identityType !== 'all') params.set('identityType', filters.identityType)
+  if (filters.outcome?.trim()) params.set('outcome', filters.outcome.trim())
+  if (filters.action?.trim()) params.set('action', filters.action.trim())
+  if (filters.category && filters.category !== 'all') params.set('category', filters.category)
+  if (filters.source && filters.source !== 'all') params.set('source', filters.source)
+  if (filters.host?.trim()) params.set('host', filters.host.trim())
+  if (filters.from?.trim()) params.set('from', filters.from.trim())
+  if (filters.to?.trim()) params.set('to', filters.to.trim())
+  return params
+}
+
+export const loadAuditLog = (limitOrFilters: number | AuditQueryFilters = 100) => {
+  const filters: AuditQueryFilters = typeof limitOrFilters === 'number'
+    ? { limit: limitOrFilters }
+    : limitOrFilters
+  const qs = buildAuditQueryParams({ limit: 100, ...filters }).toString()
+  return call<AdminAuditResponse>(`audit${qs ? `?${qs}` : ''}`)
+}
 
 /** Undo the newest Bank change by restoring the backup taken right before it. */
 export const undoLatestChange = (backup: string) => call<{ ok: boolean }>('history/undo-latest', { method: 'POST', body: { backup } })

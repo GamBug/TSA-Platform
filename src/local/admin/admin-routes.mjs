@@ -3,6 +3,8 @@
 // audit logging, and strict security headers.
 import { ADMIN_USERNAME, OWNER_PERMISSIONS } from './admin-auth.mjs';
 import { cleanPermissions, DEFAULT_SUB_ADMIN_PERMISSIONS } from './admin-accounts.mjs';
+import { maskIpAddress } from './admin-audit.mjs';
+import { resolveClientIp } from '../../http/client-ip.mjs';
 import { generateQuestions, generationStatus, PROVIDERS } from './admin-generate.mjs';
 import { precondition } from './shared-bank.mjs';
 import { INBOX_FOLDERS, MAX_ARCHIVE_BYTES } from './admin-jobs.mjs';
@@ -143,6 +145,46 @@ function filterOverviewCounts(counts, includeHidden) {
   return filtered;
 }
 
+const VALID_AUDIT_SOURCES = new Set(['all', 'local', 'live']);
+const VALID_AUDIT_IDENTITY = new Set(['all', 'verified', 'claimed_only']);
+const VALID_AUDIT_CATEGORIES = new Set(['all', 'bank', 'auth', 'login', 'accounts', 'feedback', 'denied', 'other']);
+const AUDIT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseAuditQueryParams(url) {
+  const rawLimit = url.searchParams.get('limit');
+  const limit = rawLimit ? Number(rawLimit) : 100;
+  if (!Number.isFinite(limit) || limit < 1) return { ok: false, message: 'limit must be a positive number.' };
+  const source = url.searchParams.get('source') || 'all';
+  if (!VALID_AUDIT_SOURCES.has(source)) return { ok: false, message: 'source must be all, local, or live.' };
+  const identityType = url.searchParams.get('identityType') || 'all';
+  if (!VALID_AUDIT_IDENTITY.has(identityType)) return { ok: false, message: 'identityType must be all, verified, or claimed_only.' };
+  const category = url.searchParams.get('category') || 'all';
+  if (!VALID_AUDIT_CATEGORIES.has(category)) return { ok: false, message: 'Invalid audit category.' };
+  const from = url.searchParams.get('from') || '';
+  const to = url.searchParams.get('to') || '';
+  for (const [label, value] of [['from', from], ['to', to]]) {
+    if (!value) continue;
+    if (!AUDIT_DATE_PATTERN.test(value.trim()) && !Number.isFinite(Date.parse(value.trim()))) {
+      return { ok: false, message: `${label} must be YYYY-MM-DD or an ISO timestamp.` };
+    }
+  }
+  return {
+    ok: true,
+    filters: {
+      limit: Math.min(500, Math.floor(limit)),
+      account: url.searchParams.get('account') || '',
+      identityType,
+      outcome: url.searchParams.get('outcome') || '',
+      action: url.searchParams.get('action') || '',
+      category,
+      source,
+      host: url.searchParams.get('host') || '',
+      from,
+      to,
+    },
+  };
+}
+
 /**
  * One handler for every /local/admin/ path (and loopback-only /api/admin/live/*).
  */
@@ -160,6 +202,8 @@ export function createAdminRoutes({
   env = process.env,
   readOnly = false,
   liveAdminEnabled = false,
+  host = null,
+  source = null,
   accountStore = null,
   auditLog = null,
   bodyLimits = BODY_LIMITS,
@@ -178,9 +222,58 @@ export function createAdminRoutes({
 } = {}) {
   if (!readOnly && !jobs) throw new TypeError('The writable admin routes need the admin jobs');
 
-  const audit = async (context, entry) => {
-    if (!auditLog) return;
-    await auditLog.append({ ip: context?.clientIp ?? 'local', ...entry }).catch(() => {});
+  const auditSource = source === 'live' || source === 'local' ? source : ((liveAdminEnabled || readOnly) ? 'live' : 'local');
+  const configuredHost = typeof host === 'string' && host.trim() ? host.trim().slice(0, 128) : null;
+  const resolveAuditHost = (request) => {
+    if (configuredHost) return configuredHost;
+    try { return new URL(request.url).host.slice(0, 128); } catch { return auditSource; }
+  };
+  const resolveTrustedClientIp = (request, context) => {
+    if (typeof context?.clientIp === 'string' && context.clientIp) return context.clientIp;
+    if (typeof context?.remoteAddress === 'string' && context.remoteAddress) {
+      return resolveClientIp({
+        remoteAddress: context.remoteAddress,
+        forwardedFor: request?.headers?.get?.('x-forwarded-for') ?? undefined,
+      });
+    }
+    return 'local';
+  };
+
+  let routeAuditWriteFailures = 0;
+  let lastRouteAuditWriteError = null;
+  const getAuditWriteStatus = () => {
+    const storeStatus = typeof auditLog?.status === 'function' ? auditLog.status() : null;
+    const failedCount = Math.max(storeStatus?.failedCount ?? 0, routeAuditWriteFailures);
+    const lastError = storeStatus?.lastError ?? lastRouteAuditWriteError;
+    return {
+      writable: storeStatus?.writable ?? Boolean(auditLog),
+      failedCount,
+      lastError,
+      lastSuccessAt: storeStatus?.lastSuccessAt ?? null,
+    };
+  };
+
+  const audit = async (request, context, entry) => {
+    if (!auditLog) return true;
+    const rawIp = resolveTrustedClientIp(request, context);
+    try {
+      await auditLog.append({
+        ip: maskIpAddress(rawIp),
+        host: resolveAuditHost(request),
+        source: auditSource,
+        ...entry,
+      });
+      return true;
+    } catch (failure) {
+      routeAuditWriteFailures += 1;
+      lastRouteAuditWriteError = {
+        at: new Date().toISOString(),
+        code: typeof failure?.code === 'string' && failure.code ? failure.code : 'AUDIT_WRITE_FAILED',
+        message: 'Audit log entry could not be saved.',
+      };
+      console.error('Admin audit write failed:', failure?.code ?? failure?.message ?? failure);
+      return false;
+    }
   };
 
   // Audit actions that change the Bank. The newest one is the only change a backup restore may undo, so nothing
@@ -236,6 +329,7 @@ export function createAdminRoutes({
         generation: { configured: false, model: null, providers: [] },
         canRefresh: false,
         ...(isOwner && getTrafficStats ? { traffic: getTrafficStats() } : {}),
+        ...(isOwner ? { auditWriteStatus: getAuditWriteStatus() } : {}),
       };
     }
     if (!isOwner) {
@@ -277,12 +371,14 @@ export function createAdminRoutes({
         ...(maintenance ? { maintenance: maintenance.status() } : {}),
       } : {}),
       ...(getTrafficStats ? { traffic: getTrafficStats() } : {}),
+      auditWriteStatus: getAuditWriteStatus(),
       health: {
         ...(getPendingLiveReload ? { pendingLiveReload: getPendingLiveReload() } : {}),
         ...(tagSummary ? { unrecheckedLivePublishes: [...tagSummary.values()].filter((summary) => summary.needsRecheck).length } : {}),
         ...(freeStatus ? { freeAiRemainingToday: freeStatus.remainingToday } : {}),
         ...(backupList ? { lastBackupAt: backupList[0] ? new Date(backupList[0].mtimeMs).toISOString() : null } : {}),
         ...(getActiveExamSessions ? { activeStudentSessions: await getActiveExamSessions() } : {}),
+        ...(getAuditWriteStatus().failedCount > 0 ? { auditWriteFailures: getAuditWriteStatus().failedCount } : {}),
       },
       historyUndo: latestChange ? {
         at: latestChange.at,
@@ -323,7 +419,7 @@ export function createAdminRoutes({
         if (!body.ok) return error(400, 'INVALID_REQUEST');
         const result = livePublish.start(body.value);
         if (result.status === 202) {
-          await audit(context, { actor: liveSession.username, role: 'OWNER', action: 'LIVE_PUBLISH', targetId: body.value?.mode ?? null, outcome: 'STARTED' });
+          await audit(request, context, { actor: liveSession.username, role: 'OWNER', action: 'LIVE_PUBLISH', targetId: body.value?.mode ?? null, outcome: 'STARTED' });
           return json(202, { started: true });
         }
         return error(result.status, result.status === 409 ? 'BUSY' : 'INVALID_REQUEST', result.message);
@@ -349,23 +445,64 @@ export function createAdminRoutes({
     }
 
     if (route === 'login' && method === 'POST') {
+      if (typeof auth.isTrustedOrigin === 'function' && !auth.isTrustedOrigin(request)) {
+        await audit(request, context, {
+          actor: null,
+          claimedUsername: null,
+          role: null,
+          action: 'AUTH_LOGIN',
+          outcome: 'ORIGIN_REJECTED',
+          detail: { reason: 'ORIGIN_REJECTED' },
+        });
+        return error(403, 'ORIGIN_REJECTED');
+      }
       const body = await readBody(request);
       if (body.tooLarge) return error(413, 'PAYLOAD_TOO_LARGE');
       if (!body.ok) return error(400, 'INVALID_REQUEST');
-      const attemptUser = typeof body.value.username === 'string' ? body.value.username.trim().slice(0, 64) : null;
+      const attemptUser = typeof body.value.username === 'string'
+        ? body.value.username.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 64) || null
+        : null;
+      const clientIp = resolveTrustedClientIp(request, context);
       const result = auth.login(request, {
         username: body.value.username,
         password: body.value.password,
         totpCode: body.value.totpCode,
-      }, context.clientIp);
+      }, clientIp);
       if (!result.ok) {
+        if (result.code === 'ORIGIN_REJECTED') {
+          await audit(request, context, {
+            actor: null,
+            claimedUsername: attemptUser,
+            role: null,
+            action: 'AUTH_LOGIN',
+            outcome: 'ORIGIN_REJECTED',
+            detail: { reason: 'ORIGIN_REJECTED' },
+          });
+          return error(403, 'ORIGIN_REJECTED');
+        }
         if (result.code === 'LOCKED') {
-          await audit(context, { actor: attemptUser, role: null, action: 'AUTH_LOGIN', outcome: 'LOCKED' });
+          await audit(request, context, {
+            actor: null,
+            claimedUsername: attemptUser,
+            role: null,
+            action: 'AUTH_LOGIN',
+            outcome: 'LOCKED',
+            detail: {
+              ...(result.lockScope ? { lockScope: result.lockScope } : {}),
+              retryAfterSeconds: result.retryAfterSeconds,
+            },
+          });
           return json(429, { error: 'LOCKED', message: 'Too many wrong passwords. Try again later.' }, { 'retry-after': String(result.retryAfterSeconds) });
         }
-        if (result.code === 'ORIGIN_REJECTED') return error(403, 'ORIGIN_REJECTED');
         if (result.code === 'TOTP_REQUIRED' || result.code === 'INVALID_TOTP') {
-          await audit(context, { actor: attemptUser, role: 'OWNER', action: 'AUTH_LOGIN', outcome: result.code });
+          await audit(request, context, {
+            actor: null,
+            claimedUsername: attemptUser,
+            role: null,
+            action: 'AUTH_LOGIN',
+            outcome: result.code,
+            detail: { secondFactor: result.code === 'TOTP_REQUIRED' ? 'required' : 'invalid' },
+          });
           return json(401, {
             error: result.code,
             totpRequired: true,
@@ -374,10 +511,24 @@ export function createAdminRoutes({
               : 'Invalid authenticator or recovery code.',
           });
         }
-        await audit(context, { actor: attemptUser, role: null, action: 'AUTH_LOGIN', outcome: 'FAILED' });
+        await audit(request, context, {
+          actor: null,
+          claimedUsername: attemptUser,
+          role: null,
+          action: 'AUTH_LOGIN',
+          outcome: 'FAILED',
+          detail: result.failureReason ? { reason: result.failureReason } : null,
+        });
         return error(401, 'INVALID_CREDENTIALS', 'Wrong username or password.');
       }
-      await audit(context, { actor: result.username, role: result.role, action: 'AUTH_LOGIN', outcome: 'SUCCESS' });
+      await audit(request, context, {
+        actor: result.username,
+        claimedUsername: attemptUser,
+        role: result.role,
+        action: 'AUTH_LOGIN',
+        outcome: 'SUCCESS',
+        detail: { secondFactor: result.secondFactor ?? 'none' },
+      });
       return sessionResponse(
         {
           authenticated: true,
@@ -408,8 +559,8 @@ export function createAdminRoutes({
       if (liveAdminEnabled && isLiveWebHidden(route)) return error(404, 'NOT_FOUND');
 
       if (OWNER_ONLY_GET_ROUTES.has(route) && !isOwner) {
-        if (route === 'traffic' || route === 'traffic.csv') {
-          await audit(context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
+        if (route === 'traffic' || route === 'traffic.csv' || route === 'audit') {
+          await audit(request, context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
         }
         return forbiddenRole();
       }
@@ -478,8 +629,53 @@ export function createAdminRoutes({
       if (!readOnly && route === 'sessions') {
         return json(200, { items: auth.listSessions ? auth.listSessions(session.token) : [] });
       }
-      if (!readOnly && route === 'audit') {
-        return json(200, { items: auditLog ? await auditLog.list({ limit: url.searchParams.get('limit') }) : [] });
+      if (route === 'audit') {
+        const parsedQuery = parseAuditQueryParams(url);
+        if (!parsedQuery.ok) return error(400, 'INVALID_REQUEST', parsedQuery.message);
+        const filters = parsedQuery.filters;
+        if (!auditLog) {
+          return json(200, {
+            items: [],
+            totalMatched: 0,
+            source: auditSource,
+            host: resolveAuditHost(request),
+            coverage: { complete: true, hasRotatedFile: false, rotatedHistoryPruned: false, truncatedByLimit: false, malformedLines: 0, readError: null, totalScanned: 0, earliestAt: null, latestAt: null, memoryDroppedCount: 0 },
+            writeStatus: getAuditWriteStatus(),
+          });
+        }
+        if (typeof auditLog.query === 'function') {
+          try {
+            const result = await auditLog.query(filters);
+            return json(200, {
+              items: result.items,
+              totalMatched: result.totalMatched,
+              source: auditSource,
+              host: resolveAuditHost(request),
+              coverage: result.coverage,
+              writeStatus: getAuditWriteStatus(),
+            });
+          } catch (failure) {
+            if (failure instanceof TypeError || failure instanceof RangeError) {
+              return error(400, 'INVALID_REQUEST', failure.message);
+            }
+            throw failure;
+          }
+        }
+        const rawItems = await auditLog.list({ limit: filters.limit });
+        const items = rawItems.map((entry) => ({
+          ...entry,
+          ip: maskIpAddress(entry?.ip),
+          host: entry?.host ?? resolveAuditHost(request),
+          source: entry?.source ?? auditSource,
+        }));
+        return json(200, {
+          items,
+          totalMatched: items.length,
+          source: auditSource,
+          host: resolveAuditHost(request),
+          coverage: { complete: true, hasRotatedFile: false, rotatedHistoryPruned: false, truncatedByLimit: false, malformedLines: 0, readError: null, totalScanned: items.length, earliestAt: items.at(-1)?.at ?? null, latestAt: items[0]?.at ?? null, memoryDroppedCount: 0 },
+          writeStatus: getAuditWriteStatus(),
+        });
       }
       if (!readOnly && accountStore && route === 'security/totp') {
         return json(200, { enabled: accountStore.isTotpEnabled(), recoveryRemaining: accountStore.recoveryRemainingCount() });
@@ -605,7 +801,7 @@ export function createAdminRoutes({
     if (method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED');
     if (route === 'logout') {
       auth.logout(session);
-      await audit(context, { actor: session.username, role, action: 'AUTH_LOGOUT', outcome: 'SUCCESS' });
+      await audit(request, context, { actor: session.username, role, action: 'AUTH_LOGOUT', outcome: 'SUCCESS' });
       return sessionResponse({ authenticated: false }, auth.clearedCookie, true);
     }
 
@@ -615,13 +811,13 @@ export function createAdminRoutes({
 
     // Enforce hard OWNER-only ceiling before touching any body or job.
     if (OWNER_ONLY_POST_ROUTES.has(route) && !isOwner) {
-      await audit(context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
+      await audit(request, context, { actor: session.username, role, action: `DENIED_${route.toUpperCase()}`, outcome: 'DENIED' });
       return forbiddenRole();
     }
     if (route.startsWith('ai/session/')) {
       const action = route.slice('ai/session/'.length);
       if (['publish', 'fill', 'review-drafts'].includes(action) && !isOwner) {
-        await audit(context, { actor: session.username, role, action: `DENIED_AI_${action.toUpperCase()}`, outcome: 'DENIED' });
+        await audit(request, context, { actor: session.username, role, action: `DENIED_AI_${action.toUpperCase()}`, outcome: 'DENIED' });
         return forbiddenRole('Only AdminBao can publish batches, queue gap-fills, or review Bank drafts.');
       }
       if (!isOwner && !permissions.canUseAiStudio) return forbiddenRole('AI Studio is disabled for this contributor account.');
@@ -644,7 +840,7 @@ export function createAdminRoutes({
           password: input.password,
           permissions: input.permissions,
         });
-        await audit(context, { actor: session.username, role, action: 'ACCOUNT_CREATE', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
+        await audit(request, context, { actor: session.username, role, action: 'ACCOUNT_CREATE', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
         return json(201, { account });
       } catch (failure) {
         if (failure?.message === 'ACCOUNT_EXISTS') return error(409, 'ACCOUNT_EXISTS', 'An account with that username already exists.');
@@ -656,7 +852,7 @@ export function createAdminRoutes({
       try {
         const account = await accountStore.updateAccount(input.username, { displayName: input.displayName, permissions: input.permissions });
         if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
-        await audit(context, { actor: session.username, role, action: 'ACCOUNT_UPDATE', targetId: account.canonicalUsername, outcome: 'SUCCESS',
+        await audit(request, context, { actor: session.username, role, action: 'ACCOUNT_UPDATE', targetId: account.canonicalUsername, outcome: 'SUCCESS',
           detail: { permissions: account.permissions } });
         return json(200, { account });
       } catch (failure) {
@@ -669,7 +865,7 @@ export function createAdminRoutes({
       const account = await accountStore.setAccountActive(input.username, enable);
       if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
       if (!enable) auth.revokeUser?.(account.canonicalUsername);
-      await audit(context, { actor: session.username, role, action: enable ? 'ACCOUNT_ENABLE' : 'ACCOUNT_DISABLE',
+      await audit(request, context, { actor: session.username, role, action: enable ? 'ACCOUNT_ENABLE' : 'ACCOUNT_DISABLE',
         targetId: account.canonicalUsername, outcome: 'SUCCESS' });
       return json(200, { account });
     }
@@ -678,7 +874,7 @@ export function createAdminRoutes({
         const account = await accountStore.resetPassword(input.username, input.password);
         if (!account) return error(404, 'NOT_FOUND', 'Contributor account not found.');
         auth.revokeUser?.(account.canonicalUsername);
-        await audit(context, { actor: session.username, role, action: 'ACCOUNT_RESET_PASSWORD', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
+        await audit(request, context, { actor: session.username, role, action: 'ACCOUNT_RESET_PASSWORD', targetId: account.canonicalUsername, outcome: 'SUCCESS' });
         return json(200, { account });
       } catch (failure) {
         if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
@@ -687,13 +883,13 @@ export function createAdminRoutes({
     }
     if (accountStore && route === 'security/totp/setup') {
       const setup = accountStore.beginTotpSetup();
-      await audit(context, { actor: session.username, role, action: 'TOTP_SETUP', outcome: 'SUCCESS' });
+      await audit(request, context, { actor: session.username, role, action: 'TOTP_SETUP', outcome: 'SUCCESS' });
       return json(200, setup);
     }
     if (accountStore && route === 'security/totp/verify') {
       try {
         const enabled = await accountStore.verifyAndEnableTotp(input.code);
-        await audit(context, { actor: session.username, role, action: 'TOTP_ENABLE', outcome: 'SUCCESS' });
+        await audit(request, context, { actor: session.username, role, action: 'TOTP_ENABLE', outcome: 'SUCCESS' });
         return json(200, enabled);
       } catch (failure) {
         if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
@@ -703,7 +899,7 @@ export function createAdminRoutes({
     if (accountStore && route === 'security/totp/disable') {
       try {
         const disabled = await accountStore.disableTotp(input.password);
-        await audit(context, { actor: session.username, role, action: 'TOTP_DISABLE', outcome: 'SUCCESS' });
+        await audit(request, context, { actor: session.username, role, action: 'TOTP_DISABLE', outcome: 'SUCCESS' });
         return json(200, disabled);
       } catch (failure) {
         if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
@@ -714,13 +910,13 @@ export function createAdminRoutes({
       let revoked = 0;
       if (typeof input.id === 'string' && input.id) revoked = auth.revokeSessionById?.(input.id) ? 1 : 0;
       else if (typeof input.username === 'string' && input.username) revoked = auth.revokeUser?.(input.username) ?? 0;
-      await audit(context, { actor: session.username, role, action: 'SESSION_REVOKE', targetId: input.id || input.username || null, outcome: 'SUCCESS' });
+      await audit(request, context, { actor: session.username, role, action: 'SESSION_REVOKE', targetId: input.id || input.username || null, outcome: 'SUCCESS' });
       return json(200, { ok: true, revoked });
     }
     if (route === 'sessions/revoke-all') {
       const keepCurrent = input.keepCurrent === true;
       const revoked = auth.revokeAll ? auth.revokeAll({ exceptToken: keepCurrent ? session.token : null }) : 0;
-      await audit(context, { actor: session.username, role, action: 'AUTH_REVOKE_ALL', outcome: 'SUCCESS', detail: { revoked, keepCurrent } });
+      await audit(request, context, { actor: session.username, role, action: 'AUTH_REVOKE_ALL', outcome: 'SUCCESS', detail: { revoked, keepCurrent } });
       if (!keepCurrent) return sessionResponse({ ok: true, revoked, signedOut: true }, auth.clearedCookie, true);
       return json(200, { ok: true, revoked, signedOut: false });
     }
@@ -758,7 +954,7 @@ export function createAdminRoutes({
         actor: session.username,
       });
       if (confirm && result.ok) {
-        await audit(context, { actor: session.username, role, action: `QUESTION_${String(input.action || 'CHANGE')}`,
+        await audit(request, context, { actor: session.username, role, action: `QUESTION_${String(input.action || 'CHANGE')}`,
           targetId: input.versionId ?? null, outcome: 'SUCCESS',
           detail: { section: input.section ?? null, reason: input.reason ?? null, displayId: beforeChange?.displayId ?? null,
             fromSection: beforeChange?.section ?? null, backup: result.backupName ?? null } });
@@ -775,7 +971,7 @@ export function createAdminRoutes({
         versionId, displayId: known.displayId ?? null, action: 'RECHECK', username: session.username, at: new Date().toISOString(),
       }]);
       if (rechecked?.ok === false) return error(409, rechecked.code, rechecked.output);
-      await audit(context, { actor: session.username, role, action: 'QUESTION_RECHECK', targetId: versionId, outcome: 'SUCCESS' });
+      await audit(request, context, { actor: session.username, role, action: 'QUESTION_RECHECK', targetId: versionId, outcome: 'SUCCESS' });
       return json(200, { ok: true });
     }
     if (route === 'questions/bulk-change') {
@@ -788,7 +984,7 @@ export function createAdminRoutes({
         actor: session.username,
       });
       if (confirm && result.ok) {
-        await audit(context, {
+        await audit(request, context, {
           actor: session.username,
           role,
           action: `QUESTIONS_BULK_${String(input.action || 'CHANGE')}`,
@@ -813,7 +1009,7 @@ export function createAdminRoutes({
           if (result.code === 'ACTIVITY_UNAVAILABLE') return error(503, result.code, result.message);
           return error(400, result.code || 'INVALID_REQUEST', result.message);
         }
-        await audit(context, { actor: session.username, role, action: 'MAINTENANCE_BEGIN', outcome: 'SUCCESS',
+        await audit(request, context, { actor: session.username, role, action: 'MAINTENANCE_BEGIN', outcome: 'SUCCESS',
           detail: { owner: result.owner, reason: result.reason, deadlineAt: result.deadlineAt } });
         const { lockToken: _hidden, ...safeResult } = result;
         return json(200, safeResult);
@@ -823,7 +1019,7 @@ export function createAdminRoutes({
           force: true,
           reason: typeof input.reason === 'string' ? input.reason : 'admin-cancelled',
         });
-        await audit(context, { actor: session.username, role, action: 'MAINTENANCE_CANCEL', outcome: 'SUCCESS',
+        await audit(request, context, { actor: session.username, role, action: 'MAINTENANCE_CANCEL', outcome: 'SUCCESS',
           detail: { reason: result.reason ?? 'admin-cancelled' } });
         return json(200, result);
       }
@@ -831,7 +1027,7 @@ export function createAdminRoutes({
     }
     if (route === 'live-apply') {
       if (!liveAdminEnabled || typeof onLiveApply !== 'function') return error(404, 'NOT_FOUND');
-      await audit(context, { actor: session.username, role, action: 'LIVE_APPLY', outcome: 'STARTED' });
+      await audit(request, context, { actor: session.username, role, action: 'LIVE_APPLY', outcome: 'STARTED' });
       try {
         const outcome = await onLiveApply(input);
         if (outcome?.scheduled === false && outcome?.error === 'MAINTENANCE_ALREADY_ACTIVE') {
@@ -850,7 +1046,7 @@ export function createAdminRoutes({
       try {
         const result = await feedbackStore.updateStatus({ id: input.id, status: input.status, actor: session.username });
         if (!result.ok) return error(404, 'NOT_FOUND', 'Feedback entry not found.');
-        await audit(context, { actor: session.username, role, action: 'FEEDBACK_STATUS', targetId: input.id, outcome: 'SUCCESS', detail: { status: input.status } });
+        await audit(request, context, { actor: session.username, role, action: 'FEEDBACK_STATUS', targetId: input.id, outcome: 'SUCCESS', detail: { status: input.status } });
         return json(200, result);
       } catch (failure) {
         if (failure instanceof TypeError) return error(400, 'INVALID_REQUEST', failure.message);
@@ -867,7 +1063,7 @@ export function createAdminRoutes({
         }
         try {
           const result = await studio.publish(input.sessionId, { messageId: input.messageId, draftsOnly: true, allowEnsurePool: isOwner });
-          await audit(context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: input.sessionId, outcome: 'SUCCESS' });
+          await audit(request, context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: input.sessionId, outcome: 'SUCCESS' });
           return json(201, { ok: true, session: result });
         } catch (failure) {
           if (failure?.code === 'NOT_FOUND') return error(404, 'NOT_FOUND', failure.message);
@@ -885,7 +1081,7 @@ export function createAdminRoutes({
           authorRole: role,
           allowEnsurePool: isOwner,
         });
-        await audit(context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: result.batchId, outcome: 'SUCCESS' });
+        await audit(request, context, { actor: session.username, role, action: 'DRAFT_SUBMIT', targetId: result.batchId, outcome: 'SUCCESS' });
         return json(201, result);
       } catch (failure) {
         if (failure?.code === 'NO_RETAINED_BANK') return error(409, 'NO_RETAINED_BANK', failure.message);
@@ -895,12 +1091,12 @@ export function createAdminRoutes({
     }
     if (route === 'inbox/run') {
       const result = await jobs.inbox({ confirm });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
+      if (confirm && result.ok) await audit(request, context, { actor: session.username, role, action: 'INBOX_RUN', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
     }
     if (route === 'pool/setup') {
       const result = await jobs.setupPool({ confirm });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'POOL_SETUP', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
+      if (confirm && result.ok) await audit(request, context, { actor: session.username, role, action: 'POOL_SETUP', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
     }
     if (route === 'publish') {
@@ -911,7 +1107,7 @@ export function createAdminRoutes({
         confirm,
         actor: session.username,
       });
-      if (confirm && result.ok) await audit(context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
+      if (confirm && result.ok) await audit(request, context, { actor: session.username, role, action: 'PUBLISH', targetId: input.section ?? 'ALL', outcome: 'SUCCESS', detail: { backup: result.backupName ?? null } });
       return json(200, result);
     }
     if (route === 'history/undo-latest') {
@@ -931,7 +1127,7 @@ export function createAdminRoutes({
         console.error('Undo restore failed:', failure?.message ?? failure);
         return error(500, 'UNDO_FAILED', 'The Bank could not be restored. Nothing was changed; try again.');
       }
-      await audit(context, { actor: session.username, role, action: 'UNDO_RESTORE', targetId: backup, outcome: 'SUCCESS',
+      await audit(request, context, { actor: session.username, role, action: 'UNDO_RESTORE', targetId: backup, outcome: 'SUCCESS',
         detail: { backup, ofAction: latest.action, ofAt: latest.at } });
       return json(200, { ok: true });
     }
@@ -954,7 +1150,7 @@ export function createAdminRoutes({
       if (!dry.ok || !dry.confirmation) return json(200, dry);
       const done = await runReverse(dry.confirmation);
       if (done.ok) {
-        await audit(context, { actor: session.username, role, action: 'UNDO_REVERSE', targetId: versionId, outcome: 'SUCCESS',
+        await audit(request, context, { actor: session.username, role, action: 'UNDO_REVERSE', targetId: versionId, outcome: 'SUCCESS',
           detail: { ofAction: String(input.action || ''), ofAt: typeof input.ofAt === 'string' ? input.ofAt : null,
             displayId: known.displayId ?? null, backup: done.backupName ?? null } });
       }
@@ -995,7 +1191,7 @@ export function createAdminRoutes({
       if (action === 'publish') {
         const result = await studioCall(() => studio.publish(id, { messageId: input.messageId, draftsOnly: input.draftsOnly === true, allowEnsurePool: isOwner, actor: session.username }));
         if (result.status === 200) {
-          await audit(context, { actor: session.username, role, action: input.draftsOnly ? 'STUDIO_SAVE_DRAFTS' : 'STUDIO_PUBLISH',
+          await audit(request, context, { actor: session.username, role, action: input.draftsOnly ? 'STUDIO_SAVE_DRAFTS' : 'STUDIO_PUBLISH',
             targetId: id, outcome: 'SUCCESS' });
         }
         return result;
