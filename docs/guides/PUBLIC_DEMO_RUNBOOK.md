@@ -78,7 +78,8 @@ guest sessions, and scores across restarts without running a second PostgreSQL s
 - **Exam traffic reporting:** enabled by default (`DEMO_TRAFFIC_ENABLED=true`, stored under `TSA_TRAFFIC_DIRECTORY` or
   `<state-dir>/traffic`, 30-day pseudonymous lifecycle events and 12-month hourly rollups, off the answer-save path).
   Set `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS and PC smoke runner (`scripts/verify-public-live.mjs`) to authenticate
-  `x-tsa-traffic-origin: smoke` headers. `GET /local/admin/traffic` and `GET /local/admin/traffic.csv` are `OWNER`-only;
+  `x-tsa-traffic-origin: smoke` headers; without it the `smoke`, `benchmark` and `rehearsal` labels are ignored and
+  those attempts are counted. `GET /local/admin/traffic` and `GET /local/admin/traffic.csv` are `OWNER`-only;
   the PC reads live VPS summaries over the existing SSH channel with explicit `Live` vs `Local` labels.
 - **Admin login history:** `OWNER`-only (`GET /local/admin/audit`), records every login outcome including public-edge
   `ORIGIN_REJECTED`, separates `claimedUsername` from verified `actor`, masks raw IPs (`/24` IPv4, `/48` IPv6) after

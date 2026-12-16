@@ -88,6 +88,7 @@ test('exam traffic integration: lifecycle transitions, smoke exclusion, DB recon
   await source.close();
 
   const ownerPass = 'owner-traffic-secret-123';
+  const SMOKE_SECRET = 'smoke-exclusion-secret-123';
   const subPass = 'sub-traffic-secret-123';
   const accountStore = createAdminAccounts({ filePath: accountsFile, env: { DEMO_ADMIN_PASSWORD: ownerPass } });
   await accountStore.ready;
@@ -104,6 +105,7 @@ test('exam traffic integration: lifecycle transitions, smoke exclusion, DB recon
     TSA_ADMIN_ACCOUNTS_FILE: accountsFile,
     TSA_ADMIN_AUDIT_FILE: auditFile,
     TSA_TRAFFIC_DIRECTORY: trafficDir,
+    DEMO_TRAFFIC_EXCLUDE_SECRET: SMOKE_SECRET,
   };
 
   let demo = await startUniDemo({
@@ -167,13 +169,13 @@ test('exam traffic integration: lifecycle transitions, smoke exclusion, DB recon
   assert.equal(g2.response.status, 201);
   const c2 = await call(demo, '/api/v5/attempts', {
     method: 'POST', jar: g2.jar,
-    headers: { 'idempotency-key': randomUUID(), 'x-tsa-traffic-origin': 'smoke' },
+    headers: { 'idempotency-key': randomUUID(), 'x-tsa-traffic-origin': 'smoke', 'x-tsa-traffic-token': SMOKE_SECRET },
     body: { blueprintVersionId: fullOffering.blueprintVersionId },
   });
   assert.equal(c2.status, 201);
   const a2 = c2.json().attemptId;
   assert.equal((await call(demo, `/api/v5/attempts/${a2}/start`, {
-    method: 'POST', jar: g2.jar, headers: { 'idempotency-key': randomUUID(), 'x-tsa-traffic-origin': 'smoke' }, body: {},
+    method: 'POST', jar: g2.jar, headers: { 'idempotency-key': randomUUID(), 'x-tsa-traffic-origin': 'smoke', 'x-tsa-traffic-token': SMOKE_SECRET }, body: {},
   })).status, 200);
   assert.equal((await call(demo, `/api/v5/attempts/${a2}/submit`, {
     method: 'POST', jar: g2.jar, headers: { 'idempotency-key': randomUUID() }, body: {},

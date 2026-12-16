@@ -82,6 +82,7 @@ function makeClient({ localPort }) {
       headers['content-type'] = 'application/json';
       headers['idempotency-key'] = randomUUID();
       headers['x-tsa-traffic-origin'] = 'benchmark';
+      if (process.env.DEMO_TRAFFIC_EXCLUDE_SECRET) headers['x-tsa-traffic-token'] = process.env.DEMO_TRAFFIC_EXCLUDE_SECRET;
     }
     const started = performance.now();
     if (remoteOrigin) {

@@ -347,7 +347,8 @@ export function createExamTrafficTracker({
   }
 
   function hasValidExclusionToken(token) {
-    if (!exclusionSecretBuf) return true;
+    // Without a configured secret, origin labels are client-controlled and cannot be trusted: count the attempt.
+    if (!exclusionSecretBuf) return false;
     if (typeof token !== 'string' || !token) return false;
     const supplied = Buffer.from(token, 'utf8');
     return supplied.length === exclusionSecretBuf.length && timingSafeEqual(supplied, exclusionSecretBuf);

@@ -602,6 +602,7 @@ export async function startUniDemo({
     trafficMaintenanceTimer = setInterval(() => {
       trafficTracker.heartbeat();
       void trafficTracker.pruneRetention().catch(() => {});
+      if (geoStore) void geoStore.purgeExpired().catch(() => {});
     }, 60_000);
     trafficMaintenanceTimer.unref?.();
     trafficReporter = Object.freeze({

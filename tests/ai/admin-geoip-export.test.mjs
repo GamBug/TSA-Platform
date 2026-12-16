@@ -328,3 +328,17 @@ test('geographic login export enforces OWNER-only, fresh re-auth + TOTP, forged 
 
   assert.ok(buildAdminGeoCsv([]).startsWith('\uFEFFtimestamp_vn,'));
 });
+
+test('geographic purge never overwrites a login appended while it runs', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-geo-purge-race-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filePath = path.join(root, 'admin-geo-history.jsonl');
+  const store = createAdminGeoStore({ filePath });
+  await store.append({ at: new Date(Date.now() - 40 * 86_400_000).toISOString(), actor: 'AdminBao', outcome: 'SUCCESS' });
+  const purging = store.purgeExpired();
+  await new Promise((resolve) => setImmediate(resolve));
+  await store.append({ at: new Date().toISOString(), actor: 'AdminBao', outcome: 'SUCCESS' });
+  assert.deepEqual(await purging, { purged: 1, remaining: 0 });
+  const lines = (await readFile(filePath, 'utf8')).split('\n').filter(Boolean);
+  assert.equal(lines.length, 1, 'the login appended during the purge must survive');
+});

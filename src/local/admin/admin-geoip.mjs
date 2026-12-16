@@ -741,21 +741,21 @@ export function createAdminGeoStore({
     return next;
   }
 
-  async function purgeExpired(nowMs = now().getTime()) {
-    await writeQueue;
+  // Read, filter and rewrite as one queued step so an append that arrives meanwhile is never overwritten.
+  function purgeExpired(nowMs = now().getTime()) {
     const cutoff = nowMs - retentionMs;
-    const all = await readAllRaw();
-    const kept = all.filter((item) => {
-      const ms = Date.parse(item.at);
-      return Number.isFinite(ms) && ms >= cutoff;
+    const task = writeQueue.then(async () => {
+      const all = await readAllRaw();
+      const kept = all.filter((item) => {
+        const ms = Date.parse(item.at);
+        return Number.isFinite(ms) && ms >= cutoff;
+      });
+      const purged = all.length - kept.length;
+      if (purged > 0) await writeAllAtomic(kept);
+      return { purged, remaining: kept.length };
     });
-    const purged = all.length - kept.length;
-    if (purged > 0) {
-      const task = writeQueue.then(() => writeAllAtomic(kept));
-      writeQueue = task.catch(() => {});
-      await task;
-    }
-    return { purged, remaining: kept.length };
+    writeQueue = task.catch(() => {});
+    return task;
   }
 
   async function query({ from = '', to = '', account = '', outcome = '', source = 'all' } = {}) {

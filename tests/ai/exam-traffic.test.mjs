@@ -174,6 +174,7 @@ test('rehearsals and smoke runs are excluded by explicit origin including subseq
   const tracker = createExamTrafficTracker({
     fileDirectory: null,
     excludedOrigins: 'https://smoke.example, https://benchmark.local',
+    excludeOriginSecret: 'smoke-secret-abc',
     now: () => nowMs,
   });
   await tracker.init();
@@ -183,7 +184,7 @@ test('rehearsals and smoke runs are excluded by explicit origin including subseq
 
   assert.equal(tracker.recordTransition({
     attemptId: smokeAttempt, transition: 'RESERVE', at: '2026-12-15T04:00:00.000Z',
-    section: 'MATH', practiceMode: 'SECTION_PRACTICE', origin: 'smoke',
+    section: 'MATH', practiceMode: 'SECTION_PRACTICE', origin: 'smoke', originToken: 'smoke-secret-abc',
   }).excluded, true);
   // Later sweeper/submit transition without origin header is still excluded for smokeAttempt
   assert.equal(tracker.recordTransition({
@@ -588,3 +589,22 @@ test('excludeOriginSecret blocks spoofed smoke header and live host serves sourc
   assert.equal(body.source, 'live');
   assert.equal(body.totals.starts, 1);
 });
+
+test('smoke origin labels are ignored when no exclusion secret is configured', async () => {
+  const nowMs = Date.parse('2026-12-15T05:00:00.000Z');
+  const tracker = createExamTrafficTracker({ fileDirectory: null, now: () => nowMs });
+  await tracker.init();
+  for (const origin of ['smoke', 'benchmark', 'rehearsal']) {
+    const result = tracker.recordTransition({
+      attemptId: randomUUIDForLabel(origin), transition: 'START', at: '2026-12-15T04:00:00.000Z',
+      section: 'MATH', practiceMode: 'SECTION_PRACTICE', origin, originToken: 'anything',
+    });
+    assert.equal(result.recorded, true, `${origin} label without a configured secret must be counted`);
+  }
+  assert.equal(tracker.queryReport({ from: '2026-12-15', to: '2026-12-15' }).totals.starts, 3);
+});
+
+function randomUUIDForLabel(label) {
+  const digit = { smoke: '1', benchmark: '2', rehearsal: '3' }[label];
+  return `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
+}
