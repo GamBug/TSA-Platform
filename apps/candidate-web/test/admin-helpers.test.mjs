@@ -208,15 +208,11 @@ describe('admin helpers', () => {
     )
   })
 
-  it('gives Science a plum/amethyst palette distinct from Reading in both card CSS and admin helpers', async () => {
+  it('keeps the student test cards in one calm style and gives Science a plum palette distinct from Reading in admin helpers', async () => {
     const css = await readFile(new URL('../src/index.css', import.meta.url), 'utf8')
-    const readingBlock = css.match(/\.magic-card--reading\s*\{([^}]*)\}/)?.[1] ?? ''
-    const scienceBlock = css.match(/\.magic-card--science\s*\{([^}]*)\}/)?.[1] ?? ''
-    assert.match(readingBlock, /--magic-ink:\s*#2F6B4F;/i)
-    assert.match(scienceBlock, /--magic-ink:\s*#6B3A6E;/i)
-    assert.match(scienceBlock, /--magic-ink-strong:\s*#522A55;/i)
-    assert.match(scienceBlock, /--magic-wash:\s*#F1E8F2;/i)
-    assert.match(scienceBlock, /--magic-foil-a:\s*#6B3A6E;/i)
+    // Student cards: no per-section hue overrides and no looping animation competing with reading.
+    assert.doesNotMatch(css, /\.magic-card--(?:math|reading|science)\s*\{/)
+    assert.doesNotMatch(css, /animation[^;]*infinite/)
 
     const scienceChipClasses = classesOf(render(SectionChip, { section: 'SCIENCE' }))
     const readingChipClasses = classesOf(render(SectionChip, { section: 'READING' }))

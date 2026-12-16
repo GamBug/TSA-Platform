@@ -1,8 +1,11 @@
 # React student app
 
-The student practice experience rebuilt in React from the owner's Figma Make design ("notebook and
-red pen"): paper surfaces, a grid-paper question canvas, one teacher-red accent, Fraunces headings and
-JetBrains Mono for clocks and counts. It lives in `apps/candidate-web` and talks only to the existing
+The student practice experience in React. Since the 2026-12-16 redesign its look is a quiet exam sheet built for
+long sessions: white question sheets on a soft neutral page, one ink-blue interaction colour (selection, the main
+action, the current question, focus), red only for errors, time-out and wrong answers, green only for correct ones and
+amber for flags and low time; Be Vietnam Pro for all text, Fraunces only for page titles off the test, JetBrains Mono
+only for clock digits. The tokens live at the top of `src/index.css`; the rationale and the before/after evidence are
+in [the redesign report](../../plans/reports/ui-redesign-261216-2103-student-exam-experience.md). It lives in `apps/candidate-web` and talks only to the existing
 local APIs; grading, clocks, saving and release rules stay on the server. This is the only student app: the original screens were removed on 2026-12-11, their old `?student=` links
 redirect to the matching mode here, and topic practice is paused until it is rebuilt in this app.
 
@@ -99,7 +102,8 @@ and no horizontal scroll; the full-test result is still shown 4 seconds after it
 ## Design reference
 
 `design/figma-make/` holds the source of the owner's Figma Make export "Define TSA Practice Visual
-System" (2026-11-17): the "notebook and red pen" tokens and grid-paper styles (`src/data/tokens.ts`,
+System" (2026-11-17), the app's first look, replaced by the 2026-12-16 redesign and kept as history: the "notebook and
+red pen" tokens and grid-paper styles (`src/data/tokens.ts`,
 `src/index.css`) and the five mock screens. It is a standalone mock-up with invented sample data and is
 not built, served or tested. The original archive (80,245 bytes, SHA-256
 `63d43b02327bdf145653529a21356164eda3afbf914159020047608ce4c3f4da`) is not committed because the

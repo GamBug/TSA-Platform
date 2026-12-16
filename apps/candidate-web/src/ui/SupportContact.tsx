@@ -54,7 +54,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
     <section
       data-testid="support-contact"
       aria-labelledby="support-contact-heading"
-      className="print:hidden border border-rule bg-paper-sheet rounded-[4px] px-4 py-3.5 text-[13px] leading-relaxed text-ink space-y-2.5"
+      className="print:hidden border border-rule bg-paper-sheet rounded-xl px-4 py-3.5 text-[13px] leading-relaxed text-ink space-y-2.5"
     >
       <div>
         <h2 id="support-contact-heading" className="font-display text-base font-semibold text-ink">
@@ -131,7 +131,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
               readOnly
               value={email}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full max-w-[320px] h-9 px-2.5 text-xs font-mono bg-paper text-ink border border-rule-strong rounded-[4px]"
+              className="w-full max-w-[320px] h-9 px-2.5 text-xs font-mono bg-paper text-ink border border-rule-strong rounded-xl"
             />
           </div>
         )}

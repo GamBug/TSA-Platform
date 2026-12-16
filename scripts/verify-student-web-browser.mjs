@@ -306,7 +306,7 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
   assert.equal(count, 40, 'the Math section test has the real length');
   if (viewport.width >= 1024) {
     const grid = page.locator('aside[aria-label="Bảng câu hỏi"]');
-    const area = page.locator('main.question-oly-surface');
+    const area = page.locator('main.exam-question-area');
     const before = (await area.boundingBox()).width;
     await byId('panel-toggle').click();
     assert.equal(await grid.isVisible(), false, 'hiding the grid removes it');
@@ -467,7 +467,7 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   if (viewport.width >= 1024) {
     // The full test's board has the same controls as a section test's: "Ẩn" on the board, the tab on the right edge.
     const board = page.locator('aside[aria-label="Bảng câu hỏi của phần"]');
-    const area = page.locator('main.question-oly-surface');
+    const area = page.locator('main.exam-question-area');
     const before = (await area.boundingBox()).width;
     await byId('panel-hide').click();
     assert.equal(await board.isVisible(), false, 'the full test\'s board hides from its own button');

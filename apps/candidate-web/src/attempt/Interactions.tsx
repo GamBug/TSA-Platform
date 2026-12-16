@@ -25,8 +25,8 @@ const NUMERIC = /^[+-]?[0-9]{1,40}(?:[.,][0-9]{1,20})?$/u
 
 function OptionLetter({ id, selected }: { id: string; selected: boolean }) {
   return (
-    <span aria-hidden="true" className={`tabular-figures shrink-0 w-8 h-8 grid place-items-center rounded-full text-sm font-bold border-[1.5px] ${
-      selected ? 'border-pen-red text-pen-red border-2' : 'border-rule-strong text-ink'}`}>
+    <span aria-hidden="true" className={`num shrink-0 w-7 h-7 grid place-items-center rounded-full text-[13px] font-semibold border transition-colors ${
+      selected ? 'bg-accent border-accent text-white' : 'bg-paper-sheet border-control text-ink'}`}>
       {id.toUpperCase()}
     </span>
   )
@@ -70,7 +70,7 @@ export function ChoiceControl({ slot, saved, disabled, pending, attemptId, apiVe
     <fieldset className="grid gap-2.5 min-w-0" data-testid="option-list" aria-describedby={multiple ? hintId : undefined}>
       <legend className="sr-only">{multiple ? `Chọn tối đa ${max} phương án` : 'Chọn một phương án'}</legend>
       {multiple && (
-        <p id={hintId} className="text-sm font-semibold text-ink-secondary" data-testid="choice-hint">
+        <p id={hintId} className="num text-sm text-ink-secondary" data-testid="choice-hint">
           {choiceSelectionHint(min, max, slot.interaction.options.length, selected.length)}
         </p>
       )}
@@ -78,17 +78,17 @@ export function ChoiceControl({ slot, saved, disabled, pending, attemptId, apiVe
         const isSelected = selected.includes(option.id)
         const atLimit = multiple && !isSelected && selected.length >= max
         return (
-          <label key={option.id} className={`flex items-center gap-3 min-h-[56px] px-4 py-3 border rounded-[3px] cursor-pointer transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
-            isSelected ? 'border-pen-red bg-pen-red-wash shadow-[inset_3px_0_0_var(--pen-red)]' : 'border-rule-strong bg-paper-sheet hover:border-ink'} ${disabled || pending || atLimit ? 'cursor-not-allowed opacity-70' : ''}`}>
+          <label key={option.id} className={`flex items-start gap-3.5 min-h-[56px] px-4 py-3.5 border rounded-[10px] cursor-pointer transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+            isSelected ? 'border-accent bg-accent-wash shadow-[inset_0_0_0_1px_var(--accent)]' : 'border-rule-strong bg-paper-sheet hover:border-control hover:bg-paper'} ${disabled || pending || atLimit ? 'cursor-not-allowed' : ''} ${disabled || atLimit ? 'opacity-60' : ''}`}>
             <input type={multiple ? 'checkbox' : 'radio'} name={`answer-${slot.slotId}`} value={option.id} checked={isSelected}
               disabled={disabled} aria-disabled={pending || atLimit || undefined} data-testid={`option-${option.id}`} onChange={(event) => choose(option.id, event.target.checked)}
               className="sr-only peer" />
             <OptionLetter id={option.id} selected={isSelected} />
-            <ContentBlocks blocks={option.content} attemptId={attemptId} apiVersion={apiVersion} className="text-[15px] leading-[1.55] flex-1" />
+            <ContentBlocks blocks={option.content} attemptId={attemptId} apiVersion={apiVersion} className="text-base leading-[1.55] text-ink flex-1 pt-[2px]" />
           </label>
         )
       })}
-      <p role="status" aria-live="polite" className={limitNotice ? 'text-sm font-semibold text-pen-red' : 'sr-only'} data-testid="choice-limit-notice">
+      <p role="status" aria-live="polite" className={limitNotice ? 'text-sm font-semibold text-ochre-text' : 'sr-only'} data-testid="choice-limit-notice">
         {limitNotice ? CHOICE_LIMIT_NOTICE : ''}
       </p>
     </fieldset>
@@ -108,19 +108,19 @@ export function TrueFalseControl({ slot, saved, disabled, pending, attemptId, ap
       {slot.interaction.statements.map((statement, index) => {
         const statementBlocks = statement.content ?? (statement.text ? [{ type: 'text' as const, text: statement.text }] : [])
         return (
-          <fieldset key={statement.id} className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-3 border border-rule-strong bg-paper-sheet px-4 py-3 rounded-[3px] min-w-0"
+          <fieldset key={statement.id} className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-3 border border-rule-strong bg-paper-sheet px-4 py-3 rounded-[10px] min-w-0"
             data-testid={`tf-statement-${statement.id}`}>
             <legend className="sr-only">Mệnh đề {index + 1}</legend>
             <div className="min-w-0">
-              <span className="tabular-figures text-xs font-bold text-ink-secondary">Mệnh đề {index + 1}</span>
-              <ContentBlocks blocks={statementBlocks} attemptId={attemptId} apiVersion={apiVersion} className="text-[15px]" />
+              <span className="num text-xs font-semibold text-ink-muted">Mệnh đề {index + 1}</span>
+              <ContentBlocks blocks={statementBlocks} attemptId={attemptId} apiVersion={apiVersion} className="mt-0.5 text-base leading-[1.55] text-ink" />
             </div>
-            <div role="radiogroup" aria-label={`Mệnh đề ${index + 1}: ${plainText(statementBlocks)}`} className="flex gap-1.5">
+            <div role="radiogroup" aria-label={`Mệnh đề ${index + 1}: ${plainText(statementBlocks)}`} className="flex gap-0.5 p-0.5 rounded-lg bg-paper-recessed self-start sm:self-center justify-self-start">
               {([[true, 'Đúng'], [false, 'Sai']] as const).map(([value, label]) => {
                 const checked = values.get(statement.id) === value
                 return (
-                  <label key={label} className={`relative inline-flex items-center justify-center w-[72px] min-h-[44px] text-sm font-semibold border rounded-[3px] cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
-                    checked ? 'bg-pen-red border-pen-red text-paper-sheet' : 'bg-paper-sheet border-rule-strong text-ink hover:border-ink'}`}>
+                  <label key={label} className={`relative inline-flex items-center justify-center w-[76px] min-h-[44px] text-sm font-semibold rounded-md cursor-pointer transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-accent ${
+                    checked ? 'bg-accent text-white' : 'text-ink-secondary hover:bg-paper-sheet hover:text-ink'}`}>
                     <input type="radio" name={`answer-${slot.slotId}-${statement.id}`} checked={checked} disabled={disabled} aria-disabled={pending || undefined}
                       data-testid={`tf-${statement.id}-${value}`} onChange={() => choose(statement.id, value)} className="absolute opacity-0 w-px h-px" />
                     {label}
@@ -138,9 +138,9 @@ export function TrueFalseControl({ slot, saved, disabled, pending, attemptId, ap
 function SaveBar({ dirty, disabled, invalid, onSave, label = 'Lưu câu trả lời' }: { dirty: boolean; disabled: boolean; invalid?: string | null; onSave: () => void; label?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" disabled={disabled || !dirty || Boolean(invalid)} onClick={onSave} data-testid="answer-save" className={buttonClass.ink}>{label}</button>
-      {dirty && !invalid && <span className="text-xs font-semibold text-ochre-text" data-testid="answer-unsaved">Chưa lưu thay đổi</span>}
-      {invalid && <span role="status" className="text-xs font-semibold text-pen-red" data-testid="answer-invalid">{invalid}</span>}
+      <button type="button" disabled={disabled || !dirty || Boolean(invalid)} onClick={onSave} data-testid="answer-save" className={buttonClass.primary}>{label}</button>
+      {dirty && !invalid && <span className="text-sm font-semibold text-ochre-text" data-testid="answer-unsaved">Chưa lưu thay đổi</span>}
+      {invalid && <span role="status" className="text-sm font-semibold text-danger" data-testid="answer-invalid">{invalid}</span>}
     </div>
   )
 }
@@ -160,8 +160,8 @@ export function NumericControl({ slot, saved, disabled, onSave, onDirtyChange }:
       <input id={`numeric-${slot.slotId}`} type="text" inputMode="decimal" maxLength={64} autoComplete="off" spellCheck={false}
         aria-label={plainLabel !== label ? plainLabel : undefined}
         value={draft} disabled={disabled} data-testid="numeric-answer-input" onChange={(event) => setDraft(event.target.value)}
-        className="tabular-figures w-full sm:w-[360px] min-h-[52px] px-4 text-lg bg-paper-sheet border border-rule-strong focus:border-ink rounded-[3px]" />
-      <p className="text-xs text-ink-secondary">Có thể có dấu + hoặc −; dấu phẩy là dấu thập phân. Ví dụ: <span className="tabular-figures">-12,5</span></p>
+        className="num w-full sm:w-[360px] min-h-[52px] px-4 text-lg bg-paper-sheet border border-control focus:border-accent rounded-lg" />
+      <p className="text-sm text-ink-muted">Có thể có dấu + hoặc −; dấu phẩy là dấu thập phân. Ví dụ: <span className="num font-semibold text-ink-secondary">-12,5</span></p>
       <SaveBar dirty={draft.trim() !== savedValue.trim()} disabled={disabled} invalid={invalid}
         onSave={() => void onSave({ type: 'NUMERIC_RESPONSE', value: draft.trim() === '' ? null : draft })} />
     </div>
@@ -179,17 +179,17 @@ export function ClozeControl({ slot, saved, disabled, onSave, onDirtyChange }: C
   useReportDirty(dirty, onDirtyChange)
   return (
     <div className="grid gap-4" data-testid="cloze-response-control">
-      <p className="text-xs text-ink-secondary">Tối đa {interaction.maxLength} ký tự mỗi ô. Phân biệt chữ hoa, chữ thường và dấu tiếng Việt.</p>
+      <p className="text-sm text-ink-muted">Tối đa {interaction.maxLength} ký tự mỗi ô. Phân biệt chữ hoa, chữ thường và dấu tiếng Việt.</p>
       {interaction.fields.map((field, index) => {
         const plainLabel = plainMathText(field.label)
         return (
           <label key={field.id} className="grid gap-1.5 min-w-0">
-            <span className="text-sm font-semibold"><span className="tabular-figures text-pen-red mr-2">({index + 1})</span><TextWithMath text={field.label} /></span>
+            <span className="text-sm font-semibold text-ink"><span className="num text-accent-strong mr-2">({index + 1})</span><TextWithMath text={field.label} /></span>
             <input type="text" autoComplete="off" spellCheck={false} maxLength={interaction.maxLength} disabled={disabled}
               aria-label={plainLabel !== field.label ? `(${index + 1}) ${plainLabel}` : undefined}
               value={draft[field.id] ?? ''} data-testid={`cloze-answer-${field.id}`}
               onChange={(event) => setDraft((current) => ({ ...current, [field.id]: event.target.value }))}
-              className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-ink/40 focus:border-pen-red text-[15px]" />
+              className="w-full min-h-[48px] px-3 bg-paper-sheet border border-control focus:border-accent rounded-lg text-base" />
           </label>
         )
       })}
@@ -235,7 +235,7 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
 
   return (
     <div className="grid gap-5" data-testid="matching-response-control">
-      <p className="text-xs text-ink-secondary">Kéo thẻ ở cột phải thả vào từng dòng, hoặc chạm một thẻ rồi chạm dòng cần ghép. Có thể dùng danh sách chọn ở mỗi dòng.</p>
+      <p className="text-sm text-ink-muted">Kéo thẻ ở cột phải thả vào từng dòng, hoặc chạm một thẻ rồi chạm dòng cần ghép. Có thể dùng danh sách chọn ở mỗi dòng.</p>
       <div className="grid gap-5 lg:grid-cols-[1fr_260px] items-start">
         <ol className="grid gap-2.5">
           {rows.map((row, index) => {
@@ -245,22 +245,22 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
                 onDragOver={(event) => { if (!disabled) { event.preventDefault(); setOverRow(row.id) } }}
                 onDragLeave={() => setOverRow((current) => current === row.id ? null : current)}
                 onDrop={(event) => { event.preventDefault(); setOverRow(null); const id = event.dataTransfer.getData('text/plain'); if (id && !disabled) assign(row.id, id) }}
-                className={`grid grid-cols-1 sm:grid-cols-[1fr_minmax(160px,42%)] gap-2 items-center border px-3 py-3 rounded-[3px] transition-colors ${
-                  overRow === row.id ? 'border-pen-red bg-pen-red-wash' : 'border-rule-strong bg-paper-sheet'}`}
+                className={`grid grid-cols-1 sm:grid-cols-[1fr_minmax(160px,42%)] gap-2 items-center border px-3 py-3 rounded-[10px] transition-colors ${
+                  overRow === row.id ? 'border-accent bg-accent-wash' : 'border-rule-strong bg-paper-sheet'}`}
                 data-testid={`matching-row-${row.id}`}>
-                <span className="text-sm font-semibold min-w-0"><span className="tabular-figures text-pen-red mr-2">{index + 1}.</span><TextWithMath text={row.label} /></span>
+                <span className="text-[15px] font-medium text-ink min-w-0"><span className="num font-semibold text-accent-strong mr-2">{index + 1}.</span><TextWithMath text={row.label} /></span>
                 <div className="flex items-center gap-2 min-w-0">
                   <button type="button" disabled={disabled || (!picked && !value)}
                     onClick={() => picked ? assign(row.id, picked) : assign(row.id, null)}
                     aria-label={picked ? `Ghép “${plainTarget.get(picked) ?? picked}” vào dòng ${index + 1}` : value ? `Bỏ ghép “${plainTarget.get(value) ?? value}” khỏi dòng ${index + 1}` : `Dòng ${index + 1} chưa ghép`}
                     data-testid={`matching-drop-${row.id}`}
-                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-1.5 text-left text-sm border border-dashed rounded-[3px] ${
-                      value ? 'border-ink bg-paper font-semibold text-ink' : picked ? 'border-pen-red text-pen-red' : 'border-rule-strong text-ink-muted'}`}>
+                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-1.5 text-left text-sm border rounded-lg transition-colors ${
+                      value ? 'border-accent-line bg-accent-wash font-semibold text-accent-strong' : picked ? 'border-dashed border-accent text-accent-strong' : 'border-dashed border-control text-ink-muted'}`}>
                     {value ? <TextWithMath text={targetLabel.get(value) ?? value} /> : picked ? 'Chạm để ghép vào đây' : 'Thả thẻ vào đây'}
                   </button>
                   <select aria-label={`Chọn mục ghép cho dòng ${index + 1}: ${plainMathText(row.label)}`} disabled={disabled} value={value ?? ''}
                     data-testid={`matching-answer-${row.id}`} onChange={(event) => assign(row.id, event.target.value || null)}
-                    className="w-11 sm:w-auto sm:max-w-[120px] min-h-[44px] px-1 text-xs bg-paper-sheet border border-rule-strong rounded-[3px]">
+                    className="w-11 sm:w-auto sm:max-w-[120px] min-h-[44px] px-1 text-xs bg-paper-sheet border border-control rounded-lg">
                     <option value="">—</option>
                     {targets.map((target) => (
                       <option key={target.id} value={target.id} disabled={target.id !== value && remaining(target.id) <= 0}>{plainTarget.get(target.id) ?? target.label}</option>
@@ -280,10 +280,10 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
                 aria-pressed={picked === target.id} aria-label={`${readable}, còn ${Math.max(0, left)}`} data-testid={`matching-card-${target.id}`}
                 onDragStart={(event) => { event.dataTransfer.setData('text/plain', target.id); event.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => setPicked((current) => current === target.id ? null : target.id)}
-                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 text-left text-sm font-semibold border rounded-[3px] cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 ${
-                  picked === target.id ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-ink bg-paper-sheet text-ink'}`}>
+                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 text-left text-sm font-semibold border rounded-lg cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 transition-colors ${
+                  picked === target.id ? 'border-accent bg-accent-wash text-accent-strong shadow-[inset_0_0_0_1px_var(--accent)]' : 'border-control bg-paper-sheet text-ink hover:bg-paper'}`}>
                 <span className="min-w-0"><TextWithMath text={target.label} /></span>
-                <span className="tabular-figures text-[11px] font-medium text-ink-secondary shrink-0">còn {Math.max(0, left)}</span>
+                <span className="num text-xs font-medium text-ink-muted shrink-0">còn {Math.max(0, left)}</span>
               </button>
             )
           })}
@@ -303,7 +303,7 @@ export function AnswerControl(props: ControlProps) {
     case 'NUMERIC_RESPONSE': return <NumericControl {...props} disabled={blocked} />
     case 'CLOZE': return <ClozeControl {...props} disabled={blocked} />
     case 'MATCHING': return <MatchingControl {...props} disabled={blocked} />
-    default: return <p className="text-sm text-pen-red">Loại câu hỏi này chưa được hỗ trợ trong giao diện mới.</p>
+    default: return <p className="text-sm text-danger">Loại câu hỏi này chưa được hỗ trợ trong giao diện mới.</p>
   }
 }
 
