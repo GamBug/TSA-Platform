@@ -32,20 +32,48 @@ function OptionLetter({ id, selected }: { id: string; selected: boolean }) {
   )
 }
 
+/** Visible Vietnamese instruction for a multiple-choice question, including how many options are already chosen. */
+export function choiceSelectionHint(minSelections: number, maxSelections: number, optionCount: number, chosen: number): string {
+  const rule = minSelections === maxSelections
+    ? `Chọn đúng ${maxSelections} phương án`
+    : maxSelections >= optionCount
+      ? `Chọn ít nhất ${minSelections} phương án`
+      : `Chọn từ ${minSelections} đến ${maxSelections} phương án`
+  return `${rule} · đã chọn ${chosen}/${maxSelections}`
+}
+
+export const CHOICE_LIMIT_NOTICE = 'Bạn đã chọn đủ số phương án. Bỏ chọn một phương án trước khi chọn phương án khác.'
+
+/** Next multiple-choice selection, or `null` when adding one more option would exceed the limit. */
+export function nextChoiceSelection(selected: string[], id: string, checked: boolean, maxSelections: number): string[] | null {
+  if (!checked) return selected.filter((value) => value !== id)
+  if (selected.includes(id)) return selected
+  return selected.length >= maxSelections ? null : [...selected, id]
+}
+
 export function ChoiceControl({ slot, saved, disabled, pending, attemptId, apiVersion, onSave }: ControlProps) {
+  const [limitNotice, setLimitNotice] = useState(false)
   if (slot.interaction.type !== 'SINGLE_CHOICE' && slot.interaction.type !== 'MULTIPLE_CHOICE') return null
   const multiple = slot.interaction.type === 'MULTIPLE_CHOICE'
   const selected = saved?.type === 'MULTIPLE_CHOICE' ? saved.optionIds : saved?.type === 'SINGLE_CHOICE' && saved.optionId ? [saved.optionId] : []
   const max = slot.interaction.type === 'MULTIPLE_CHOICE' ? slot.interaction.maxSelections : 1
+  const min = slot.interaction.type === 'MULTIPLE_CHOICE' ? slot.interaction.minSelections : 1
   const choose = (id: string, checked: boolean) => {
     if (pending) return
     if (!multiple) return void onSave({ optionId: id })
-    const next = checked ? [...selected, id] : selected.filter((value) => value !== id)
-    void onSave({ optionIds: next })
+    const next = nextChoiceSelection(selected, id, checked, max)
+    setLimitNotice(next === null)
+    if (next) void onSave({ optionIds: next })
   }
+  const hintId = `choice-hint-${slot.slotId}`
   return (
-    <fieldset className="grid gap-2.5 min-w-0" data-testid="option-list">
+    <fieldset className="grid gap-2.5 min-w-0" data-testid="option-list" aria-describedby={multiple ? hintId : undefined}>
       <legend className="sr-only">{multiple ? `Chọn tối đa ${max} phương án` : 'Chọn một phương án'}</legend>
+      {multiple && (
+        <p id={hintId} className="text-sm font-semibold text-ink-secondary" data-testid="choice-hint">
+          {choiceSelectionHint(min, max, slot.interaction.options.length, selected.length)}
+        </p>
+      )}
       {slot.interaction.options.map((option) => {
         const isSelected = selected.includes(option.id)
         const atLimit = multiple && !isSelected && selected.length >= max
@@ -53,13 +81,16 @@ export function ChoiceControl({ slot, saved, disabled, pending, attemptId, apiVe
           <label key={option.id} className={`flex items-center gap-3 min-h-[56px] px-4 py-3 border rounded-[3px] cursor-pointer transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink ${
             isSelected ? 'border-pen-red bg-pen-red-wash shadow-[inset_3px_0_0_var(--pen-red)]' : 'border-rule-strong bg-paper-sheet hover:border-ink'} ${disabled || pending || atLimit ? 'cursor-not-allowed opacity-70' : ''}`}>
             <input type={multiple ? 'checkbox' : 'radio'} name={`answer-${slot.slotId}`} value={option.id} checked={isSelected}
-              disabled={disabled || atLimit} aria-disabled={pending || undefined} data-testid={`option-${option.id}`} onChange={(event) => choose(option.id, event.target.checked)}
+              disabled={disabled} aria-disabled={pending || atLimit || undefined} data-testid={`option-${option.id}`} onChange={(event) => choose(option.id, event.target.checked)}
               className="sr-only peer" />
             <OptionLetter id={option.id} selected={isSelected} />
             <ContentBlocks blocks={option.content} attemptId={attemptId} apiVersion={apiVersion} className="text-[15px] leading-[1.55] flex-1" />
           </label>
         )
       })}
+      <p role="status" aria-live="polite" className={limitNotice ? 'text-sm font-semibold text-pen-red' : 'sr-only'} data-testid="choice-limit-notice">
+        {limitNotice ? CHOICE_LIMIT_NOTICE : ''}
+      </p>
     </fieldset>
   )
 }
