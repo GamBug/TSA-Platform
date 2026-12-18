@@ -463,6 +463,21 @@
     }
   }
 
+  /* Two choices on one card (pre-made or random test): two plain buttons side by side, and no whole-card hit area,
+     since a click on the face could not say which of the two tests it means. */
+  .magic-card .magic-card__ctas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; width: 100%; }
+  .magic-card .magic-card__ctas .magic-card__cta { width: 100%; margin-left: 0; padding: 0 0.5rem; }
+  .magic-card .magic-card__ctas .magic-card__cta::after { content: none; }
+  .magic-card .magic-card__cta--alt { color: var(--magic-ink); background: var(--paper-sheet); border-color: var(--magic-ink); }
+  .magic-card--full .magic-card__cta--alt { color: var(--pen-red); border-color: var(--pen-red); }
+  .magic-slot:not([data-state]) .magic-card .magic-card__cta--alt:hover { color: var(--magic-on-ink); background: var(--magic-ink-strong); border-color: var(--magic-ink-strong); }
+  .magic-slot:not([data-state]) .magic-card--full .magic-card__cta--alt:hover { color: var(--paper-sheet); background: var(--pen-red-hover); border-color: var(--pen-red-hover); }
+  /* A compact phone card keeps each choice on one line. */
+  @media (max-width: 639.98px) {
+    .magic-card:not(.magic-card--featured) .magic-card__ctas { gap: 0.375rem; }
+    .magic-card:not(.magic-card--featured) .magic-card__ctas .magic-card__cta { padding: 0 0.25rem; font-size: 0.8125rem; white-space: nowrap; }
+  }
+
   /* Motion, only without a reduced-motion preference: entrance rise, foil spin, glyph float, the legendary glow,
      and one transform per card for its lift, tilt and press, eased by its transition. */
   @media (prefers-reduced-motion: no-preference) {

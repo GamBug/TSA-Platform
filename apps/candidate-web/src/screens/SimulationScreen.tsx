@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { normalizeSimulationReview, simulationApi, SimulationError, toAnswerValue, toRawValue, type SectionId, type SimulationOffer, type SimulationResult, type SimulationView, type SimulationHistoryItem } from '@/api/simulation'
+import { papersApi } from '@/api/papers'
 import { recordPracticeHistory } from '@/attempt/history'
 import { QuestionBoard, type BoardFilter } from '@/attempt/QuestionBoard'
 import { QuestionSheet } from '@/attempt/QuestionSheet'
@@ -21,9 +22,15 @@ const SECTION_TO_DOMAIN: Record<SectionId, string> = { math: 'MATH', reading: 'R
 const SECTION_PLAN: [SectionId, number, number][] = [['math', 40, 60], ['reading', 20, 30], ['science', 40, 60]]
 
 /** The signed-in full test. While a test is in progress it is the whole screen: `onFocusChange(true)` hides the site header. */
-export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLost: (message: string) => void; onFocusChange?: (focused: boolean) => void }) {
+export function SimulationScreen({ onSessionLost, onFocusChange, papers = false }: {
+  onSessionLost: (message: string) => void
+  onFocusChange?: (focused: boolean) => void
+  /** The server serves pre-made papers: the full test combined from them is offered beside the random one. */
+  papers?: boolean
+}) {
   const [view, setView] = useState<SimulationView | null>(null)
   const [offers, setOffers] = useState<SimulationOffer[] | null>(null)
+  const [paperReady, setPaperReady] = useState(false)
   const [history, setHistory] = useState<SimulationHistoryItem[]>([])
   const [result, setResult] = useState<SimulationResult | null>(null)
   const [section, setSection] = useState<SectionId>('math')
@@ -88,13 +95,14 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   // The open attempt, else the attempt already on screen (a graded one shows its result), else the full-test home.
   const home = useCallback(async () => {
     try {
-      const [catalog, attempts] = await Promise.all([simulationApi.catalog(), simulationApi.history()])
-      setOffers(catalog); setHistory(attempts)
+      const [catalog, attempts, paperCatalog] = await Promise.all([simulationApi.catalog(), simulationApi.history(),
+        papers ? papersApi.list('FULL').catch(() => null) : null])
+      setOffers(catalog); setHistory(attempts); setPaperReady(paperCatalog?.full?.available === true)
       const active = attempts.find((item) => ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(item.state))
         ?? attempts.find((item) => item.attemptId === shownAttempt.current)
       if (active) await load(active.attemptId); else setView(null)
     } catch (error) { fail(error) }
-  }, [fail, load])
+  }, [fail, load, papers])
 
   useEffect(() => { void home() }, [home])
 
@@ -233,10 +241,16 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
             {offers?.map((offer) => (
               <button key={offer.blueprintVersionId} type="button" className={buttonClass.ink} disabled={busy} data-testid="simulation-create"
                 onClick={() => run(async () => { const receipt = await simulationApi.create(offer.blueprintVersionId); await load(receipt.attemptId) })}>
-                Giữ chỗ bài thi thử (100 câu) <IconArrowRight />
+                {papers ? 'Giữ chỗ đề ngẫu nhiên (100 câu)' : 'Giữ chỗ bài thi thử (100 câu)'} <IconArrowRight />
               </button>
             ))}
-            {offers?.length === 0 && <p className="text-sm text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
+            {paperReady && (
+              <button type="button" className={buttonClass.secondary} disabled={busy} data-testid="simulation-paper-create"
+                onClick={() => run(async () => { const receipt = await papersApi.create('full', 'FULL'); await load(receipt.attemptId) })}>
+                Giữ chỗ đề soạn sẵn (ghép ba đề gốc)
+              </button>
+            )}
+            {offers?.length === 0 && !paperReady && <p className="text-sm text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
           </div>
           {busy && <p className="mt-3 flex items-center gap-3 text-sm text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
           {history.some((item) => item.state === 'GRADED') && (
@@ -245,7 +259,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
               <ul className="mt-2 divide-y divide-rule border-t border-rule">
                 {history.filter((item) => item.state === 'GRADED').map((item) => (
                   <li key={item.attemptId} className="flex justify-between items-center py-2 text-sm">
-                    <span className="tabular-figures">{item.score ? `${item.score.correctCount}/100 câu đúng` : 'Đã chấm'}</span>
+                    <span className="tabular-figures">{item.formMode === 'PUBLISHED_FIXED' ? 'Đề soạn sẵn · ' : ''}{item.score ? `${item.score.correctCount}/100 câu đúng` : 'Đã chấm'}</span>
                     <button type="button" className={buttonClass.secondary} onClick={() => run(async () => { await load(item.attemptId) })}>Xem kết quả</button>
                   </li>
                 ))}

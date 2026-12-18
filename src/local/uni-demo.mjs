@@ -587,9 +587,11 @@ export async function startUniDemo({
       },
       localRoutes: { ...liveRoutes, '/local/demo-notice': (request) => request.method === 'GET'
         // The student app reads where guests start (publicDemo.guestPath on the public site, localGuests.guestPath on the
-        // loopback demo) and where the admin page is (the public one is view-only).
-        ? Response.json(local ? { ...notice, localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
-          : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
+        // loopback demo), where the admin page is (the public one is view-only) and whether pre-made papers are served.
+        ? Response.json({ ...notice, ...(papersEnabled ? { papers: { enabled: true } } : {}),
+          ...(local ? { localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
+            : { publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }) },
+          { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
         : Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 }),
       [FEEDBACK_PATH]: (request, context) => (feedbackHandler ? feedbackHandler(request, context) : ADMIN_UNAVAILABLE()),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },
