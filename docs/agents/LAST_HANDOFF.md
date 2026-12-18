@@ -22,8 +22,8 @@ the labels to it was refused by the session's safety check and not repeated.
 
 Owner gates, in order: push, VPS baseline, live Science withhold, `publish:live` (applies migration `039`), live topic
 labels, one real Jev 1.16 batch, the traffic exclusion secret. New Science passages are the next content need (served
-Science drops to 233 after the withhold). The owner still accepts the before/after screenshots in
-`tmp/ui-acceptance-2026-12-18/index.html` (local only).
+Science drops to 233 after the withhold). The owner accepted the before/after screenshots and asked the agent to push and to run the live
+steps ([record](../decisions/OPEN_DECISIONS.md#owner-decisions-push-ui-acceptance-and-the-live-rollout-of-the-handbook-topics-and-exam-ui-work--2026-12-18)).
 
 ## Previous handoff
 

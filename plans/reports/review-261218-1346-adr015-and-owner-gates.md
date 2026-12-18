@@ -76,8 +76,9 @@ Each is the owner's action; agents have no SSH access and push only when asked.
 - The admin toolbar's "Gọn" switch (comfortable rows of at least 40 px, compact 32 px; checked in the browser suite), the
   traffic page's "Cách đọc số liệu" block (error notices stay outside it), day/month/year dates beside the traffic date
   inputs in Vietnamese mode, no red zeros, the mono face kept for ids, counts and times, and neutral feedback counters.
-- Still the owner's: acceptance of the before/after screenshots (identity plan criterion 8). The gallery is
-  `tmp/ui-acceptance-2026-12-18/index.html` (local, not committed). Whether the browser's own date input shows
+- The owner accepted the before/after screenshots (identity plan criterion 8) on 2026-12-18 ("Duyệt hết",
+  [record](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-push-ui-acceptance-and-the-live-rollout-of-the-handbook-topics-and-exam-ui-work--2026-12-18));
+  the gallery is `tmp/ui-acceptance-2026-12-18/index.html` (local, not committed). Whether the browser's own date input shows
   day/month on the owner's PC stays `REQUIRES_VERIFICATION`; the Vietnamese date beside it does not depend on it.
 
 ## Checks run for this report

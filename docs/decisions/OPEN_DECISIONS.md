@@ -1,5 +1,19 @@
 # Architectural decisions and open questions
 
+## Owner decisions: push, UI acceptance and the live rollout of the handbook topics and exam UI work — 2026-12-18
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 at about 15:20.
+Evidence: answers to three questions asked in the session after the [review and owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md):
+"Push ngay" (push the local `main` to `origin`), "Duyệt hết" (the before/after gallery `tmp/ui-acceptance-2026-12-18/index.html`,
+16 pairs and the waiting room) and "Em làm" (the agent runs the live steps after the owner loads the VPS key into the SSH agent).
+
+1. **Push.** Push `main` to `origin` and watch the `verify` and `verify-db` jobs.
+2. **UI acceptance.** The identity refinement plan's criterion 8 is accepted for every phase.
+3. **Live rollout.** The agent runs, in order and checking each step before the next: the read-only VPS baseline, the
+   withhold of the 21 Science versions without a passage, `npm run publish:live` (migration `039`), the topic labels on the
+   live Bank, one real Jev 1.16 batch within the $1 cap, and `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS. It stops and reports
+   on any failed check; a rollback follows the runbook.
+
 ## Owner decisions: handbook knowledge, Science passages, topic spread, reuse window and waiting animation — 2026-12-18
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 between 10:52 and 11:11.
