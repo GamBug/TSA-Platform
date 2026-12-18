@@ -21,6 +21,7 @@ import { migrate } from '../../../src/modules/database/migrate.mjs';
 import { buildPublishedBank, choice } from './published-bank-fixture.mjs';
 import { buildZip } from '../../ai/fixtures/zip-builder.mjs';
 import { buildRehearsalSource } from '../../../scripts/uni-demo-rehearsal-source.mjs';
+import { cleanupInReverse } from './cleanup-order.mjs';
 
 const ORIGIN = 'http://127.0.0.1:4180';
 const post = (url, headers = {}) => new Request(url, { method: 'POST', headers: { origin: ORIGIN, ...headers } });
@@ -301,14 +302,15 @@ test('AI generation runs a signed-in agent CLI without a shell and saves its rep
 });
 
 test('the local demo starts guests, hides the old staff home and serves the whole Bank to AdminBao only', { timeout: 240_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const source = await buildRehearsalSource({});
-  t.after(() => source.close());
+  cleanup(() => source.close());
   // The studio gets a throwaway folder, so the test never reads or creates chats in the owner's .local/ai-studio.
   const studioDirectory = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-studio-'));
-  t.after(() => rm(studioDirectory, { recursive: true, force: true }));
+  cleanup(() => rm(studioDirectory, { recursive: true, force: true }));
   const demo = await startUniDemo({ mode: 'REHEARSAL', port: 0, sourceArchive: source,
     adminEnv: { DEMO_ADMIN_PASSWORD: 'rehearsal-secret', TSA_AI_STUDIO_DIRECTORY: studioDirectory } });
-  t.after(() => demo.close());
+  cleanup(() => demo.close());
   const origin = demo.origin;
   assert.equal(demo.urls.staff, null);
   assert.equal(demo.urls.admin, `${origin}/student/?page=admin`);
@@ -721,8 +723,9 @@ test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, s
 });
 
 test('the owner sees health data, and undo restores or reverses a change on a disposable Bank', { timeout: 600_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-admin-undo-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
   const sourceDataDirectory = path.join(root, 'bank');
   const imageStoreDirectory = path.join(root, 'images');
   await mkdir(imageStoreDirectory, { mode: 0o700 });
@@ -730,7 +733,7 @@ test('the owner sees health data, and undo restores or reverses a change on a di
   const demo = await startUniDemo({ sourceDataDirectory, inboxDirectory: path.join(root, 'inbox'), port: 0, imageStoreDirectory,
     sourceCredit: 'Undo fixture credit',
     adminEnv: { DEMO_ADMIN_PASSWORD: 'undo-test-secret', TSA_AI_STUDIO_DIRECTORY: path.join(root, 'studio') } });
-  t.after(() => demo.close());
+  cleanup(() => demo.close());
   const origin = demo.origin;
   const login = await fetch(`${origin}/local/admin/login`, { method: 'POST', headers: { origin, 'content-type': 'application/json' },
     body: JSON.stringify({ username: 'AdminBao', password: 'undo-test-secret' }) });

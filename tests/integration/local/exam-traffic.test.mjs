@@ -10,6 +10,7 @@ import { createAdminAccounts } from '../../../src/local/admin/admin-accounts.mjs
 import { requestReadOnlySummary } from '../../../src/local/admin/bank-channel.mjs';
 import { rotateServingDbEpoch } from '../../../src/local/database-backup.mjs';
 import { restoreArchive, startUniDemo } from '../../../src/local/uni-demo.mjs';
+import { cleanupInReverse } from './cleanup-order.mjs';
 
 const PUBLIC_ORIGIN = 'https://demo.example';
 
@@ -75,13 +76,14 @@ async function loginAdmin(demo, username, password) {
 }
 
 test('exam traffic integration: lifecycle transitions, smoke exclusion, DB reconciliation, OWNER-only routes, SSH summary, and epoch rotation', { timeout: 240_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-int-traffic-'));
   const sourceBankDir = path.join(root, 'source-bank');
   const servingDir = path.join(root, 'serving-db');
   const trafficDir = path.join(root, 'traffic');
   const accountsFile = path.join(root, 'admin-accounts.json');
   const auditFile = path.join(root, 'admin-audit.jsonl');
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
 
   const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 20, SCIENCE: 40 } });
   await restoreArchive({ archive: source.archive, roles: source.roles, clusterDirectory: sourceBankDir, workDirectory: root, transient: true });
@@ -126,7 +128,7 @@ test('exam traffic integration: lifecycle transitions, smoke exclusion, DB recon
     releaseUnusedBankPool: true,
     pgSettings: { shared_buffers: '32MB', work_mem: '2MB', max_connections: 32, jit: 'off' },
   });
-  t.after(async () => { await demo?.close().catch(() => {}); });
+  cleanup(async () => { await demo?.close().catch(() => {}); });
 
   const mathOffering = demo.report.offerings.find((o) => o.kind === 'SECTION_PRACTICE' && o.section === 'MATH');
   const fullOffering = demo.report.offerings.find((o) => o.kind === 'FULL_SIMULATION');
@@ -338,11 +340,12 @@ test('REHEARSAL mode excludes rehearsal exam activity from traffic reporting', {
 });
 
 test('sweeper start-TTL cancellation and post-downtime DB reconciliation work without duplicates', { timeout: 180_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-int-traffic-sweep-'));
   const sourceBankDir = path.join(root, 'source-bank');
   const servingDir = path.join(root, 'serving-db');
   const trafficDir = path.join(root, 'traffic');
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
 
   const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 20, SCIENCE: 40 } });
   await restoreArchive({ archive: source.archive, roles: source.roles, clusterDirectory: sourceBankDir, workDirectory: root, transient: true });
@@ -365,7 +368,7 @@ test('sweeper start-TTL cancellation and post-downtime DB reconciliation work wi
     adminEnv: { DEMO_ADMIN_PASSWORD: 'sweep-traffic-secret', TSA_TRAFFIC_DIRECTORY: trafficDir },
   });
   let closed = false;
-  t.after(async () => { if (!closed) await demo.close().catch(() => {}); });
+  cleanup(async () => { if (!closed) await demo.close().catch(() => {}); });
 
   const mathOffering = demo.report.offerings.find((o) => o.kind === 'SECTION_PRACTICE' && o.section === 'MATH');
   const g1 = await newGuest(demo);
@@ -404,7 +407,7 @@ test('sweeper start-TTL cancellation and post-downtime DB reconciliation work wi
     trafficDirectory: trafficDir,
     adminEnv: { DEMO_ADMIN_PASSWORD: 'sweep-traffic-secret', TSA_TRAFFIC_DIRECTORY: trafficDir },
   });
-  t.after(() => demo2.close());
+  cleanup(() => demo2.close());
 
   const reconciledReport = await demo2.trafficReport();
   assert.equal(reconciledReport.totals.reservations, 1);
