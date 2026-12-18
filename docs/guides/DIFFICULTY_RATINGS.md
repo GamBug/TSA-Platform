@@ -42,6 +42,9 @@ which amends ADR-010 part A for the studio's new questions only:
   studio works as before (Claude Opus is the third rater).
 - Measured on 2026-12-06 ([benchmark](../../plans/reports/jev-difficulty-rater-261206-2155.md)): quadratic-weighted
   kappa 0.78 against the two-rater decisions and 0.70 against the 45 gold labels, about $0.00004 per question.
+- Checked on 2026-12-18 with Jev 1.16: one real request for five Science questions of a studio batch, through the
+  studio's rater and ledger. All five were answered (the API names the snapshot `typesafe/jev-1.16-20261216`), four at
+  the studio's decided level and one a level higher at confidence 0.35, for $0.000151 in total.
 - Spending is counted across restarts in `.local/ai-studio/jev-usage.json`. Jev stops at `JEV_BUDGET_USD` (default
   0.90: the key's total limit is $1 and the benchmark spent $0.05), a plain amount with a dot such as `0.25`; any other
   value sets the budget to $0. Only a missing ledger starts from $0: a ledger that cannot be read stops Jev and is never

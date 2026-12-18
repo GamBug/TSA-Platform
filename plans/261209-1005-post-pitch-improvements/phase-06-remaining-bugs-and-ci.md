@@ -60,7 +60,7 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
   - Move the embedded checker from `docs/quality/TEST_STRATEGY.md` to `scripts/check-docs.mjs` without altering rules.
   - Step A: verify byte-for-byte identical JSON output comparing `node scripts/check-docs.mjs` against the old `sed | node` pipeline on the unchanged tree.
   - Step B: update `package.json` `docs:check`, `tests/quality/docs-check.test.mjs`, and add the link in `docs/quality/TEST_STRATEGY.md`, verifying `links === baseline.links + 1` and identical `errors`/`warnings`/`tasks`/`hash`.
-- [ ] **Live Jev studio verification batch (owner-run locally, ~$0.0002)**:
+- [x] **Live Jev studio verification batch (owner-run locally, ~$0.0002)**: done 2026-12-18 with Jev 1.16 (5/5 answered, $0.000151).
   - <!-- Updated: Validation Session 1 (promoted 8E) --> Close the single `REQUIRES_VERIFICATION` item in `PROJECT_STATE.md:112` by running one 5-question studio batch locally with `OPENROUTER_API_KEY` set (under the owner's approved `$1` Jev budget), confirming real Jev rating + ledger deduction (`jev-usage.json`), and updating `PROJECT_STATE.md` to `VERIFIED`.
 - [x] **Audited UI & CLI bug cleanup**:
   - Remove `outsideTests` and the obsolete `"outside the choice-only pool"` warning from `apps/candidate-web/src/screens/AiStudio.tsx:228-239,422`.
@@ -108,7 +108,7 @@ Close out all verified remaining backlog bugs (`AI-101`, `TEST-101`, `CONTENT-10
 - [x] Complete `OPS-103` (`scripts/check-docs.mjs` two-step golden verification)
 - [x] Complete `TEST-101` (CI workflow passed two consecutive GitHub Actions runs `4847569` `14m27s` and `4848926` `17m57s`)
 - [x] Complete `CONTENT-104` (rehearse on copy, back up `.local/track-b`, withhold 8 held Math questions)
-- [ ] Run owner-approved 5-question live Jev studio verification batch locally and update `PROJECT_STATE.md`
+- [x] Run owner-approved 5-question live Jev studio verification batch locally and update `PROJECT_STATE.md`
 - [x] Update `TASK_BACKLOG.md` and `PROJECT_STATE.md` with exact verification evidence
 
 ## Verification & Success Criteria
