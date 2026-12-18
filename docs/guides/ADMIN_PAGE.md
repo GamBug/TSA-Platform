@@ -101,6 +101,8 @@ notice with one checkbox, and every undo is itself logged and (on the live site)
   question returns as a draft awaiting publication), restore becomes withhold, and a move goes back when the old
   section was recorded. Bulk changes and AI-studio publishes record no single-question reverse, so they offer none.
 
+A question without a reading passage cannot move to Science: every Science question needs its passage.
+
 When a **Cập nhật đề thi trực tuyến** reload already happened after the change, the confirmation says students will
 see the undone state only after the next reload.
 

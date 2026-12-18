@@ -53,6 +53,7 @@ export function questionChangeProblem(action, version, section = null) {
     if (!OWNER_SECTIONS.includes(section)) return 'Choose MATH, READING or SCIENCE';
     if (section === version.section) return `The question is already in ${section}`;
     if (!ACTIVE.includes(version.state)) return `A ${version.state} version cannot be moved; restore it first`;
+    if (section === 'SCIENCE' && !version.stimulus_version_id) return 'Every SCIENCE question needs a reading passage; a question without one cannot move to SCIENCE';
   }
   return null;
 }

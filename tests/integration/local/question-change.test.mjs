@@ -67,6 +67,7 @@ test('the owner publishes, withholds, restores and moves single questions', { ti
     await confirmed(first.id, 'WITHHOLD', { reason: 'Đáp án cần kiểm tra lại' });
     assert.deepEqual((await state(dataDirectory, 'MATH-C1-000001')).map((row) => row.state), ['QUARANTINED']);
     assert.match((await run(first.id, 'MOVE', { section: 'SCIENCE' })).problem, /restore it first/);
+    assert.match((await run(second.id, 'MOVE', { section: 'SCIENCE' })).problem, /needs a reading passage/);
 
     // A withheld question never returns straight to service: it goes back to a draft, then Publish serves it.
     await confirmed(first.id, 'RESTORE');
@@ -76,9 +77,9 @@ test('the owner publishes, withholds, restores and moves single questions', { ti
     assert.deepEqual((await state(dataDirectory, 'MATH-C1-000001')).map((row) => [row.state, row.served]), [['APPROVED', true]]);
 
     // Moving a published question serves the new version in the new section at once.
-    const moved = await confirmed(first.id, 'MOVE', { section: 'SCIENCE' });
+    const moved = await confirmed(first.id, 'MOVE', { section: 'READING' });
     assert.deepEqual((await state(dataDirectory, 'MATH-C1-000001')).map((row) => [row.version_no, row.section, row.state, row.served]),
-      [[1, 'MATH', 'APPROVED', false], [2, 'SCIENCE', 'APPROVED', true]]);
+      [[1, 'MATH', 'APPROVED', false], [2, 'READING', 'APPROVED', true]]);
     assert.match((await run(first.id, 'WITHHOLD', { reason: 'older version' })).problem, /older version/);
     assert.equal(moved.newVersionId, (await state(dataDirectory, 'MATH-C1-000001'))[1].id);
 
@@ -100,7 +101,7 @@ test('a corpus question moves to the taxonomy that serves the section, and dupli
     const imageStoreDirectory = path.join(directory, 'images');
     await (await createTrackBRuntime({ env, dataDirectory, port: 0 })).close();
     const math = await registerTaxonomy({ dataDirectory, name: 'Corpus Math only', domain: 'MATH', skills: ['MATH_REASONING'], confirm: 'REGISTER TAXONOMY', log: silent });
-    const science = await registerTaxonomy({ dataDirectory, name: 'Corpus Science only', domain: 'SCIENCE', skills: ['SCIENCE_REASONING'], confirm: 'REGISTER TAXONOMY', log: silent });
+    const reading = await registerTaxonomy({ dataDirectory, name: 'Corpus Reading only', domain: 'READING', skills: ['READING_REASONING'], confirm: 'REGISTER TAXONOMY', log: silent });
     const base = JSON.parse(await readFile(EXAMPLE, 'utf8')).questions[0];
     const question = (id, subject, text) => ({ ...structuredClone(base), question_id: id, subject, content_blocks: [{ type: 'text', content: text }] });
     const file = path.join(directory, 'corpus.json');
@@ -114,29 +115,29 @@ test('a corpus question moves to the taxonomy that serves the section, and dupli
       assert.equal(result.imported, questions.length, JSON.stringify(result.plan?.problems));
     };
     await load([question('MATH-K1-000001', 'MATH', 'Câu hỏi chuyển sang Khoa học (1)'), question('MATH-K1-000002', 'MATH', 'Câu hỏi trùng (2)')], math.taxonomyVersionId, 'MATH');
-    await load([question('SCIE-K1-000001', 'SCIENCE', 'Câu hỏi trùng (2)')], science.taxonomyVersionId, 'SCIENCE');
+    await load([question('READ-K1-000001', 'READING', 'Câu hỏi trùng (2)')], reading.taxonomyVersionId, 'READING');
     const [first] = await state(dataDirectory, 'MATH-K1-000001');
     const [twin] = await state(dataDirectory, 'MATH-K1-000002');
-    const run = (versionId, extra = {}) => changeQuestion({ dataDirectory, imageStoreDirectory, versionId, action: 'MOVE', section: 'SCIENCE', log: silent, ...extra });
+    const run = (versionId, extra = {}) => changeQuestion({ dataDirectory, imageStoreDirectory, versionId, action: 'MOVE', section: 'READING', log: silent, ...extra });
 
     const refused = await run(twin.id);
-    assert.match(refused.problem, /An identical question is already in SCIENCE/);
+    assert.match(refused.problem, /An identical question is already in READING/);
 
     const lines = [];
-    const dry = await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: first.id, action: 'MOVE', section: 'SCIENCE', log: (line) => lines.push(line) });
+    const dry = await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: first.id, action: 'MOVE', section: 'READING', log: (line) => lines.push(line) });
     assert.equal(dry.ok, true, dry.problem);
-    assert.ok(lines.some((line) => line.includes('taxonomy "Corpus Science only"')));
+    assert.ok(lines.some((line) => line.includes('taxonomy "Corpus Reading only"')));
     const moved = await run(first.id, { confirm: dry.phrase });
     const database = await startPersistentPostgres(dataDirectory);
     try {
       const row = (await database.ownerPool.query('SELECT section::text AS section, taxonomy_version_id FROM tsa.question_versions WHERE id=$1', [moved.newVersionId])).rows[0];
-      assert.deepEqual(row, { section: 'SCIENCE', taxonomy_version_id: science.taxonomyVersionId });
+      assert.deepEqual(row, { section: 'READING', taxonomy_version_id: reading.taxonomyVersionId });
     } finally { await database.stop(); }
-    assert.deepEqual((await state(dataDirectory, 'MATH-K1-000001')).map((entry) => [entry.section, entry.state]), [['MATH', 'DRAFT'], ['SCIENCE', 'DRAFT']]);
+    assert.deepEqual((await state(dataDirectory, 'MATH-K1-000001')).map((entry) => [entry.section, entry.state]), [['MATH', 'DRAFT'], ['READING', 'DRAFT']]);
     // The moved draft publishes like any corpus draft; one question, one served version.
     await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: moved.newVersionId, action: 'PUBLISH', log: silent,
       confirm: (await changeQuestion({ dataDirectory, imageStoreDirectory, versionId: moved.newVersionId, action: 'PUBLISH', log: silent })).phrase });
-    assert.deepEqual((await state(dataDirectory, 'MATH-K1-000001')).map((entry) => [entry.section, entry.served]), [['MATH', false], ['SCIENCE', true]]);
+    assert.deepEqual((await state(dataDirectory, 'MATH-K1-000001')).map((entry) => [entry.section, entry.served]), [['MATH', false], ['READING', true]]);
 
     // A confirmed twin in the source section blocks singleton approval of the move.
     const original = question('MATH-K1-000003', 'MATH', 'Câu hỏi tương đương (3)');
@@ -155,7 +156,7 @@ test('a corpus question moves to the taxonomy that serves the section, and dupli
     const blocked = await run(originalVersion.id);
     assert.match(blocked.problem, /CONSTRAINT_CONFLICT/);
     assert.equal(blocked.phrase, null);
-    assert.deepEqual(await run(originalVersion.id, { confirm: questionChangePhrase('MOVE', originalVersion.id, 'SCIENCE') }), blocked);
+    assert.deepEqual(await run(originalVersion.id, { confirm: questionChangePhrase('MOVE', originalVersion.id, 'READING') }), blocked);
     assert.deepEqual(await state(dataDirectory, original.question_id), before);
     assert.deepEqual((await readdir(`${dataDirectory}-backups`)).sort(), backups);
   } finally { await rm(directory, { recursive: true, force: true }); }
