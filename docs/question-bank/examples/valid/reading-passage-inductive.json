@@ -45,7 +45,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
       "topic": "MAIN_IDEA",
-      "subtopic": "Classical probability",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "HARD",
       "tags": [
         "skill-main-idea",
@@ -129,6 +129,7 @@
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "READING",
       "topic": "DETAIL",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "EASY",
       "tags": [
         "skill-detail",
@@ -216,6 +217,7 @@
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "READING",
       "topic": "DETAIL",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "EASY",
       "tags": [
         "skill-detail",
@@ -303,7 +305,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
       "topic": "INFERENCE",
-      "subtopic": "Classical probability",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "MEDIUM",
       "tags": [
         "skill-inference",
@@ -387,6 +389,7 @@
       "question_type": "MATCHING",
       "subject": "READING",
       "topic": "EVALUATION",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "HARD",
       "tags": [
         "skill-inference",
@@ -476,7 +479,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
       "topic": "EVALUATION",
-      "subtopic": "Classical probability",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "HARD",
       "tags": [
         "skill-evaluation",
@@ -560,7 +563,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "READING",
       "topic": "AUTHOR_VIEW",
-      "subtopic": "Classical probability",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "MEDIUM",
       "tags": [
         "skill-author-view",
@@ -644,6 +647,7 @@
       "question_type": "CLOZE",
       "subject": "READING",
       "topic": "VOCABULARY",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "EASY",
       "tags": [
         "skill-vocabulary",
@@ -702,6 +706,7 @@
       "question_type": "MATCHING",
       "subject": "READING",
       "topic": "STRUCTURE",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "MEDIUM",
       "tags": [
         "skill-structure",
@@ -786,6 +791,7 @@
       "question_type": "MULTIPLE_CHOICE",
       "subject": "READING",
       "topic": "EVALUATION",
+      "subtopic": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
       "difficulty": "EASY",
       "tags": [
         "skill-evaluation",

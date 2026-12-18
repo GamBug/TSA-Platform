@@ -614,6 +614,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
       question_type: 'SINGLE_CHOICE',
       subject: 'MATH',
       topic: 'ALGEBRA',
+      subtopic: 'MATH.ALG.EQUATIONS_SYSTEMS',
       difficulty: 'MEDIUM',
       tags: ['manual-author'],
       content_blocks: [

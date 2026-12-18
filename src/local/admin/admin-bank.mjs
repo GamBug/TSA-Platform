@@ -21,7 +21,12 @@ const SNAPSHOT_SQL = `
             FROM tsa.question_provenance p
             JOIN tsa.source_versions srcv ON srcv.id = p.source_version_id
             JOIN tsa.sources src ON src.id = srcv.source_id
-           WHERE p.question_version_id = v.id) AS source_titles
+           WHERE p.question_version_id = v.id) AS source_titles,
+         (SELECT l.subtopic_code FROM tsa.question_topic_labels l
+           WHERE l.question_version_id = v.id AND l.content_hash = v.content_hash
+           ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS topic_label,
+         (SELECT substring(p.transformation from '; subtopic ((?:MATH|READING|SCIENCE)\.[A-Z]+\.[A-Z][A-Z0-9_]+)')
+            FROM tsa.question_provenance p WHERE p.question_version_id = v.id ORDER BY p.ordinal LIMIT 1) AS writer_subtopic
     FROM tsa.question_versions v
     JOIN tsa.questions q ON q.id = v.question_id
     JOIN tsa.taxonomy_versions t ON t.id = v.taxonomy_version_id
@@ -132,6 +137,9 @@ function toDetail(row) {
     exchangeId: row.exchange_question_id ?? null,
     batchId: row.batch_id ?? null,
     sources: row.source_titles ?? [],
+    // The handbook subtopic code of the latest topic label, and the one the writer gave an imported question.
+    topicLabel: row.topic_label ?? null,
+    writerSubtopic: row.writer_subtopic ?? null,
   });
 }
 
@@ -156,6 +164,7 @@ export function toSummary(detail) {
     hasPassage: detail.passage !== null,
     hasKey: detail.answerKey !== null,
     hasExplanation: Array.isArray(detail.explanation) && detail.explanation.length > 0,
+    subtopic: detail.topicLabel ?? null,
     preview: questionPreview(detail.content),
     createdAt: detail.createdAt,
   });

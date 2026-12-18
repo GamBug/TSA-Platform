@@ -9,7 +9,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "MATH",
       "topic": "PROBABILITY",
-      "subtopic": "Classical probability",
+      "subtopic": "MATH.STAT.DATA_CHARTS_PROB_BASICS",
       "difficulty": "EASY",
       "tags": [
         "dice",

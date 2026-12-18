@@ -1,0 +1,1312 @@
+{
+  "schemaVersion": "tsa-knowledge-map/1",
+  "source": "Cẩm nang thi Đánh giá tư duy (ĐHBK Hà Nội, 2024)",
+  "note": "Topic and skill areas of the TSA handbook, written in our own words. \"pages\" are the printed page numbers of the handbook; subtopics with \"handbook\": false are not separate headings of the book but cover questions already in the Bank.",
+  "sections": [
+    {
+      "section": "MATH",
+      "topics": [
+        {
+          "code": "MATH.ALG",
+          "name": "Đại số",
+          "pages": [
+            11,
+            18
+          ],
+          "summary": "Chủ đề Đại số bao quát các kiến thức nền tảng từ biểu thức, đa thức, hàm số, phương trình, bất phương trình đến logic mệnh đề, tổ hợp, lượng giác và dãy số. Trong bài thi TSA, nội dung này thường được lồng ghép vào các bài toán thực tiễn đòi hỏi thiết lập mô hình hàm số, phương trình hoặc đếm số trường hợp.",
+          "subtopics": [
+            {
+              "code": "MATH.ALG.EXPRESSIONS_POLYNOMIALS",
+              "name": "Biểu thức đại số, đa thức và hằng đẳng thức",
+              "pages": [
+                11,
+                12
+              ],
+              "handbook": true,
+              "summary": "Bao gồm phép toán trên biểu thức đại số, đa thức một biến và nhiều biến, chia hết đa thức, phân tích nhân tử và vận dụng hằng đẳng thức.",
+              "tasks": [
+                "Tìm bậc, hệ số hoặc điều kiện chia hết của đa thức cho trước",
+                "Vận dụng hằng đẳng thức để rút gọn biểu thức hoặc tìm cực trị đại số"
+              ]
+            },
+            {
+              "code": "MATH.ALG.FRACTIONS_RADICALS",
+              "name": "Phân thức đại số và căn thức bậc n",
+              "pages": [
+                12,
+                12
+              ],
+              "handbook": true,
+              "summary": "Tập trung vào các phép biến đổi phân thức đại số, tính chất căn bậc chẵn, căn bậc lẻ của số thực và biểu thức chứa căn.",
+              "tasks": [
+                "Rút gọn biểu thức chứa phân thức và căn thức bậc hai, bậc ba",
+                "Trục căn thức ở mẫu và tìm điều kiện xác định của biểu thức"
+              ]
+            },
+            {
+              "code": "MATH.ALG.FUNCTIONS_GRAPHS",
+              "name": "Đại cương về hàm số, hàm bậc nhất và bậc hai",
+              "pages": [
+                12,
+                13
+              ],
+              "handbook": true,
+              "summary": "Trình bày khái niệm hàm số, tính chẵn lẻ, tuần hoàn, bảng biến thiên và đồ thị của hàm số bậc nhất, hàm số bậc hai.",
+              "tasks": [
+                "Xác định tính chất chẵn lẻ hoặc tương giao đường thẳng qua hệ số góc",
+                "Mô hình hóa bài toán chuyển động hoặc tối ưu hóa bằng hàm bậc hai"
+              ]
+            },
+            {
+              "code": "MATH.ALG.EQUATIONS_SYSTEMS",
+              "name": "Phương trình, hệ phương trình và định lý Viète",
+              "pages": [
+                13,
+                14
+              ],
+              "handbook": true,
+              "summary": "Gồm phương trình bậc nhất, hệ phương trình tuyến tính hai ẩn, phương trình bậc hai và ứng dụng định lý Viète.",
+              "tasks": [
+                "Giải hệ phương trình mô tả bài toán cân bằng sản xuất hoặc mạch điện",
+                "Tính giá trị biểu thức đối xứng giữa hai nghiệm dựa vào định lý Viète"
+              ]
+            },
+            {
+              "code": "MATH.ALG.INEQUALITIES_LINEAR_PROG",
+              "name": "Bất đẳng thức, bất phương trình và quy hoạch tuyến tính",
+              "pages": [
+                14,
+                15
+              ],
+              "handbook": true,
+              "summary": "Bao gồm tính chất bất đẳng thức, dấu tam thức bậc hai, miền nghiệm hệ bất phương trình bậc nhất hai ẩn và bài toán tối ưu trên miền đa giác.",
+              "tasks": [
+                "Xác định miền nghiệm và tìm giá trị tối ưu của hàm mục tiêu tuyến tính",
+                "Giải bất phương trình bậc hai gắn với bài toán giới hạn kích thước thực tế"
+              ]
+            },
+            {
+              "code": "MATH.ALG.LOGIC_SETS",
+              "name": "Mệnh đề toán học và tập hợp",
+              "pages": [
+                15,
+                15
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến mệnh đề phủ định, mệnh đề đảo, điều kiện cần và đủ, ký hiệu lượng từ cùng các phép toán hợp, giao, hiệu trên tập hợp.",
+              "tasks": [
+                "Phát biểu mệnh đề phủ định hoặc kiểm tra tính đúng sai của mệnh đề chứa lượng từ",
+                "Sử dụng biểu đồ Ven để đếm số phần tử trong bài toán phân loại thực tế"
+              ]
+            },
+            {
+              "code": "MATH.ALG.COMBINATORICS_BINOMIAL",
+              "name": "Quy tắc đếm, tổ hợp và nhị thức Newton",
+              "pages": [
+                15,
+                16
+              ],
+              "handbook": true,
+              "summary": "Trình bày quy tắc cộng, quy tắc nhân, hoán vị, chỉnh hợp, tổ hợp, sơ đồ hình cây và khai triển nhị thức Newton bậc nhỏ.",
+              "tasks": [
+                "Đếm số cách sắp xếp hoặc lựa chọn đối tượng thỏa mãn điều kiện ràng buộc",
+                "Tìm hệ số của một số hạng cụ thể trong khai triển nhị thức Newton"
+              ]
+            },
+            {
+              "code": "MATH.ALG.TRIG_SEQUENCES",
+              "name": "Hàm số lượng giác, phương trình lượng giác và cấp số",
+              "pages": [
+                16,
+                18
+              ],
+              "handbook": true,
+              "summary": "Gồm giá trị và công thức lượng giác, đồ thị và phương trình lượng giác cơ bản, cùng tính chất cấp số cộng và cấp số nhân.",
+              "tasks": [
+                "Giải phương trình lượng giác cơ bản gắn với hiện tượng dao động tuần hoàn",
+                "Tìm số hạng tổng quát và tổng n số hạng đầu của cấp số cộng, cấp số nhân"
+              ]
+            },
+            {
+              "code": "MATH.ALG.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "MATH.NUM",
+          "name": "Số học",
+          "pages": [
+            18,
+            21
+          ],
+          "summary": "Chủ đề Số học hệ thống hóa tính chất của các tập hợp số từ số tự nhiên, số nguyên đến số thực, cùng phép chia hết, số nguyên tố và quan hệ tỷ lệ. TSA thường kiểm tra nội dung này qua các bài toán đếm ước, chia dư và bài toán thực tế về phần trăm, lãi suất, năng suất.",
+          "subtopics": [
+            {
+              "code": "MATH.NUM.NATURAL_INTEGERS",
+              "name": "Số tự nhiên, số nguyên và quan hệ chia hết",
+              "pages": [
+                18,
+                19
+              ],
+              "handbook": true,
+              "summary": "Gồm các phép toán trên số tự nhiên, số nguyên, thứ tự thực hiện phép tính, dấu hiệu chia hết và khái niệm bội, ước.",
+              "tasks": [
+                "Tìm số ước nguyên hoặc điều kiện chia hết của biểu thức số nguyên",
+                "Giải bài toán thực tế liên quan đến số âm dương như lãi lỗ tài chính"
+              ]
+            },
+            {
+              "code": "MATH.NUM.PRIMES_FACTORIZATION",
+              "name": "Số nguyên tố, hợp số và phân tích thừa số",
+              "pages": [
+                19,
+                19
+              ],
+              "handbook": true,
+              "summary": "Trình bày định nghĩa số nguyên tố, hợp số, phân tích một số tự nhiên ra thừa số nguyên tố và tìm ước chung lớn nhất, bội chung nhỏ nhất.",
+              "tasks": [
+                "Phân tích số lớn ra thừa số nguyên tố để đếm số lượng ước dương",
+                "Xác định số nguyên tố thỏa mãn điều kiện biểu thức cho trước"
+              ]
+            },
+            {
+              "code": "MATH.NUM.FRACTIONS_DECIMALS",
+              "name": "Phân số, hỗn số và số thập phân",
+              "pages": [
+                19,
+                20
+              ],
+              "handbook": true,
+              "summary": "Bao gồm quy tắc bằng nhau, rút gọn phân số tối giản, so sánh phân số, số thập phân hữu hạn, vô hạn tuần hoàn và quy tắc làm tròn.",
+              "tasks": [
+                "Tìm điều kiện để một phân số chứa tham số trở thành phân số tối giản",
+                "Thực hiện ước lượng và làm tròn kết quả phép tính thập phân"
+              ]
+            },
+            {
+              "code": "MATH.NUM.RATIONAL_REAL",
+              "name": "Số hữu tỷ, số vô tỷ và tập hợp số thực",
+              "pages": [
+                20,
+                20
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến biểu diễn số hữu tỷ, căn bậc hai số học, số vô tỷ và quan hệ thứ tự trên trục số thực.",
+              "tasks": [
+                "So sánh giá trị của các số thực chứa căn thức và biểu diễn trên trục số",
+                "Giải quyết bài toán thực tiễn sử dụng các phép toán trên tập số hữu tỷ"
+              ]
+            },
+            {
+              "code": "MATH.NUM.RATIOS_PROPORTIONS",
+              "name": "Tỷ số, phần trăm, tỷ lệ thức và đại lượng tỷ lệ",
+              "pages": [
+                20,
+                21
+              ],
+              "handbook": true,
+              "summary": "Gồm khái niệm tỷ số, tỷ số phần trăm, tính chất dãy tỷ số bằng nhau và bài toán đại lượng tỷ lệ thuận, tỷ lệ nghịch.",
+              "tasks": [
+                "Tính lãi suất tín dụng, tỷ lệ bản đồ hoặc thành phần phần trăm hỗn hợp",
+                "Áp dụng dãy tỷ số bằng nhau để giải bài toán năng suất lao động"
+              ]
+            },
+            {
+              "code": "MATH.NUM.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "MATH.CALC",
+          "name": "Giải tích",
+          "pages": [
+            21,
+            25
+          ],
+          "summary": "Chủ đề Giải tích bao gồm giới hạn, tính liên tục, đạo hàm và ứng dụng khảo sát hàm số, hàm mũ, lôgarit và tích phân. Trong bài thi TSA, kiến thức giải tích được đánh giá qua khả năng đọc bảng biến thiên, tìm tốc độ thay đổi tức thời, tối ưu hóa và tính diện tích, thể tích.",
+          "subtopics": [
+            {
+              "code": "MATH.CALC.LIMITS_CONTINUITY",
+              "name": "Giới hạn dãy số, giới hạn hàm số và tính liên tục",
+              "pages": [
+                21,
+                22
+              ],
+              "handbook": true,
+              "summary": "Trình bày quy tắc tìm giới hạn dãy số, tổng cấp số nhân lùi vô hạn, giới hạn hàm số tại điểm và vô cực, cùng điều kiện liên tục.",
+              "tasks": [
+                "Tính giới hạn hàm số để xác định giá trị tiệm cận của mô hình dân số",
+                "Tìm tham số để hàm số cho theo từng khoảng liên tục tại một điểm"
+              ]
+            },
+            {
+              "code": "MATH.CALC.DERIVATIVES",
+              "name": "Đạo hàm, quy tắc tính và đạo hàm cấp hai",
+              "pages": [
+                22,
+                23
+              ],
+              "handbook": true,
+              "summary": "Gồm ý nghĩa vật lý và hình học của đạo hàm, công thức đạo hàm hàm sơ cấp, hàm hợp và đạo hàm cấp hai.",
+              "tasks": [
+                "Viết phương trình tiếp tuyến của đồ thị hàm số thỏa mãn điều kiện góc",
+                "Tính vận tốc và gia tốc tức thời của chuyển động từ phương trình quãng đường"
+              ]
+            },
+            {
+              "code": "MATH.CALC.MONOTONICITY_EXTREMA",
+              "name": "Tính đơn điệu, cực trị và giá trị lớn nhất, nhỏ nhất",
+              "pages": [
+                23,
+                24
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến mối liên hệ giữa dấu đạo hàm với khoảng đồng biến, nghịch biến, điểm cực trị và tìm cực trị trên đoạn cho trước.",
+              "tasks": [
+                "Xác định khoảng đồng biến hoặc số điểm cực trị từ bảng xét dấu đạo hàm",
+                "Tìm giá trị lớn nhất, nhỏ nhất của hàm số trong bài toán tối ưu chi phí"
+              ]
+            },
+            {
+              "code": "MATH.CALC.GRAPH_INVESTIGATION",
+              "name": "Khảo sát hàm số, tiệm cận và tương giao đồ thị",
+              "pages": [
+                24,
+                24
+              ],
+              "handbook": true,
+              "summary": "Bao gồm nhận diện đường tiệm cận của đồ thị hàm phân thức, phác họa đồ thị hàm bậc ba và xét số giao điểm giữa các đồ thị.",
+              "tasks": [
+                "Xác định số lượng đường tiệm cận đứng và ngang từ bảng biến thiên",
+                "Biện luận số nghiệm phương trình dựa vào tương giao hai đồ thị"
+              ]
+            },
+            {
+              "code": "MATH.CALC.EXP_LOG",
+              "name": "Lũy thừa, hàm số mũ và hàm số lôgarit",
+              "pages": [
+                24,
+                25
+              ],
+              "handbook": true,
+              "summary": "Trình bày tính chất lũy thừa số mũ thực, lôgarit, tính đơn điệu của hàm mũ, lôgarit và cách giải phương trình, bất phương trình liên quan.",
+              "tasks": [
+                "Biến đổi biểu thức lôgarit và giải phương trình mũ cơ bản",
+                "Mô hình hóa bài toán tăng trưởng dân số hoặc lãi kép theo thời gian"
+              ]
+            },
+            {
+              "code": "MATH.CALC.INTEGRALS",
+              "name": "Nguyên hàm, tích phân và ứng dụng hình học",
+              "pages": [
+                25,
+                25
+              ],
+              "handbook": true,
+              "summary": "Gồm bảng nguyên hàm cơ bản, tính chất tích phân, phương pháp tính tích phân và ứng dụng tính diện tích hình phẳng, thể tích vật thể.",
+              "tasks": [
+                "Tính tích phân xác định để tìm quãng đường từ đồ thị vận tốc",
+                "Tính diện tích hình phẳng giới hạn bởi các đường cong hoặc thể tích khối tròn xoay"
+              ]
+            },
+            {
+              "code": "MATH.CALC.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "MATH.GEO",
+          "name": "Hình học và đo lường",
+          "pages": [
+            26,
+            29
+          ],
+          "summary": "Chủ đề Hình học và đo lường kết hợp giữa hình học phẳng, phương pháp tọa độ trong mặt phẳng, hình học không gian cổ điển, khối tròn xoay và tọa độ Oxyz. Các câu hỏi TSA chú trọng khả năng trực quan hóa không gian, tính toán góc, khoảng cách, thể tích và vận dụng vào bối cảnh thực tế.",
+          "subtopics": [
+            {
+              "code": "MATH.GEO.PLANE_GEOMETRY",
+              "name": "Hình học phẳng và hệ thức lượng trong tam giác",
+              "pages": [
+                26,
+                26
+              ],
+              "handbook": true,
+              "summary": "Ôn tập tính chất tam giác, tứ giác, đường tròn, tam giác đồng dạng, định lý Thales, Pythagoras và định lý sin, cosin.",
+              "tasks": [
+                "Tính độ dài cạnh, góc hoặc diện tích tam giác bằng hệ thức lượng",
+                "Giải bài toán đo đạc khoảng cách thực tế bằng tam giác đồng dạng"
+              ]
+            },
+            {
+              "code": "MATH.GEO.COORDINATE_2D",
+              "name": "Vectơ và tọa độ trong mặt phẳng Oxy",
+              "pages": [
+                26,
+                27
+              ],
+              "handbook": true,
+              "summary": "Bao gồm phép toán vectơ, tích vô hướng, phương trình đường thẳng, đường tròn và các đường conic trong mặt phẳng tọa độ.",
+              "tasks": [
+                "Lập phương trình đường thẳng hoặc đường tròn thỏa mãn điều kiện tiếp xúc",
+                "Xác định tiêu điểm và tâm sai của elip, hypebol, parabol từ phương trình chính tắc"
+              ]
+            },
+            {
+              "code": "MATH.GEO.PARALLEL_SPACE",
+              "name": "Quan hệ song song trong không gian",
+              "pages": [
+                27,
+                27
+              ],
+              "handbook": true,
+              "summary": "Trình bày quan hệ liên thuộc, vị trí tương đối giữa đường thẳng và mặt phẳng, tính chất hai mặt phẳng song song và phép chiếu song song.",
+              "tasks": [
+                "Xác định giao tuyến của hai mặt phẳng hoặc thiết diện hình chóp",
+                "Vận dụng định lý Thales trong không gian để tính tỷ số đoạn thẳng"
+              ]
+            },
+            {
+              "code": "MATH.GEO.PERPENDICULAR_SPACE",
+              "name": "Quan hệ vuông góc, góc và khoảng cách trong không gian",
+              "pages": [
+                28,
+                28
+              ],
+              "handbook": true,
+              "summary": "Gồm chứng minh vuông góc, góc giữa đường với mặt, góc nhị diện, khoảng cách từ điểm đến mặt phẳng và khoảng cách hai đường chéo nhau.",
+              "tasks": [
+                "Tính góc nhị diện hoặc góc giữa đường thẳng và mặt phẳng trong hình chóp",
+                "Tính khoảng cách từ một điểm đến mặt phẳng hoặc thể tích khối lăng trụ"
+              ]
+            },
+            {
+              "code": "MATH.GEO.SOLIDS_REVOLUTION",
+              "name": "Khối đa diện và các khối tròn xoay",
+              "pages": [
+                28,
+                28
+              ],
+              "handbook": true,
+              "summary": "Tập trung vào tính chất, diện tích xung quanh, diện tích toàn phần và thể tích của hình nón, hình trụ và hình cầu.",
+              "tasks": [
+                "Tính diện tích xung quanh và thể tích của vật thể ghép từ hình trụ và hình nón",
+                "Giải bài toán thực tế về dung tích bình chứa hoặc thiết diện mặt cầu"
+              ]
+            },
+            {
+              "code": "MATH.GEO.COORDINATE_3D",
+              "name": "Vectơ và phương pháp tọa độ Oxyz",
+              "pages": [
+                28,
+                29
+              ],
+              "handbook": true,
+              "summary": "Bao gồm tọa độ điểm và vectơ trong không gian, tích vô hướng, tích có hướng, phương trình mặt phẳng, đường thẳng và mặt cầu.",
+              "tasks": [
+                "Viết phương trình mặt phẳng đi qua điểm và nhận vectơ pháp tuyến cho trước",
+                "Tính khoảng cách và góc trong không gian thông qua tọa độ Oxyz"
+              ]
+            },
+            {
+              "code": "MATH.GEO.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "MATH.STAT",
+          "name": "Xác suất và thống kê",
+          "pages": [
+            29,
+            31
+          ],
+          "summary": "Chủ đề Xác suất và thống kê trang bị kỹ năng xử lý số gần đúng, phân tích dữ liệu thống kê không ghép nhóm hoặc ghép nhóm, cùng các quy tắc tính xác suất cổ điển và xác suất có điều kiện. TSA khai thác mạnh khả năng đọc bảng, biểu đồ và tính xác suất trong tình huống đời sống.",
+          "subtopics": [
+            {
+              "code": "MATH.STAT.APPROXIMATION_ERRORS",
+              "name": "Số gần đúng, quy tròn và sai số",
+              "pages": [
+                29,
+                30
+              ],
+              "handbook": true,
+              "summary": "Trình bày quy tắc làm tròn số gần đúng theo độ chính xác cho trước và cách tính sai số tuyệt đối, sai số tương đối.",
+              "tasks": [
+                "Tìm số quy tròn của kết quả đo đạc đến hàng phần mười hoặc phần trăm",
+                "Đánh giá độ chính xác phép đo qua sai số tương đối"
+              ]
+            },
+            {
+              "code": "MATH.STAT.UNGROUPED_STATS",
+              "name": "Số đặc trưng của mẫu số liệu không ghép nhóm",
+              "pages": [
+                30,
+                30
+              ],
+              "handbook": true,
+              "summary": "Gồm cách tính và ý nghĩa của số trung bình, trung vị, tứ phân vị, mốt, khoảng biến thiên, phương sai và độ lệch chuẩn.",
+              "tasks": [
+                "Tính trung vị, tứ phân vị và độ lệch chuẩn từ dãy số liệu thô",
+                "So sánh mức độ ổn định giữa hai tập dữ liệu dựa trên độ lệch chuẩn"
+              ]
+            },
+            {
+              "code": "MATH.STAT.GROUPED_STATS",
+              "name": "Số đặc trưng của mẫu số liệu ghép nhóm",
+              "pages": [
+                30,
+                30
+              ],
+              "handbook": true,
+              "summary": "Mở rộng cách ước lượng các số đặc trưng xu thế trung tâm và độ phân tán cho bảng tần số phân lớp.",
+              "tasks": [
+                "Xác định nhóm chứa tứ phân vị thứ nhất và tính khoảng tứ phân vị",
+                "Ước lượng giá trị trung bình và phương sai từ bảng số liệu ghép nhóm"
+              ]
+            },
+            {
+              "code": "MATH.STAT.DATA_CHARTS_PROB_BASICS",
+              "name": "Biểu diễn dữ liệu và xác suất cổ điển",
+              "pages": [
+                30,
+                31
+              ],
+              "handbook": true,
+              "summary": "Bao gồm đọc thông tin từ bảng biểu, biểu đồ và các khái niệm không gian mẫu, biến cố, biến cố đối, biến cố độc lập.",
+              "tasks": [
+                "Trích xuất tần số, tần suất từ biểu đồ cột hoặc bảng thống kê",
+                "Xác định không gian mẫu và mô tả biến cố đối của một phép thử"
+              ]
+            },
+            {
+              "code": "MATH.STAT.PROB_RULES_BAYES",
+              "name": "Quy tắc tính xác suất và công thức Bayes",
+              "pages": [
+                31,
+                31
+              ],
+              "handbook": true,
+              "summary": "Trình bày công thức cộng, công thức nhân xác suất, phương pháp tổ hợp, sơ đồ hình cây, xác suất có điều kiện và công thức Bayes.",
+              "tasks": [
+                "Tính xác suất biến cố hợp hoặc biến cố giao bằng quy tắc cộng, nhân",
+                "Vận dụng sơ đồ hình cây và công thức Bayes để tính xác suất có điều kiện"
+              ]
+            },
+            {
+              "code": "MATH.STAT.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "code": "MATH.SKILL.QUANTITATIVE_CALCULATION",
+          "name": "Tư duy định lượng và tính toán",
+          "pages": [
+            7,
+            7
+          ],
+          "summary": "Khả năng thực hiện chính xác các phép tính, biến đổi đại số, ước lượng và xử lý số liệu trong giới hạn thời gian thi."
+        },
+        {
+          "code": "MATH.SKILL.MATHEMATICAL_MODELING",
+          "name": "Mô hình hóa tình huống thực tế",
+          "pages": [
+            7,
+            7
+          ],
+          "summary": "Chuyển đổi bài toán có ngữ cảnh thực tiễn về ngôn ngữ toán học như hàm số, phương trình, hệ bất phương trình hoặc mô hình xác suất."
+        },
+        {
+          "code": "MATH.SKILL.LOGICAL_REASONING",
+          "name": "Lập luận và suy diễn toán học",
+          "pages": [
+            7,
+            7
+          ],
+          "summary": "Vận dụng các quy tắc logic, định lý và tính chất toán học để thiết lập chuỗi suy luận chặt chẽ và kiểm tra tính đúng sai của mệnh đề."
+        },
+        {
+          "code": "MATH.SKILL.INTERPRETATION_DECISION",
+          "name": "Diễn giải kết quả và lựa chọn thuật toán",
+          "pages": [
+            7,
+            7
+          ],
+          "summary": "Đọc hiểu dữ kiện, diễn giải ý nghĩa kết quả toán học trong bối cảnh bài toán và chọn phương pháp hoặc thuật toán giải phù hợp."
+        }
+      ]
+    },
+    {
+      "section": "READING",
+      "topics": [
+        {
+          "code": "READING.PRESS",
+          "name": "Văn bản báo chí",
+          "pages": [
+            138,
+            176
+          ],
+          "summary": "Thể loại văn bản báo chí cung cấp thông tin thời sự, phân tích các vấn đề kinh tế, xã hội, môi trường hoặc kiến trúc đương đại với ngôn ngữ cô đọng, khách quan. Trong bài thi TSA, thí sinh cần nắm bắt nhanh số liệu, nguyên nhân, giải pháp và quan điểm của tác giả hoặc các bên được trích dẫn.",
+          "subtopics": [
+            {
+              "code": "READING.PRESS.SOCIO_ECONOMICS",
+              "name": "Kinh tế, chuỗi cung ứng và an ninh lương thực",
+              "pages": [
+                157,
+                161
+              ],
+              "handbook": true,
+              "summary": "Phản ánh biến động kinh tế toàn cầu, đứt gãy chuỗi cung ứng và các giải pháp chính sách từ tổ chức quốc tế.",
+              "tasks": [
+                "Tóm tắt nguyên nhân và biện pháp khắc phục được nêu trong bài báo",
+                "Đối chiếu số liệu dự báo theo các mốc thời gian khác nhau"
+              ]
+            },
+            {
+              "code": "READING.PRESS.URBAN_HERITAGE",
+              "name": "Kiến trúc, đô thị và bảo tồn di sản",
+              "pages": [
+                173,
+                176
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến mối quan hệ giữa kiến trúc truyền thống với phát triển đô thị hiện đại và giá trị vật liệu bản địa.",
+              "tasks": [
+                "Xác định quan điểm của bài viết về vai trò của di sản kiến trúc",
+                "Tìm cụm từ chính xác trong bài mô tả sự kết nối quá khứ và hiện tại"
+              ]
+            },
+            {
+              "code": "READING.PRESS.ENVIRONMENT_SOCIETY",
+              "name": "Môi trường, biến đổi khí hậu và đời sống xã hội",
+              "pages": [
+                144,
+                158
+              ],
+              "handbook": true,
+              "summary": "Cập nhật các thách thức toàn cầu về khí hậu, phát triển bền vững, dân số và trách nhiệm cộng đồng.",
+              "tasks": [
+                "Phân biệt giữa sự kiện thực tế được báo cáo và nhận định dự báo",
+                "Suy luận tác động của một chính sách mới đối với vấn đề xã hội nêu trong bài"
+              ]
+            },
+            {
+              "code": "READING.PRESS.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "READING.SCITECH",
+          "name": "Văn bản khoa học kỹ thuật, công nghệ",
+          "pages": [
+            142,
+            180
+          ],
+          "summary": "Văn bản khoa học kỹ thuật và công nghệ chủ yếu ở dạng khoa học phổ cập, trình bày khái niệm, cơ chế hoạt động, quy trình nghiên cứu hoặc ứng dụng công nghệ mới bằng ngôn ngữ chính xác, trung lập. TSA kiểm tra khả năng theo dõi lập luận nhân quả, giải mã thuật ngữ chuyên môn qua ngữ cảnh và đánh giá bằng chứng thực nghiệm.",
+          "subtopics": [
+            {
+              "code": "READING.SCITECH.AI_MEDICINE",
+              "name": "Trí tuệ nhân tạo và công nghệ y sinh",
+              "pages": [
+                177,
+                180
+              ],
+              "handbook": true,
+              "summary": "Thảo luận về tiềm năng ứng dụng thuật toán thông minh trong chẩn đoán y khoa cùng các rào cản pháp lý và đạo đức.",
+              "tasks": [
+                "Xác định lợi ích và thách thức khi đưa công nghệ mới vào thực hành lâm sàng",
+                "Giải thích lý do cần sự phối hợp giữa kỹ sư công nghệ và chuyên gia y tế"
+              ]
+            },
+            {
+              "code": "READING.SCITECH.INNOVATION_TECH",
+              "name": "Đổi mới sáng tạo và tư duy thiết kế",
+              "pages": [
+                142,
+                143
+              ],
+              "handbook": true,
+              "summary": "Phân tích quy trình giải quyết vấn đề, phát triển ý tưởng và triển khai công nghệ trong tổ chức, doanh nghiệp.",
+              "tasks": [
+                "Nhận diện các bước cơ bản của quy trình tư duy thiết kế được mô tả",
+                "Đánh giá vai trò của dẫn chứng khảo sát đối với luận điểm chính của đoạn"
+              ]
+            },
+            {
+              "code": "READING.SCITECH.NATURAL_TECH_SCIENCE",
+              "name": "Khoa học phổ cập và kỹ thuật ứng dụng",
+              "pages": [
+                143,
+                167
+              ],
+              "handbook": true,
+              "summary": "Giải thích các hiện tượng tự nhiên, phát minh kỹ thuật và kết quả nghiên cứu khoa học theo cấu trúc mở đầu, phương pháp, kết quả.",
+              "tasks": [
+                "Xác định mối quan hệ nhân quả giữa cơ chế khoa học và hiện tượng quan sát",
+                "Tìm chi tiết minh họa cho giả thuyết nghiên cứu được trình bày"
+              ]
+            },
+            {
+              "code": "READING.SCITECH.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "READING.SOCSCI",
+          "name": "Văn bản khoa học xã hội",
+          "pages": [
+            144,
+            184
+          ],
+          "summary": "Văn bản khoa học xã hội tập trung vào các vấn đề văn hóa, lịch sử, tâm lý học và hành vi cộng đồng với lập luận phân tích đa chiều. Câu hỏi TSA thường yêu cầu thí sinh nhận diện thuộc tính của đối tượng nghiên cứu, phân tích chức năng đoạn văn và tổng hợp thông điệp bảo tồn hoặc phát triển.",
+          "subtopics": [
+            {
+              "code": "READING.SOCSCI.CULTURE_FOLKLORE",
+              "name": "Văn hóa dân gian và bản sắc cộng đồng",
+              "pages": [
+                181,
+                184
+              ],
+              "handbook": true,
+              "summary": "Phân tích nguồn gốc, đặc trưng nội sinh của văn hóa dân gian và mối quan hệ với nghệ thuật chuyên nghiệp trong bối cảnh hiện đại.",
+              "tasks": [
+                "Phân biệt các thuộc tính của văn hóa dân gian so với văn hóa bác học",
+                "Xác định mục đích chính của bài viết về bảo tồn di sản văn hóa"
+              ]
+            },
+            {
+              "code": "READING.SOCSCI.PSYCHOLOGY_BEHAVIOR",
+              "name": "Tâm lý học và tương tác xã hội",
+              "pages": [
+                144,
+                149
+              ],
+              "handbook": true,
+              "summary": "Trình bày các nghiên cứu về đồng bộ thần kinh, hành vi tương tác giữa con người và thí nghiệm hành vi động vật.",
+              "tasks": [
+                "Rút ra ý chính của đoạn văn dựa trên kết hợp câu chủ đề và ví dụ thí nghiệm",
+                "Giải thích chức năng của một trích dẫn chuyên gia trong việc chứng minh luận điểm"
+              ]
+            },
+            {
+              "code": "READING.SOCSCI.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "READING.LIT",
+          "name": "Văn bản văn học",
+          "pages": [
+            140,
+            188
+          ],
+          "summary": "Văn bản văn học gồm đoạn trích truyện ngắn, tiểu thuyết, ký hoặc tản văn giàu tính biểu cảm, sử dụng linh hoạt các biện pháp tu từ và cấu trúc tự sự. Phần thi TSA đánh giá khả năng cảm thụ ngữ cảnh, hiểu diễn biến tâm lý nhân vật, nhận diện nghệ thuật ngôn từ và tránh suy diễn cảm tính ngoài văn bản.",
+          "subtopics": [
+            {
+              "code": "READING.LIT.PROSE_REALISM",
+              "name": "Truyện ngắn, tiểu thuyết và tự sự hiện thực",
+              "pages": [
+                140,
+                172
+              ],
+              "handbook": true,
+              "summary": "Khắc họa bức tranh đời sống xã hội, xung đột nội tâm nhân vật thông qua điểm nhìn trần thuật và chi tiết nghệ thuật.",
+              "tasks": [
+                "Xác định sự thay đổi thái độ hoặc nhận thức của nhân vật qua sự việc cụ thể",
+                "Phân tích tác dụng biểu đạt của biện pháp ẩn dụ, hoán dụ hoặc so sánh"
+              ]
+            },
+            {
+              "code": "READING.LIT.NATURE_ECOLOGY_PROSE",
+              "name": "Tản văn và ký sự về thiên nhiên, con người",
+              "pages": [
+                185,
+                188
+              ],
+              "handbook": true,
+              "summary": "Phản ánh mối quan hệ giữa con người với thiên nhiên, cảnh báo tác động môi trường qua giọng văn giàu cảm xúc và suy tư.",
+              "tasks": [
+                "Nhận biết nguyên nhân gây ngạc nhiên hoặc trăn trở của người kể chuyện",
+                "Điền từ ngữ chính xác từ đoạn trích để hoàn thành nhận định về nội dung"
+              ]
+            },
+            {
+              "code": "READING.LIT.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "code": "READING.SKILL.MAIN_IDEA",
+          "name": "Xác định ý chính và tóm tắt",
+          "pages": [
+            148,
+            150
+          ],
+          "summary": "Đọc lướt (skimming) để nắm bắt chủ đề bao quát, luận đề và thông điệp cốt lõi của từng đoạn hoặc toàn văn bản."
+        },
+        {
+          "code": "READING.SKILL.SUPPORTING_DETAILS",
+          "name": "Định vị và phân tích chi tiết",
+          "pages": [
+            148,
+            151
+          ],
+          "summary": "Đọc nhanh tìm chi tiết (scanning) nhằm xác định số liệu, ví dụ, nguyên nhân và bằng chứng cụ thể hỗ trợ cho ý chính."
+        },
+        {
+          "code": "READING.SKILL.VOCAB_IN_CONTEXT",
+          "name": "Hiểu từ vựng trong ngữ cảnh",
+          "pages": [
+            148,
+            148
+          ],
+          "summary": "Suy đoán nghĩa chính xác của từ, cụm từ hoặc thuật ngữ dựa vào ngữ cảnh câu văn và cấu trúc liên kết xung quanh."
+        },
+        {
+          "code": "READING.SKILL.PURPOSE_STRUCTURE",
+          "name": "Phân tích mục đích, lập luận và cấu trúc",
+          "pages": [
+            148,
+            149
+          ],
+          "summary": "Nhận diện phương thức biểu đạt, phép liên kết, biện pháp tu từ, giọng điệu và chức năng của từng đoạn trong mạch lập luận."
+        },
+        {
+          "code": "READING.SKILL.INFERENCE",
+          "name": "Suy luận logic từ văn bản",
+          "pages": [
+            148,
+            156
+          ],
+          "summary": "Rút ra kết luận hợp lý về hàm ý, quan hệ nhân quả hoặc so sánh trên cơ sở dữ kiện tường minh, tránh suy diễn quá mức."
+        },
+        {
+          "code": "READING.SKILL.INTEGRATE_EVALUATE",
+          "name": "Tích hợp thông tin và đánh giá bằng chứng",
+          "pages": [
+            148,
+            148
+          ],
+          "summary": "Phân biệt sự kiện với quan điểm cá nhân, đánh giá độ tin cậy của dẫn chứng và đối chiếu thông tin giữa nhiều đoạn văn."
+        }
+      ]
+    },
+    {
+      "section": "SCIENCE",
+      "topics": [
+        {
+          "code": "SCIENCE.PHYS",
+          "name": "Vật lý",
+          "pages": [
+            215,
+            250
+          ],
+          "summary": "Chủ đề Vật lý tổng hợp kiến thức nền tảng từ phép đo sai số, cơ học, điện từ, dao động sóng, quang học, nhiệt học, vật lý hạt nhân, lượng tử cùng các hiện tượng Trái Đất và thiên văn học. Trong TSA, thí sinh không chỉ nhớ công thức mà cần phân tích mô hình thực nghiệm, bảng số liệu và quy luật tự nhiên.",
+          "subtopics": [
+            {
+              "code": "SCIENCE.PHYS.MEASUREMENT_ERRORS",
+              "name": "Phép đo, sai số và chữ số có nghĩa",
+              "pages": [
+                215,
+                219
+              ],
+              "handbook": true,
+              "summary": "Trình bày quy trình nghiên cứu khoa học, hệ đơn vị SI, phép đo trực tiếp, gián tiếp, sai số hệ thống, ngẫu nhiên và quy tắc chữ số có nghĩa.",
+              "tasks": [
+                "Tính sai số tuyệt đối, sai số tương đối của phép đo gián tiếp qua công thức",
+                "Làm tròn kết quả tính toán theo đúng quy tắc chữ số có nghĩa"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.MECHANICS",
+              "name": "Cơ học và các định luật bảo toàn",
+              "pages": [
+                220,
+                229
+              ],
+              "handbook": true,
+              "summary": "Gồm động học chất điểm, chuyển động tròn và vật rắn, ba định luật Newton, các loại lực, mômen lực, động lượng và bảo toàn cơ năng.",
+              "tasks": [
+                "Phân tích chuyển động ném hoặc rơi tự do thông qua phương trình tọa độ",
+                "Vận dụng định luật bảo toàn động lượng và cơ năng giải bài toán va chạm"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.ELECTRICITY_MAGNETISM",
+              "name": "Điện học và từ trường",
+              "pages": [
+                229,
+                240
+              ],
+              "handbook": true,
+              "summary": "Bao gồm điện trường, tụ điện, dòng điện không đổi, định luật Ohm, Joule-Lenz, từ trường, lực Lorentz, cảm ứng điện từ và dòng xoay chiều.",
+              "tasks": [
+                "Tính cường độ dòng điện, công suất tỏa nhiệt và hiệu suất nguồn điện",
+                "Xác định chiều lực từ và suất điện động cảm ứng trong máy phát, máy biến áp"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.OSCILLATIONS_WAVES",
+              "name": "Dao động và sóng",
+              "pages": [
+                241,
+                242
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến dao động điều hòa, con lắc, sóng cơ, giao thoa, sóng dừng, sóng âm và thang sóng điện từ.",
+              "tasks": [
+                "Đọc đồ thị dao động điều hòa để xác định chu kỳ, biên độ và pha ban đầu",
+                "Liên hệ bước sóng, tần số và tốc độ truyền sóng trong các môi trường"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.OPTICS",
+              "name": "Quang hình học và quang sóng",
+              "pages": [
+                243,
+                244
+              ],
+              "handbook": true,
+              "summary": "Trình bày định luật phản xạ, khúc xạ, thấu kính, dụng cụ quang bổ trợ mắt, cùng tán sắc, nhiễu xạ và giao thoa ánh sáng.",
+              "tasks": [
+                "Xác định góc khúc xạ hoặc vị trí ảnh tạo bởi thấu kính hội tụ, phân kỳ",
+                "Giải thích hiện tượng tán sắc qua lăng kính và vân giao thoa ánh sáng"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.THERMODYNAMICS",
+              "name": "Vật lý nhiệt và nhiệt động lực học",
+              "pages": [
+                245,
+                247
+              ],
+              "handbook": true,
+              "summary": "Gồm thang nhiệt độ, nhiệt dung riêng, ẩn nhiệt chuyển thể, nguyên lý I nhiệt động lực học và phương trình trạng thái khí lý tưởng.",
+              "tasks": [
+                "Tính nhiệt lượng cần thiết để làm nóng chảy hoặc hóa hơi hoàn toàn vật chất",
+                "Vận dụng thuyết động học phân tử liên hệ áp suất khí với động năng trung bình"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.NUCLEAR_QUANTUM",
+              "name": "Vật lý hạt nhân và lượng tử ánh sáng",
+              "pages": [
+                247,
+                250
+              ],
+              "handbook": true,
+              "summary": "Bao gồm cấu tạo hạt nhân, năng lượng liên kết, phóng xạ, thuyết lượng tử Planck, hiện tượng quang điện và mẫu nguyên tử Bohr.",
+              "tasks": [
+                "Tính độ phóng xạ hoặc khối lượng chất còn lại sau nhiều chu kỳ bán rã",
+                "Xác định giới hạn quang điện và bước sóng phát xạ theo mức năng lượng Bohr"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.EARTH_SPACE",
+              "name": "Khoa học Trái Đất và thiên văn học",
+              "pages": [
+                295,
+                302
+              ],
+              "handbook": true,
+              "summary": "Mở rộng kiến thức vật lý sang chuyển động của Trái Đất quanh Mặt Trời, hiện tượng mùa, khí quyển và quan sát các thiên thể như sao biến quang.",
+              "tasks": [
+                "Giải thích sự thay đổi góc chiếu sáng Mặt Trời và chu kỳ mùa trên Trái Đất",
+                "Phân tích biểu đồ độ sáng sao biến quang để ước lượng chu kỳ và khoảng cách"
+              ]
+            },
+            {
+              "code": "SCIENCE.PHYS.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "SCIENCE.CHEM",
+          "name": "Hóa học",
+          "pages": [
+            251,
+            278
+          ],
+          "summary": "Chủ đề Hóa học bao quát Hóa học đại cương, Hóa học vô cơ và Hóa học hữu cơ ở bậc phổ thông. TSA kiểm tra khả năng đọc cấu trúc phân tử, phân tích sơ đồ phản ứng, cân bằng hóa học, pin điện và giải thích tính chất vật liệu qua dữ kiện thí nghiệm.",
+          "subtopics": [
+            {
+              "code": "SCIENCE.CHEM.ATOMIC_PERIODIC",
+              "name": "Cấu tạo nguyên tử và bảng tuần hoàn",
+              "pages": [
+                251,
+                253
+              ],
+              "handbook": true,
+              "summary": "Gồm thành phần hạt nhân, lớp vỏ electron, hình thành ion, mạng tinh thể kim loại và quy luật biến đổi tuần hoàn tính chất nguyên tố.",
+              "tasks": [
+                "Viết cấu hình electron để xác định vị trí nguyên tố và tính chất đặc trưng",
+                "Tính bán kính nguyên tử dựa vào thể tích mol và độ đặc khít tinh thể"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.BONDING_THERMO",
+              "name": "Liên kết hóa học và năng lượng phản ứng",
+              "pages": [
+                253,
+                256
+              ],
+              "handbook": true,
+              "summary": "Trình bày liên kết ion, cộng hóa trị, liên kết hydrogen, tương tác Van der Waals và tính biến thiên enthalpy phản ứng.",
+              "tasks": [
+                "Dự đoán nhiệt độ sôi của các chất dựa vào liên kết hydrogen và khối lượng phân tử",
+                "Tính enthalpy chuẩn của phản ứng từ năng lượng liên kết hoặc nhiệt tạo thành"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.KINETICS_EQUILIBRIUM",
+              "name": "Tốc độ phản ứng, cân bằng hóa học và dung dịch",
+              "pages": [
+                256,
+                258
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến yếu tố ảnh hưởng tốc độ phản ứng, nguyên lý chuyển dịch cân bằng Le Chatelier và thuyết acid-base Bronsted-Lowry.",
+              "tasks": [
+                "Dự đoán chiều chuyển dịch cân bằng khi thay đổi áp suất hoặc nhiệt độ",
+                "Xác định cặp acid-base liên hợp và đánh giá môi trường dung dịch"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.ELECTROCHEM_METALS",
+              "name": "Pin điện, điện phân và đại cương kim loại",
+              "pages": [
+                258,
+                263
+              ],
+              "handbook": true,
+              "summary": "Gồm thế điện cực chuẩn, sức điện động pin điện hóa, điện phân, ăn mòn kim loại, kim loại nhóm IA, IIA và phức chất.",
+              "tasks": [
+                "Tính sức điện động chuẩn của pin điện hóa từ thế điện cực các cặp oxi hóa-khử",
+                "Giải thích sự ăn mòn điện hóa và hiện tượng đổi màu của phức chất"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.NONMETALS",
+              "name": "Hợp chất phi kim phổ biến",
+              "pages": [
+                264,
+                267
+              ],
+              "handbook": true,
+              "summary": "Bao gồm tính chất và ứng dụng của đơn chất và hợp chất nitrogen, ammonia, sulfur, sulfuric acid và nhóm halogen.",
+              "tasks": [
+                "Phân tích tác động của hiện tượng phú dưỡng nguồn nước từ hợp chất dinh dưỡng",
+                "So sánh tính oxi hóa của các đơn chất halogen và quy trình sản xuất acid"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.HYDROCARBONS_OXYGENATES",
+              "name": "Hydrocarbon và dẫn xuất chứa oxy",
+              "pages": [
+                268,
+                275
+              ],
+              "handbook": true,
+              "summary": "Gồm danh pháp, đồng phân, tính chất của hydrocarbon no, không no, thơm, alcohol, hợp chất carbonyl, carboxylic acid, ester và lipid.",
+              "tasks": [
+                "Nhận diện phản ứng đặc trưng phân biệt alcohol, aldehyde và carboxylic acid",
+                "Xác định sản phẩm thủy phân ester hoặc chất béo trong môi trường kiềm"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.BIOMOLECULES_POLYMERS",
+              "name": "Carbohydrate, hợp chất chứa nitrogen và polymer",
+              "pages": [
+                275,
+                279
+              ],
+              "handbook": true,
+              "summary": "Trình bày cấu tạo và phản ứng của glucose, fructose, tinh bột, cellulose, amine, amino acid, peptide, protein, enzyme và vật liệu polymer.",
+              "tasks": [
+                "Phân biệt các loại carbohydrate dựa vào phản ứng tráng bạc và thủy phân",
+                "Xác định mắt xích và phương pháp trùng hợp hoặc trùng ngưng tạo polymer"
+              ]
+            },
+            {
+              "code": "SCIENCE.CHEM.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        },
+        {
+          "code": "SCIENCE.BIO",
+          "name": "Sinh học",
+          "pages": [
+            279,
+            288
+          ],
+          "summary": "Chủ đề Sinh học tập trung vào sinh học tế bào, chuyển hóa năng lượng, chu kỳ phân bào, miễn dịch, di truyền học phân tử và vi sinh vật học. Các câu hỏi TSA thường đặt kiến thức sinh học trong bối cảnh thực nghiệm y sinh, lên men hoặc phân tích đồ thị sinh trưởng quần thể.",
+          "subtopics": [
+            {
+              "code": "SCIENCE.BIO.CELL_STRUCTURE",
+              "name": "Thành phần hóa học và cấu trúc tế bào",
+              "pages": [
+                279,
+                280
+              ],
+              "handbook": true,
+              "summary": "Đề cập đến vai trò nước, enzyme, đại phân tử sinh học cùng sự khác biệt về hình dạng, kích thước và bào quan giữa tế bào nhân sơ và nhân thực.",
+              "tasks": [
+                "So sánh đặc điểm cấu trúc màng nhân và bào quan ở tế bào nhân sơ, nhân thực",
+                "Giải thích vai trò dung môi và xúc tác sinh học trong hoạt động tế bào"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.METABOLISM_SIGNALING",
+              "name": "Trao đổi chất, năng lượng và truyền tin tế bào",
+              "pages": [
+                281,
+                281
+              ],
+              "handbook": true,
+              "summary": "Trình bày hai quá trình đồng hóa và dị hóa như quang hợp, hô hấp, lên men và cơ chế tiếp nhận, truyền tín hiệu giữa các tế bào.",
+              "tasks": [
+                "Phân biệt quá trình tổng hợp tiêu hao năng lượng với phân giải sinh năng lượng",
+                "Theo dõi đường đi của tín hiệu từ môi trường ngoài vào đáp ứng bên trong tế bào"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.CELL_CYCLE_TECH",
+              "name": "Chu kỳ tế bào, nguyên phân và công nghệ tế bào",
+              "pages": [
+                282,
+                282
+              ],
+              "handbook": true,
+              "summary": "Gồm diễn biến các kỳ của nguyên phân, cơ chế kiểm soát chu kỳ tế bào liên quan đến ung thư và nguyên lý nuôi cấy tế bào động vật.",
+              "tasks": [
+                "Xác định trạng thái nhiễm sắc thể ở từng kỳ của quá trình nguyên phân",
+                "Giải thích hậu quả khi hệ thống kiểm soát chu kỳ tế bào mất chức năng"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.VIRUS_IMMUNITY",
+              "name": "Virus học và hệ thống miễn dịch",
+              "pages": [
+                283,
+                284
+              ],
+              "handbook": true,
+              "summary": "Trình bày cấu tạo hạt virus, lối sống ký sinh bắt buộc, miễn dịch dịch thể qua kháng thể và miễn dịch tế bào nhờ tế bào T độc.",
+              "tasks": [
+                "Giải thích lý do thuốc kháng sinh không tiêu diệt được virus",
+                "Mô tả cơ chế tạo tế bào nhớ của vaccine trong phòng ngừa bệnh truyền nhiễm"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.MOLECULAR_GENETICS",
+              "name": "Sinh học phân tử và kỹ thuật PCR",
+              "pages": [
+                284,
+                286
+              ],
+              "handbook": true,
+              "summary": "Gồm cấu trúc DNA, RNA, thuyết trung tâm với ba quá trình tái bản, phiên mã, dịch mã và nguyên lý nhân bản DNA bằng PCR.",
+              "tasks": [
+                "Xác định trình tự mạch bổ sung hoặc chuỗi polypeptide từ mạch khuôn DNA",
+                "Mô tả các bước nhiệt độ và vai trò enzyme trong kỹ thuật khuếch đại gen PCR"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.MICROBIOLOGY",
+              "name": "Vi sinh vật học và các yếu tố ảnh hưởng",
+              "pages": [
+                286,
+                288
+              ],
+              "handbook": true,
+              "summary": "Bao gồm đặc điểm sinh tổng hợp, hô hấp hiếu khí, lên men, đường cong sinh trưởng nuôi cấy gián đoạn và tác động của nhiệt độ, độ ẩm, pH.",
+              "tasks": [
+                "Phân tích tác động của điều chỉnh pH hoặc sấy khô đến ức chế vi sinh vật",
+                "Đọc biểu đồ sinh trưởng của quần thể vi sinh vật trong môi trường nuôi cấy"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.HEREDITY_POPULATION",
+              "name": "Di truyền học Mendel và di truyền quần thể",
+              "pages": null,
+              "handbook": false,
+              "summary": "Quy luật phân li, phân li độc lập, liên kết gene, di truyền giới tính và cấu trúc di truyền của quần thể; thêm vào vì Bank có loại câu này dù Cẩm nang không tách riêng.",
+              "tasks": [
+                "Tính tỉ lệ kiểu gene, kiểu hình đời con từ phép lai cho trước",
+                "Tính tần số allele và xác suất sinh con mang tính trạng trong quần thể"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.ECOLOGY_EVOLUTION",
+              "name": "Sinh thái học và tiến hóa",
+              "pages": null,
+              "handbook": false,
+              "summary": "Quần thể, quần xã, chuỗi và lưới thức ăn, dòng năng lượng, chọn lọc tự nhiên và các nhân tố tiến hóa; thêm vào để gắn nhãn các câu sinh thái, tiến hóa đã có trong Bank.",
+              "tasks": [
+                "Phân tích lưới thức ăn hoặc tháp sinh thái từ số liệu",
+                "Giải thích sự thay đổi tần số kiểu hình dưới tác động của chọn lọc"
+              ]
+            },
+            {
+              "code": "SCIENCE.BIO.OTHER",
+              "name": "Nội dung khác của chủ đề",
+              "pages": null,
+              "handbook": false,
+              "summary": "Câu thuộc chủ đề này nhưng không khớp nhóm nào ở trên.",
+              "tasks": []
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "code": "SCIENCE.SKILL.DIMENSIONS_ERRORS_SIGFIGS",
+          "name": "Thứ nguyên, sai số và chữ số có nghĩa",
+          "pages": [
+            330,
+            332
+          ],
+          "summary": "Xác định thứ nguyên vật lý, đánh giá sai số phép đo và thực hiện tính toán bảo toàn đúng số chữ số có nghĩa."
+        },
+        {
+          "code": "SCIENCE.SKILL.BASIC_TABLES_GRAPHS",
+          "name": "Nhận biết thông tin bảng số liệu và đồ thị",
+          "pages": [
+            333,
+            337
+          ],
+          "summary": "Kỹ năng đọc giá trị, xác định xu hướng biến thiên và rút trích thông tin trực tiếp từ bảng biểu và đồ thị đơn giản."
+        },
+        {
+          "code": "SCIENCE.SKILL.READING_SCIENTIFIC_TEXT",
+          "name": "Phân tích thông tin bài đọc khoa học",
+          "pages": [
+            338,
+            343
+          ],
+          "summary": "Đọc hiểu mô tả hiện tượng, cơ chế và quy trình khoa học bằng văn bản để đối chiếu, xác minh nhận định đúng sai."
+        },
+        {
+          "code": "SCIENCE.SKILL.UNIT_CONVERSION_CALC",
+          "name": "Phân tích dữ kiện và quy đổi đơn vị",
+          "pages": [
+            344,
+            350
+          ],
+          "summary": "Chuyển đổi nhất quán các đơn vị đo lường và vận dụng công thức tính toán đại lượng từ dữ kiện cho trước."
+        },
+        {
+          "code": "SCIENCE.SKILL.COMPLEX_DATA_ANALYSIS",
+          "name": "Phân tích chuyên sâu bảng và đồ thị",
+          "pages": [
+            351,
+            358
+          ],
+          "summary": "So sánh đa biến, nội suy, ngoại suy và tổng hợp mối liên hệ từ nhiều bảng số liệu hoặc nhiều đường biểu diễn trên đồ thị."
+        },
+        {
+          "code": "SCIENCE.SKILL.CHEMICAL_SCHEMES",
+          "name": "Phân tích sơ đồ phản ứng hóa học",
+          "pages": [
+            359,
+            361
+          ],
+          "summary": "Theo dõi chuỗi chuyển hóa chất, nhận diện tác nhân, điều kiện phản ứng và sản phẩm trong sơ đồ công nghệ hóa học."
+        },
+        {
+          "code": "SCIENCE.SKILL.PRINCIPLES_ARGUMENTS",
+          "name": "Phân tích nguyên lý và luận điểm khoa học",
+          "pages": [
+            362,
+            365
+          ],
+          "summary": "So sánh, đánh giá sự tương đồng, mâu thuẫn và bằng chứng ủng hộ giữa các giả thuyết hoặc quan điểm khoa học khác nhau."
+        },
+        {
+          "code": "SCIENCE.SKILL.EXPERIMENT_ANALYSIS",
+          "name": "Phân tích thiết kế và quy trình thí nghiệm",
+          "pages": [
+            366,
+            371
+          ],
+          "summary": "Xác định biến độc lập, biến phụ thuộc, mẫu đối chứng, mục đích thao tác và nhận xét kết quả từ mô tả thí nghiệm."
+        },
+        {
+          "code": "SCIENCE.SKILL.SCIENTIFIC_LAWS",
+          "name": "Vận dụng nguyên lý khoa học",
+          "pages": [
+            372,
+            373
+          ],
+          "summary": "Áp dụng các định luật, nguyên lý nền tảng về tự nhiên để giải thích hiện tượng mới hoặc dự đoán kết quả tình huống giả định."
+        },
+        {
+          "code": "SCIENCE.SKILL.REPRESENT_EXPERIMENTAL_DATA",
+          "name": "Biểu diễn kết quả thực nghiệm",
+          "pages": [
+            374,
+            375
+          ],
+          "summary": "Lựa chọn dạng đồ thị, trục tọa độ, tỷ xích hoặc bảng biểu phù hợp nhất để mô tả dữ liệu thu được từ thực nghiệm."
+        }
+      ]
+    }
+  ]
+}

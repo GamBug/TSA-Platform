@@ -9,6 +9,7 @@
       "question_type": "SINGLE_CHOICE",
       "subject": "MATH",
       "topic": "GEOMETRY_SPACE",
+      "subtopic": "MATH.GEO.PERPENDICULAR_SPACE",
       "difficulty": "MEDIUM",
       "tags": [
         "pyramid",

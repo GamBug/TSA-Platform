@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { extractJson, chatGptFixMessage } from '../../../scripts/questions-inbox.mjs';
 import { validateExchange } from '../../../tools/question-bank/validate.mjs';
 import { needsSciencePassage, SCIENCE_PASSAGE_MESSAGE, SCIENCE_PASSAGE_REQUIRED } from '../science-passage.mjs';
+import { knowledgePrompt, loadKnowledgeMap, topicOfSubtopic } from '../knowledge-map.mjs';
 import { sniffMediaType } from '../../modules/bank/image-library.mjs';
 import { imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { batchDate } from './admin-generate.mjs';
@@ -39,6 +40,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const GUIDE = path.join(ROOT, 'docs', 'guides');
 const BANK_DOCS = path.join(ROOT, 'docs', 'question-bank');
 export const SECTIONS = Object.freeze(['MATH', 'READING', 'SCIENCE']);
+const SUBJECTS = new Set(SECTIONS);
 export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export const MAX_PUBLIC_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -195,6 +197,9 @@ export function localProblems(document, figureKeys, { allowed = ALL_TYPES } = {}
       problems.push({ questionId, code: 'TYPE_NOT_ALLOWED', message: `question_type ${question?.question_type} is not allowed in this chat; use ${allowed.join(', ')}` });
     }
     if (needsSciencePassage(question)) problems.push({ questionId, code: SCIENCE_PASSAGE_REQUIRED, message: SCIENCE_PASSAGE_MESSAGE });
+    if (SUBJECTS.has(question?.subject) && !topicOfSubtopic(loadKnowledgeMap(), question.subject, question?.subtopic)) {
+      problems.push({ questionId, code: 'HANDBOOK_SUBTOPIC', message: `Set "subtopic" to exactly one handbook subtopic code of ${question.subject} from "Handbook topics" (for example ${question.subject}.${question.subject === 'MATH' ? 'ALG.EQUATIONS_SYSTEMS' : question.subject === 'READING' ? 'PRESS.SOCIO_ECONOMICS' : 'PHYS.MECHANICS'})` });
+    }
     if (plainLabels(question).some((label) => /\$|\\[a-zA-Z]/.test(label))) {
       problems.push({ questionId, code: 'LABEL_NOT_PLAIN', message: 'Labels of NUMERIC, CLOZE and MATCHING are shown as plain text: remove $...$ and TeX commands, write symbols in Unicode (x², √2, π) or move the formula into content_blocks' });
     }
@@ -580,6 +585,7 @@ export function createAiStudio({
         await read(path.join(BANK_DOCS, 'examples', 'valid', HARD_EXEMPLARS[section]))]);
     }
     if (!compact && examples?.text) parts.push([`Bank examples (${examples.count} real ${section} questions from the platform's Bank: match their level and style, never copy them)`, examples.text]);
+    parts.push([`Handbook topics (${section})`, knowledgePrompt(loadKnowledgeMap(), section, { counts: plan?.topicCounts ?? null, compact })]);
     parts.push(['This batch', [
       `Today: ${nowIso(now).slice(0, 10)} (yymmdd ${batchDate(now())}). Subject: ${section}.`,
       `New questions: batch_id ${ids.create.batchId}; question ids ${ids.create.questionPrefix}000001 up; passage ids ${ids.create.passagePrefix}000001 up.`,
@@ -747,7 +753,8 @@ export function createAiStudio({
     const section = session.settings.section, mode = session.settings.questionTypes ?? 'MIX';
     if (session.settings.gapFill === false) return planBatch({ section, mode });
     const stock = inventory(getSnapshot?.(), { pending: pendingQuestions() })[section];
-    return planBatch({ section, mode, deficit: deficits(section, stock) });
+    const plan = planBatch({ section, mode, deficit: deficits(section, stock) });
+    return stock && stock.served > stock.unlabelled ? { ...plan, topicCounts: stock.topics } : plan;
   }
 
   /** The chat's latest unsaved batch of `section` (a batch written before the chat changed section is not revised). */

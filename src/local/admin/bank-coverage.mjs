@@ -2,6 +2,7 @@
 // Pure functions over the admin snapshot: served stock by section, question type and effective level; targets from
 // coverage-targets.mjs; deficits after served and pending (written but unpublished) questions; test-shaped passage sets;
 // and a batch plan of { type, level } slots that follows the largest deficits within the per-batch limits.
+import { loadKnowledgeMap, topicOfSubtopic } from '../knowledge-map.mjs';
 import { BATCH_SIZE, LEVEL_SHARES, LEVELS, MATH_MAX_HARD_SHARE, MATH_MIN_LEVEL_SHARE, PASSAGE_MIN_TYPES, PASSAGE_SIZE, QUESTIONS_PER_TEST, TESTS_OF_STOCK,
   TYPE_SHARES, TYPED_TYPES } from './coverage-targets.mjs';
 
@@ -45,7 +46,7 @@ export function inventory(snapshot, { pool = null, pending = [] } = {}) {
   for (const section of COVERAGE_SECTIONS) {
     const cells = Object.fromEntries(typesOf(section).map((type) => [type, emptyLevels()]));
     const pendingCells = Object.fromEntries(typesOf(section).map((type) => [type, emptyLevels()]));
-    result[section] = { served: 0, rated: 0, unrated: {}, cells, pending: pendingCells, pendingTotal: 0, pendingUnrated: 0, passages: [] };
+    result[section] = { served: 0, rated: 0, unrated: {}, cells, pending: pendingCells, pendingTotal: 0, pendingUnrated: 0, passages: [], topics: {}, unlabelled: 0 };
   }
   const passages = new Map();
   for (const detail of servedDetails(snapshot, { pool })) {
@@ -53,6 +54,8 @@ export function inventory(snapshot, { pool = null, pending = [] } = {}) {
     if (!entry) continue;
     const type = exchangeType(detail.interactionType), level = levelOf(detail.effectiveDifficulty?.level ?? null);
     entry.served += 1;
+    const topic = topicOfSubtopic(loadKnowledgeMap(), detail.section, detail.topicLabel ?? detail.writerSubtopic);
+    if (topic) entry.topics[topic] = (entry.topics[topic] ?? 0) + 1; else entry.unlabelled += 1;
     if (level) { entry.rated += 1; (entry.cells[type] ??= emptyLevels())[level] += 1; } else entry.unrated[type] = (entry.unrated[type] ?? 0) + 1;
     if (detail.stimulusVersionId && PASSAGE_SIZE[detail.section]) {
       if (!passages.has(detail.stimulusVersionId)) passages.set(detail.stimulusVersionId, { section: detail.section, id: detail.stimulusVersionId, types: {}, levels: emptyLevels(), unrated: 0, size: 0 });
@@ -222,6 +225,12 @@ export function planRequestText(plan) {
 }
 
 /** The coverage of every section for the admin page and the studio. Pure. */
+/** Served questions per handbook topic of a section, in the handbook's order (labelled questions only). Pure. */
+export function topicCoverage(section, entry) {
+  const topics = loadKnowledgeMap().sections.find((item) => item.section === section)?.topics ?? [];
+  return topics.map((topic) => ({ code: topic.code, name: topic.name, served: entry?.topics?.[topic.code] ?? 0 }));
+}
+
 export function coverageReport(snapshot, { pool = null, pending = [] } = {}) {
   const stock = inventory(snapshot, { pool, pending });
   return COVERAGE_SECTIONS.map((section) => {
@@ -230,6 +239,7 @@ export function coverageReport(snapshot, { pool = null, pending = [] } = {}) {
     return { section, served: entry.served, rated: entry.rated, unrated: entry.unrated, pending: entry.pendingTotal,
       pendingCells: entry.pending, cells: entry.cells, targets: goal, deficits: deficit,
       targetTotal: QUESTIONS_PER_TEST[section] * TESTS_OF_STOCK, testsOfStock: Math.floor(entry.served / QUESTIONS_PER_TEST[section]),
-      testsTarget: TESTS_OF_STOCK, passageSets: passageSets(section, entry), plan, request: planRequestText(plan) };
+      testsTarget: TESTS_OF_STOCK, passageSets: passageSets(section, entry), plan, request: planRequestText(plan),
+      topics: topicCoverage(section, entry), unlabelled: entry.unlabelled };
   });
 }

@@ -183,8 +183,9 @@ test('Step 2: live-only draft with image, offline conflict, lost ack retry, and 
         questions: [{
           schema_version: 'tsa-question/1',
           question_type: 'SINGLE_CHOICE',
-          subject: 'SCIENCE',
-          topic: 'PHYSICS',
+          subject: 'MATH',
+          topic: 'GEOMETRY_PLANE',
+          subtopic: 'MATH.GEO.PLANE_GEOMETRY',
           difficulty: 'MEDIUM',
           tags: ['live-only-draft'],
           content_blocks: [

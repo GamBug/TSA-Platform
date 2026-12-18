@@ -828,6 +828,8 @@ export interface SectionCoverage {
   targetTotal: number; testsOfStock: number; testsTarget: number
   passageSets: { have: number; total: number; target: number } | null
   plan: BatchPlan & { size: number }; request: string
+  /** Served questions per handbook topic, and served questions without a topic label (older servers omit both). */
+  topics?: { code: string; name: string; served: number }[]; unlabelled?: number
 }
 export interface Coverage { readAt: string | null; sections: SectionCoverage[] }
 export interface DraftReview {

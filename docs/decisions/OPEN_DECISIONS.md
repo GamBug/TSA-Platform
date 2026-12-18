@@ -48,14 +48,21 @@ Status: APPROVED. Supersedes, for practice tests only, the lifetime NEW_ONLY exc
   again outside the window (`ON CONFLICT DO NOTHING`). `tsa.assembly_seen_questions()` returns the caller's lifetime history
   with the latest attempt time, used only to prefer unseen questions.
 - **Selection.** The difficulty-shaping step (ADR-012) becomes a spread step: it applies the 4:3:3 levels when stock allows and
-  the topic caps of decision 4 in every case, preferring questions never seen, then those seen longest ago. The database
-  accepts the narrowed manifest exactly as for difficulty shaping. Unlabelled questions are not capped.
+  the topic caps of decision 4 in every case, preferring questions never seen, then those seen longest ago. When the stock
+  cannot fill a section the caps loosen in steps: a subtopic cap of 6, the topic cap alone, the subtopic caps alone (a
+  section whose labels cover too few topics), then none. The database accepts the narrowed manifest exactly as for
+  difficulty shaping. Unlabelled questions are not capped.
 - **Reuse window.** The service sets the window in both the capture and the commit transaction, starts at 3 and on
   `INSUFFICIENT_UNSEEN_INVENTORY` retries with 2, 1 and 0 before failing. `reuse_mode` stays `NEW_ONLY`.
 - **Guests.** A guest session lasts 30 days (cookie and database expiry); staff synthetic sessions keep 8 hours. Guests remain
-  pseudonymous, candidate-only and never recycled.
-- **Contracts.** No HTTP route, DTO or `packages/contracts` schema changes. Rollback: unset `DEMO_REUSE_WINDOW` to restore the
-  lifetime rule; the migration's objects stay unused.
+  pseudonymous, candidate-only and never recycled. The migration replaces the 8-hour check on `tsa_private.local_auth_sessions`
+  with a 30-day check; the application still issues staff sessions for 8 hours.
+- **Labels.** `npm run bank:topics` proposes labels (the writer's valid code, else agy) into a private file and applies them
+  to a Bank after a dry run, a confirmation phrase and a backup ([guide](../guides/TOPIC_LABELS.md)). The serving database
+  copies the labels with the rest of the Bank.
+- **Contracts.** No HTTP route, DTO or `packages/contracts` schema changes. Rollback: set `DEMO_REUSE_WINDOW=lifetime` to
+  restore the lifetime rule (unset means the default window of 3); without labels the spread step caps nothing; the
+  migration's objects stay unused.
 
 ## Owner decision: English no longer mandatory for agent work — 2026-12-18
 

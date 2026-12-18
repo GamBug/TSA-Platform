@@ -9,6 +9,7 @@
       "question_type": "NUMERIC",
       "subject": "MATH",
       "topic": "PROBABILITY",
+      "subtopic": "MATH.STAT.DATA_CHARTS_PROB_BASICS",
       "difficulty": "MEDIUM",
       "tags": [
         "combinatorics",

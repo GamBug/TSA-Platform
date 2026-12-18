@@ -9,6 +9,7 @@
       "question_type": "MATCHING",
       "subject": "MATH",
       "topic": "CALCULUS",
+      "subtopic": "MATH.CALC.DERIVATIVES",
       "difficulty": "EASY",
       "tags": [
         "derivatives"

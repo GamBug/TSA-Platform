@@ -9,6 +9,7 @@
       "question_type": "CLOZE",
       "subject": "MATH",
       "topic": "ALGEBRA",
+      "subtopic": "MATH.ALG.TRIG_SEQUENCES",
       "difficulty": "EASY",
       "tags": [
         "arithmetic-sequence"

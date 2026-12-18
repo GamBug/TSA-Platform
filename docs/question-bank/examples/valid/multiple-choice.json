@@ -9,6 +9,7 @@
       "question_type": "MULTIPLE_CHOICE",
       "subject": "MATH",
       "topic": "ALGEBRA",
+      "subtopic": "MATH.ALG.EQUATIONS_SYSTEMS",
       "difficulty": "EASY",
       "tags": [
         "quadratic-equation"

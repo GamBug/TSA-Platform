@@ -60,7 +60,7 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## CONTENT-109 Map the TSA handbook's topics and skills
 
-- Status: READY · Priority: P1 · Source: a lecturer's feedback relayed by the owner, 2026-12-18
+- Status: DONE 2026-12-18 (75 subtopics, 20 skills; [map](../question-bank/TSA_KNOWLEDGE_MAP.md)) · Priority: P1 · Source: a lecturer's feedback relayed by the owner, 2026-12-18
 - Scope: a validated JSON map and its generated guide; the AI studio writer gets topic targets and knowledge notes.
 - Acceptance: all fixed topics present with subtopics, skills and page ranges in our own words; the writer prompt names the
   batch's topics; new questions carry valid topic codes.
@@ -68,18 +68,19 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## CONTENT-110 Label every question with a topic
 
-- Status: READY · Priority: P1 · Source: owner, 2026-12-18
+- Status: DONE locally 2026-12-18 (all 1,054 served versions labelled by agy and applied on a `cp -a` copy; the live apply is
+  the owner's, see [guide](../guides/TOPIC_LABELS.md)) · Priority: P1 · Source: owner, 2026-12-18
 - Scope: `tsa.question_topic_labels`, the `bank:topics` command (agy, validated, dry-run by default), admin topic coverage.
 - Acceptance: on a Bank copy every served question has a valid label; unknown codes are rejected.
 - Verify: `node --test tests/ai/topic-labels.test.mjs`, the PostgreSQL label test, `npm run test:admin`, `npm run verify`.
 
 ## EXAM-103 Spread tests over topics and keep a three-attempt reuse window
 
-- Status: READY · Priority: P1 · Source: owner, 2026-12-18 ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18))
+- Status: DONE locally 2026-12-18 (the live site needs the owner's deploy; `DEMO_REUSE_WINDOW=lifetime` rolls back) · Priority: P1 · Source: owner, 2026-12-18 ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18))
 - Scope: migration 039, the spread step, the reuse window with fallback, 30-day guest sessions.
 - Acceptance: topic caps hold in generated tests; questions of a guest's last 3 attempts are not served while stock allows;
   otherwise the least recently seen are used and the test starts; guests keep their history for 30 days in one browser.
-- Verify: `node --test tests/ai/topic-spread.test.mjs`, `npm run test:assembly`, `npm run test:simulation`, `npm run test:demo:uni`, `npm run verify:db`, `npm run verify`.
+- Verify: `node --test tests/ai/topic-spread.test.mjs tests/integration/assembly/reuse-window.test.mjs`, `npm run test:assembly`, `npm run test:simulation`, `npm run test:demo:uni`, `npm run verify:db`, `npm run verify`.
 
 ## WEB-116 Exam workspace with the question board on the left
 

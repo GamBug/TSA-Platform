@@ -55,7 +55,14 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
             ))}
           </tbody>
         </table>
-        {unratedTotal > 0 && <p className="mt-2 text-[11px] text-ink-secondary">Unrated items do not count toward a level target, so gap plans request slightly more.</p>}
+        {unratedTotal > 0 && <p className="mt-2 text-xs text-ink-secondary">Unrated items do not count toward a level target, so gap plans request slightly more.</p>}
+        {entry.topics && entry.topics.length > 0 && (
+          <p className="mt-2 text-xs text-ink-secondary" data-testid={`coverage-${entry.section}-topics`}>
+            <span className="font-semibold text-ink">{isVi ? 'Chủ đề (Cẩm nang):' : 'Handbook topics:'}</span>{' '}
+            {entry.topics.map((topic) => `${topic.name} ${topic.served}`).join(' · ')}
+            {entry.unlabelled ? ` · ${isVi ? 'chưa gắn nhãn' : 'unlabelled'} ${entry.unlabelled}` : ''}
+          </p>
+        )}
       </div>
       <div className="px-4 py-2.5 border-t border-rule bg-paper/45 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-secondary" data-testid={`coverage-${entry.section}-plan`}>

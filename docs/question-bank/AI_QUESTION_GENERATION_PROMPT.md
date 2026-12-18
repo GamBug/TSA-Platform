@@ -66,7 +66,8 @@ AVAILABLE IMAGE ASSETS (the only image ids you may use; empty means you may use 
 "question_type": SINGLE_CHOICE | MULTIPLE_CHOICE | TRUE_FALSE_GROUP | NUMERIC | CLOZE | MATCHING
 "subject":       MATH | READING | SCIENCE
 "topic":         the topic code you were given
-"subtopic":      (optional) short free text, at most 120 characters
+"subtopic":      the handbook subtopic code from TSA_KNOWLEDGE_MAP.md, such as MATH.STAT.DATA_CHARTS_PROB_BASICS
+                 (required by the AI studio; at most 120 characters)
 "difficulty":    EASY | MEDIUM | HARD
 "tags":          list of up to 10 lowercase words with '-' or '_', may be []
 "content_blocks": the question prompt, a list of blocks (see Blocks)
@@ -217,7 +218,7 @@ about it keeps its own prompt, options and answer. Each question must be answera
       "question_type": "SINGLE_CHOICE",
       "subject": "MATH",
       "topic": "PROBABILITY",
-      "subtopic": "Classical probability",
+      "subtopic": "MATH.STAT.DATA_CHARTS_PROB_BASICS",
       "difficulty": "EASY",
       "tags": ["dice", "classical-probability"],
       "content_blocks": [

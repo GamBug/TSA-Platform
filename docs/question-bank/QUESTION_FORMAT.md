@@ -34,7 +34,7 @@ Unknown fields are errors everywhere. This keeps a typo from silently dropping a
 | `question_type` | yes | `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE_GROUP`, `NUMERIC`, `CLOZE` or `MATCHING`. |
 | `subject` | yes | `MATH`, `READING` or `SCIENCE`. |
 | `topic` | yes | An `UPPER_SNAKE_CASE` topic code such as `PROBABILITY`. The importer maps topics to registered taxonomy codes; an unmapped topic is reported, never guessed. |
-| `subtopic` | no | Free text, 1-120 characters. |
+| `subtopic` | no | 1-120 characters. New questions use a subtopic code of the [handbook knowledge map](TSA_KNOWLEDGE_MAP.md), such as `MATH.CALC.DERIVATIVES`; the AI studio requires one. |
 | `difficulty` | yes | `EASY`, `MEDIUM` or `HARD`. A target set by the author, not a measured value. |
 | `tags` | no | Up to 10 lowercase words (`a-z`, `0-9`, `-`, `_`). |
 | `content_blocks` | yes | The prompt, as an ordered list of blocks (section 3). This is the question's stem. |

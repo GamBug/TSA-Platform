@@ -9,6 +9,7 @@
       "question_type": "TRUE_FALSE_GROUP",
       "subject": "MATH",
       "topic": "GEOMETRY_PLANE",
+      "subtopic": "MATH.GEO.PLANE_GEOMETRY",
       "difficulty": "MEDIUM",
       "tags": [
         "right-triangle"
