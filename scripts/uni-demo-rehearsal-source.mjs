@@ -52,10 +52,46 @@ async function inBatches(items, action) {
 }
 
 /**
- * Build the synthetic rehearsal Bank and return its archive.
- * `counts` are published items per section; `queue` adds unpublished staff-queue items.
+ * One synthetic original paper, published in all three sections, for rehearsing pre-made papers: its slots take the
+ * first published choice items of each section in order, and its last Math slot is a gap filled by a substitute.
  */
-export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, queue = REHEARSAL_DEFAULT_QUEUE, numeric = 0, interactions = 0 } = {}) {
+async function publishRehearsalPaper(pool) {
+  const paperId = randomUUID(), actor = 'rehearsal';
+  const lengths = { MATH: 40, READING: 20, SCIENCE: 40 };
+  await withTransaction(pool, async (client) => {
+    await client.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by)
+      VALUES($1,'REHEARSAL-PAPER-A','Đề diễn tập A','Đề tổng hợp để diễn tập; không phải đề thi thật.',$2)`, [paperId, actor]);
+    for (const [section, length] of Object.entries(lengths)) {
+      await client.query('INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,$2,$3)', [paperId, section, length]);
+      const versions = (await client.query(`SELECT v.id, v.content_hash FROM tsa.question_versions v
+          JOIN tsa.question_workflow w ON w.question_version_id = v.id
+         WHERE v.section::text = $1 AND v.schema_version = 'question/1' AND w.state::text = 'APPROVED'
+         ORDER BY v.created_at, v.id LIMIT $2`, [section, length + 1])).rows;
+      if (versions.length < length + 1) throw new Error(`The rehearsal Bank has too few ${section} items for a paper`);
+      for (let ordinal = 1; ordinal <= length; ordinal += 1) {
+        const gap = section === 'MATH' && ordinal === length;
+        const row = versions[ordinal - 1];
+        await client.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,gap_reason,recorded_by)
+          VALUES($1,$2,$3,$4,$4,$5,$6,$7,$8)`, [randomUUID(), paperId, section, ordinal, gap ? null : row.id, gap ? null : row.content_hash,
+          gap ? 'MISSING' : null, actor]);
+      }
+      if (section === 'MATH') {
+        await client.query('SELECT tsa_private.original_paper_fill($1,$2,$3,$4,$5)', [paperId, section, length, versions[length].id, actor]);
+      }
+    }
+  });
+  for (const section of Object.keys(lengths)) {
+    await pool.query('SELECT tsa_private.original_paper_publish($1,$2,$3)', [paperId, section, 'rehearsal']);
+  }
+}
+
+/**
+ * Build the synthetic rehearsal Bank and return its archive.
+ * `counts` are published items per section; `queue` adds unpublished staff-queue items; `papers` publishes one
+ * synthetic original paper.
+ */
+export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, queue = REHEARSAL_DEFAULT_QUEUE, numeric = 0, interactions = 0, papers = false } = {}) {
+  if (typeof papers !== 'boolean') throw new TypeError('papers must be boolean');
   for (const value of [...DOMAINS.map((domain) => counts[domain.section]), queue.inReview, queue.draft, numeric, interactions]) {
     if (!Number.isSafeInteger(value) || value < 0 || value > 200) throw new RangeError('Rehearsal counts must be integers from 0 through 200');
   }
@@ -200,6 +236,8 @@ export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, 
       }
       return createDraft(math, 2_000 + index, 'Bản nháp');
     });
+
+    if (papers) await publishRehearsalPaper(fixture.pool);
 
     const backup = await backupLocalDatabase({ connectionConfig: fixture.harness.database.connectionConfig,
       directory: path.join(directory, 'archive') });

@@ -159,7 +159,8 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   }
   // The fixture builder lives with the tests; it is loaded only for an explicit rehearsal.
   const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
-  const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
+  const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS,
+    papers: env.DEMO_PAPERS_ENABLED === 'true' });
   try {
     return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, enableDifficultyShaping, reuseWindowAttempts, ...publicOptions, sourceArchive: source, servingDbDirectory, adminEnv: env });
   } finally {
