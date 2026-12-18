@@ -23,7 +23,8 @@ and the rules below.
 
 ## Hard rules
 
-- English for all agent communication and artifacts: messages, code, comments, docs, commits, handoffs.
+- Language is free for agent communication and artifacts (messages, code, comments, docs, commits, handoffs): Vietnamese or
+  English, matching the owner's language in chat. English is no longer mandatory (owner, 2026-12-18).
 - Students are Vietnamese: every student-facing text (questions, tests, notices, errors, the source credit) MUST be
   Vietnamese (owner, 2026-11-29). Quoted sources keep their language.
 - The human owner approves architecture, product scope, publication of questions and every production or server

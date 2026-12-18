@@ -1,5 +1,68 @@
 # Architectural decisions and open questions
 
+## Owner decisions: handbook knowledge, Science passages, topic spread, reuse window and waiting animation — 2026-12-18
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 between 10:52 and 11:11.
+Evidence: after a lecturer's feedback the owner asked to plan five changes, reviewed the plan in the session sidebar and answered
+its questions: "chỉ dùng làm khung kiến thức, các câu hỏi thì thay đổi chút số liệu", "gộp vào phase 3 ... gom tất cả những việc
+tồn đọng vào plan mới này", "Nhờ codex GPT Astra 6.3 ... vẽ cho" (effort low), "về khách thì dựa vào cookie trên trình duyệt",
+"N tự tham khảo trên mạng, K cố gắng là 3, ... nếu không thể thì cố gắng trùng lặp tối thiểu", "rút khỏi bank đề", then
+"Bắt đầu, làm tới khi done." Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md).
+
+1. **Handbook.** The HUST TSA handbook (`TSA_Example_Questions/Cam-nang-TSA.pdf`, all rights reserved by its publisher) is
+   used only as a knowledge framework: topic and skill names, scope and page references, written in our own words. No book
+   text is copied into the repository or the Bank. A question adapted from a book example must change its figures (numbers,
+   data, setting) and is labelled as adapted. (SUPPORTED_BY_RESEARCH: no official per-topic quota exists online or in the book.)
+2. **Science passages.** Every Science question served to students has a reading passage (stimulus). A served Science
+   question with no passage whose original source has no passage is withdrawn from the test pool (withheld, never deleted,
+   since questions are immutable). New Science questions without a passage are rejected at AI-studio and import time.
+3. **Topics.** Every question carries a topic (chủ đề) and subtopic (dạng bài) label from the handbook map. Labels are
+   metadata bound to a question version and its content hash; they never change a published question.
+4. **Topic spread (N).** In one section: a topic holds at most 1.5 times its even share (Math 40 questions over 5 topics: at
+   most 12), and a subtopic at most 3 units, where a passage and its questions count as one unit. To be re-checked against the
+   measured distribution of the 2026 first-round real test once labels exist.
+5. **Reuse window (K = 3).** A guest never meets questions from their last 3 attempts; when stock cannot fill a test that way
+   the window shrinks (2, 1, 0) and the least recently seen questions are preferred, so repeats are minimal and a test always
+   starts. A guest is the same person while the same browser keeps its cookie.
+6. **Waiting animation.** An original pixel cat drawn by Codex (`gpt-6.3-astra`, reasoning effort low) for waiting states.
+7. **UI plan merged.** The pending [identity refinement plan](../../plans/261216-2152-ui-ux-identity-refinement/plan.md) is
+   merged into the new plan. Its Phase 0 questions take the recommended answers: the revert of `e241c13` is intended
+   (committed as `f4e5ca2`); student selection uses student-ink blue, never red; the behaviour fixes of `e241c13` (complete
+   per-type review, single clock, "Bỏ trống") are reused under the notebook brand; Magic Card foil moves only on hover or
+   focus; the full-test card gets a red-pen foil with a gold accent; admin Vietnamese mode is completed.
+
+Scope: local implementation, tests, rehearsals on `cp -a` Bank copies and documentation. The live publish, Bank changes on the
+VPS, deployment and pushing remain the owner's actions.
+
+## ADR-016 — Topic labels, topic-spread selection, a three-attempt reuse window and long-lived guest sessions (approved 2026-12-18)
+
+Approval: the owner decisions of 2026-12-18 above ("Bắt đầu, làm tới khi done" on the plan that named this ADR and migration).
+Status: APPROVED. Supersedes, for practice tests only, the lifetime NEW_ONLY exclusion of [ADR-007](#adr-007--personalized-allocation-and-question-reuse).
+
+- **Migration `039_topic_labels_and_reuse_window.sql` (additive).** New table `tsa.question_topic_labels` (question version,
+  content hash, section, topic code, subtopic code, labeller, time; append-only, latest row wins) and
+  `tsa.assembly_topic_labels(uuid[])` for `tsa_exam`, following `tsa.assembly_difficulty_ratings`. New
+  `tsa_private.reuse_history(user)`: the user's question history limited to their last `tsa.reuse_window_attempts` attempts
+  when that transaction setting is set (0 means none), otherwise the full lifetime history (unchanged default). The stock
+  function and both commit functions read history through it, and a first-assignment row is kept when a question is served
+  again outside the window (`ON CONFLICT DO NOTHING`). `tsa.assembly_seen_questions()` returns the caller's lifetime history
+  with the latest attempt time, used only to prefer unseen questions.
+- **Selection.** The difficulty-shaping step (ADR-012) becomes a spread step: it applies the 4:3:3 levels when stock allows and
+  the topic caps of decision 4 in every case, preferring questions never seen, then those seen longest ago. The database
+  accepts the narrowed manifest exactly as for difficulty shaping. Unlabelled questions are not capped.
+- **Reuse window.** The service sets the window in both the capture and the commit transaction, starts at 3 and on
+  `INSUFFICIENT_UNSEEN_INVENTORY` retries with 2, 1 and 0 before failing. `reuse_mode` stays `NEW_ONLY`.
+- **Guests.** A guest session lasts 30 days (cookie and database expiry); staff synthetic sessions keep 8 hours. Guests remain
+  pseudonymous, candidate-only and never recycled.
+- **Contracts.** No HTTP route, DTO or `packages/contracts` schema changes. Rollback: unset `DEMO_REUSE_WINDOW` to restore the
+  lifetime rule; the migration's objects stay unused.
+
+## Owner decision: English no longer mandatory for agent work — 2026-12-18
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18.
+Evidence: owner instruction "chuyển setting của project không còn bắt buộc dùng tiếng Anh nữa" ("change the project settings so English is no longer mandatory"), to be done immediately.
+Scope: `AGENTS.md` hard rule and `docs/agents/ORCHESTRATION_PROTOCOL.md`. Agent communication, code, comments, docs, commits and handoffs may be in Vietnamese or English. Unchanged: every student-facing text MUST stay Vietnamese (owner, 2026-11-29). Earlier records that say engineering artifacts "stay English" (for example the 2026-11-29 entry) are superseded on this point only. No other rule, contract, server operation or publication is affected.
+
 ## Owner decision: Task H (GeoIP reader & license) and Task I (student contact scope) — 2026-12-15
 
 Approval identity: human project owner in an Antigravity session, Asia/Bangkok (`+07:00`), 2026-12-15.

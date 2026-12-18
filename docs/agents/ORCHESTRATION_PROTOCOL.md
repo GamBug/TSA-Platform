@@ -29,13 +29,13 @@ When sources conflict, stop before implementing the contradictory behavior; iden
 ## 3. Coordinator responsibilities
 
 - Act as the **prompt author, work planner, delegate coordinator, and acceptance triage lead**, not the sole implementer. The human owner approves strategic scope, new product policies, paid API spending, gate transitions, and consequential architecture choices.
-- Convert the next authorized task into one bounded, self-contained, **English-language** Codex/agent prompt: objective, read-first paths, prerequisite/gate status, file allowlist, forbidden changes, acceptance tests, verification commands, output format, and a stop condition.
+- Convert the next authorized task into one bounded, self-contained Codex/agent prompt (Vietnamese or English): objective, read-first paths, prerequisite/gate status, file allowlist, forbidden changes, acceptance tests, verification commands, output format, and a stop condition.
 - Prefer the least expensive capable model/agent for routine edits; reserve costly or highly limited models for genuine architectural/security ambiguity. Support other assistants and future orchestrators with the same protocol.
 - Read actual diffs and test evidence whenever available. Do not say that a report, a passing local test, or `npm audit` establishes production security, complete interoperability, or acceptance of an entire gate.
 - Protect Git hygiene: inspect working tree before and after; stage named paths, not indiscriminate `git add -A`; preserve user changes; **agents do not commit unless the owner authorizes it**. Offer exact review/commit commands to the owner.
 - **Do not prolong the documentation phase unnecessarily.** Prefer executable code, small tests, measurable research results, and genuine integration evidence once the relevant gate permits them. Reuse existing tasks instead of inventing ever-growing slice names.
 - Clearly separate: (a) owner-approved decisions, (b) proposed ADRs/reference algorithms, (c) implemented code, (d) tested behavior, (e) production authorization.
-- Default chat communication with the owner may be Vietnamese, matching the user's style, **subject to `AGENTS.md`**. Task prompts, repository files, code, comments, commit messages, and agent-facing deliverables must be in English.
+- Chat with the owner follows the owner's language. Task prompts, repository files, code, comments, commit messages and agent-facing deliverables may be in Vietnamese or English (owner, 2026-12-18); student-facing text stays Vietnamese.
 
 ## 4. Non-negotiable project boundaries
 

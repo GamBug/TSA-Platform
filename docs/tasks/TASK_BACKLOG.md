@@ -13,6 +13,9 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
+- **Active 2026-12-18:** the [knowledge, topics and exam UI plan](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md): Science passages (`CONTENT-108`), Jev 1.16
+  (`AI-108`), the handbook map and topic labels (`CONTENT-109`, `CONTENT-110`), topic spread and the reuse window (`EXAM-103`),
+  the exam workspace, pixel cat and identity refinement (`WEB-116`–`WEB-118`) and the operations close-out (`OPS-113`).
 - **Done 2026-12-12:** the [roomier admin and live admin plan](../../plans/261211-1233-roomy-admin-and-live-admin/plan.md) (Phases 1–7): a roomier admin
   page (`WEB-112`), the live admin made the same as the PC one on OpenRouter Free (`OPS-109`, `AI-107`) with an
   important publish notice (`WEB-113`), live-publish tags for a PC recheck (`CONTENT-107`), a live health strip and a
@@ -35,7 +38,74 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Ready
 
-None.
+Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md) (owner, 2026-12-18; implementer Claude Code from `f4e5ca2`).
+
+## CONTENT-108 Every served Science question has a reading passage
+
+- Status: IN_PROGRESS (Claude Code, from `f4e5ca2`) · Priority: P0 · Source: student reports relayed by the owner, 2026-12-18
+- Problem: 21 of 254 served Science questions (Biology HTML captures of 2026-11-19) show no passage.
+- Scope: read-only audit, a WITHHOLD spec rehearsed on a `cp -a` copy, studio and import validation. The live Bank is the owner's.
+- Acceptance: the audit lists every served Science question without a stimulus; the rehearsal withholds exactly them; new
+  Science questions without `passage_ref` are rejected with a clear reason.
+- Verify: `node --test tests/ai/science-passage-audit.test.mjs`, `npm run test:admin`, `npm run test:question-inbox`, `npm run verify`.
+
+## AI-108 Rate difficulty with Jev 1.16
+
+- Status: READY · Priority: P1 · Source: owner, 2026-12-18
+- Scope: model id `typesafe/jev-1.16` in the rater, tests, browser script and guides.
+- Acceptance: every Jev request and label names `typesafe/jev-1.16`; tests pass.
+- Verify: `node --test tests/ai/jev-rater.test.mjs`, `npm run test:admin`, `npm run verify`.
+
+## CONTENT-109 Map the TSA handbook's topics and skills
+
+- Status: READY · Priority: P1 · Source: a lecturer's feedback relayed by the owner, 2026-12-18
+- Scope: a validated JSON map and its generated guide; the AI studio writer gets topic targets and knowledge notes.
+- Acceptance: all fixed topics present with subtopics, skills and page ranges in our own words; the writer prompt names the
+  batch's topics; new questions carry valid topic codes.
+- Verify: `node --test tests/ai/knowledge-map.test.mjs`, `npm run test:admin`, `npm run verify`.
+
+## CONTENT-110 Label every question with a topic
+
+- Status: READY · Priority: P1 · Source: owner, 2026-12-18
+- Scope: `tsa.question_topic_labels`, the `bank:topics` command (agy, validated, dry-run by default), admin topic coverage.
+- Acceptance: on a Bank copy every served question has a valid label; unknown codes are rejected.
+- Verify: `node --test tests/ai/topic-labels.test.mjs`, the PostgreSQL label test, `npm run test:admin`, `npm run verify`.
+
+## EXAM-103 Spread tests over topics and keep a three-attempt reuse window
+
+- Status: READY · Priority: P1 · Source: owner, 2026-12-18 ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18))
+- Scope: migration 039, the spread step, the reuse window with fallback, 30-day guest sessions.
+- Acceptance: topic caps hold in generated tests; questions of a guest's last 3 attempts are not served while stock allows;
+  otherwise the least recently seen are used and the test starts; guests keep their history for 30 days in one browser.
+- Verify: `node --test tests/ai/topic-spread.test.mjs`, `npm run test:assembly`, `npm run test:simulation`, `npm run test:demo:uni`, `npm run verify:db`, `npm run verify`.
+
+## WEB-116 Exam workspace with the question board on the left
+
+- Status: READY · Priority: P1 · Source: student and lecturer feedback, 2026-12-18; identity plan Phases 1–3
+- Scope: design tokens, shared primitives, section-test and full-test screens; `data-testid` values unchanged.
+- Acceptance: board left and sheet right from the large breakpoint; one question number and one clock; identity plan criteria 1–6.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:student-web:public`, `npm run verify`.
+
+## WEB-117 Pixel cat while students wait
+
+- Status: READY · Priority: P2 · Source: owner, 2026-12-18
+- Scope: Codex-drawn original frames, a `PixelCat` component, waiting states of the student app, the studio and the waiting room.
+- Acceptance: the cat shows wherever a student or the owner waits more than a moment; reduced motion shows a still frame.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run verify`.
+
+## WEB-118 Refine results, entry pages and the admin under the notebook identity
+
+- Status: READY · Priority: P2 · Source: identity plan Phases 4–7
+- Scope: results and review, Magic Cards and entry pages, admin shell and data views.
+- Acceptance: the identity plan's criteria for those phases.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`, `npm run verify`.
+
+## OPS-113 Close the live data plan and list the owner's gates
+
+- Status: READY · Priority: P2 · Source: live data plan Task J; owner, 2026-12-18
+- Scope: ADR-015 review of the integrated revision; owner-run gates with exact commands; guides, state and handoff.
+- Acceptance: a review report; every owner action listed; documents current.
+- Verify: `npm run verify`.
 
 ## Blocked on the owner
 

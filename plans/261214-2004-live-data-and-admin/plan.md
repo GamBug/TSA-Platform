@@ -1,12 +1,15 @@
 ---
 title: "Protect live work and make exam traffic and admin access visible"
-status: pending
+status: completed
 priority: P1
 branch: main
 created: 2026-12-14
 ---
 
 # Live data and admin visibility
+
+Tasks B–I are implemented on `main`. Task J and the owner-run gates moved on 2026-12-18 to Phase 9 of
+[knowledge, topics and exam UI](../261218-1111-knowledge-topics-and-exam-ui/plan.md).
 
 Architecture and storage ADR approved on 2026-12-14 ([ADR-015](../../docs/decisions/OPEN_DECISIONS.md#adr-015--persistent-serving-storage-low-cost-runtime-optimizations-and-reporting-guardrails-approved-2026-12-14), [report](../reports/live-data-and-admin-architecture-261214-2112.md)). Baseline `e043172` (plan base `92c55c3`, prompts base `d35f5a4`). No live server operation, push, merge, deployment, or publication is authorized.
 

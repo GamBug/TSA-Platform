@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TSA — Visual direction: student ink, teacher's red pen</title>
+<style>
+/* Proposal board for the UI/UX identity plan. Static mock; fonts fall back to system faces when Be Vietnam Pro,
+   Fraunces and JetBrains Mono are not installed, so letterforms are approximate. Not part of the app. */
+:root{--page:#F6F1E7;--sheet:#FFFDF8;--recessed:#EDE5D5;--ink:#1B2230;--ink-2:#485164;--muted:#5A6272;--rule:#E3DACA;--control:#8C8273;
+--red:#C4322B;--red-hover:#A62620;--red-wash:#F8EAE8;--blue:#2E4A7D;--blue-wash:#E8EDF6;--green:#2F6B4F;--green-wash:#E6F0EB;
+--hl:#FBF0C9;--hl-text:#8A5A12;--purple:#6B3A6E;--purple-wash:#F1E8F2;
+--sans:'Be Vietnam Pro',system-ui,sans-serif;--serif:'Fraunces',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+h1{font:600 44px/1.08 var(--serif);margin:0 0 8px;letter-spacing:-.02em}
+h1 u{text-decoration:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.5C52 4.5 104 3.5 197 6.5' fill='none' stroke='%23C4322B' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 96%/100% .3em no-repeat}
+h2{font:600 26px/1.2 var(--serif);margin:56px 0 6px}.lead{color:var(--ink-2);max-width:68ch;margin:0}
+.kicker{color:var(--red);font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.sw{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.sw i{display:block;height:56px}.sw div{padding:10px 12px;font-size:14px}.sw b{display:block;font-size:15px}.sw code{font:12px var(--mono);color:var(--muted)}
+.note{font-size:14px;color:var(--ink-2)}
+.tag{display:inline-block;font:600 11px/1 var(--sans);letter-spacing:.04em;padding:4px 6px;border-radius:4px;background:var(--recessed);color:var(--ink-2);margin-left:6px;vertical-align:middle}
+/* type scale */
+.type div{display:flex;gap:18px;align-items:baseline;border-bottom:1px solid var(--rule);padding:8px 0}.type span{width:120px;flex:none;font:12px var(--mono);color:var(--muted)}
+/* exam mock */
+.desk{background-color:var(--page);background-image:linear-gradient(to right,rgba(27,34,48,.035) 1px,transparent 1px),linear-gradient(to bottom,rgba(27,34,48,.035) 1px,transparent 1px);background-size:16px 16px;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.exbar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.exbar .t{font:600 18px var(--serif)}.exbar .s{font-size:13px;color:var(--ink-2)}.sp{flex:1}
+.clock{font:600 17px var(--mono);padding:6px 12px;border:1px solid var(--control);border-radius:4px;background:var(--sheet)}
+.btn{font:600 14px var(--sans);min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--control);background:var(--sheet);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--red);border-color:var(--red);color:var(--sheet)}.btn.primary:hover{background:var(--red-hover)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink-2);min-height:36px;padding:0 10px}
+.exbody{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:24px;padding:28px}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;display:grid;grid-template-columns:64px minmax(0,1fr);box-shadow:0 1px 2px rgba(27,34,48,.06)}
+.margin{border-right:1px solid rgba(196,50,43,.45);position:relative;padding:24px 0;text-align:center;font:600 13px var(--sans);color:var(--red)}
+.margin:after{content:'';position:absolute;top:0;bottom:0;right:3px;border-right:1px solid rgba(196,50,43,.2)}
+.q{padding:22px 28px 28px;max-width:72ch}.tools{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-bottom:10px}
+.stem{font-size:18px;line-height:1.65;font-weight:400;margin:0 0 18px}
+.opt{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--control);border-radius:6px;margin-bottom:10px;background:var(--sheet);font-size:17px}
+.opt .l{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--control);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.opt.sel{border:2px solid var(--blue);background:var(--blue-wash);padding:11px 13px}.opt.sel .l{background:var(--blue);border-color:var(--blue);color:#fff}
+.saved{font-size:13px;color:var(--muted)}.saved b{font:500 13px var(--mono);color:var(--ink-2)}
+.board{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px}.board p{margin:0 0 10px;font-size:14px;font-weight:600}
+.cells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.c{height:36px;border-radius:4px;border:1px solid var(--control);display:grid;place-items:center;font:500 12px var(--mono);position:relative;background:var(--sheet)}
+.c.a{background:var(--blue-wash);border-color:var(--blue);border-bottom-width:3px;color:var(--blue)}.c.cur{outline:2px solid var(--ink);outline-offset:1px}
+.c.f:after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 10px 10px 0;border-color:transparent #E2B43C transparent transparent}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;font-size:12px;color:var(--ink-2)}.legend span{display:flex;gap:6px;align-items:center}.legend i{width:14px;height:14px;border-radius:3px;border:1px solid var(--control);display:inline-block;position:relative}
+.foot{display:flex;justify-content:space-between;padding:10px 18px;background:var(--sheet);border-top:1px solid var(--rule)}
+/* cards */
+.deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.mc{--k:var(--blue);--w:var(--blue-wash);border-radius:14px;padding:2px;background:conic-gradient(from var(--a,0deg),var(--k),#C9A04A 25%,var(--k) 50%,#C9A04A 75%,var(--k));transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.mc:hover{transform:translateY(-6px)}
+.mc .face{border-radius:12px;background-color:var(--w);padding:16px;min-height:300px;display:flex;flex-direction:column;position:relative;
+background-image:linear-gradient(to right,color-mix(in srgb,var(--k) 6%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--k) 6%,transparent) 1px,transparent 1px);background-size:16px 16px;background-position:-1px -1px}
+.mc .face:before{content:'';position:absolute;inset:auto 0 0 0;height:58%;border-radius:0 0 12px 12px;background:linear-gradient(to bottom,transparent,var(--w) 30%)}
+.mc .face>*{position:relative}.mc .ix{font:600 11px var(--mono);color:var(--k);display:flex;justify-content:space-between}
+.mc .art{height:96px;display:grid;place-items:center;font:600 46px var(--serif);color:var(--k)}
+.mc h3{font:600 27px/1.1 var(--serif);color:var(--k);margin:0}.mc small{font-size:13px;font-weight:600;color:var(--k)}
+.mc .meta{margin-top:auto;font:600 12px var(--mono);color:var(--k);padding:12px 0 8px}
+.mc .cta{min-height:44px;border-radius:6px;background:var(--k);color:#fff;font:600 14px var(--sans);display:grid;place-items:center}
+.mc.read{--k:var(--green);--w:var(--green-wash)}.mc.sci{--k:var(--purple);--w:var(--purple-wash)}
+.mc.full{--k:#F3D98B;--w:#1B2230;background:conic-gradient(from var(--a,0deg),var(--red),#F3D98B 20%,var(--red) 50%,#F3D98B 70%,var(--red))}
+.mc.full h3{color:#F8E7B4}.mc.full .cta{background:var(--red);color:var(--sheet)}.mc.full .face{color:rgba(251,248,241,.8)}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@media (prefers-reduced-motion:no-preference){.mc:hover{animation:spin 3s linear infinite}@keyframes spin{to{--a:360deg}}}
+/* admin */
+.admin{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;overflow:hidden;font-size:14px}
+.ahead{display:flex;align-items:center;gap:20px;padding:0 16px;border-bottom:1px solid var(--rule);height:48px}
+.ahead .brand{font:600 16px var(--serif);border-left:3px solid var(--red);padding-left:10px}
+.ahead a{color:var(--ink-2);text-decoration:none;font-weight:600;font-size:13px;height:48px;display:flex;align-items:center;border-bottom:2px solid transparent}
+.ahead a.on{color:var(--ink);border-bottom-color:var(--red)}
+table{width:100%;border-collapse:collapse}th{font:600 12px var(--sans);color:var(--ink-2);text-align:left;padding:8px 12px;border-bottom:1px solid var(--control);background:var(--page)}
+td{padding:0 12px;height:40px;border-bottom:1px solid var(--rule);font-size:13px}td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.bar{height:4px;background:var(--recessed);border-radius:2px;margin-top:3px;width:120px}.bar i{display:block;height:4px;border-radius:2px;background:var(--ink-2)}
+.gap{color:var(--muted);font-size:12px}
+.b{display:inline-flex;align-items:center;gap:4px;font:600 12px var(--sans);padding:2px 8px;border-radius:999px;border:1px solid var(--rule);background:var(--page)}
+.b.ok{color:var(--green);border-color:#9DC0AE;background:var(--green-wash)}.b.draft{color:var(--hl-text);background:var(--hl);border-color:#E5CF83}
+.dots{letter-spacing:2px;color:var(--ink)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px}.cmp>div{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px}
+.cmp h4{margin:0 0 8px;font-size:15px}.cmp ul{margin:0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+@media (max-width:900px){.exbody{grid-template-columns:1fr}.deck{grid-template-columns:1fr 1fr}.cmp{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<p class="kicker">Proposal · 2026-12-16 · not implemented</p>
+<h1>Student ink, <u>teacher's red pen</u></h1>
+<p class="lead">The notebook stays. The student writes in blue ink; the teacher marks in red. Red stays the brand and the primary action, and stops meaning "you selected this". The ô ly grid becomes the desk around the paper, never the paper behind the words.</p>
+
+<h2>1 · Colour roles</h2>
+<p class="note">Contrast ratios are computed (WCAG 2.x). Current control edges measure 2.07:1 and 1.44:1; the proposed control edge is 3.72:1 on the sheet.</p>
+<div class="grid g4" style="margin-top:14px">
+<div class="sw"><i style="background:#C4322B"></i><div><b>Teacher red · brand</b>Brand, one primary action per screen, wrong answers, deadlines, destructive actions<br><code>#C4322B · 5.38:1 on sheet</code></div></div>
+<div class="sw"><i style="background:#2E4A7D"></i><div><b>Student ink · selection</b>Selected answers, answered questions, focus ring<br><code>#2E4A7D · 8.64:1 on sheet</code></div></div>
+<div class="sw"><i style="background:#1B2230"></i><div><b>Ink · text</b>Body text, headings, strong buttons<br><code>#1B2230 · 15.67:1</code></div></div>
+<div class="sw"><i style="background:#2F6B4F"></i><div><b>Green · correct</b>Correct answers, success<br><code>#2F6B4F · 6.19:1</code></div></div>
+<div class="sw"><i style="background:#FBF0C9;border-bottom:4px solid #E2B43C"></i><div><b>Highlighter · flag</b>Flags, early time warning<br><code>#8A5A12 on #FBF0C9 · 5.18:1</code></div></div>
+<div class="sw"><i style="background:#8C8273"></i><div><b>Control edge</b>Inputs, options, board cells<br><code>#8C8273 · 3.72:1 on sheet</code></div></div>
+<div class="sw"><i style="background:#FFFDF8;border-bottom:1px solid #E3DACA"></i><div><b>Sheet</b>Where students read<br><code>#FFFDF8</code></div></div>
+<div class="sw"><i style="background:#F6F1E7"></i><div><b>Page · notebook desk</b>Kept; carries the faint grid<br><code>#F6F1E7</code></div></div>
+</div>
+
+<h2>2 · Type scale</h2>
+<p class="note">Be Vietnam Pro for every sentence, Fraunces for titles, JetBrains Mono for digits only.</p>
+<div class="type" style="margin-top:10px">
+<div><span>44 Fraunces</span><b style="font:600 44px/1.1 var(--serif)">Thi thử đầy đủ</b></div>
+<div><span>24 Fraunces</span><b style="font:600 24px var(--serif)">Phiếu chấm bút đỏ</b></div>
+<div><span>18 / 1.65 · 400</span><span style="width:auto;font:18px/1.65 var(--sans);color:var(--ink)">Cho hàm số y = f(x) liên tục trên đoạn [0; 2]. Giá trị lớn nhất của hàm số là bao nhiêu?</span></div>
+<div><span>16 UI</span><span style="width:auto;font:16px var(--sans);color:var(--ink)">Câu sau · Đánh dấu · Báo lỗi câu này</span></div>
+<div><span>13 meta</span><span style="width:auto;font:13px var(--sans);color:var(--ink-2)">Đã lưu lúc <b style="font-family:var(--mono);font-weight:500">21:04</b></span></div>
+<div><span>Mono digits</span><b style="font:600 20px var(--mono)">59:51 · 12/40 · Q-8B7568C7</b></div>
+</div>
+
+<h2>3 · Exam workspace</h2>
+<p class="note">One number (in the margin), one clock, quiet tools, the selected answer in student ink, the board coded by shape.</p>
+<div class="desk" style="margin-top:14px">
+<div class="exbar"><div><div class="t">Tư duy Toán học</div><div class="s">Đã làm 12/40 câu</div></div><div class="sp"></div><span class="clock">59:51</span><button class="btn primary">Nộp bài</button></div>
+<div class="exbody">
+<div class="sheet"><div class="margin">Câu<br><span style="font:600 20px var(--serif)">1</span></div>
+<div class="q"><div class="tools"><span>Trắc nghiệm</span><span><button class="btn quiet">⚑ Đánh dấu (F)</button><button class="btn quiet">⚠ Báo lỗi</button></span></div>
+<p class="stem">Một hộp có 5 viên bi đỏ và 3 viên bi xanh. Lấy ngẫu nhiên 2 viên. Xác suất để lấy được 2 viên cùng màu là bao nhiêu?</p>
+<div class="opt"><span class="l">A</span>15/28</div><div class="opt sel"><span class="l">B</span>13/28</div><div class="opt"><span class="l">C</span>5/14</div><div class="opt"><span class="l">D</span>3/7</div>
+<div class="saved">Đã lưu lúc <b>21:04</b></div></div></div>
+<div class="board"><p>Bảng câu hỏi</p><div class="cells">
+<span class="c a cur">01</span><span class="c a">02</span><span class="c a">03</span><span class="c a">04</span><span class="c a f">05</span><span class="c a">06</span><span class="c a">07</span><span class="c a">08</span><span class="c a">09</span><span class="c a">10</span><span class="c a">11</span><span class="c a">12</span><span class="c">13</span><span class="c">14</span><span class="c">15</span><span class="c f">16</span><span class="c">17</span><span class="c">18</span><span class="c">19</span><span class="c">20</span>
+</div><div class="legend"><span><i></i>Chưa làm</span><span><i style="background:#E8EDF6;border-color:#2E4A7D;border-bottom-width:3px"></i>Đã làm</span><span><i style="outline:2px solid #1B2230;outline-offset:1px"></i>Đang xem</span><span><i class="c f" style="height:14px"></i>Đánh dấu</span></div></div>
+</div>
+<div class="foot"><button class="btn">← Câu trước</button><button class="btn" style="background:#1B2230;color:#fff;border-color:#1B2230">Câu sau →</button></div>
+</div>
+
+<h2>4 · Magic Cards, one family</h2>
+<p class="note">Same lightness and chroma for the three section inks; the flagship card leads with the red pen. Still at rest; hover a card to see the foil turn (none with reduced motion). Glyphs here are placeholders for the existing SVG art.</p>
+<div class="deck" style="margin-top:14px">
+<div class="mc"><div class="face"><div class="ix"><span>01 / 04</span><span>Phần 1</span></div><div class="art">Σπ</div><h3>Toán học</h3><small>Tư duy Toán học</small><div class="meta">40 câu · 60 phút</div><div class="cta">Bắt đầu →</div></div></div>
+<div class="mc read"><div class="face"><div class="ix"><span>02 / 04</span><span>Phần 2</span></div><div class="art">❡</div><h3>Đọc hiểu</h3><small>Tư duy Đọc hiểu</small><div class="meta">20 câu · 30 phút</div><div class="cta">Bắt đầu →</div></div></div>
+<div class="mc sci"><div class="face"><div class="ix"><span>03 / 04</span><span>Phần 3</span></div><div class="art">⚗</div><h3>Khoa học</h3><small>Tư duy Khoa học</small><div class="meta">40 câu · 60 phút</div><div class="cta">Bắt đầu →</div></div></div>
+<div class="mc full"><div class="face"><div class="ix"><span>04 / 04</span><span>✦ Trọn bộ</span></div><div class="art">⏱</div><h3>Thi thử đầy đủ</h3><small>Toán · Đọc hiểu · Khoa học</small><div class="meta">100 câu · 150 phút · 3 đồng hồ</div><div class="cta">Vào thi thử →</div></div></div>
+</div>
+
+<h2>5 · Admin: one header, calm data</h2>
+<p class="note">Red marks only the active tab and the panel's one primary action. Difficulty is ordinal (dots), not a traffic light. Coverage shows progress and the gap separately.</p>
+<div class="admin" style="margin-top:14px">
+<div class="ahead"><span class="brand">TSA · Quản trị</span><a class="on">Kho câu hỏi</a><a>Độ phủ đề</a><a>Tạo đề bằng AI</a><a>Phản hồi</a><a>Lịch sử</a><span class="sp" style="flex:1"></span><span class="b ok">● Đã đồng bộ</span><a>Lưu lượng</a><a>Hệ thống ▾</a><a>AdminBao ▾</a></div>
+<table><thead><tr><th>Dạng câu</th><th>Dễ</th><th>Trung bình</th><th>Khó</th><th>Trạng thái</th></tr></thead><tbody>
+<tr><td>Trắc nghiệm 1 đáp án</td><td class="n">100/29<div class="bar"><i style="width:100%"></i></div></td><td class="n">0/22 <span class="gap">thiếu 22</span><div class="bar"></div></td><td class="n">0/21 <span class="gap">thiếu 21</span><div class="bar"></div></td><td><span class="b ok">Đang dùng</span></td></tr>
+<tr><td>Điền số</td><td class="n">5/29 <span class="gap">thiếu 24</span><div class="bar"><i style="width:17%"></i></div></td><td class="n">0/22 <span class="gap">thiếu 22</span><div class="bar"></div></td><td class="n">0/21 <span class="gap">thiếu 21</span><div class="bar"></div></td><td><span class="b draft">5 bản nháp</span></td></tr>
+<tr><td>Kéo thả ghép nối</td><td class="n">15/10<div class="bar"><i style="width:100%"></i></div></td><td class="n">0/7 <span class="gap">thiếu 7</span><div class="bar"></div></td><td class="n">0/7 <span class="gap">thiếu 7</span><div class="bar"></div></td><td><span class="b">Mức độ <span class="dots">●●○</span></span></td></tr>
+</tbody></table>
+<div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 16px"><button class="btn">Tạo 3 đợt</button><button class="btn primary">Bù phần thiếu nhiều nhất</button></div>
+</div>
+
+<h2>6 · What changes, what stays</h2>
+<div class="cmp" style="margin-top:14px">
+<div><h4>Stays (identity)</h4><ul><li>Paper colours, ô ly grid, red margin line</li><li>Teacher red as brand and primary action</li><li>Four Magic Cards with art, foil, tilt and the full-test flagship</li><li>Fraunces titles, red-pen underline, "Phiếu chấm bút đỏ"</li></ul></div>
+<div><h4>Changes (execution)</h4><ul><li>Grid moves off the reading sheet; one margin number</li><li>Selection in student ink; red keeps the teacher's jobs</li><li>One clock, quiet tools, shape-coded board</li><li>Cards still at rest, one ink family; admin with its own compact header and density</li></ul></div>
+</div>
+</div></body></html>
