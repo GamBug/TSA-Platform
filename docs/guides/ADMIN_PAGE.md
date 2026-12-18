@@ -15,7 +15,9 @@ withhold, move, bulk actions, **AI studio** with `GPT-` draft creation, inline b
 question editor, and 1-click **Update live exams** reload) and contributor (`SUB_ADMIN`) draft creation without any
 local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle; since 2026-12-18 the AI studio,
 accounts, feedback, coverage and publish panels are fully Vietnamese too, and on phones the admin tabs scroll sideways
-in one row.
+in one row. The toolbar's **Gọn** button switches the admin tables to compact rows (32 px instead of at least 40 px) and
+is remembered in the browser. The traffic page keeps its reading notes in one "Cách đọc số liệu" block and, in Vietnamese
+mode, writes the chosen dates as day/month/year beside the browser's date inputs.
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
 and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-non-technical-admin-and-contributor-workbench--2026-12-10).
 

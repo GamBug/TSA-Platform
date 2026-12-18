@@ -52,7 +52,7 @@ of this script is heavier than the 2026-12-15 cgroup report's, so its absolute n
 
 Each is the owner's action; agents have no SSH access and push only when asked.
 
-1. **Push.** `git push origin main` (17 local commits with this report), then watch the `verify` and `verify-db` jobs.
+1. **Push.** `git push origin main` (every local commit after `5f8f379`), then watch the `verify` and `verify-db` jobs.
 2. **VPS baseline (ADR-015, still pending).** Read-only: free disk on `/` and `/var/lib/tsa` (at least 25 % free), memory
    and CPU at idle, before the release.
 3. **Science passages.** Withhold the 21 display ids of the
@@ -71,13 +71,14 @@ Each is the owner's action; agents have no SSH access and push only when asked.
 7. **Traffic secret.** Set `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS and on the PC smoke runner (open since the
    2026-12-16 acceptance review), otherwise smoke runs count as real traffic.
 
-## Not done in this plan
+## Finished after the first version of this report
 
-- Admin table density switch (32 / 40 px rows) and day-month dates next to the native date inputs of the traffic page: left
-  out. The rows keep their two-line preview; the date format depends on the browser and needs a check on the owner's
-  browser (`REQUIRES_VERIFICATION`). The traffic page's error notices stay separate and visible instead of folding into one
-  collapsible block.
-- The owner's acceptance of the before/after screenshots (identity plan criterion 8).
+- The admin toolbar's "Gọn" switch (comfortable rows of at least 40 px, compact 32 px; checked in the browser suite), the
+  traffic page's "Cách đọc số liệu" block (error notices stay outside it), day/month/year dates beside the traffic date
+  inputs in Vietnamese mode, no red zeros, the mono face kept for ids, counts and times, and neutral feedback counters.
+- Still the owner's: acceptance of the before/after screenshots (identity plan criterion 8). The gallery is
+  `tmp/ui-acceptance-2026-12-18/index.html` (local, not committed). Whether the browser's own date input shows
+  day/month on the owner's PC stays `REQUIRES_VERIFICATION`; the Vietnamese date beside it does not depend on it.
 
 ## Checks run for this report
 

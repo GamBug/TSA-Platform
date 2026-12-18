@@ -4,11 +4,11 @@ Claude Code (Opus 5.5), 2026-12-18 +07:00. Owner request of 2026-12-18 on `main`
 [plan](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md), [ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18)
 and the [review with the owner's gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md).
 
-All ten phases are committed locally (17 commits ahead of `origin/main`, not pushed): Science questions need a passage
+All ten phases are committed locally (local commits after `origin/main` at `5f8f379`, not pushed): Science questions need a passage
 (the 21 without one are withheld on a rehearsal copy only), Jev 1.16, the handbook knowledge map and topic labels (1,054
 labels applied on a copy only), topic-spread selection with a three-attempt reuse window and 30-day guests (migration
 `039`), the question board on the left, the pixel cat, the per-type review, the red full-test card, the complete
-Vietnamese admin mode and the admin coverage and traffic refinements.
+Vietnamese admin mode, the compact table switch and the admin coverage, traffic and feedback refinements.
 
 ## Verification evidence
 
@@ -22,7 +22,8 @@ the labels to it was refused by the session's safety check and not repeated.
 
 Owner gates, in order: push, VPS baseline, live Science withhold, `publish:live` (applies migration `039`), live topic
 labels, one real Jev 1.16 batch, the traffic exclusion secret. New Science passages are the next content need (served
-Science drops to 233 after the withhold). Left out on purpose: the admin density switch and day-month traffic dates.
+Science drops to 233 after the withhold). The owner still accepts the before/after screenshots in
+`tmp/ui-acceptance-2026-12-18/index.html` (local only).
 
 ## Previous handoff
 

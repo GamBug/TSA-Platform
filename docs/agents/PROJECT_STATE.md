@@ -113,7 +113,7 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
 ## Known gaps
 
 - 21 served Science questions (Biology captures of 2026-11-19) have no passage; they are withheld only on a rehearsal copy.
-  The live withhold, the live topic labels, the release of migration `039` and a push of the 17 local commits are the
+  The live withhold, the live topic labels, the release of migration `039` and a push of the local commits after `5f8f379` are the
   owner's ([gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Served Science then drops to
   233, below the 240 of six disjoint full tests.
 
