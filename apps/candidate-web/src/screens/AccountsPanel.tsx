@@ -276,7 +276,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                 </label>
               ))}
               <label className="inline-flex items-center gap-1.5 text-xs text-ink">
-                <span>Daily AI limit</span>
+                <span>{isVi ? 'Giới hạn AI mỗi ngày' : 'Daily AI limit'}</span>
                 <input type="number" min={0} max={500} className={`${fieldClass} w-20`}
                   value={newPerms.dailyAiLimit ?? 20}
                   onChange={(e) => setNewPerms((prev) => ({ ...prev, dailyAiLimit: Math.max(0, Math.min(500, Number(e.target.value) || 0)) }))} />
@@ -290,7 +290,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
           </form>
 
           {accounts.length === 0 ? (
-            <p className="text-sm text-ink-secondary">No contributor accounts yet.</p>
+            <p className="text-sm text-ink-secondary">{isVi ? 'Chưa có tài khoản cộng tác viên nào.' : 'No contributor accounts yet.'}</p>
           ) : (
             <ul className="space-y-3">
               {accounts.map((account) => {
@@ -334,7 +334,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                         </label>
                       ))}
                       <label className="inline-flex items-center gap-1.5 text-xs text-ink">
-                        <span>Daily AI limit</span>
+                        <span>{isVi ? 'Giới hạn AI mỗi ngày' : 'Daily AI limit'}</span>
                         <input type="number" min={0} max={500} disabled={busy} className={`${fieldClass} w-20`}
                           defaultValue={account.permissions.dailyAiLimit ?? 20}
                           onBlur={(e) => {
@@ -351,7 +351,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                           <input type="password" minLength={6} maxLength={200} required className={fieldClass}
                             value={resetPass} onChange={(e) => setResetPass(e.target.value)} />
                         </label>
-                        <button type="submit" disabled={busy} className={`${smallBtn} bg-ink text-paper-sheet border-ink`}>Save password</button>
+                        <button type="submit" disabled={busy} className={`${smallBtn} bg-ink text-paper-sheet border-ink`}>{isVi ? 'Lưu mật khẩu' : 'Save password'}</button>
                         <button type="button" onClick={() => setResetTarget(null)} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong`}>Cancel</button>
                       </form>
                     )}
@@ -382,7 +382,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
               <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-ink">
                 {recoveryCodes.map((code) => <li key={code} className="bg-paper-sheet border border-rule px-2 py-1 rounded-[4px]">{code}</li>)}
               </ul>
-              <button type="button" onClick={() => setRecoveryCodes(null)} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong`}>Done</button>
+              <button type="button" onClick={() => setRecoveryCodes(null)} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong`}>{isVi ? 'Xong' : 'Done'}</button>
             </div>
           )}
 
@@ -404,7 +404,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                       placeholder="123456" inputMode="numeric" required data-testid="totp-verify-code" />
                   </label>
                   <button type="submit" disabled={totpBusy} className={buttonClass.primary} data-testid="totp-verify-submit">Confirm & enable</button>
-                  <button type="button" onClick={() => { setTotpSetup(null); setTotpCode('') }} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong h-10`}>Cancel</button>
+                  <button type="button" onClick={() => { setTotpSetup(null); setTotpCode('') }} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong h-10`}>{isVi ? 'Hủy' : 'Cancel'}</button>
                 </div>
               </div>
             </form>
@@ -428,7 +428,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
       <section className="border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden" aria-labelledby="sessions-title">
         <div className="px-5 py-3.5 border-b border-rule bg-paper/45 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id="sessions-title" className="font-display text-lg font-semibold text-ink">Active sessions</h2>
+            <h2 id="sessions-title" className="font-display text-lg font-semibold text-ink">{isVi ? 'Phiên đăng nhập đang mở' : 'Active sessions'}</h2>
             <p className="text-xs text-ink-secondary mt-0.5">Signed-in browsers (max 5 per account).</p>
           </div>
           <button type="button" onClick={() => void handleRevokeAll()} data-testid="sessions-revoke-all"
@@ -438,7 +438,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
         </div>
         <div className="p-5">
           {sessions.length === 0 ? (
-            <p className="text-sm text-ink-secondary">No active sessions.</p>
+            <p className="text-sm text-ink-secondary">{isVi ? 'Không có phiên nào đang mở.' : 'No active sessions.'}</p>
           ) : (
             <ul className="divide-y divide-rule">
               {sessions.map((item) => (
@@ -450,7 +450,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                     </span>
                     <span className="font-mono text-ink-muted">{item.ip}</span>
                     <span className="text-ink-secondary">signed in {new Date(item.createdAt).toLocaleString()}</span>
-                    {item.isCurrent && <span className="font-semibold text-ink-green">This browser</span>}
+                    {item.isCurrent && <span className="font-semibold text-ink-green">{isVi ? 'Trình duyệt này' : 'This browser'}</span>}
                   </div>
                   {!item.isCurrent && (
                     <button type="button" onClick={() => void handleRevokeSession(item.id)}
@@ -469,7 +469,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
       <section className="border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden" aria-labelledby="audit-title">
         <div className="px-5 py-3.5 border-b border-rule bg-paper/45 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id="audit-title" className="font-display text-lg font-semibold text-ink">Recent activity log</h2>
+            <h2 id="audit-title" className="font-display text-lg font-semibold text-ink">{isVi ? 'Nhật ký hoạt động gần đây' : 'Recent activity log'}</h2>
             <p className="text-xs text-ink-secondary mt-0.5">Sign-ins, account changes, and Bank actions.</p>
           </div>
           <button type="button" onClick={() => void reload()} className={`${smallBtn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`}>
@@ -478,7 +478,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
         </div>
         <div className="p-5 max-h-[20rem] overflow-y-auto admin-scroll" data-testid="audit-log-list">
           {audit.length === 0 ? (
-            <p className="text-sm text-ink-secondary">No activity recorded yet.</p>
+            <p className="text-sm text-ink-secondary">{isVi ? 'Chưa ghi nhận hoạt động nào.' : 'No activity recorded yet.'}</p>
           ) : (
             <ul className="divide-y divide-rule text-xs">
               {audit.map((entry, idx) => (

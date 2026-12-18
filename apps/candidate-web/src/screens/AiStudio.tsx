@@ -10,7 +10,7 @@ import { PixelCat } from '@/components/PixelCat'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import { IconArrowUp, IconChart, IconPaperclip, IconPlus, IconSidebar, IconSliders, IconSpark, IconTrash, IconX } from '@/admin/AdminIcons'
-import { ADMIN_COPY, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT, type AdminLang } from '@/admin/admin-i18n'
+import { ADMIN_COPY, ADMIN_SECTION_LABELS, FREE_API_WARNING_TEXT, useAdminLangValue, type AdminLang } from '@/admin/admin-i18n'
 import { BatchQuestionEditor } from '@/admin/BatchQuestionEditor'
 import { ConfirmModal, publishCheck } from '@/admin/ConfirmModal'
 import { CHIP, JevBadge, LEVELS, LevelBadge, LevelWord, levelOf, NEUTRAL_CHIP, percent, raterRole } from '@/admin/DifficultyBadge'
@@ -128,28 +128,29 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
   const efforts = model?.efforts?.length ? model.efforts : current?.models[0]?.efforts ?? []
   const showModel = Boolean(current && current.models.length > 0)
   const showEffort = Boolean(current && efforts.length > 0)
+  const vi = useAdminLangValue() === 'vi'
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0" data-testid={testId}>
       <span className="text-xs font-semibold text-ink">{label}</span>
-      <select className={selectClass} aria-label={`${label} agent`} value={current?.id ?? ''} onChange={(event) => {
+      <select className={selectClass} aria-label={vi ? `${label}: tác tử AI` : `${label} agent`} value={current?.id ?? ''} onChange={(event) => {
         const id = event.target.value
         onChange(id ? { provider: id, model: '', effort: '' } : null)
       }}>
-        {allowNone && <option value="">No AI review</option>}
-        {!current && !allowNone && <option value="">Choose…</option>}
+        {allowNone && <option value="">{vi ? 'Không dùng AI kiểm tra' : 'No AI review'}</option>}
+        {!current && !allowNone && <option value="">{vi ? 'Chọn…' : 'Choose…'}</option>}
         {available.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
       </select>
       {(showModel || showEffort) && (
         <div className={`grid gap-1.5 min-w-0 ${showModel && showEffort ? 'grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'}`}>
           {showModel && (
-            <select className={selectClass} aria-label={`${label} model`} value={value?.model ?? ''} onChange={(event) => onChange({ ...value!, model: event.target.value, effort: '' })}>
-              <option value="">Default model</option>
+            <select className={selectClass} aria-label={vi ? `${label}: mô hình` : `${label} model`} value={value?.model ?? ''} onChange={(event) => onChange({ ...value!, model: event.target.value, effort: '' })}>
+              <option value="">{vi ? 'Mô hình mặc định' : 'Default model'}</option>
               {current!.models.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
           )}
           {showEffort && (
-            <select className={selectClass} aria-label={`${label} effort`} value={value?.effort ?? ''} onChange={(event) => onChange({ ...value!, effort: event.target.value })}>
-              <option value="">Default effort</option>
+            <select className={selectClass} aria-label={vi ? `${label}: mức suy luận` : `${label} effort`} value={value?.effort ?? ''} onChange={(event) => onChange({ ...value!, effort: event.target.value })}>
+              <option value="">{vi ? 'Mức suy luận mặc định' : 'Default effort'}</option>
               {efforts.map((effort) => <option key={effort} value={effort}>{effort}</option>)}
             </select>
           )}
@@ -205,7 +206,7 @@ function SettingsPanel({
           </label>
           <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs font-semibold text-ink-secondary min-w-0">{isVi ? 'Dạng câu hỏi' : 'Types'}
             <select className={selectClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types"
-              title={QUESTION_TYPES_TOOLTIP[settings.questionTypes ?? 'MIX']}>
+              title={isVi ? ((settings.questionTypes ?? 'MIX') === 'MIX' ? 'Đủ dạng TSA: trắc nghiệm, Đúng/Sai, điền đáp án, kéo thả' : 'Sẵn sàng cho đề thi: chỉ trắc nghiệm và Đúng/Sai') : QUESTION_TYPES_TOOLTIP[settings.questionTypes ?? 'MIX']}>
               <option value="MIX">{isVi ? 'Đủ 6 dạng TSA' : QUESTION_TYPES.MIX}</option>
               <option value="CHOICE">{isVi ? 'Chỉ Trắc nghiệm & Đ/S' : QUESTION_TYPES.CHOICE}</option>
             </select>
@@ -214,7 +215,7 @@ function SettingsPanel({
       </SettingsGroup>
       <SettingsGroup title={isVi ? 'Mô hình AI' : 'Agents'}>
         <AgentPicker label={isVi ? 'AI viết đề' : 'Writer'} value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
-        <p className="text-xs text-ink-secondary" data-testid="studio-writer-hint" title={WRITER_TOOLTIP}>
+        <p className="text-xs text-ink-secondary" data-testid="studio-writer-hint" title={isVi ? 'Dùng mô hình mạnh nhất ở mức suy luận cao (mặc định: Claude Opus, cao). Đo ngày 06/12/2026: các lô do Haiku và một mô hình Gemini mức vừa viết có 0/17 câu KHÓ.' : WRITER_TOOLTIP}>
           {isVi ? 'Gợi ý: chọn mô hình mạnh nhất ở mức suy luận cao.' : 'Tip: strongest model at high effort.'}
         </p>
         <AgentPicker label={isVi ? 'AI kiểm tra' : 'Reviewer'} value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
@@ -232,7 +233,7 @@ function SettingsPanel({
       <SettingsGroup title={isVi ? 'Chất lượng & quy trình' : 'Quality & workflow'}>
         {toggle('rateDifficulty', isVi ? 'Đánh giá độ khó' : 'Rate difficulty',
           liveFree ? 'Perplexity Decider V1.3 Free' : 'Sonnet, Hydrogen + Jev',
-          liveFree ? (isVi ? 'Mỗi câu dùng một lượt AI miễn phí.' : 'Uses one free call per question.') : RATE_TOOLTIP)}
+          liveFree ? (isVi ? 'Mỗi câu dùng một lượt AI miễn phí.' : 'Uses one free call per question.') : isVi ? 'Claude Sonnet và Gemini 4 Hydrogen chấm độ khó từng câu mới. Jev (OpenRouter) cũng chấm, phân xử khi hai bên lệch một mức và tự quyết khi hai AI kia không chạy được. Câu dễ hơn ô của nó được làm khó thêm một vòng.' : RATE_TOOLTIP)}
         {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
         {liveFree && (
           <p className="pl-5 text-xs text-ink-secondary" data-testid="studio-decider">
@@ -241,12 +242,12 @@ function SettingsPanel({
           </p>
         )}
         <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pt-0.5">
-          {toggle('gapFill', isVi ? 'Bù lỗ hổng' : 'Fill gaps', undefined, 'Plan each batch from what the Bank is missing (types and levels).')}
-          {!liveFree && toggle('web', isVi ? 'Tìm nguồn web' : 'Web research', undefined, 'Search the web for TSA style and facts.')}
+          {toggle('gapFill', isVi ? 'Bù lỗ hổng' : 'Fill gaps', undefined, isVi ? 'Lập kế hoạch mỗi lô theo phần kho đề còn thiếu (dạng câu và mức độ).' : 'Plan each batch from what the Bank is missing (types and levels).')}
+          {!liveFree && toggle('web', isVi ? 'Tìm nguồn web' : 'Web research', undefined, isVi ? 'Tìm trên web văn phong TSA và dữ kiện.' : 'Search the web for TSA style and facts.')}
           {toggle('bankExamples', isVi ? 'Câu mẫu từ kho' : 'Bank examples',
             liveFree ? (isVi ? 'Không chạy trên bản trực tuyến' : 'Not run on the live site') : undefined,
-            liveFree ? undefined : 'Show matching approved Bank questions as style examples.', liveFree)}
-          {!hideAutoPublish && toggle('autoPublish', isVi ? 'Tự động xuất bản' : 'Auto-publish', undefined, 'Publish automatically as soon as all questions pass validation and AI review.')}
+            liveFree ? undefined : isVi ? 'Đưa các câu đã duyệt phù hợp trong kho làm mẫu văn phong.' : 'Show matching approved Bank questions as style examples.', liveFree)}
+          {!hideAutoPublish && toggle('autoPublish', isVi ? 'Tự động xuất bản' : 'Auto-publish', undefined, isVi ? 'Tự xuất bản ngay khi mọi câu qua kiểm tra cấu trúc và AI kiểm tra.' : 'Publish automatically as soon as all questions pass validation and AI review.')}
         </div>
       </SettingsGroup>
     </div>
@@ -255,6 +256,9 @@ function SettingsPanel({
 
 // ---------------------------------------------------------------- batch view
 
+const TYPE_NAMES_VI: Record<string, string> = {
+  SINGLE_CHOICE: 'chọn một', MULTIPLE_CHOICE: 'chọn nhiều', TRUE_FALSE_GROUP: 'Đúng/Sai', NUMERIC: 'điền số', CLOZE: 'điền khuyết', MATCHING: 'kéo thả',
+}
 const TYPE_NAMES: Record<string, string> = {
   SINGLE_CHOICE: 'single choice', MULTIPLE_CHOICE: 'multiple choice', TRUE_FALSE_GROUP: 'Đúng/Sai', NUMERIC: 'typed number', CLOZE: 'fill in the blanks', MATCHING: 'drag-and-drop',
 }
@@ -326,12 +330,13 @@ function LevelsLine({ questions }: { questions: BatchQuestion[] }) {
     else none += 1
     if (decided) { rated += 1; if (question.rating?.decidedBy === 'jev') byJev += 1 }
   }
+  const vi = useAdminLangValue() === 'vi'
   return (
     <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-levels">
-      <span className="font-semibold text-ink">Levels:</span>{' '}
+      <span className="font-semibold text-ink">{vi ? 'Mức độ:' : 'Levels:'}</span>{' '}
       {LEVELS.map((level, index) => <React.Fragment key={level}>{index ? ' · ' : ''}<LevelWord level={level} /> <span className="tabular-figures">{counts[level]}</span></React.Fragment>)}
-      {none > 0 && ` · no level ${none}`}
-      {rated > 0 && <span data-testid="studio-rated"> · rated {rated} of {questions.length}{byJev ? `, ${byJev} by Jev alone` : ''}</span>}
+      {none > 0 && (vi ? ` · chưa có mức ${none}` : ` · no level ${none}`)}
+      {rated > 0 && <span data-testid="studio-rated">{vi ? ` · đã chấm ${rated}/${questions.length}${byJev ? `, ${byJev} do Jev tự quyết` : ''}` : <> · rated {rated} of {questions.length}{byJev ? `, ${byJev} by Jev alone` : ''}</>}</span>}
     </p>
   )
 }
@@ -341,11 +346,15 @@ function QuestionLevel({ question }: { question: BatchQuestion }) {
   const decided = decidedLevel(question)
   const label = writerLabel(question)
   const level = decided ?? label
-  const title = decided ? `Rated ${decided}, ${question.rating?.decidedBy === 'jev' ? 'decided by Jev alone' : question.rating?.decidedBy === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}`
+  const vi = useAdminLangValue() === 'vi'
+  const by = question.rating?.decidedBy
+  const title = vi
+    ? (decided ? `Đã chấm ${decided}, ${by === 'jev' ? 'Jev tự quyết' : by === 'decider' ? 'Perplexity Decider quyết' : 'các AI chấm thống nhất'}` : level ? 'Mức người viết gán (chưa chấm)' : 'Chưa có mức')
+    : decided ? `Rated ${decided}, ${by === 'jev' ? 'decided by Jev alone' : by === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}`
     : level ? 'The writer\'s label (not rated)' : 'No level'
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {decided && label && label !== decided && <s className="text-xs text-ink-secondary" title="The writer's label">{label}</s>}
+      {decided && label && label !== decided && <s className="text-xs text-ink-secondary" title={vi ? 'Mức người viết gán' : "The writer's label"}>{label}</s>}
       <LevelBadge level={level} note={decided ? 'rated' : undefined} title={title} testId="studio-level" />
       {question.rating?.jev && <JevBadge jev={question.rating.jev} />}
     </span>
@@ -355,17 +364,20 @@ function QuestionLevel({ question }: { question: BatchQuestion }) {
 /** Every difficulty rater of a question: role, model, level and reason. */
 function RaterList({ rating }: { rating: QuestionRating }) {
   const decided = rating.status === 'DECIDED' ? levelOf(rating.level) : null
+  const vi = useAdminLangValue() === 'vi'
   return (
     <div className="grid gap-1 text-xs" data-testid="studio-raters">
       <p className="text-ink-secondary">
         {decided
-          ? <>Difficulty <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'decided by Jev alone' : rating.decidedBy === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}{rating.confidence ? ` (${rating.confidence.toLowerCase()} confidence)` : ''}</>
-          : 'Difficulty undecided: writer label kept'}
+          ? (vi
+            ? <>Độ khó <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'Jev tự quyết' : rating.decidedBy === 'decider' ? 'Perplexity Decider quyết' : 'các AI chấm thống nhất'}{rating.confidence ? ` (độ tin cậy ${({ HIGH: 'cao', MEDIUM: 'vừa', LOW: 'thấp' } as Record<string, string>)[rating.confidence] ?? rating.confidence.toLowerCase()})` : ''}</>
+            : <>Difficulty <LevelWord level={decided} />, {rating.decidedBy === 'jev' ? 'decided by Jev alone' : rating.decidedBy === 'decider' ? 'Perplexity Decider' : 'decided by the raters'}{rating.confidence ? ` (${rating.confidence.toLowerCase()} confidence)` : ''}</>)
+          : vi ? 'Chưa quyết được độ khó: giữ mức người viết gán' : 'Difficulty undecided: writer label kept'}
       </p>
       <ul className="grid gap-1.5">
         {rating.raters.map((rater, index) => (
           <li key={`${raterRole(rater, index)}-${index}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1">
-            <span className="font-mono font-semibold text-ink" title="Rater role: A and B rate every question, C breaks a tie, J is Jev, D is Decider">{raterRole(rater, index)}</span>
+            <span className="font-mono font-semibold text-ink" title={vi ? 'Vai trò: A và B chấm mọi câu, C phân xử khi hòa, J là Jev, D là Decider' : 'Rater role: A and B rate every question, C breaks a tie, J is Jev, D is Decider'}>{raterRole(rater, index)}</span>
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="text-ink [overflow-wrap:anywhere]">{rater.rater}</span>
@@ -384,17 +396,18 @@ function RaterList({ rating }: { rating: QuestionRating }) {
 /** Thinking demand of a batch: blueprints, the paragraph audit, the rating note and the lint problems left. */
 function ThinkingLine({ batch }: { batch: StudioBatch }) {
   const audit = Object.entries(batch.paragraphAudit ?? {})
+  const vi = useAdminLangValue() === 'vi'
   if (!batch.blueprints?.length && !audit.length && !batch.lint?.length && !batch.ratingNote) return null
   return (
     <div className="px-3 pt-2 text-xs text-ink-secondary grid gap-1" data-testid="studio-thinking">
       {(batch.blueprints?.length || audit.length) ? (
-        <p>{batch.blueprints?.length ? <>Blueprint: {batch.blueprints.join(', ')}. </> : null}
-          {audit.map(([passage, count]) => <span key={passage} className={count > 2 ? 'text-pen-red font-semibold' : ''}>Paragraphs opening with their main idea: {count}{count > 2 ? ' (more than 2)' : ''}. </span>)}</p>
+        <p>{batch.blueprints?.length ? <>{vi ? 'Khung câu hỏi' : 'Blueprint'}: {batch.blueprints.join(', ')}. </> : null}
+          {audit.map(([passage, count]) => <span key={passage} className={count > 2 ? 'text-pen-red font-semibold' : ''}>{vi ? 'Đoạn mở bằng ý chính' : 'Paragraphs opening with their main idea'}: {count}{count > 2 ? (vi ? ' (quá 2)' : ' (more than 2)') : ''}. </span>)}</p>
       ) : null}
       {batch.ratingNote && <p>{batch.ratingNote}</p>}
       {batch.lint?.length ? (
-        <details><summary className="cursor-pointer text-pen-red">{batch.lint.length} thinking-demand problem(s) left after the fix round</summary>
-          <ul className="mt-1 grid gap-1">{batch.lint.map((problem, index) => <li key={index}><span className="font-mono">{problem.questionId ?? 'passage'}</span> [{problem.code}] {problem.message}</li>)}</ul>
+        <details><summary className="cursor-pointer text-pen-red">{vi ? `${batch.lint.length} lỗi yêu cầu tư duy còn lại sau vòng sửa` : `${batch.lint.length} thinking-demand problem(s) left after the fix round`}</summary>
+          <ul className="mt-1 grid gap-1">{batch.lint.map((problem, index) => <li key={index}><span className="font-mono">{problem.questionId ?? (vi ? 'bài đọc' : 'passage')}</span> [{problem.code}] {problem.message}</li>)}</ul>
         </details>
       ) : null}
     </div>
@@ -410,9 +423,10 @@ function PlanLine({ plan, actual }: { plan: NonNullable<StudioBatch['plan']>; ac
       return <span key={key} className={off ? 'text-pen-red font-semibold' : ''}>{names[key] ?? key.toLowerCase()} {found[key] ?? 0}/{wanted[key] ?? 0}</span>
     })
   const join = (items: React.ReactNode[]) => items.flatMap((item, index) => (index ? [' · ', item] : [item]))
+  const vi = useAdminLangValue() === 'vi'
   return (
     <p className="px-3 pt-2 text-xs text-ink-secondary" data-testid="studio-plan">
-      <span className="font-semibold text-ink">{plan.gapFill ? 'Gap plan' : 'Standard plan'}</span> (accepted / planned): {join(row(plan.types, actual.types, TYPE_NAMES))}
+      <span className="font-semibold text-ink">{vi ? (plan.gapFill ? 'Kế hoạch bù thiếu' : 'Kế hoạch chuẩn') : plan.gapFill ? 'Gap plan' : 'Standard plan'}</span> {vi ? '(đạt / dự kiến)' : '(accepted / planned)'}: {join(row(plan.types, actual.types, vi ? TYPE_NAMES_VI : TYPE_NAMES))}
       {' · '}{join(row(plan.levels, actual.levels, {}))}
     </p>
   )
@@ -628,7 +642,7 @@ function DraftReviewCard({ lang = 'en', review, busy, onPublish }: { lang?: Admi
         ))}
       </ol>
       {review.status === 'READY' && passed > 0 && (
-        <div className="px-3 py-2 border-t border-rule"><button type="button" className={buttonClass.primary} disabled={busy} onClick={onPublish} data-testid="studio-publish-passed">Publish passed passages</button></div>
+        <div className="px-3 py-2 border-t border-rule"><button type="button" className={buttonClass.primary} disabled={busy} onClick={onPublish} data-testid="studio-publish-passed">{lang === 'vi' ? 'Xuất bản các bài đọc đạt' : 'Publish passed passages'}</button></div>
       )}
     </div>
   )
@@ -665,10 +679,10 @@ function MessageItem({
           <span className="whitespace-pre-wrap">{message.text}</span>
           {message.actions && message.actions.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-2">
-              {message.actions.includes('retry') && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('retry', message)}>Try again</button>}
-              {message.actions.includes('fix') && message.fix && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('fix', message)}>Let writer fix</button>}
-              {message.actions.includes('publish') && message.messageId && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('publish', message)} data-testid="studio-publish-again">Publish again</button>}
-              {message.actions.includes('settings') && <button type="button" className={buttonClass.secondary} onClick={() => onAction('settings', message)}>Choose another agent</button>}
+              {message.actions.includes('retry') && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('retry', message)}>{lang === 'vi' ? 'Thử lại' : 'Try again'}</button>}
+              {message.actions.includes('fix') && message.fix && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('fix', message)}>{lang === 'vi' ? 'Để AI viết đề sửa' : 'Let writer fix'}</button>}
+              {message.actions.includes('publish') && message.messageId && <button type="button" className={buttonClass.secondary} disabled={busy} onClick={() => onAction('publish', message)} data-testid="studio-publish-again">{lang === 'vi' ? 'Xuất bản lại' : 'Publish again'}</button>}
+              {message.actions.includes('settings') && <button type="button" className={buttonClass.secondary} onClick={() => onAction('settings', message)}>{lang === 'vi' ? 'Chọn AI khác' : 'Choose another agent'}</button>}
             </span>
           )}
         </Notice>
@@ -693,16 +707,17 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
   useEffect(() => { const timer = setInterval(() => tick((value) => value + 1), 1000); return () => clearInterval(timer) }, [])
   const turn = session.turn!
   const seconds = Math.max(0, Math.round((Date.now() - new Date(turn.startedAt).getTime()) / 1000))
+  const vi = useAdminLangValue() === 'vi'
   return (
     <li className="w-full border border-rule rounded-[14px] bg-paper px-4 py-3" role="status" data-testid="studio-working">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <PixelCat animation="study" size={40} />
         <span className="flex-1">{turn.note}</span>
         <span className="text-xs tabular-figures text-ink-secondary">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
-        <button type="button" className={compactBtn + ' bg-paper-sheet text-ink border-rule-strong hover:border-ink'} onClick={onStop} data-testid="studio-stop">Stop</button>
+        <button type="button" className={compactBtn + ' bg-paper-sheet text-ink border-rule-strong hover:border-ink'} onClick={onStop} data-testid="studio-stop">{vi ? 'Dừng' : 'Stop'}</button>
       </div>
       {turn.steps.length > 1 && (
-        <details className="mt-1.5 text-xs text-ink-secondary"><summary className="cursor-pointer">Steps ({turn.steps.length})</summary>
+        <details className="mt-1.5 text-xs text-ink-secondary"><summary className="cursor-pointer">{vi ? 'Các bước' : 'Steps'} ({turn.steps.length})</summary>
           <ol className="mt-1 grid gap-0.5 pl-2 border-l border-rule">{turn.steps.map((step, index) => <li key={index}>{new Date(step.at).toLocaleTimeString()} · {step.note}</li>)}</ol>
         </details>
       )}
@@ -838,9 +853,9 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
       if (liveAdmin && !LIVE_ACCEPT.split(',').some((extension) => file.name.toLowerCase().endsWith(extension))) {
         setProblem(isVi ? `${file.name}: bản trực tuyến chỉ nhận ảnh PNG, JPEG hoặc WebP.` : `${file.name}: the live site takes only PNG, JPEG or WebP pictures.`); continue
       }
-      if (file.size > (liveAdmin ? LIVE_MAX_FILE_BYTES : MAX_FILE_BYTES)) { setProblem(`${file.name} is larger than ${liveAdmin ? 2 : 20} MB.`); continue }
-      if (next.length >= 10) { setProblem('Attach at most 10 files at once.'); break }
-      if (next.reduce((sum, item) => sum + item.size, 0) + file.size > (liveAdmin ? LIVE_MAX_TOTAL_BYTES : MAX_TOTAL_BYTES)) { setProblem(`Attach at most ${liveAdmin ? 4 : 24} MB in one message; send the rest in the next one.`); break }
+      if (file.size > (liveAdmin ? LIVE_MAX_FILE_BYTES : MAX_FILE_BYTES)) { setProblem(isVi ? `${file.name} lớn hơn ${liveAdmin ? 2 : 20} MB.` : `${file.name} is larger than ${liveAdmin ? 2 : 20} MB.`); continue }
+      if (next.length >= 10) { setProblem(isVi ? 'Mỗi lần đính kèm tối đa 10 tệp.' : 'Attach at most 10 files at once.'); break }
+      if (next.reduce((sum, item) => sum + item.size, 0) + file.size > (liveAdmin ? LIVE_MAX_TOTAL_BYTES : MAX_TOTAL_BYTES)) { setProblem(isVi ? `Mỗi tin nhắn đính kèm tối đa ${liveAdmin ? 4 : 24} MB; gửi phần còn lại ở tin sau.` : `Attach at most ${liveAdmin ? 4 : 24} MB in one message; send the rest in the next one.`); break }
       next.push(file)
     }
     setFiles(next)
@@ -894,7 +909,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
     void refreshChats()
   }
 
-  if (!providers) return <p role="status" className="text-sm text-ink-secondary py-6">Looking for AI agents on this computer…</p>
+  if (!providers) return <p role="status" className="text-sm text-ink-secondary py-6">{isVi ? 'Đang tìm các AI trên máy này…' : 'Looking for AI agents on this computer…'}</p>
   const anyAgent = providers.some((provider) => provider.available)
   const busy = Boolean(session?.turn) || sending
   const section = session?.settings.section ?? 'MATH'
@@ -919,7 +934,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
             {files.map((file, index) => (
               <span key={`${file.name}-${index}`} className="inline-flex items-center gap-1.5 text-xs pl-2.5 pr-1.5 py-1 rounded-full border border-rule bg-paper-recessed">
                 <IconPaperclip size={11} />{file.name}
-                <button type="button" aria-label={`Remove ${file.name}`} className="text-ink-secondary cursor-pointer hover:text-pen-red" onClick={() => setFiles(files.filter((_, other) => other !== index))}>
+                <button type="button" aria-label={isVi ? `Bỏ ${file.name}` : `Remove ${file.name}`} className="text-ink-secondary cursor-pointer hover:text-pen-red" onClick={() => setFiles(files.filter((_, other) => other !== index))}>
                   <IconX size={11} />
                 </button>
               </span>
@@ -963,7 +978,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
   return (
     <section data-admin-fit="" data-testid="admin-ai"
       className="relative flex-1 min-h-0 h-[85dvh] lg:h-auto lg:min-h-[480px] flex border border-rule-strong rounded-[12px] bg-paper-sheet overflow-hidden">
-      <aside aria-label="Chats"
+      <aside aria-label={isVi ? 'Các cuộc trò chuyện' : 'Chats'}
         className={`${chatsOpen ? 'flex' : 'hidden'} order-1 w-[264px] max-w-[85%] shrink-0 flex-col bg-paper border-r border-rule max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:shadow-xl`}>
         <div className="shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 h-12">
           <span className="font-display text-[15px] font-semibold text-ink truncate">{isVi ? 'Tạo đề bằng AI' : 'AI studio'}</span>
@@ -983,7 +998,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
         </div>
         <p className="shrink-0 px-4 pt-2 pb-1 text-xs font-semibold text-ink-muted">{isVi ? 'Gần đây' : 'Recent'}</p>
         {chats.length > 0 ? (
-          <ul className="flex-1 min-h-0 overflow-y-auto admin-scroll px-2 pb-3 grid content-start gap-0.5" aria-label="Chats" data-testid="studio-chats">
+          <ul className="flex-1 min-h-0 overflow-y-auto admin-scroll px-2 pb-3 grid content-start gap-0.5" aria-label={isVi ? 'Các cuộc trò chuyện' : 'Chats'} data-testid="studio-chats">
             {chats.map((chat) => {
               const active = session?.id === chat.id
               const deleting = confirmDelete === chat.id
@@ -998,14 +1013,14 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
                     <div className="shrink-0 flex items-center gap-1 pr-1.5 rounded-r-[8px] bg-pen-red-wash">
                       <button type="button" className="px-1.5 py-1 text-xs font-semibold text-pen-red hover:underline cursor-pointer"
                         onClick={() => { setConfirmDelete(null); void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>
-                        Delete
+                        {isVi ? 'Xóa' : 'Delete'}
                       </button>
-                      <button type="button" aria-label="Cancel delete" className="p-1 text-ink-secondary hover:text-ink cursor-pointer" onClick={() => setConfirmDelete(null)}>
+                      <button type="button" aria-label={isVi ? 'Hủy xóa' : 'Cancel delete'} className="p-1 text-ink-secondary hover:text-ink cursor-pointer" onClick={() => setConfirmDelete(null)}>
                         <IconX size={12} />
                       </button>
                     </div>
                   ) : (
-                    <button type="button" aria-label={`Delete ${chat.title}`}
+                    <button type="button" aria-label={isVi ? `Xóa ${chat.title}` : `Delete ${chat.title}`}
                       className="shrink-0 px-2 text-ink-muted hover:text-pen-red opacity-65 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer transition-opacity"
                       onClick={() => setConfirmDelete(chat.id)}>
                       <IconTrash size={13} />
@@ -1020,7 +1035,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
         )}
       </aside>
 
-      <aside aria-label="Chat settings"
+      <aside aria-label={isVi ? 'Cài đặt cuộc trò chuyện' : 'Chat settings'}
         className={`${settingsOpen ? 'flex' : 'hidden'} order-3 w-[320px] 2xl:w-[340px] max-w-[90%] shrink-0 flex-col bg-paper border-l border-rule max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-xl`}>
         <div className="shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 h-12 border-b border-rule">
           <span className="text-[13px] font-semibold text-ink">{isVi ? 'Cài đặt cuộc trò chuyện' : 'Chat settings'}</span>
@@ -1038,7 +1053,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
                 <div className="flex flex-wrap gap-1.5 items-center">
                   <input type="number" min={1} max={40} value={draftLimit}
                     onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}
-                    className={`${fieldClass} w-14 tabular-figures`} aria-label="How many drafts" />
+                    className={`${fieldClass} w-14 tabular-figures`} aria-label={isVi ? 'Số bản nháp' : 'How many drafts'} />
                   <button type="button" className={`${compactBtn} h-8 flex-1 bg-paper-sheet text-ink border-rule-strong hover:border-ink`} disabled={busy}
                     onClick={() => act(() => reviewDrafts(session.id, session.settings.section, draftLimit))} data-testid="studio-review-drafts">
                     {isVi ? 'Duyệt bản nháp' : 'Review drafts'}
@@ -1090,7 +1105,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
               {!anyAgent && (
                 <Notice tone="error">{isVi ? 'Không tìm thấy mô hình AI nào đang bật.' : 'No AI agent was found on this computer.'} <button type="button" className="underline cursor-pointer" onClick={() => loadAgents(true).then(setProviders, onError)}>{isVi ? 'Kiểm tra lại' : 'check again'}</button>.</Notice>
               )}
-              {!overview.jobs.available && <Notice tone="info">Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).</Notice>}
+              {!overview.jobs.available && <Notice tone="info">{isVi ? 'Chế độ diễn tập: có thể viết và duyệt câu hỏi, nhưng muốn lưu cần kho đề thật (npm start).' : 'Rehearsal mode: you can write and review questions, but saving them needs the real Bank (npm start).'}</Notice>}
             </div>
           </div>
         )}

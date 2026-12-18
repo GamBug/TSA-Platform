@@ -21,6 +21,7 @@ const TrafficPanel = lazy(() => import('./TrafficPanel').then((m) => ({ default:
 import {
   ADMIN_COPY, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, ADMIN_STATE_LABELS, FREE_API_WARNING_TEXT, useAdminLang,
   type AdminLang,
+  AdminLangContext,
 } from '@/admin/admin-i18n'
 import { DifficultyBadge, LEVELS, LevelWord, levelOf, percent, raterName } from '@/admin/DifficultyBadge'
 import { SECTION_DOT } from '@/admin/SectionChip'
@@ -290,12 +291,14 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
 
   return (
     <main lang={lang} className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-2 pb-3 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
-      <nav aria-label="Admin sections" className="shrink-0 flex flex-wrap items-center gap-1 border-b border-rule-strong">
+      <nav aria-label={lang === 'vi' ? 'Các mục quản trị' : 'Admin sections'} className="shrink-0 flex flex-wrap items-center gap-1 border-b border-rule-strong">
+        {/* Phones scroll the tabs sideways in one row instead of stacking them above the content. */}
+        <div className="flex items-center gap-1 max-w-full overflow-x-auto admin-scroll sm:flex-wrap sm:overflow-visible">
         {tabs.map((key) => {
           const Icon = TAB_ICONS[key]
           return (
             <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
-              className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
+              className={`-mb-px shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{c.tabs[key]}
               {key === 'questions' && overview && <span className="tabular-figures text-xs font-normal text-ink-secondary">{number.format(overview.total)}</span>}
               {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
@@ -307,6 +310,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             </button>
           )
         })}
+        </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5 py-1">
           {canViewTraffic && (
             <button
@@ -481,7 +485,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           </div>
         )}
         {activeTab === 'ai' && writable && canUseAi && (overview?.studio
-          ? <AiStudio lang={lang} overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} />
+          ? <AdminLangContext.Provider value={lang}><AiStudio lang={lang} overview={overview} onError={fail} onBankChanged={bankChanged} draft={draft} onDraftUsed={() => setDraft(null)} onShowCoverage={() => open('coverage')} /></AdminLangContext.Provider>
           : <Notice tone="info" testId="admin-ai-unavailable">{lang === 'vi' ? 'Công cụ AI không khả dụng trên bản thử nghiệm này.' : 'The AI studio is not available in this demo.'}</Notice>)}
         {activeTab === 'feedback' && canViewFeedback && (
           <div className="flex-1 admin-scroll pr-0.5">
@@ -551,7 +555,7 @@ function SectionStats({ lang, overview, activeSection, onSelectSection }: {
   if (states.length === 0) return null
   return (
     <ul className="shrink-0 mt-2 grid grid-cols-1 sm:grid-cols-3 border border-rule-strong rounded-[6px] bg-paper-sheet divide-y sm:divide-y-0 sm:divide-x divide-rule overflow-hidden"
-      aria-label="Question versions per section" data-testid="admin-counts">
+      aria-label={lang === 'vi' ? 'Số phiên bản câu hỏi theo phần thi' : 'Question versions per section'} data-testid="admin-counts">
       {SECTIONS.map((section) => {
         const counts = overview.counts[section] ?? {}
         const total = states.reduce((sum, stateName) => sum + (counts[stateName] ?? 0), 0)
@@ -801,7 +805,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
   if (!items) return <p role="status" className="text-sm text-ink-secondary py-6">{c.loadingBank}</p>
   return (
     <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(360px,0.92fr)_minmax(0,1.25fr)] gap-4 items-stretch lg:items-start">
-      <section aria-label="Question list" className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
+      <section aria-label={lang === 'vi' ? 'Danh sách câu hỏi' : 'Question list'} className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden">
         <div className="shrink-0 p-2.5 border-b border-rule space-y-2">
           <div className="relative">
             <IconSearch size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
@@ -818,7 +822,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
             <select aria-label={c.section} className={selectClass} value={section} onChange={(e) => onSectionChange(e.target.value as Section | '')} data-testid="admin-filter-section">
               <option value="">{c.allSections}</option>{SECTIONS.map((value) => <option key={value} value={value}>{sectionLabels[value]}</option>)}
             </select>
-            <select aria-label="State" className={selectClass} value={stateName} onChange={(e) => setStateName(e.target.value)} data-testid="admin-filter-state">
+            <select aria-label={lang === 'vi' ? 'Trạng thái' : 'State'} className={selectClass} value={stateName} onChange={(e) => setStateName(e.target.value)} data-testid="admin-filter-state">
               <option value="">{c.allStates}</option>{STATES.map((value) => <option key={value} value={value}>{stateLabels[value]}</option>)}
               <option value="AI_PASS">{c.aiPassedDrafts}</option>
             </select>
@@ -921,7 +925,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
         )}
       </section>
 
-      <section aria-label="Question" className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:sticky lg:top-2 lg:self-start lg:max-h-[calc(100dvh-1rem)]">
+      <section aria-label={lang === 'vi' ? 'Câu hỏi' : 'Question'} className="min-w-0 flex flex-col border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden lg:sticky lg:top-2 lg:self-start lg:max-h-[calc(100dvh-1rem)]">
         {selected ? (
           <QuestionPanel
             key={selected}
@@ -1018,7 +1022,7 @@ function QuestionActions({
   const smallAction = 'inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold rounded-[4px] border cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
-    <section className="border-y border-rule bg-paper-recessed/40 px-4 sm:px-5 py-3" aria-label="Change status or section" data-testid="admin-question-actions">
+    <section className="border-y border-rule bg-paper-recessed/40 px-4 sm:px-5 py-3" aria-label={lang === 'vi' ? 'Đổi trạng thái hoặc phần thi' : 'Change status or section'} data-testid="admin-question-actions">
       {detail.liveTag && (
         <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs" data-testid="admin-live-tag-line">
           {detail.liveTag.needsRecheck ? (

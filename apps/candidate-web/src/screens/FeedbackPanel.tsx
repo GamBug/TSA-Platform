@@ -167,15 +167,15 @@ export function FeedbackPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-status">
+        <select aria-label={lang === 'vi' ? 'Trạng thái' : 'Status'} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-status">
           <option value="">{copy.allStatus}</option>
           {(['NEW', 'REVIEWED', 'RESOLVED'] as const).map((st) => <option key={st} value={st}>{STATUS_LABELS[lang][st]}</option>)}
         </select>
-        <select aria-label="Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-priority">
+        <select aria-label={lang === 'vi' ? 'Mức ưu tiên' : 'Priority'} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-priority">
           <option value="">{copy.allPriority}</option>
           {(['high', 'medium', 'low'] as const).map((pr) => <option key={pr} value={pr}>{PRIORITY_LABELS[lang][pr]}</option>)}
         </select>
-        <select aria-label="Scope" value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-scope">
+        <select aria-label={lang === 'vi' ? 'Phạm vi' : 'Scope'} value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)} className={selectClass} data-testid="feedback-filter-scope">
           <option value="">{copy.allScope}</option>
           <option value="question">{copy.questionScope}</option>
           <option value="general">{copy.generalScope}</option>

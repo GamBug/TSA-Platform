@@ -46,7 +46,7 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, lang = '
     <button type="button" className={`${pageButton} ${idle}`} disabled={disabled} onClick={() => onPage(target)} aria-label={label} data-testid={testId}>{text}</button>
   )
   return (
-    <nav aria-label="Pages" className="grid gap-1.5">
+    <nav aria-label={lang === 'vi' ? 'Phân trang' : 'Pages'} className="grid gap-1.5">
       {pages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <div className="flex flex-wrap items-center gap-1">
@@ -66,7 +66,7 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, lang = '
             <label className="inline-flex items-center gap-1 text-ink-secondary font-medium">
               <span className="sr-only sm:not-sr-only">{t.pageLabel}</span>
               <input type="number" inputMode="numeric" min={1} max={pages} value={jump} placeholder={String(page + 1)}
-                aria-label="Go to page"
+                aria-label={lang === 'vi' ? 'Đến trang' : 'Go to page'}
                 onChange={(event) => setJump(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); go() } }}
                 className={`${field} w-[3.25rem] tabular-figures`} data-testid={id('page-jump')} />
             </label>

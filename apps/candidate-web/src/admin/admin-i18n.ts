@@ -1,9 +1,16 @@
-import { useCallback, useState } from 'react'
+import { createContext, useCallback, useContext, useState } from 'react'
 import type { AdminState, Section } from '@/api/admin'
 
 export type AdminLang = 'vi' | 'en'
 
 const STORAGE_KEY = 'tsa_admin_lang'
+
+/** The admin page's language for small components deep inside a panel; the panel's render site provides it. */
+export const AdminLangContext = createContext<AdminLang>('en')
+
+export function useAdminLangValue(): AdminLang {
+  return useContext(AdminLangContext)
+}
 
 export function readStoredAdminLang(): AdminLang {
   try {

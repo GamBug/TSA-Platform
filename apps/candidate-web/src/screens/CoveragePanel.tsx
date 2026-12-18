@@ -77,7 +77,7 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
             {isVi ? 'Bù phần thiếu nhiều nhất' : 'Fill biggest gap'}
           </button>
           <span className="text-xs text-ink-muted">{isVi ? 'hoặc' : 'or'}</span>
-          <input type="number" min={1} max={10} value={batches} aria-label="How many batches"
+          <input type="number" min={1} max={10} value={batches} aria-label={isVi ? 'Số đợt' : 'How many batches'}
             onChange={(event) => setBatches(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
             className="w-14 h-9 px-2 text-xs tabular-figures bg-paper-sheet text-ink border border-rule-strong rounded-[4px] focus:border-ink" />
           <button type="button" className={`${btn} bg-paper-sheet text-ink border-rule-strong hover:border-ink`} onClick={() => onQueue(entry.section, batches)} data-testid={`coverage-queue-${entry.section}`}>
