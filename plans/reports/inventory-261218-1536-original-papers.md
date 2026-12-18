@@ -22,8 +22,11 @@ Phase 1 of [pre-made and random tests](../261218-1536-premade-and-random-tests/p
 | TSA 2026 đợt 2 Toán, Kíp 2 | 39/40 usable, **Câu 13 quarantined** | – | – | as above | yes | Math after 1 gap |
 | TSA 2026 đợt 2 Toán, Kíp 3 | 33/40 usable, **gaps 37–40, Câu 8, 24, 30 quarantined** | – | – | as above | yes | Math after 7 gaps |
 
-The source names of mock papers A and B are not recorded in the repository (REQUIRES_VERIFICATION from the owner; the
-candidates in `TSA_Example_Questions` are the second mock paper under "Another source" and the 2026 first-round summary).
+Sources of the mock papers (SUPPORTED_BY_RESEARCH: 7-word passages of each question searched in the source text, no text
+kept): **A** is the web mock paper "Đề thi thử TSA 2027 (miễn phí)" captured under `TSA_Example_Questions/Another source`
+(000001–000004; 31/40 Math, 19/20 Reading, 38/40 Science questions found, the rest differ by formula layout); **B** is
+"Thi thử TSA lần 2, đề số 02A (bộ đề AECK, 2026)" in the PDF of the same folder (31/45, 21/24, 35/43 including the revised
+versions). Both are third-party mock papers, not official exams; their display names must say so.
 `SRC-MATH-261122-A` (51 versions) is an earlier transcription of the same Kíp papers, all QUARANTINED; it is not counted.
 
 ## Not papers (stay in the random pool only)
