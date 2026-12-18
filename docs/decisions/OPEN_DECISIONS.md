@@ -15,6 +15,38 @@ Evidence: request "Anh muốn cải thiện lại cơ chế vào làm đề: là
    by AI.
 5. **Entry.** Each student card offers both buttons. A pre-made paper can be taken again.
 
+## ADR-017 — Original papers as pre-made tests (PROPOSED 2026-12-18, awaiting the owner)
+
+Status: PROPOSED. Owner decisions: [pre-made and random tests](#owner-decisions-pre-made-tests-from-original-papers-and-random-tests--2026-12-18).
+Inventory: [original papers](../../plans/reports/inventory-261218-1536-original-papers.md) (two complete papers, one paper
+with one gap, three Math-only shift papers with 1–7 gaps).
+
+- **Migration `040_original_papers.sql` (additive, append-only).** `tsa.original_papers` (id, Vietnamese display name,
+  owner-entered source label, sections covered, creator, time). `tsa.original_paper_slots` (paper, section, exam number,
+  question version or null, the version's content hash, gap reason `MISSING`/`QUARANTINED`/`WITHHELD`, author, time; a fill
+  appends a row, the latest row per slot wins). `tsa.original_paper_offerings` (paper, scope `FULL`/`MATH`/`READING`/`SCIENCE`,
+  sealed form, published/withdrawn events). A sealing function writes a `PUBLISHED_FIXED` form through the existing
+  `tsa.forms`, `tsa.form_sections` and `tsa.form_slots` in the paper's order; it refuses a scope with any gap, any version
+  that is not APPROVED or whose hash changed. Sealing from an explicit list is new: the existing
+  `fixed-form-sealing.mjs` assembles from a blueprint and cannot keep an original order.
+- **Attempts.** A paper attempt runs on the mixed full-simulation engine (six interaction types, one clock per section at
+  the platform's 60/30/60 minutes, free navigation, the exam UI of the student app) bound to the sealed form. Repeats are
+  allowed; the attempt is recorded in the question history as usual, so random tests still prefer questions the student
+  has not seen. Random tests ("Đề ngẫu nhiên") are unchanged.
+- **Contracts (additive).** New `packages/contracts/src/paper-v1.ts` and `routes-v6.ts`: `GET /api/v6/papers?scope=…`
+  (published offerings: name, scope, sections, question count, time) and `POST /api/v6/papers/{offeringId}/attempts`; v6 views
+  of the attempt and its result that accept `formMode: PUBLISHED_FIXED` and `reuseMode: FIXED_AS_PUBLISHED`. Saving answers,
+  switching sections and submitting keep the v5 commands. The frozen v3/v5 schemas, which fix `PERSONALIZED_PRACTICE` and
+  `NEW_ONLY`, do not change. Alternative rejected: the older v4 fixed practice needs no contract change but excludes the
+  short and reading-experiment types and the section clocks, and is turned off while the full simulation is on.
+- **Admin (local routes, owner only).** Paper list with complete and missing slots; filling a gap with an approved version
+  (written by hand or through the AI studio, rated and approved as today); sealing, publishing and withdrawing an offering.
+  `npm run bank:papers -- plan|apply` builds papers from the inventory (dry run first, backup, confirmation phrase).
+- **Rollback.** `DEMO_PAPERS_ENABLED=false` hides the "Đề soạn sẵn" buttons and the v6 routes; the new tables stay unused;
+  past paper attempts stay readable.
+- **Assumptions to confirm.** The full-test card offers only papers with all three sections from one original paper; paper
+  times follow the platform (60/30/60 minutes), not the source's.
+
 ## Owner decisions: push, UI acceptance and the live rollout of the handbook topics and exam UI work — 2026-12-18
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 at about 15:20.
