@@ -1,5 +1,20 @@
 # Architectural decisions and open questions
 
+## Owner decisions: pre-made tests from original papers and random tests — 2026-12-18
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 between 15:36 and 15:46.
+Evidence: request "Anh muốn cải thiện lại cơ chế vào làm đề: làm đề soạn sẵn và đề do AI tạo -> như vậy sẽ có 1 đợt lọc lại
+đó.", then answers to two rounds of questions in the session. Plan:
+[pre-made and random tests](../../plans/261218-1536-premade-and-random-tests/plan.md) (pending ADR-017).
+
+1. **Pre-made test ("Đề soạn sẵn").** The questions that originally belonged to one paper in the owner's example sources
+   (`TSA_Example_Questions`), kept together as that paper.
+2. **Random test.** Today's random assembly, labelled **"Đề ngẫu nhiên"** for students.
+3. **Re-filter.** Bank questions that came from an original paper are regrouped into it; they stay in the random pool too.
+4. **Missing questions.** A paper with gaps is marked; a later mechanism fills a gap with a question written by a person or
+   by AI.
+5. **Entry.** Each student card offers both buttons. A pre-made paper can be taken again.
+
 ## Owner decisions: push, UI acceptance and the live rollout of the handbook topics and exam UI work — 2026-12-18
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 at about 15:20.
