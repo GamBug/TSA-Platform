@@ -86,6 +86,7 @@
     "bank:science-audit": "node scripts/science-passage-audit.mjs",
     "bank:topics": "node scripts/bank-topics.mjs",
     "bank:migrate": "node scripts/bank-migrate.mjs",
+    "bank:papers": "node scripts/bank-papers.mjs",
     "knowledge:doc": "node scripts/knowledge-map-doc.mjs",
     "bank:rate-difficulty": "npm run build && node scripts/difficulty-rate.mjs",
     "bank:question": "npm run build && node scripts/question-change.mjs",

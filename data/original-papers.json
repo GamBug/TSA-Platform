@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "original-papers/1",
+  "papers": [
+    {
+      "code": "DE22-DGTD-2024",
+      "name": "Đề số 22 – bộ đề luyện Đánh giá tư duy 2024",
+      "source": "Tài liệu tham khảo \"Đề 22 Đánh giá tư duy 2024 (có giải)\"; đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261216B-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261216B-",
+          "first": 1
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261216B-",
+          "first": 1
+        }
+      }
+    },
+    {
+      "code": "THITHU-2027-WEB",
+      "name": "Đề thi thử TSA 2027 (bản miễn phí trên web)",
+      "source": "Đề thi thử miễn phí trên một trang web luyện thi; đề của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261215A-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261215A-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261215A-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "AECK-2026-L2-02A",
+      "name": "Đề thi thử AECK lần 2 – đề số 02A (2026)",
+      "source": "Bộ đề thi thử AECK 2026, lần 2, đề số 02A; đề của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261215B-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261215B-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261215B-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "TSA2026-D2-TOAN-K1",
+      "name": "Toán – TSA 2026 đợt 2, kíp 1 (tổng hợp)",
+      "source": "Câu hỏi phần Toán kíp 1, đợt 2 năm 2026, do nguồn tham khảo tổng hợp lại; không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "batch": "SRC-MATH-261124-A",
+          "kip": 1
+        }
+      }
+    },
+    {
+      "code": "TSA2026-D2-TOAN-K2",
+      "name": "Toán – TSA 2026 đợt 2, kíp 2 (tổng hợp)",
+      "source": "Câu hỏi phần Toán kíp 2, đợt 2 năm 2026, do nguồn tham khảo tổng hợp lại; không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "batch": "SRC-MATH-261124-A",
+          "kip": 2
+        }
+      }
+    },
+    {
+      "code": "TSA2026-D2-TOAN-K3",
+      "name": "Toán – TSA 2026 đợt 2, kíp 3 (tổng hợp)",
+      "source": "Câu hỏi phần Toán kíp 3, đợt 2 năm 2026, do nguồn tham khảo tổng hợp lại; không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "batch": "SRC-MATH-261124-A",
+          "kip": 3
+        }
+      }
+    }
+  ]
+}
