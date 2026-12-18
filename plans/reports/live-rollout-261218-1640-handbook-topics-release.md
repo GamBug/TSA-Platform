@@ -56,3 +56,17 @@ Follow-ups in the same session: a regression test of the serving-copy sync that 
 (`tests/integration/local/serving-bank-sync.test.mjs`), and `scripts/bank-migrate.mjs`, which `infra/server/deploy.sh` now
 runs with the new release before switching (see the [runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#deploy-a-release-manually)).
 The next `publish:live` ships these and names its release `demo-261218-rc3` or later.
+
+## 4. Topic labels on the live Bank (19:11-19:14)
+
+With 0 active attempts, admissions were locked and drained (`bank-activity begin`/`drain`, owner `topic-labels`) and
+`tsa-demo` stopped. `npm run bank:topics -- apply` with the PC labels file (1,274 labels, proposed with agy on the
+handbook map): dry run "1274 labels to write, 0 unchanged, 0 skipped", then `--confirm "LABEL 1274"`: "Wrote 1274 labels",
+after the backup `before-start-8FAjiw`. By topic: Math GEO 173, ALG 141, CALC 205, STAT 54, NUM 27; Reading PRESS 70,
+SCITECH 180, LIT 10; Science BIO 157, PHYS 153, CHEM 104. The service started with 0 restarts, still serving Math 600,
+Reading 260, Science 393, and the public smoke check passed. The serving copy takes the labels at start, since they are part
+of the Bank fingerprint.
+
+The first dry run printed nothing: the script was started through `/opt/tsa-platform/current`, and its "run when started
+directly" check compared that symlinked path with the real release path. It ran from the release path instead. Sixteen
+scripts had the same check; they now use `src/local/is-main-module.mjs`, which compares real paths.
