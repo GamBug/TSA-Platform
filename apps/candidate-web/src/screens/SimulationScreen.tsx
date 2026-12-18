@@ -5,6 +5,7 @@ import { QuestionBoard, type BoardFilter } from '@/attempt/QuestionBoard'
 import { QuestionSheet } from '@/attempt/QuestionSheet'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 import { ReviewList } from '@/attempt/ReviewList'
+import { ScoreMark, SectionBar } from '@/attempt/ScoreMark'
 import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 import { formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight, IconClock, IconLock } from '@/components/Icons'
@@ -274,14 +275,14 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
     return (
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr]" data-testid="result">
         <aside className="notebook-margin-lg px-5 py-8 border-b lg:border-b-0 border-rule">
-          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Tổng số câu đúng</p>
-          <p className="mt-2 tabular-figures text-pen-red leading-none" data-testid="result-score"><span className="text-[60px] font-bold">{result.correctCount}</span><span className="text-xl font-semibold"> /{result.totalCount}</span></p>
-          <table className="mt-5 w-full text-sm border-t-2 border-pen-red">
+          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Phần chấm của bút đỏ</p>
+          <div className="mt-4"><ScoreMark label="Tổng số câu đúng" correct={result.correctCount} total={result.totalCount} /></div>
+          <table className="mt-5 w-full text-sm border-t border-rule">
             <tbody className="divide-y divide-rule">
               {result.sections.map((item) => (
                 <tr key={item.sectionId} data-testid={`result-${item.sectionId}`}>
-                  <td className="py-2">{SECTION_NAMES[item.sectionId]}</td>
-                  <td className="py-2 text-right tabular-figures font-bold text-pen-red">{item.correctCount}/{item.totalCount}</td>
+                  <td className="py-2 pr-3">{SECTION_NAMES[item.sectionId]}<SectionBar correct={item.correctCount} total={item.totalCount} /></td>
+                  <td className="py-2 text-right align-top tabular-figures font-bold text-ink">{item.correctCount}/{item.totalCount}</td>
                 </tr>
               ))}
             </tbody>
@@ -301,10 +302,6 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
           <p className="text-[13px] font-semibold text-ink-secondary">Kết quả thi thử</p>
           <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Phiếu chấm bút đỏ</h1>
           <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng theo từng phần và tổng 100 câu, chấm đúng/sai từng câu. Đây là luyện tập không chính thức, không phải điểm TSA và không quy đổi sang thang điểm nào.</p>
-          <div className="mt-5 space-y-3">
-            <DemoNoticePanel />
-            <SupportContact />
-          </div>
           {normalizedReview.review.length > 0 && (
             <ReviewList
               attemptId={view.attemptId}
@@ -315,6 +312,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
               sections={SECTION_PLAN.map(([id]) => ({ id, label: SECTION_NAMES[id] }))}
             />
           )}
+          <div className="mt-10 space-y-3">
+            <DemoNoticePanel />
+            <SupportContact />
+          </div>
         </section>
         <GeneralFeedbackModal open={resultFeedbackOpen} onClose={() => setResultFeedbackOpen(false)} />
       </main>
