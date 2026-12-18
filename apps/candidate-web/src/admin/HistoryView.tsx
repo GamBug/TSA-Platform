@@ -337,7 +337,7 @@ export function HistoryView({
             onChange={(event) => setAccountFilter(event.target.value)}
             placeholder={isVi ? 'Tài khoản hoặc tên nhập…' : 'Actor or claimed username…'}
             data-testid="admin-history-user-filter"
-            className={`${selectClass} w-44`}
+            className={`${selectClass} w-56`}
           />
           <datalist id="admin-history-accounts-list">
             {knownAccounts.map((actor) => <option key={actor} value={actor} />)}

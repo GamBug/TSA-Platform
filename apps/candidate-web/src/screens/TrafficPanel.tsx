@@ -414,7 +414,7 @@ export function TrafficPanel({
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
               <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Đỉnh bài đang mở' : 'Peak open attempts'}</p>
-              <p className="mt-1 text-xl font-bold tabular-figures text-pen-red" data-testid="traffic-total-peak">
+              <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-peak">
                 {formatTrafficCount(report.totals.peakConcurrent, lang)}
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary">
@@ -423,7 +423,7 @@ export function TrafficPanel({
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
               <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Nộp bài' : 'Submissions'}</p>
-              <p className="mt-1 text-xl font-bold tabular-figures text-ink-green" data-testid="traffic-total-submissions">
+              <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-submissions">
                 {formatTrafficCount(report.totals.submissions, lang)}
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
@@ -433,7 +433,7 @@ export function TrafficPanel({
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
               <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Hết giờ' : 'Expirations'}</p>
-              <p className="mt-1 text-xl font-bold tabular-figures text-ochre-text" data-testid="traffic-total-timeouts">
+              <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-timeouts">
                 {formatTrafficCount(report.totals.timeouts, lang)}
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
@@ -534,14 +534,14 @@ export function TrafficPanel({
                 </div>
                 <div>
                   <dt className="text-ink-secondary">{isVi ? 'Đã nộp' : 'Submitted'}</dt>
-                  <dd className="font-semibold text-ink-green">
+                  <dd className="font-semibold text-ink">
                     {formatTrafficCount(report.totals.cohort.submitted, lang)}
                     {cohortCompletionPercent(report.totals.cohort) !== null ? ` (${cohortCompletionPercent(report.totals.cohort)}%)` : ''}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-ink-secondary">{isVi ? 'Hết giờ' : 'Expired'}</dt>
-                  <dd className="font-semibold text-ochre-text">{formatTrafficCount(report.totals.cohort.timedOut, lang)}</dd>
+                  <dd className="font-semibold text-ink">{formatTrafficCount(report.totals.cohort.timedOut, lang)}</dd>
                 </div>
                 <div>
                   <dt className="text-ink-secondary">{isVi ? 'Vô hiệu hóa' : 'Invalidated'}</dt>
@@ -549,7 +549,7 @@ export function TrafficPanel({
                 </div>
                 <div className="col-span-2 border-t border-rule pt-1.5">
                   <dt className="text-ink-secondary">{isVi ? 'Đang chờ (chưa đóng)' : 'Pending (still open, separate)'}</dt>
-                  <dd className="font-semibold text-pen-red" data-testid="traffic-cohort-pending">
+                  <dd className={`font-semibold ${(report.totals.cohort.pending ?? 0) > 0 ? 'text-pen-red' : 'text-ink'}`} data-testid="traffic-cohort-pending">
                     {formatTrafficCount(report.totals.cohort.pending, lang)}
                   </dd>
                 </div>
