@@ -120,8 +120,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## EXAM-104 Pre-made tests from original papers beside random tests
 
-- Status: DONE on `feat/original-papers` 2026-12-18 (Claude Code); live registration, publication and `DEMO_PAPERS_ENABLED=true`
-  wait for the owner · Priority: P1 · Source: owner request and ADR-017, 2026-12-18
+- Status: DONE on `feat/original-papers` 2026-12-18 (Claude Code); live with paper `DE22-DGTD-2024` since 2026-12-19
+  ([rollout report](../../plans/reports/live-rollout-261219-0023-premade-tests.md)) · Priority: P1 · Source: owner request and ADR-017, 2026-12-18
   ([decisions](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18))
 - Scope: migration `040`, `/api/v6` papers and views, `bank:papers`, the serving copy, the admin **Đề gốc** tab and the
   student cards; random tests unchanged; no published question or answer key changes.
@@ -132,9 +132,9 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Blocked on the owner
 
-- `EXAM-104`: pre-made tests reach students only after the owner publishes the release (`npm run publish:live`, which also
-  migrates the server Bank to `040`), registers and publishes the original papers on the server Bank, and sets
-  `DEMO_PAPERS_ENABLED=true` there ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)).
+- `EXAM-104` follow-up: the questions of `THITHU-2027-WEB` and `AECK-2026-L2-02A` are only in the PC's retained Bank;
+  moving them to the server Bank is a publication of questions for the owner, then `bank:papers -- apply` appends their
+  slots. The kíp papers and AECK Science need substitutes (**Đề gốc** tab) before they can be published.
 
 ## Card template
 

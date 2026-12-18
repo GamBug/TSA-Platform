@@ -1,5 +1,19 @@
 # Architectural decisions and open questions
 
+## Owner decisions: pre-made tests go live with paper DE22 — 2026-12-19
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-19 at about 00:16–00:24.
+Evidence: the owner ran `npm run publish:live` (release `demo-261218-rc3`, commit `f47a0e0`), then answered "Duyệt, làm
+ngay" (the agent runs the server steps through the owner's loaded SSH key) and, after the server Bank turned out to lack
+two papers, "Duyệt, bật ngay với đề DE22" ([rollout report](../../plans/reports/live-rollout-261219-0023-premade-tests.md)).
+
+1. **Register.** The six papers of `data/original-papers.json` on the server Bank, with the imported Math batch the kíp
+   papers need copied to the server for the run and removed afterwards.
+2. **Publish.** Only the three sections of `DE22-DGTD-2024`; the other papers stay registered and unpublished.
+3. **Turn on.** `DEMO_PAPERS_ENABLED=true` in `/etc/tsa/demo.env` and a restart in a drained maintenance window.
+4. **Not approved here.** Moving the questions of `THITHU-2027-WEB` and `AECK-2026-L2-02A` to the server Bank (a
+   publication of questions) and filling the gaps of the other sections.
+
 ## Owner decisions: pre-made tests from original papers and random tests — 2026-12-18
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-18 between 15:36 and 15:46.
