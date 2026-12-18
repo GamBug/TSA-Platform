@@ -4,8 +4,9 @@
 // The spec it writes is a `bank:correct` WITHHOLD specification; apply it with `npm run bank:correct -- --spec <file>`.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { sciencePassageWithholdSpec, servedScienceWithoutPassage } from '../src/local/science-passage.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -17,7 +18,7 @@ export function auditSnapshot(snapshot) {
   return { servedScience: served.length, withoutPassage: missing.length, rows: missing, spec: sciencePassageWithholdSpec(missing) };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   for (let index = 0; index < args.length; index += 2) {
     if (!['--snapshot', '--spec'].includes(args[index]) || args[index + 1] === undefined) {

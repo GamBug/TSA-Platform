@@ -7,11 +7,12 @@
 // database backup before the write, as for every owner command.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { jsonDigest } from '../src/modules/bank/common.mjs';
 import { withTransaction } from '../src/modules/database/pool.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { createTrackBRuntime } from '../src/local/track-b.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PHRASE = 'REGISTER TAXONOMY';
@@ -66,7 +67,7 @@ export async function registerTaxonomy({ dataDirectory, name, domain, skills, do
   } finally { await writer.stop(); }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   const names = { '--name': 'name', '--domain': 'domain', '--skills': 'skills', '--domains': 'domains', '--confirm': 'confirm' };
   for (let index = 0; index < args.length; index += 2) {

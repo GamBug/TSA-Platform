@@ -7,7 +7,7 @@
 //       with a backup first. In shared-Bank mode the VPS Bank is authoritative, so the retained PC Bank is refused.
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { extractJson } from './questions-inbox.mjs';
 import { runAgentTask } from '../src/local/admin/ai-agents.mjs';
 import { backupLocalDatabase } from '../src/local/database-backup.mjs';
@@ -17,6 +17,7 @@ import { LABELS_SCHEMA, labelBatches, labelConfirmation, labelPrompt, labelUnits
   topicCounts, unitItems, writeLabels } from '../src/local/topic-labels.mjs';
 import { migrate } from '../src/modules/database/migrate.mjs';
 import { withTransaction } from '../src/modules/database/pool.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_SNAPSHOT = path.join(ROOT, '.local', 'bank-sync', 'vps', 'snapshot.json');
@@ -93,7 +94,7 @@ export async function apply({ labels = DEFAULT_LABELS, confirm = null, dataDirec
   } finally { await database.stop(); }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const [command, ...rest] = process.argv.slice(2);
   const options = {};
   const names = { '--snapshot': 'snapshot', '--out': 'out', '--section': 'section', '--limit': 'limit', '--model': 'model', '--labels': 'labels', '--confirm': 'confirm' };

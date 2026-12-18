@@ -6,12 +6,13 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { OWNER_RIGHTS } from '../src/local/owner-publication.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { createTrackBRuntime } from '../src/local/track-b.mjs';
 import { session } from './owner-publish.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PHRASE = 'REGISTER SOURCE';
@@ -61,7 +62,7 @@ export async function registerCorpusSource({ dataDirectory, file, title, confirm
   return { sourceVersionId, created: true };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   const names = { '--file': 'file', '--title': 'title', '--confirm': 'confirm' };
   for (let index = 0; index < args.length; index += 2) {

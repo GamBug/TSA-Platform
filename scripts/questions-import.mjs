@@ -7,12 +7,13 @@
 // A database backup is taken before anything is written.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { materializeDrafts, importConfirmation, IMPORT_ROUTE, planExchangeImport } from '../src/local/exchange-import.mjs';
 import { backupLocalDatabase } from '../src/local/database-backup.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { createTrackBRuntime } from '../src/local/track-b.mjs';
 import { session } from './owner-publish.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The local author account that creates every draft; receipts record it as the importer.
@@ -67,7 +68,7 @@ export async function importQuestions({ dataDirectory, document, sourceVersionId
   return { imported: created.length, created, phrase: importConfirmation(created.length) };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   const names = { '--file': 'file', '--source-version': 'sourceVersion', '--topic-map': 'topicMap', '--taxonomy-version': 'taxonomyVersion', '--confirm': 'confirm' };
   for (let index = 0; index < args.length; index += 2) {

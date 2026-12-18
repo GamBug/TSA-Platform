@@ -18,7 +18,7 @@
 // library under the pasted file's own source and imports the question with its figure (src/local/inbox-figures.mjs).
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { importConfirmation, planExchangeImport } from '../src/local/exchange-import.mjs';
 import { attachFigures, isFigureFile, matchFigures, questionsWithAllFigures } from '../src/local/inbox-figures.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
@@ -31,6 +31,7 @@ import { openImageStore } from './image-library.mjs';
 import { importQuestions } from './questions-import.mjs';
 import { fileHash, findSourceVersion, writeSourceVersion } from './register-corpus-source.mjs';
 import { registerTaxonomy } from './register-taxonomy.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const INBOX_SUBJECTS = Object.freeze({ math: 'MATH', reading: 'READING', science: 'SCIENCE' });
@@ -256,7 +257,7 @@ export function setupPracticePool({ dataDirectory, confirm, log }) {
   return registerTaxonomy({ dataDirectory, name: PRACTICE_POOL_NAME, domains: PRACTICE_POOL_DOMAINS.map(({ domain, skills }) => ({ domain, skills: [...skills] })), confirm, log });
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === '--setup') options.setup = true;

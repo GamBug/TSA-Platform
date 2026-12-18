@@ -7,13 +7,14 @@
 //   npm run bank:owner-publish -- --confirm "PUBLISH 100 READING"
 // Only the project owner runs the confirmed form; agents never approve items.
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { createLocalImageStore } from '../src/modules/media/local-image-store.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { createTrackBRuntime } from '../src/local/track-b.mjs';
 import {
   confirmationPhrase, createPassageBundles, listOpenTwins, listOwnerCandidates, OWNER_RIGHTS, OWNER_SECTIONS, ownerApprove, ownerConfirmSingleton, ownerConfirmTwin,
 } from '../src/local/owner-publication.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AUTHOR_ACTORS = Object.freeze({ '00000000-0000-4000-8000-000000000201': 'author' });
@@ -191,7 +192,7 @@ export async function ownerPublish({ dataDirectory, section = null, taxonomyVers
   } finally { await database.stop(); }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   for (let index = 0; index < args.length; index += 2) {
     if (args[index] === '--section' && OWNER_SECTIONS.includes(args[index + 1])) options.section = args[index + 1];

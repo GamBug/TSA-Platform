@@ -4,7 +4,7 @@
 //   npm run bank:backfill-explanations -- --generate [--limit 10] [--batch-size 5] [--writer agy] [--reviewer claude] [--state .local/explanation-backfill/state.json]
 //   npm run bank:backfill-explanations -- --apply [--state .local/explanation-backfill/state.json] [--confirm "EXPLAIN <N> QUESTIONS"]
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
   applyExplanationBackfill,
   generateExplanationDrafts,
@@ -13,6 +13,7 @@ import {
 } from '../src/local/explanation-backfill.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { withTransaction } from '../src/modules/database/pool.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_DATA = process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
@@ -63,7 +64,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   try {
     const options = parseArgs(process.argv.slice(2));
     if (options.mode === 'status') {

@@ -4,7 +4,7 @@
 // The spec is private (it holds answer keys) and stays outside Git. A workspace backup is taken before changes.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { createTrackBRuntime } from '../src/local/track-b.mjs';
 import {
@@ -12,6 +12,7 @@ import {
   planCorrections, ROUTE_PREFIX, specDigest,
 } from '../src/local/bank-correction.mjs';
 import { session } from './owner-publish.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AUTHOR = 'author';
@@ -90,7 +91,7 @@ export async function applyCorrections({ dataDirectory, spec: rawSpec, confirm, 
   return { applied: spec.items.length, phrase, revisions: revisions.map(({ item, versionId }) => ({ from: item.versionId, to: versionId })) };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   for (let index = 0; index < args.length; index += 2) {
     if (args[index] === '--spec' && typeof args[index + 1] === 'string') options.spec = args[index + 1];

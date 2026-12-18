@@ -6,10 +6,11 @@
 // checkout does not have is newer than the code; the script refuses it rather than deploy old code over it.
 import { access, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { backupLocalDatabase } from '../src/local/database-backup.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { migrate } from '../src/modules/database/migrate.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS = path.join(ROOT, 'db', 'migrations');
@@ -42,7 +43,7 @@ export async function migrateBank({ dataDirectory = process.env.TRACK_B_DATA_DIR
   }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2);
   const options = {};
   if (args.length === 2 && args[0] === '--data-directory') options.dataDirectory = args[1];

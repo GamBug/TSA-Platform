@@ -3,7 +3,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import {
   BANK_GENERATION_FILENAME,
@@ -15,6 +15,7 @@ import {
   mergeLivePublishTagTexts,
   parseLivePublishTags,
 } from '../src/local/admin/live-publish-tags.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const exec = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -205,7 +206,7 @@ export async function pullLiveBank({
   }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   try {
     await pullLiveBank();
   } catch (error) {

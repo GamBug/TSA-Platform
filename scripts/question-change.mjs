@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { access } from 'node:fs/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { buildRevisionDraft, loadCorrectionTarget, ownerApprove, ownerConfirmSingleton, retargetTaxonomy, ROUTE_PREFIX } from '../src/local/bank-correction.mjs';
 import { backupLocalDatabase } from '../src/local/database-backup.mjs';
 import { approveInTransaction, confirmSingletonInTransaction, OWNER_SECTIONS } from '../src/local/owner-publication.mjs';
@@ -29,6 +29,7 @@ import { submitDraftForReview } from '../src/modules/bank/publication.mjs';
 import { LOCAL_SYNTHETIC_ACTORS, LOCAL_SYNTHETIC_ISSUER } from '../src/modules/identity/local-synthetic.mjs';
 import { openImageStore } from './image-library.mjs';
 import { ownerPublish, session } from './owner-publish.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const QUESTION_ACTIONS = Object.freeze(['PUBLISH', 'WITHHOLD', 'RESTORE', 'MOVE']);
@@ -609,7 +610,7 @@ export async function bulkChangeQuestions({
   return { ok: true, phrase, applied: true, count: uniqueIds.length };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2), options = {};
   const usage = 'Usage: npm run bank:question -- --version <uuid> (--publish | --withhold --reason "..." | --restore | --section MATH|READING|SCIENCE) [--confirm "<phrase>"]\n'
     + '       npm run bank:question -- --versions <uuid,uuid,...> (--publish [--keep-one-of-twins] | --withhold --reason "..." | --restore) [--confirm "<phrase>"]\n'

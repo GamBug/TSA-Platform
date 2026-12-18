@@ -10,10 +10,11 @@
 import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { withTransaction } from '../src/modules/database/pool.mjs';
 import { buildExport, compareSolutions } from '../tools/answer-verification/verification-core.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDirectory = () => process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
@@ -82,7 +83,7 @@ export async function runCompare(options, log = (line) => process.stdout.write(`
   return report;
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   try {
     const [command, ...rest] = process.argv.slice(2);
     const options = parse(rest);

@@ -6,10 +6,11 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { startUniDemo, UNI_DEMO_DEFAULT_PORT } from '../src/local/uni-demo.mjs';
 import { PUBLIC_DEMO_DEFAULT_GUEST_POOL, PUBLIC_DEMO_DEFAULT_GUESTS_PER_HOUR } from '../src/local/track-b.mjs';
 import { DEMO_SECTIONS } from '../src/local/uni-demo-seed.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECTION_NAMES = Object.freeze({ MATH: 'Mathematics', READING: 'Reading', SCIENCE: 'Science' });
@@ -200,7 +201,7 @@ async function runWorker(rehearsal) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   const flags = process.argv.slice(2);
   const unknown = flags.filter((flag) => !['--rehearsal', '--demo-worker'].includes(flag));
   if (unknown.length) {

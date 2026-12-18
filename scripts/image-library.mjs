@@ -12,7 +12,7 @@
 // never creates or edits sources or rights. Assets are never deleted.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { backupLocalDatabase } from '../src/local/database-backup.mjs';
 import { startPersistentPostgres } from '../src/local/postgres.mjs';
 import { migrate } from '../src/modules/database/migrate.mjs';
@@ -21,6 +21,7 @@ import {
   activeAssetCodes, describeImage, findByHash, getImageAsset, imageAssetReferences, ImageLibraryError, listImageAssets,
   missingImageAssets, readImageAsset, registerImage, retireImageAsset,
 } from '../src/modules/bank/image-library.mjs';
+import { isMainModule } from '../src/local/is-main-module.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDirectory = () => process.env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
@@ -155,7 +156,7 @@ export async function run(argv, { out = (text) => process.stdout.write(`${text}\
   }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainModule(import.meta.url)) {
   try { await run(process.argv.slice(2)); }
   catch (error) {
     process.stderr.write(`${error instanceof ImageLibraryError ? `[${error.code}] ` : ''}${error.message}\n`);
