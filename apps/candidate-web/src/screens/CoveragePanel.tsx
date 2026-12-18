@@ -6,7 +6,8 @@ import { formatInteractionType } from '@/admin/question-labels'
 import { SECTION_ACCENT } from '@/admin/SectionChip'
 
 // What the Bank is missing, per section: served / target for each question type and level, passage sets, and
-// pending (written, unpublished) questions. Each level keeps its colour; shaded cells marked -N show deficits.
+// pending (written, unpublished) questions. Each level keeps its colour; a shaded cell names how many are missing, and a
+// thin bar shows how much of the target is served.
 
 function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
   lang?: AdminLang; entry: SectionCoverage; onFill: (section: Section, request: string) => void; onQueue: (section: Section, batches: number) => void
@@ -44,9 +45,16 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
                   const served = entry.cells[type]?.[level] ?? 0, target = entry.targets[type]?.[level] ?? 0, gap = entry.deficits[type]?.[level] ?? 0
                   const pending = entry.pendingCells[type]?.[level] ?? 0
                   return (
-                    <td key={level} className={`px-3 py-1.5 text-right tabular-figures ${LEVEL_TEXT[level]} ${gap > 0 ? `${LEVEL_WASH[level]} font-semibold` : ''}`}
-                      title={gap > 0 ? `${gap} missing${pending ? ` after ${pending} pending` : ''}` : 'Target met'} data-testid={`coverage-cell-${entry.section}-${type}-${level}`}>
-                      {served} / {target}{pending ? ` (+${pending})` : ''}{gap > 0 && <span className="ml-1.5 text-ink">−{gap}</span>}
+                    <td key={level} className={`px-3 py-1.5 text-right ${LEVEL_TEXT[level]} ${gap > 0 ? `${LEVEL_WASH[level]} font-semibold` : ''}`}
+                      title={gap > 0 ? (isVi ? `Thiếu ${gap}${pending ? ` sau ${pending} câu chờ duyệt` : ''}` : `${gap} missing${pending ? ` after ${pending} pending` : ''}`) : (isVi ? 'Đã đủ mục tiêu' : 'Target met')}
+                      data-testid={`coverage-cell-${entry.section}-${type}-${level}`}>
+                      <span className="tabular-figures">{served}/{target}{pending ? ` (+${pending})` : ''}</span>
+                      {gap > 0 && <span className="block text-[12px] font-normal text-ink-secondary">{isVi ? `thiếu ${gap}` : `${gap} missing`}</span>}
+                      {target > 0 && (
+                        <span className="block ml-auto mt-0.5 h-[3px] w-14 rounded-full bg-rule" aria-hidden="true">
+                          <span className="block h-full rounded-full bg-current" style={{ width: `${Math.min(100, Math.round((served / target) * 100))}%` }} />
+                        </span>
+                      )}
                     </td>
                   )
                 })}
@@ -100,8 +108,8 @@ export function CoveragePanel({ lang = 'en', bankVersion, onError, onFill, onQue
   return (
     <div className="grid gap-3 grid-cols-[minmax(0,1fr)] max-w-[1160px] pb-4" data-testid="admin-coverage">
       <p className="border border-rule rounded-[6px] bg-paper-sheet px-3.5 py-2 text-xs text-ink-secondary">
-        <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng mỗi môn · Dễ/Trung bình/Khó 4:3:3. Biểu đồ chỉ tính số câu đủ cho từng dạng, không cộng phần dư.' : '6 repeat-free tests per section · 4:3:3 difficulty mix. Bars cap each type at its target. Cells show '}
-        {!isVi && <><span className="font-mono text-ink">served / target (+pending)</span>; shaded cells with <span className="font-mono text-ink">−N</span> mark deficits.</>}
+        <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng mỗi môn · Dễ/Trung bình/Khó 4:3:3. Biểu đồ chỉ tính số câu đủ cho từng dạng, không cộng phần dư. Mỗi ô ghi số câu đang dùng/mục tiêu (+chờ duyệt) kèm thanh tỉ lệ; ô tô màu ghi số câu còn thiếu.' : '6 repeat-free tests per section · 4:3:3 difficulty mix. Bars cap each type at its target. Cells show '}
+        {!isVi && <><span className="tabular-figures text-ink">served/target (+pending)</span> with a bar of the share served; shaded cells say how many are missing.</>}
       </p>
       <div className="grid gap-3 md:grid-cols-3" data-testid="coverage-charts">
         {coverage.sections.map((entry) => (
