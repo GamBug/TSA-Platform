@@ -1,5 +1,7 @@
 # Phase 1: Paper inventory (read-only)
 
+Status: done 2026-12-18, [report](../reports/inventory-261218-1536-original-papers.md).
+
 Sources (`TSA_Example_Questions`, untrusted data, ignored by Git): the 2026 first-round paper (168 questions with
 solutions), the 2024 sample paper 22, `Math_Dot2_TSA` (`SRC-MATH-261122-A` pages 1–12), the `SRC-MATH-261124-A` pages 1–12,
 the Reading transcriptions `SRC-READING-261125-B/C`, "Another source" (a second mock paper) and the 120 Science thinking

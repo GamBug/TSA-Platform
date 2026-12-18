@@ -35,7 +35,7 @@ with its slots, its gaps and the questions that fill them, and publishes a paper
 | # | Phase | Exit test |
 |---|---|---|
 | 0 | [Records and ADR-017](phase-00-records-and-adr.md) | Decisions recorded; ADR-017 approved by the owner |
-| 1 | [Paper inventory](phase-01-paper-inventory.md) | Report lists each original paper, its sections and slots, the Bank versions that fill them and every gap |
+| 1 | [Paper inventory](phase-01-paper-inventory.md) (done) | Report lists each original paper, its sections and slots, the Bank versions that fill them and every gap |
 | 2 | [Paper registry](phase-02-paper-registry.md) | Papers and slots stored append-only on a copy; validator refuses a slot whose version changed |
 | 3 | [Gap filling](phase-03-gap-filling.md) | Admin fills a gap by hand or through the AI studio; the new version is validated and approved before it fills the slot |
 | 4 | [Sealing and publication](phase-04-sealing-and-publication.md) | A complete paper seals into a fixed form; the owner publishes it; attempts repeat on the same form |
