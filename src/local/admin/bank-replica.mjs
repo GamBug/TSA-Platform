@@ -151,6 +151,7 @@ export async function createBankReplica({ directory, inboxDirectory, send, initi
       change: (args) => submit('change', args), bulkChange: (args) => submit('bulkChange', args),
       checkAndImportOne: (args) => submit('checkAndImportOne', args),
       publishVersions: (args) => submit('publishVersions', args), ensurePool: () => submit('ensurePool', {}),
+      paper: (args) => submit('paper', args),
       sendReviews: (entries) => submit('reviews', { entries }),
     },
     tags: {

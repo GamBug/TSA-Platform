@@ -6,6 +6,8 @@ import { paperActionConfirmation, paperConfirmation, parsePaperAction, parsePape
 import { withTransaction } from '../../../src/modules/database/pool.mjs';
 import { createAllocationFixture } from '../assembly/fixtures.mjs';
 import { createSimulationFixture } from '../student-runtime/simulation-fixture.mjs';
+import { readBankSnapshot } from '../../../src/local/admin/admin-bank.mjs';
+import { exportSnapshot, restoreSnapshot } from '../../../src/local/admin/shared-bank.mjs';
 
 const HASH = `sha256:${'0'.repeat(64)}`;
 
@@ -112,6 +114,10 @@ test('the owner fills a gap with a substitute, publishes the section and withdra
   assert.equal(published.offeringId, offeringId);
   assert.ok(published.publishedAt);
   assert.equal((await run({ kind: 'publish' })).offeringId, offeringId, 'publishing an unchanged section keeps its publication');
+  // The admin page reads the same status from the Bank snapshot, also when it travels from the server Bank.
+  const snapshot = await readBankSnapshot(f.pool);
+  assert.deepEqual(snapshot.papers, [published]);
+  assert.deepEqual(restoreSnapshot(JSON.parse(JSON.stringify(exportSnapshot(snapshot)))).papers, [published]);
   await run({ kind: 'withdraw', reason: 'Rút để sửa câu bù' });
   assert.equal((await statusOf()).offeringId, null);
   assert.equal((await f.pool.query('SELECT reason FROM tsa.original_paper_withdrawals WHERE offering_id = $1', [offeringId])).rows[0].reason,

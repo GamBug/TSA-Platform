@@ -124,6 +124,7 @@ export const ADMIN_COPY = {
     tabs: {
       questions: 'Kho câu hỏi',
       coverage: 'Độ phủ đề',
+      papers: 'Đề gốc',
       ai: 'Tạo đề bằng AI',
       feedback: 'Phản hồi thí sinh',
       live: 'Đưa lên web',
@@ -268,6 +269,7 @@ export const ADMIN_COPY = {
     tabs: {
       questions: 'All questions',
       coverage: 'Coverage',
+      papers: 'Original papers',
       ai: 'AI studio',
       feedback: 'Feedback',
       live: 'Live site',

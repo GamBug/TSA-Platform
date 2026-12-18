@@ -9,12 +9,13 @@ import { ContentBlocks, TextWithMath } from '@/content/ContentBlocks'
 import { AccountsPanel } from './AccountsPanel'
 import { AiStudio, type StudioDraft } from './AiStudio'
 import { CoveragePanel } from './CoveragePanel'
+import { PapersPanel } from './PapersPanel'
 import { FeedbackPanel } from './FeedbackPanel'
 import { PublishLivePanel } from './PublishLivePanel'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import {
-  IconCalendar, IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
+  IconCalendar, IconChart, IconChevronLeft, IconChevronRight, IconClock, IconGlobe, IconList, IconMessage, IconPaperclip, IconRefresh, IconSearch, IconShield, IconSignOut, IconSpark, IconUsers, IconX,
 } from '@/admin/AdminIcons'
 
 const TrafficPanel = lazy(() => import('./TrafficPanel').then((m) => ({ default: m.TrafficPanel })))
@@ -53,12 +54,13 @@ function labelImages(blocks: ContentBlock[] | null | undefined, codes: Record<st
     ? { ...block, caption: [codes[block.assetVersionId], block.caption].filter(Boolean).join(' · ') } : block)
 }
 
-type NavTab = 'questions' | 'coverage' | 'ai' | 'feedback' | 'live' | 'history'
+type NavTab = 'questions' | 'coverage' | 'papers' | 'ai' | 'feedback' | 'live' | 'history'
 type WorkspaceView = NavTab | 'accounts' | 'traffic'
 
 const TAB_ICONS: Record<NavTab, typeof IconList> = {
   questions: IconList,
   coverage: IconChart,
+  papers: IconPaperclip,
   ai: IconSpark,
   feedback: IconMessage,
   live: IconGlobe,
@@ -211,6 +213,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const tabs: NavTab[] = [
     ...(canViewBank ? ['questions' as const] : []),
     ...(writable && isOwner ? ['coverage' as const] : []),
+    ...(writable && isOwner ? ['papers' as const] : []),
     ...(writable && canUseAi ? ['ai' as const] : []),
     ...(canViewFeedback ? ['feedback' as const] : []),
     ...(writable && isOwner && overview?.livePublish ? ['live' as const] : []),
@@ -489,6 +492,13 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           <div className="flex-1 admin-scroll pr-0.5">
             <CoveragePanel lang={lang} bankVersion={bankVersion} onError={fail} onFill={(section, request) => toStudio({ section, text: request })}
               onQueue={(section, batches) => toStudio({ section, batches })} />
+          </div>
+        )}
+        {activeTab === 'papers' && writable && isOwner && (
+          <div className="flex-1 admin-scroll pr-0.5">
+            <PapersPanel lang={lang} onError={fail} onBankChanged={bankChanged}
+              canChange={writable && overview?.jobs.available === true}
+              onWrite={writable && canUseAi && overview?.studio ? (section, request) => toStudio({ section, text: request }) : undefined} />
           </div>
         )}
         {activeTab === 'ai' && writable && canUseAi && (overview?.studio

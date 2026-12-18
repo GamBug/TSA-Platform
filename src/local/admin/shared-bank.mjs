@@ -21,7 +21,7 @@ export function exportSnapshot(snapshot) {
   for (const detail of details) {
     for (const id of Object.keys(detail.imageCodes)) images[id] = snapshot.image(id);
   }
-  return { readAt: snapshot.readAt, counts: snapshot.counts, importTaxonomyId: snapshot.importTaxonomyId, details, images };
+  return { readAt: snapshot.readAt, counts: snapshot.counts, importTaxonomyId: snapshot.importTaxonomyId, papers: snapshot.papers ?? [], details, images };
 }
 
 export function restoreSnapshot({ details, images, ...fields }) {
@@ -41,7 +41,7 @@ export function precondition(snapshot, args) {
 
 const conflict = { ok: false, code: 'BANK_CONFLICT', output: 'Kho đề đã thay đổi. Kiểm tra lại trước khi áp dụng.' };
 const busy = { ok: false, code: 'JOB_RUNNING', output: 'Kho đề đang cập nhật.' };
-export const interactiveOperations = new Set(['change', 'bulkChange', 'publish', 'setupPool']);
+export const interactiveOperations = new Set(['change', 'bulkChange', 'publish', 'setupPool', 'paper']);
 const operations = new Set([...interactiveOperations, 'publishVersions', 'checkAndImportOne', 'ensurePool', 'recheck', 'reviews']);
 export function createBankAuthority({ directory, jobs, getSnapshot, imageStore, tags, studio, audit, getTrafficSummary = null }) {
   let writing = false;

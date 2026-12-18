@@ -862,6 +862,34 @@ export const publishBatch = (id: string, messageId: string, draftsOnly = false) 
 export const editStudioQuestion = (id: string, messageId: string, questionId: string, patch: Record<string, any>) =>
   call<StudioSession>('ai/session/edit-question', { method: 'POST', body: { id, messageId, questionId, patch } })
 export const loadCoverage = () => call<Coverage>('coverage')
+
+/** One section of an original paper: ordinals still without a usable question, substitutes and its publication. */
+export interface PaperSectionStatus {
+  code: string
+  name: string
+  section: Section
+  questionCount: number
+  gaps: number[]
+  substitutes: number
+  /** Filled slots whose question can no longer be served (withdrawn or changed since). */
+  unusable: number[]
+  offeringId: string | null
+  publishedAt: string | null
+}
+export const loadPapers = () => call<{ readAt: string; papers: PaperSectionStatus[] }>('papers')
+export type PaperActionKind = 'fill' | 'publish' | 'withdraw'
+export interface PaperActionRequest {
+  kind: PaperActionKind
+  paper: string
+  section: Section
+  ordinal?: number
+  /** For fill: a version id, a Q-… id or an exchange id of an approved question. */
+  question?: string
+  reason?: string
+  confirm?: string
+}
+export const paperAction = (options: PaperActionRequest) =>
+  call<JobResult & { versionId?: string | null }>('papers/action', { method: 'POST', body: options })
 /** Run `batches` gap-planned batches one after another in a chat. */
 export const fillChat = (id: string, batches: number) => call<StudioSession>('ai/session/fill', { method: 'POST', body: { id, batches } })
 export const reviewDrafts = (id: string, section: Section, limit: number) =>
