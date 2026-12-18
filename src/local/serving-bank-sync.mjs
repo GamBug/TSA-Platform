@@ -16,6 +16,7 @@ export async function computeBankFingerprint(pool) {
       'workflow', COALESCE((SELECT jsonb_agg(jsonb_build_array(question_version_id, state, revision, approved_review_id) ORDER BY question_version_id) FROM tsa.question_workflow), '[]'::jsonb),
       'rights', COALESCE((SELECT jsonb_agg(jsonb_build_array(source_version_id, decision_id, revision) ORDER BY source_version_id) FROM tsa.source_rights), '[]'::jsonb),
       'images', COALESCE((SELECT jsonb_agg(jsonb_build_array(asset_code, status) ORDER BY asset_code) FROM tsa.image_assets), '[]'::jsonb),
+      'inspections', COALESCE((SELECT jsonb_agg(asset_version_id ORDER BY asset_version_id) FROM tsa_private.asset_inspections), '[]'::jsonb),
       'bundles', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.bundles), '[]'::jsonb),
       'duplicates', COALESCE((SELECT jsonb_agg(jsonb_build_array(id, resolution) ORDER BY id) FROM tsa.duplicate_relations), '[]'::jsonb),
       'topicLabels', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.question_topic_labels), '[]'::jsonb)
@@ -59,6 +60,7 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
       rightsDecisions: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.rights_decisions t ORDER BY created_at, id'),
       sourceRights: await readRows(client, 'SELECT * FROM tsa.source_rights ORDER BY source_version_id'),
       assetVersions: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.asset_versions t ORDER BY id'),
+      assetInspections: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa_private.asset_inspections t ORDER BY asset_version_id'),
       imageAssets: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.image_assets t ORDER BY asset_code'),
       imageAssetRaw: await readRows(client, 'SELECT asset_code, status, retired_at FROM tsa.image_assets ORDER BY asset_code'),
       imageAssetVersions: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.image_asset_versions t ORDER BY asset_version_id'),
@@ -143,6 +145,8 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
     }
 
     await insertMissingByPopulate(target, 'tsa.asset_versions', extract(source.assetVersions), ['id']);
+    // Images are delivered only once inspected (tsa.bank_asset_inspected), so the inspections travel with the assets.
+    await insertMissingByPopulate(target, 'tsa_private.asset_inspections', extract(source.assetInspections), ['asset_version_id']);
     await insertMissingByPopulate(target, 'tsa.image_assets', extract(source.imageAssets), ['asset_code']);
     await insertMissingByPopulate(target, 'tsa.image_asset_versions', extract(source.imageAssetVersions), ['asset_version_id']);
     for (const c of source.imageAssetCounters) {
@@ -197,7 +201,7 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
     if (newVersionIds.size > 0) {
       const onlyNew = (rows) => rows.filter((row) => newVersionIds.has(row.question_version_id));
       await insertMissingByPopulate(target, 'tsa_private.question_secrets', onlyNew(extract(source.questionSecrets)), ['question_version_id']);
-      await insertMissingByPopulate(target, 'tsa.question_taxonomy', onlyNew(extract(source.questionTaxonomy)), ['question_version_id']);
+      await insertMissingByPopulate(target, 'tsa.question_taxonomy', onlyNew(extract(source.questionTaxonomy)), ['question_version_id', 'node_code']);
       await insertMissingByPopulate(target, 'tsa.question_provenance', onlyNew(extract(source.questionProvenance)), ['question_version_id', 'ordinal']);
       await insertMissingByPopulate(target, 'tsa.question_assets', onlyNew(extract(source.questionAssets)), ['question_version_id', 'asset_version_id', 'purpose']);
     }
