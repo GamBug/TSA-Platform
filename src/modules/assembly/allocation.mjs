@@ -9,7 +9,8 @@ import {
   ErrorHttpStatusByCode,
   IdempotencyKeySchema,
 } from '../../../packages/contracts/dist/internal.js';
-import { buildDifficultyShapedManifest } from './difficulty-shaping.mjs';
+import { buildSpreadManifest } from './difficulty-shaping.mjs';
+import { assertReuseWindow, reuseWindowSetting } from './reuse-window.mjs';
 import { buildAllocationPlan } from './snapshot-builder.mjs';
 import { captureStandaloneManifest } from './candidate-stock.mjs';
 import { parseClozeMatchingConfig, parseNumericPracticeConfig, parsePracticeManifest, runPracticeAssembly } from './versioned-contracts.mjs';
@@ -174,8 +175,9 @@ function isDifficultyShapableBlueprint(blueprint) {
     || (sec.section === 'SCIENCE' && sec.id === 'science-section-test' && sec.count === 40 && sec.durationSeconds === 3600);
 }
 
-export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false } = {}) {
+export function createAllocationService({ examPool, identityService, limits = DEFAULT_LIMITS, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, reuseWindowAttempts = null } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
+  assertReuseWindow(reuseWindowAttempts);
   if (!identityService || typeof identityService.mayPerform !== 'function') throw new TypeError('identityService is required');
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
   if (typeof enableReadingExperiment !== 'boolean') throw new TypeError('Reading experiment opt-in must be boolean');
@@ -204,9 +206,10 @@ export function createAllocationService({ examPool, identityService, limits = DE
     }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
   }
 
-  async function runCommit(principal, key, requestHash, plan, { difficultyShaped = false } = {}) {
+  async function runCommit(principal, key, requestHash, plan, { difficultyShaped = false, reuseWindow = null } = {}) {
     return withTransaction(examPool, async (client) => {
       await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
+      await client.query("SELECT set_config('tsa.reuse_window_attempts',$1,true)", [reuseWindowSetting(plan.manifest.reuseMode, reuseWindow)]);
       await client.query("SELECT set_config('tsa.enable_short_practice',$1,true)",[String(enableShortPractice && plan.manifest.reuseMode==='NEW_ONLY' && Boolean(parseShortPracticeConfig(plan.manifest.blueprint)))]);
       await client.query("SELECT set_config('tsa.enable_reading_experiment',$1,true)",[String(enableReadingExperiment && plan.manifest.reuseMode==='NEW_ONLY' && Boolean(parseReadingExperimentConfig(plan.manifest.blueprint)))]);
       await client.query("SELECT set_config('tsa.enable_difficulty_shaping',$1,true)", [String(enableDifficultyShaping && difficultyShaped && plan.manifest.reuseMode === 'NEW_ONLY' && plan.result?.status === 'SUCCESS')]);
@@ -225,11 +228,13 @@ export function createAllocationService({ examPool, identityService, limits = DE
     }
     const versionIds = [...new Set(captured.manifest.units.flatMap((unit) => unit.members.map((member) => member.versionId)))];
     if (versionIds.length === 0) return null;
-    const ratings = await withTransaction(examPool, async (client) => {
+    const inputs = await withTransaction(examPool, async (client) => {
       await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
-      return (await client.query('SELECT tsa.assembly_difficulty_ratings($1::uuid[]) AS ratings', [versionIds])).rows[0]?.ratings ?? {};
+      return (await client.query(
+        'SELECT tsa.assembly_difficulty_ratings($1::uuid[]) AS ratings, tsa.assembly_topic_labels($1::uuid[]) AS labels, tsa.assembly_seen_questions() AS seen',
+        [versionIds])).rows[0] ?? {};
     }, { role: 'tsa_exam', enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
-    const shaped = buildDifficultyShapedManifest(captured.manifest, ratings);
+    const shaped = buildSpreadManifest(captured.manifest, { ratings: inputs.ratings ?? {}, labels: inputs.labels ?? {}, seen: inputs.seen ?? null });
     if (!shaped) return null;
     const protocolFlags = { enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching };
     try {
@@ -311,8 +316,11 @@ export function createAllocationService({ examPool, identityService, limits = DE
     }
     const blueprintVersionId = request.blueprintVersionId;
     const reuseMode = request.reuseMode ?? 'NEW_ONLY';
+    // The reuse window shrinks one attempt at a time (3, 2, 1, 0) while unseen stock is short; each step is a fresh plan.
+    let reuseWindow = reuseMode === 'NEW_ONLY' ? reuseWindowAttempts : null;
+    let windowSteps = 0;
 
-    for (let attempt = 0; attempt < MAX_REPLAN_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_REPLAN_ATTEMPTS + windowSteps; attempt += 1) {
       let preflight;
       try {
         preflight = await runCheck(principal, key, requestHash, blueprintVersionId);
@@ -333,6 +341,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
           blueprintVersionId,
           seed: randomSeed(),
           reuseMode,
+          reuseWindow,
           limits: fixedLimits,
           enableTopicPractice,
           enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching,
@@ -364,7 +373,7 @@ export function createAllocationService({ examPool, identityService, limits = DE
           captured=restrictReadingExperimentUnits(captured);
         }
         let difficultyShaped = false;
-        if (!readingExperiment && enableDifficultyShaping && attempt < MAX_REPLAN_ATTEMPTS - 1) {
+        if (!readingExperiment && enableDifficultyShaping && attempt - windowSteps < MAX_REPLAN_ATTEMPTS - 1) {
           const shapedCaptured = await tryShapeCaptured(principal, captured);
           if (shapedCaptured) {
             captured = shapedCaptured;
@@ -373,7 +382,12 @@ export function createAllocationService({ examPool, identityService, limits = DE
         }
         plan = await buildAllocationPlan(examPool, principal, captured, { enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
         if (reuseMode === 'REVIEW_ALLOWED') plan.acknowledgeRepeats = request.acknowledgeRepeats;
-        committed = await runCommit(principal, key, requestHash, plan, { difficultyShaped });
+        if (reuseWindow !== null && reuseWindow > 0 && plan.result?.status === 'FAILURE' && plan.result.code === 'INSUFFICIENT_UNSEEN_INVENTORY') {
+          reuseWindow -= 1;
+          windowSteps += 1;
+          continue;
+        }
+        committed = await runCommit(principal, key, requestHash, plan, { difficultyShaped, reuseWindow });
       } catch (error) {
         if (isRetryableTransactionConflict(error)) continue;
         if (!isActiveAttemptConstraint(error) && error?.code !== '23514') throw error;

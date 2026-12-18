@@ -6,6 +6,8 @@ export const LOCAL_SYNTHETIC_ISSUER = 'urn:tsa:local-synthetic';
 export const LOCAL_SESSION_COOKIE = 'tsa_local_session';
 export const LOCAL_CSRF_COOKIE = 'tsa_local_csrf';
 export const LOCAL_SESSION_HOURS = 8;
+/** A public guest keeps its browser session this long, so the same browser is the same candidate (ADR-016). */
+export const GUEST_SESSION_DAYS = 30;
 
 export const LOCAL_SYNTHETIC_ACTORS = Object.freeze({
   studentA: Object.freeze({
@@ -108,6 +110,7 @@ function expectedUserRows(guestPool) {
 }
 
 const SESSION_LIFETIME_SQL = "interval '8 hours'";
+const GUEST_SESSION_LIFETIME_SQL = `interval '${GUEST_SESSION_DAYS} days'`;
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const TRUSTED_PRINCIPALS = new WeakSet();
 
@@ -678,7 +681,7 @@ async function startGuestSession(pool, guestPool, { mintOnDemand = false } = {})
        INSERT INTO tsa_private.local_auth_sessions
         (id, token_hash, csrf_hash, user_id, created_at, expires_at)
        SELECT $1, $2, $3, $4, timestamp_value.created_at,
-              timestamp_value.created_at + ${SESSION_LIFETIME_SQL}
+              timestamp_value.created_at + ${GUEST_SESSION_LIFETIME_SQL}
          FROM timestamp_value
        RETURNING id, expires_at`,
       [randomUUID(), digest(token), digest(csrf), actor.id]);

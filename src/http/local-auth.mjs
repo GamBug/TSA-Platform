@@ -1,6 +1,7 @@
 import {
   LOCAL_CSRF_COOKIE,
   LOCAL_SESSION_HOURS,
+  GUEST_SESSION_DAYS,
   LOCAL_SESSION_COOKIE,
   bootstrapLocalSyntheticIdentity,
   createLocalSyntheticIdentityService,
@@ -173,7 +174,7 @@ export async function createLocalAuthHandler({ pool, env = process.env, publicGu
       const session = await identity.startGuestSession();
       if (!session) return jsonResponse(503, { error: 'GUEST_POOL_EXHAUSTED', message: GUEST_POOL_EXHAUSTED_MESSAGE });
       return jsonResponse(201, { authenticated: true, principal: publicPrincipal(session.principal), csrfToken: session.csrf },
-        sessionCookies(session.token, session.csrf, undefined, { publicOrigin: publicGuests !== null }));
+        sessionCookies(session.token, session.csrf, GUEST_SESSION_DAYS * 24 * 60 * 60, { publicOrigin: publicGuests !== null }));
     };
     if (typeof guardGuestAdmission === 'function') {
       const gated = await guardGuestAdmission(admitNewGuest);

@@ -160,6 +160,13 @@ test('migration 038 enforces CANDIDATE-only guest minting, fail-closed persisten
   assert.equal(new Set([s1.principal.userId, s2.principal.userId, s3.principal.userId]).size, 3);
   assert.match(s2.principal.actorKey, /^guest$/);
   assert.deepEqual(s2.principal.roles, ['CANDIDATE']);
+  // A guest keeps the browser session for 30 days; the table allows no longer session.
+  const lifetimes = await db.ownerPool.query(`SELECT EXTRACT(EPOCH FROM expires_at - created_at)::int AS seconds
+    FROM tsa_private.local_auth_sessions WHERE user_id = ANY($1::uuid[])`, [[s1.principal.userId, s2.principal.userId, s3.principal.userId]]);
+  assert.deepEqual(lifetimes.rows.map((row) => row.seconds), [2_592_000, 2_592_000, 2_592_000]);
+  await assert.rejects(db.ownerPool.query(`INSERT INTO tsa_private.local_auth_sessions (id, token_hash, csrf_hash, user_id, created_at, expires_at)
+    VALUES (gen_random_uuid(), 'sha256:' || repeat('a', 64), 'sha256:' || repeat('b', 64), $1, clock_timestamp(), clock_timestamp() + interval '31 days')`,
+  [s1.principal.userId]), (error) => error.code === '23514');
 
   // Also insert an unrevoked staff session; preserveActiveSessions must keep guest sessions and revoke staff session.
   const staffIdentity = await createLocalSyntheticIdentityService(identityPool, {

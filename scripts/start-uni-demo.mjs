@@ -1,6 +1,7 @@
 // One-command university demo: database, server, staff and student URLs.
 //   npm run demo:uni             published Bank items only (honest shortage report)
 //   npm run demo:uni:rehearsal   explicit synthetic rehearsal inventory, labelled on every page
+import { parseReuseWindow } from '../src/modules/assembly/reuse-window.mjs';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -126,6 +127,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   }
   const liveAdminEnabled = publicDemo !== null && env.DEMO_LIVE_ADMIN_ENABLED === 'true';
   const enableDifficultyShaping = env.DEMO_SHAPED_TESTS !== 'false';
+  const reuseWindowAttempts = parseReuseWindow(env.DEMO_REUSE_WINDOW);
   const offeringDays = parseBoundedInteger('DEMO_OFFERING_DAYS', env.DEMO_OFFERING_DAYS, 1, 30);
   const maxActiveDevices = parseOptionalBoundedInteger('DEMO_MAX_ACTIVE_DEVICES', env.DEMO_MAX_ACTIVE_DEVICES, 100_000);
   const sourceDataDirectory = env.TRACK_B_DATA_DIRECTORY ?? path.join(ROOT, '.local', 'track-b');
@@ -145,7 +147,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
       const password = await readFile(path.join(ROOT, '.local', 'adminbao-password'), 'utf8');
       env = { ...env, DEMO_ADMIN_PASSWORD: password.trim() };
     }
-    return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
+    return startUniDemo({ mode: 'PUBLISHED', port, offeringDays, maxActiveDevices, enableDifficultyShaping, reuseWindowAttempts, ...publicOptions, sourceCredit: env.DEMO_UNI_SOURCE_CREDIT,
       sourceDataDirectory,
       servingDbDirectory,
       imageStoreDirectory: env.TSA_IMAGE_STORE_DIRECTORY ?? path.join(ROOT, '.local', 'track-b-images'),
@@ -155,7 +157,7 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   const { buildRehearsalSource, REHEARSAL_DEFAULT_NUMERIC, REHEARSAL_DEFAULT_INTERACTIONS } = await import('./uni-demo-rehearsal-source.mjs');
   const source = await buildRehearsalSource({ numeric: REHEARSAL_DEFAULT_NUMERIC, interactions: REHEARSAL_DEFAULT_INTERACTIONS });
   try {
-    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, enableDifficultyShaping, ...publicOptions, sourceArchive: source, servingDbDirectory, adminEnv: env });
+    return await startUniDemo({ mode: 'REHEARSAL', port, offeringDays, maxActiveDevices, enableDifficultyShaping, reuseWindowAttempts, ...publicOptions, sourceArchive: source, servingDbDirectory, adminEnv: env });
   } finally {
     await source.close();
   }

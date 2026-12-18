@@ -7,9 +7,10 @@ import { BlueprintConfigV3Schema } from '../../../packages/contracts/dist/bluepr
 import { BlueprintConfigV4Schema } from '../../../packages/contracts/dist/blueprint-v4.js';
 import { BlueprintConfigV5Schema } from '../../../packages/contracts/dist/blueprint-v5.js';
 import { parsePracticeManifest, runPracticeAssembly } from './versioned-contracts.mjs';
+import { reuseWindowSetting } from './reuse-window.mjs';
 
 /** Internal search groundwork; this creates no form, attempt, receipt or approval. */
-export async function captureStandaloneManifest({ examPool, identityService, principal, blueprintVersionId, seed, limits, reuseMode = 'NEW_ONLY', enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false }) {
+export async function captureStandaloneManifest({ examPool, identityService, principal, blueprintVersionId, seed, limits, reuseMode = 'NEW_ONLY', reuseWindow = null, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false }) {
   if (!['NEW_ONLY','REVIEW_ALLOWED'].includes(reuseMode)) reject(422, 'VALIDATION_ERROR');
   if (!identityService.mayPerform(principal, 'candidate.attempt.read')) reject(403, 'FORBIDDEN');
   if (!UUID_PATTERN.test(blueprintVersionId)) reject(404, 'NOT_FOUND');
@@ -17,6 +18,7 @@ export async function captureStandaloneManifest({ examPool, identityService, pri
     await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await client.query("SELECT set_config('tsa.local_user_id',$1,true)", [principal.userId]);
     if (enableTopicPractice) await client.query("SELECT set_config('tsa.enable_topic_practice','true',true),set_config('tsa.topic_practice_profile_id',$1,true)", [blueprintVersionId]);
+    await client.query("SELECT set_config('tsa.reuse_window_attempts',$1,true)", [reuseWindowSetting(reuseMode, reuseWindow)]);
     const stock = (await client.query('SELECT tsa.assembly_standalone_stock($1) AS stock', [blueprintVersionId])).rows[0].stock;
     if (!stock) {
       const state = (await client.query('SELECT tsa.assembly_offering_state($1) AS state', [blueprintVersionId])).rows[0].state;

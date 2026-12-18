@@ -22,6 +22,11 @@ On every start the launcher backs up the Bank into `/var/lib/tsa/track-b-backups
 disposable database, and seeds offerings that stay open for `DEMO_OFFERING_DAYS` days (14). Guest attempts live only in
 that disposable database, so a restart clears them. Restart only through a drained maintenance window.
 
+A practice test skips the questions of the candidate's last `DEMO_REUSE_WINDOW` attempts (default `3`; `0` allows any
+question; `lifetime` restores the old rule that a candidate never sees a question twice). When the stock is short, the window
+narrows to 2, 1 and 0 before a test is refused ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18)).
+A guest keeps the browser session for 30 days, which outlives a restart only with the persistent serving database below.
+
 ## Planned maintenance window and crash limitations
 
 Planned restarts (`npm run publish:live`, `infra/server/deploy.sh`, and AdminBao's `live-apply` reload) use a

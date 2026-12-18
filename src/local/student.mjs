@@ -1,3 +1,4 @@
+import { assertReuseWindow } from '../modules/assembly/reuse-window.mjs';
 import { createTopicPracticeHandler } from '../http/topic-practice.mjs';
 import { randomUUID } from 'node:crypto';
 import { createAttemptHandler } from '../http/attempts.mjs';
@@ -260,6 +261,7 @@ export async function prepareStudentComponents({
   enableFullSimulation = false,
   enableClozeMatching = false,
   enableDifficultyShaping = false,
+  reuseWindowAttempts = null,
   imageStore = null,
   onAttemptLifecycle = null,
   onSweepReconciled = null,
@@ -270,6 +272,7 @@ export async function prepareStudentComponents({
   if (typeof enableNumericPractice !== 'boolean') throw new TypeError('Numeric practice opt-in must be boolean');
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
+  assertReuseWindow(reuseWindowAttempts);
   if (typeof immediateWake !== 'boolean') throw new TypeError('immediateWake must be boolean');
   const effectiveIdlePoll = idlePollMilliseconds ?? pollMilliseconds;
   const config = validateConfig({
@@ -286,17 +289,17 @@ export async function prepareStudentComponents({
   return Object.freeze({
     env: config.env,
     createHandler({ identityService, trustedOrigin }) {
-      const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableDifficultyShaping, imageStore,
+      const attempts = createAttemptHandler({ examPool, identityService, trustedOrigin, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableDifficultyShaping, reuseWindowAttempts, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle });
       const topics = createTopicPracticeHandler({ examPool, identityService, trustedOrigin, createRate: config.rates.createRate, onWorkEnqueued: notifyWork, onAttemptLifecycle });
       const numeric = enableNumericPractice ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableNumericPractice: true, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       const simulation = enableFullSimulation ? createAttemptHandler({examPool,identityService,trustedOrigin,
-        enableFullSimulation:true,enableDifficultyShaping,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle}) : null;
+        enableFullSimulation:true,enableDifficultyShaping,reuseWindowAttempts,imageStore,createRate:config.rates.createRate,saveRate:config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle}) : null;
       // The mixed full simulation (all six question types) is served beside the choice-only one.
       const mixedSimulation = enableFullSimulation ? createAttemptHandler({ examPool, identityService, trustedOrigin,
-        enableFullSimulation: true, enableMixedSimulation: true, enableDifficultyShaping, imageStore,
+        enableFullSimulation: true, enableMixedSimulation: true, enableDifficultyShaping, reuseWindowAttempts, imageStore,
         createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;

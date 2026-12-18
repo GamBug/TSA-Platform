@@ -1,3 +1,4 @@
+import { parseReuseWindow } from '../modules/assembly/reuse-window.mjs';
 import { installDemoPreparation } from './demo-preparation.mjs';
 // University demo runtime. The demo always runs on a disposable copy of a source
 // Bank: the source is backed up first and is never migrated, seeded or written.
@@ -308,6 +309,8 @@ export async function startUniDemo({
   onLiveApply = null,
   maxActiveDevices = null,
   enableDifficultyShaping = adminEnv.DEMO_SHAPED_TESTS !== 'false',
+  // Practice tests avoid the questions of a candidate's last N attempts (null: never repeat a question).
+  reuseWindowAttempts = parseReuseWindow(adminEnv.DEMO_REUSE_WINDOW),
   maintenanceSocketPath = undefined,
   maintenanceDrainTimeoutMs = undefined,
   maintenanceDrainPollMs = DEFAULT_DRAIN_POLL_MS,
@@ -473,7 +476,8 @@ export async function startUniDemo({
       onSweepReconciled: () => { void trafficTracker.reconcileFromDatabase().catch(() => {}); },
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
-        LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false' },
+        LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false',
+        LOCAL_REUSE_WINDOW_ATTEMPTS: reuseWindowAttempts === null ? 'lifetime' : String(reuseWindowAttempts) },
       dataDirectory: clusterDirectory, port, pgBin,
       publicDemo: publicOrigin === undefined ? null : { origin: publicOrigin, guestPool, guestsPerHour },
       localGuests: local ? {} : null,

@@ -17,7 +17,8 @@ export async function computeBankFingerprint(pool) {
       'rights', COALESCE((SELECT jsonb_agg(jsonb_build_array(source_version_id, decision_id, revision) ORDER BY source_version_id) FROM tsa.source_rights), '[]'::jsonb),
       'images', COALESCE((SELECT jsonb_agg(jsonb_build_array(asset_code, status) ORDER BY asset_code) FROM tsa.image_assets), '[]'::jsonb),
       'bundles', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.bundles), '[]'::jsonb),
-      'duplicates', COALESCE((SELECT jsonb_agg(jsonb_build_array(id, resolution) ORDER BY id) FROM tsa.duplicate_relations), '[]'::jsonb)
+      'duplicates', COALESCE((SELECT jsonb_agg(jsonb_build_array(id, resolution) ORDER BY id) FROM tsa.duplicate_relations), '[]'::jsonb),
+      'topicLabels', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.question_topic_labels), '[]'::jsonb)
     )::text AS payload
   `);
   return `sha256:${createHash('sha256').update(row.payload).digest('hex')}`;
@@ -79,6 +80,7 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
       questionProvenance: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.question_provenance t ORDER BY question_version_id, ordinal'),
       questionAssets: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.question_assets t ORDER BY question_version_id, asset_version_id, purpose'),
       validationRuns: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.validation_runs t ORDER BY created_at, id'),
+      topicLabels: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.question_topic_labels t ORDER BY created_at, id'),
       reviews: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.reviews t ORDER BY created_at, id'),
       deliveryChecks: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa_private.question_delivery_checks t ORDER BY question_version_id'),
       sourceDependencies: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa_private.question_source_dependencies t ORDER BY question_version_id, source_version_id'),
@@ -201,6 +203,7 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
     }
 
     await insertMissingByPopulate(target, 'tsa.validation_runs', extract(source.validationRuns), ['id']);
+    await insertMissingByPopulate(target, 'tsa.question_topic_labels', extract(source.topicLabels), ['id']);
     await insertMissingByPopulate(target, 'tsa.reviews', extract(source.reviews), ['id']);
     await insertMissingByPopulate(target, 'tsa_private.question_delivery_checks', extract(source.deliveryChecks), ['question_version_id']);
     await insertMissingByPopulate(target, 'tsa_private.question_source_dependencies', extract(source.sourceDependencies), ['question_version_id', 'source_version_id']);
