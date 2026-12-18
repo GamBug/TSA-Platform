@@ -171,7 +171,12 @@ the PC for inspection. Remove old `publish-*` snapshots when they are no longer 
 1. Commit, then tag: `git tag demo-<date>-rc<n>`. Only committed files are shipped.
 2. `bash infra/server/release.sh demo-<date>-rc<n>` packs the tag, copies it to the server, runs `npm ci --ignore-scripts`,
    the contract build and the student app build as user `tsa`, switches `current` and restarts the service. The three newest
-   releases stay on disk.
+   releases stay on disk. Before switching, while the service is drained, it runs the new release's
+   [`scripts/bank-migrate.mjs`](../../scripts/bank-migrate.mjs) on the server Bank (`TSA_BANK_DIR`, default
+   `/var/lib/tsa/track-b`): the persistent serving copy reads that Bank with the new code, so pending migrations are applied
+   first, after a backup in `track-b-backups/`. A failed migration, or a Bank newer than the release, leaves `current` and
+   the service unchanged. `npm run publish:live` ships code through this script, so a shared-Bank code release migrates
+   the live Bank too.
 3. Check: `ssh vps 'curl -fsS http://127.0.0.1:4180/healthz'` and `ssh vps 'journalctl -u tsa-demo -n 40 --no-pager'`.
    The log ends with the summary ("Full simulation: offered") when the service is ready.
 

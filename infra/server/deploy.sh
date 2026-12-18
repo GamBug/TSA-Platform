@@ -85,6 +85,16 @@ if [ -f "$SERVICE_FILE" ] && sudo -n systemctl is-active --quiet tsa-demo; then
   fi
 fi
 
+# The persistent serving copy reads the shared Bank with the new code, so the Bank gets the new release's schema first.
+# The script backs the Bank up before it applies anything; a failure leaves the release unswitched.
+BANK_DIR=${TSA_BANK_DIR:-/var/lib/tsa/track-b}
+if [ -f "$TARGET/scripts/bank-migrate.mjs" ] && sudo -n test -d "$BANK_DIR"; then
+  if ! as_tsa "$NODE_BIN" "$TARGET/scripts/bank-migrate.mjs" --data-directory "$BANK_DIR"; then
+    echo 'Bank migration failed; the release was not switched.' >&2
+    exit 1
+  fi
+fi
+
 previous=$(readlink -f "$APP_ROOT/current" 2>/dev/null || true)
 sudo -n ln -sfn "$TARGET" "$APP_ROOT/current"
 echo "current -> $TARGET (previous: ${previous:-none})"

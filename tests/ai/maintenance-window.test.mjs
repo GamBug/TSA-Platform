@@ -358,3 +358,35 @@ test('deploy.sh fails closed on missing activity data, reopens on timeout, verif
   assert.equal(await readlink(path.join(f4.appRoot, 'current')), f4.r2);
   assert.match(await readFile(f4.ctlLog, 'utf8'), /restart tsa-demo/);
 });
+
+test('deploy.sh migrates the Bank with the new release before switching, and a failed migration leaves the release unswitched', async (t) => {
+  for (const exitCode of ['0', '1']) {
+    const f = await setupDeployFixture(t);
+    const sock = path.join(f.dir, 'maintenance.sock');
+    const ctrl = createMaintenanceController({
+      getActivityCounts: async () => ({ available: true, activeAttempts: 0, reservations: 0, ungradedJobs: 0 }),
+    });
+    const stop = await serveBank(sock, (req) => ctrl.handleSocketRequest(req));
+    t.after(async () => { ctrl.dispose(); await stop(); });
+    // The new release's migration step records its arguments in the service log, so the order against the restart shows.
+    await mkdir(path.join(f.r2, 'scripts'));
+    await writeFile(path.join(f.r2, 'scripts', 'bank-migrate.mjs'), `import { appendFileSync } from 'node:fs';
+appendFileSync(process.env.TEST_CTL_LOG, 'bank-migrate ' + process.argv.slice(2).join(' ') + '\\n');
+process.exit(Number(process.env.TEST_MIGRATE_EXIT));
+`);
+    const bankDir = path.join(f.dir, 'track-b');
+    await mkdir(bankDir);
+    const run = f.runDeploy({ TSA_MAINTENANCE_SOCK: sock, TSA_BANK_DIR: bankDir, TEST_MIGRATE_EXIT: exitCode });
+    if (exitCode === '0') {
+      await run;
+      const log = await readFile(f.ctlLog, 'utf8');
+      assert.match(log, new RegExp(`bank-migrate --data-directory ${bankDir}\\n(.|\\n)*restart tsa-demo`), 'the Bank is migrated before the restart');
+      assert.equal(await readlink(path.join(f.appRoot, 'current')), f.r2);
+    } else {
+      await assert.rejects(run, (err) => { assert.match(err.stderr, /Bank migration failed; the release was not switched/); return true; });
+      assert.equal(await readlink(path.join(f.appRoot, 'current')), f.r1);
+      assert.doesNotMatch(await readFile(f.ctlLog, 'utf8'), /restart/);
+      assert.equal(ctrl.isOpen(), true, 'maintenance reopened after the failed migration');
+    }
+  }
+});
