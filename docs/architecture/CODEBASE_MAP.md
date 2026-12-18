@@ -72,5 +72,6 @@ the owner's machine) and create their own disposable clusters.
 | Documentation | `npm run docs:check` (part of `verify`) |
 | Progress board (`tools/progress-board/`, `plans/`, `docs/tasks/TASK_BACKLOG.md`) | `npm run test:progress-board` (part of `verify`), then `npm run progress:build` to refresh `tools/progress-board/index.html` |
 
-`npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite. Suites in `verify`
+`npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite (`-- name ...` runs only
+those, `-- --except name ...` all others; CI runs two such groups side by side). Suites in `verify`
 must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only PostgreSQL 18.6 or a later 18.x.
