@@ -91,6 +91,8 @@ describe('TrafficPanel and traffic helpers (Task F)', () => {
     })
     assert.match(htmlDay14Vi, /Asia\/Ho_Chi_Minh \(UTC\+7\)/)
     assert.match(htmlDay14Vi, /data-testid="traffic-open-attempts-note"/)
+    assert.match(htmlDay14Vi, /<details[^>]*data-testid="traffic-how-to-read"[^>]*><summary[^>]*>Cách đọc số liệu<\/summary>[\s\S]*traffic-open-attempts-note[\s\S]*<\/details>/)
+    assert.match(htmlDay14Vi, /data-testid="traffic-filter-from-vn"[^>]*>14\/12\/2026</)
     assert.match(htmlDay14Vi, /không chứng minh thí sinh đang trực tuyến/)
     assert.match(htmlDay14Vi, /data-testid="traffic-total-starts"[^>]*>2</)
     assert.match(htmlDay14Vi, /data-testid="traffic-total-peak"[^>]*>2</)
@@ -110,6 +112,8 @@ describe('TrafficPanel and traffic helpers (Task F)', () => {
     const htmlDay15En = renderPanel({ lang: 'en', initialReport: reportDay15 })
     assert.match(htmlDay15En, /do not prove active online presence/)
     assert.match(htmlDay15En, /data-testid="traffic-total-waiting"[^>]*>Not measured</)
+    assert.match(htmlDay15En, /<summary[^>]*>How to read these numbers<\/summary>/)
+    assert.doesNotMatch(htmlDay15En, /traffic-filter-from-vn/, 'English mode leaves the date to the browser')
     const hour0Match = htmlDay15En.match(/data-testid="traffic-hour-row-0"[\s\S]*?<\/tr>/)?.[0] ?? ''
     assert.match(textOf(hour0Match), /00:00 Complete 0 1 1 2 0 0 0 N\/M 0 \/ 0 \/ 0/)
 

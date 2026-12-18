@@ -143,6 +143,13 @@ export function formatShortVnDate(dateStr: string): string {
   return `${parts[2]}/${parts[1]}`
 }
 
+/** `2026-12-18` as `18/12/2026`, the Vietnamese day-month-year order, whatever the browser's date input shows. */
+export function formatVnFullDate(dateStr: string): string {
+  const parts = dateStr.split('-')
+  if (parts.length !== 3) return dateStr
+  return `${parts[2]}/${parts[1]}/${parts[0]}`
+}
+
 /** Format a nullable count without ever pretending missing/uncollected values are zero. */
 export function formatTrafficCount(value: number | null | undefined, lang: AdminLang = 'vi'): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—'

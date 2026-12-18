@@ -228,7 +228,7 @@ export function GeoExportModal({
                 </p>
               ) : (
                 <div className="overflow-x-auto border border-rule rounded-[4px]">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="admin-table w-full text-left border-collapse text-xs">
                     <thead className="bg-paper border-b border-rule text-ink-secondary">
                       <tr>
                         <th className="py-1.5 px-2">{isVi ? 'Thời gian (VN)' : 'Time (VN)'}</th>

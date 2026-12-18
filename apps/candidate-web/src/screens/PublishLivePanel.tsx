@@ -120,7 +120,7 @@ export function PublishLivePreview({
         </div>
         <div data-testid="publish-preview-queue">
           <dt className="font-semibold text-ink-secondary">{isVi ? 'Hàng đợi / xung đột' : 'Queue / conflicts'}</dt>
-          <dd className={`mt-0.5 tabular-figures ${(status.sync?.conflicts ?? 0) > 0 || (status.sync?.pendingQueue ?? 0) > 0 ? 'text-pen-red font-semibold' : 'text-ink'}`}>
+          <dd className={`mt-0.5 tabular-nums ${(status.sync?.conflicts ?? 0) > 0 || (status.sync?.pendingQueue ?? 0) > 0 ? 'text-pen-red font-semibold' : 'text-ink'}`}>
             {status.sync
               ? (isVi
                 ? `Chờ gửi: ${status.sync.pendingQueue} · Xung đột: ${status.sync.conflicts}${status.sync.affected.length ? ` (${status.sync.affected.join(', ')})` : ''}`
@@ -130,7 +130,7 @@ export function PublishLivePreview({
         </div>
         <div data-testid="publish-preview-backup">
           <dt className="font-semibold text-ink-secondary">{isVi ? 'Tuổi bản sao lưu' : 'Backup age'}</dt>
-          <dd className={`mt-0.5 tabular-figures ${status.backup && !status.backup.available ? 'text-pen-red font-semibold' : 'text-ink'}`}>
+          <dd className={`mt-0.5 tabular-nums ${status.backup && !status.backup.available ? 'text-pen-red font-semibold' : 'text-ink'}`}>
             {status.backup
               ? (status.backup.available
                 ? `${status.backup.latestName} (${formatBackupAge(status.backup.ageSeconds, lang)})`
@@ -140,7 +140,7 @@ export function PublishLivePreview({
         </div>
         <div data-testid="publish-preview-activity">
           <dt className="font-semibold text-ink-secondary">{isVi ? 'Bài thi đang mở' : 'Active attempts'}</dt>
-          <dd className={`mt-0.5 tabular-figures ${status.activity && (!status.activity.reliable || (status.activity.totalActive ?? 0) > 0) ? 'text-pen-red font-semibold' : 'text-ink'}`}>
+          <dd className={`mt-0.5 tabular-nums ${status.activity && (!status.activity.reliable || (status.activity.totalActive ?? 0) > 0) ? 'text-pen-red font-semibold' : 'text-ink'}`}>
             {status.activity?.reliable
               ? (isVi
                 ? `${status.activity.activeAttempts} đang làm · ${status.activity.reservations} giữ chỗ · ${status.activity.ungradedJobs} chờ chấm`

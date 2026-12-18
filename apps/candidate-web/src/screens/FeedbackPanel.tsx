@@ -151,14 +151,14 @@ export function FeedbackPanel({
           <p className="mt-1 text-xs text-ink-secondary max-w-[70ch]">{copy.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className={`px-2.5 py-1 border rounded-[4px] font-semibold tabular-figures ${STATUS_CLASSES.NEW}`}>
-            {STATUS_LABELS[lang].NEW}: {counts.NEW}
+          <span className="px-2.5 py-1 border border-rule-strong rounded-[4px] bg-paper-sheet font-semibold text-ink" data-testid="admin-feedback-count-new">
+            {STATUS_LABELS[lang].NEW}: <span className="tabular-figures">{counts.NEW}</span>
           </span>
-          <span className={`px-2.5 py-1 border rounded-[4px] font-semibold tabular-figures ${STATUS_CLASSES.REVIEWED}`}>
-            {STATUS_LABELS[lang].REVIEWED}: {counts.REVIEWED}
+          <span className="px-2.5 py-1 border border-rule-strong rounded-[4px] bg-paper-sheet font-semibold text-ink" data-testid="admin-feedback-count-reviewed">
+            {STATUS_LABELS[lang].REVIEWED}: <span className="tabular-figures">{counts.REVIEWED}</span>
           </span>
-          <span className={`px-2.5 py-1 border rounded-[4px] font-semibold tabular-figures ${STATUS_CLASSES.RESOLVED}`}>
-            {STATUS_LABELS[lang].RESOLVED}: {counts.RESOLVED}
+          <span className="px-2.5 py-1 border border-rule-strong rounded-[4px] bg-paper-sheet font-semibold text-ink" data-testid="admin-feedback-count-resolved">
+            {STATUS_LABELS[lang].RESOLVED}: <span className="tabular-figures">{counts.RESOLVED}</span>
           </span>
           <button type="button" onClick={() => void reload()} className="inline-flex items-center gap-1.5 px-3 h-9 text-xs font-semibold border border-rule-strong rounded-[4px] bg-paper hover:border-ink cursor-pointer">
             <IconRefresh size={13} />{copy.refresh}

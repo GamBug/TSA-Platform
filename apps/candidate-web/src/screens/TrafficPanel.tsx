@@ -19,6 +19,7 @@ import {
   formatSignedDelta,
   formatTrafficCount,
   formatVnDateTime,
+  formatVnFullDate,
   formatVnGapWindow,
   nextCalendarDateForKey,
   shiftVnDateString,
@@ -239,7 +240,7 @@ export function TrafficPanel({
               </span>
             </div>
             {report && (
-              <p className="mt-1 text-xs text-ink-secondary flex flex-wrap gap-x-3 gap-y-0.5 tabular-figures">
+              <p className="mt-1 text-xs text-ink-secondary flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
                 <span data-testid="traffic-last-refresh">
                   {isVi ? 'Làm mới gần nhất:' : 'Last refresh:'} {formatVnDateTime(report.lastRefreshAt, lang)}
                 </span>
@@ -286,28 +287,36 @@ export function TrafficPanel({
           </div>
         </div>
 
-        <p
-          data-testid="traffic-open-attempts-note"
-          className="border border-rule border-l-[3px] border-l-ochre bg-ochre-wash rounded-[4px] px-3 py-2 text-xs leading-relaxed text-ink"
-        >
-          {isVi
-            ? 'Lưu ý: Số bài đang mở đồng thời chỉ phản ánh các lượt thi đã bắt đầu nhưng chưa đóng (nộp bài, hết giờ hoặc hủy) trong khoảng thời gian trùng nhau; không chứng minh thí sinh đang trực tuyến.'
-            : report?.reporting.openAttemptsNote ?? 'Open attempts reflect started unclosed exam intervals and do not prove active online presence.'}
-        </p>
+        {/* Reading notes fold into one block; error notices below stay outside it so they are always seen. */}
+        <details className="border border-rule rounded-[4px] bg-paper/60" data-testid="traffic-how-to-read"
+          open={Boolean(report && (!report.reporting.enabled || report.reporting.excludedRehearsal))}>
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-ink">
+            {isVi ? 'Cách đọc số liệu' : 'How to read these numbers'}
+          </summary>
+          <div className="px-3 pb-3 space-y-2">
+            <p
+              data-testid="traffic-open-attempts-note"
+              className="border-l-[3px] border-l-ochre pl-3 text-xs leading-relaxed text-ink"
+            >
+              {isVi
+                ? 'Lưu ý: Số bài đang mở đồng thời chỉ phản ánh các lượt thi đã bắt đầu nhưng chưa đóng (nộp bài, hết giờ hoặc hủy) trong khoảng thời gian trùng nhau; không chứng minh thí sinh đang trực tuyến.'
+                : report?.reporting.openAttemptsNote ?? 'Open attempts reflect started unclosed exam intervals and do not prove active online presence.'}
+            </p>
+            {report && (!report.reporting.enabled || report.reporting.excludedRehearsal) && (
+              <Notice tone="info" testId="traffic-disabled-notice">
+                {report.reporting.excludedRehearsal
+                  ? (isVi
+                    ? 'Chế độ diễn tập (rehearsal) loại trừ toàn bộ lượt chạy diễn tập và kiểm thử khỏi thống kê lưu lượng.'
+                    : 'Rehearsal mode excludes rehearsal and smoke runs from exam traffic totals.')
+                  : (isVi
+                    ? 'Chức năng ghi nhận lưu lượng thi hiện đang tắt.'
+                    : 'Exam traffic recording is currently disabled.')}
+              </Notice>
+            )}
+          </div>
+        </details>
 
         {localError && <Notice tone="error" testId="traffic-error">{localError}</Notice>}
-
-        {report && (!report.reporting.enabled || report.reporting.excludedRehearsal) && (
-          <Notice tone="info" testId="traffic-disabled-notice">
-            {report.reporting.excludedRehearsal
-              ? (isVi
-                ? 'Chế độ diễn tập (rehearsal) loại trừ toàn bộ lượt chạy diễn tập và kiểm thử khỏi thống kê lưu lượng.'
-                : 'Rehearsal mode excludes rehearsal and smoke runs from exam traffic totals.')
-              : (isVi
-                ? 'Chức năng ghi nhận lưu lượng thi hiện đang tắt.'
-                : 'Exam traffic recording is currently disabled.')}
-          </Notice>
-        )}
 
         {report && (report.reporting.stale || report.reporting.degraded) && (
           <Notice tone="error" testId="traffic-degraded-notice">
@@ -340,6 +349,9 @@ export function TrafficPanel({
               onChange={(e) => e.target.value && applyFilters({ from: e.target.value })}
               data-testid="traffic-filter-from"
             />
+            {isVi && activeFilters.from && (
+              <span className="text-xs font-normal text-ink-secondary tabular-figures" data-testid="traffic-filter-from-vn">{formatVnFullDate(activeFilters.from)}</span>
+            )}
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
             <span>{isVi ? 'Đến ngày (VN)' : 'To (VN)'}</span>
@@ -350,6 +362,9 @@ export function TrafficPanel({
               onChange={(e) => e.target.value && applyFilters({ to: e.target.value })}
               data-testid="traffic-filter-to"
             />
+            {isVi && activeFilters.to && (
+              <span className="text-xs font-normal text-ink-secondary tabular-figures" data-testid="traffic-filter-to-vn">{formatVnFullDate(activeFilters.to)}</span>
+            )}
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink-secondary min-w-[140px]">
             <span>{isVi ? 'Phần thi' : 'Section'}</span>
@@ -408,7 +423,7 @@ export function TrafficPanel({
               <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-starts">
                 {formatTrafficCount(report.totals.starts, lang)}
               </p>
-              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
                 {isVi ? 'Giữ chỗ:' : 'Reserved:'} {formatTrafficCount(report.totals.reservations, lang)}
               </p>
             </article>
@@ -426,7 +441,7 @@ export function TrafficPanel({
               <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-submissions">
                 {formatTrafficCount(report.totals.submissions, lang)}
               </p>
-              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
                 {isVi ? 'Tỉ lệ hoàn thành:' : 'Cohort rate:'}{' '}
                 {cohortCompletionPercent(report.totals.cohort) !== null ? `${cohortCompletionPercent(report.totals.cohort)}%` : '—'}
               </p>
@@ -436,7 +451,7 @@ export function TrafficPanel({
               <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-timeouts">
                 {formatTrafficCount(report.totals.timeouts, lang)}
               </p>
-              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
                 {isVi ? 'Hủy:' : 'Cancelled:'} {formatTrafficCount(report.totals.cancellations, lang)} · {isVi ? 'Vô hiệu:' : 'Invalid:'} {formatTrafficCount(report.totals.invalidations, lang)}
               </p>
             </article>
@@ -458,7 +473,7 @@ export function TrafficPanel({
               <div className="mt-1.5" data-testid="traffic-total-status">
                 <StatusPill status={report.totals.dataStatus} lang={lang} />
               </div>
-              <p className="mt-1 text-xs text-ink-secondary tabular-figures">
+              <p className="mt-1 text-xs text-ink-secondary tabular-nums">
                 {isVi
                   ? `Thiếu ${report.totals.missingHours}g · Giảm tải ${report.totals.shedHours}g · Chưa thu ${report.totals.uncollectedHours}g`
                   : `${report.totals.missingHours}h missing · ${report.totals.shedHours}h shed · ${report.totals.uncollectedHours}h uncollected`}
@@ -481,11 +496,11 @@ export function TrafficPanel({
                   <h3 className="text-sm font-semibold text-ink">{title}</h3>
                   <StatusPill status={data.dataStatus} lang={lang} />
                 </div>
-                <p className="text-xs text-ink-secondary tabular-figures">
+                <p className="text-xs text-ink-secondary tabular-nums">
                   {data.from} → {data.to} {isVi ? 'so với' : 'vs'} {data.previous.from} → {data.previous.to}{' '}
                   ({TRAFFIC_STATUS_LABELS[lang][data.previous.dataStatus]})
                 </p>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-figures">
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-nums">
                   <div>
                     <dt className="text-ink-secondary">{isVi ? 'Bắt đầu' : 'Starts'}</dt>
                     <dd className="font-semibold text-ink">
@@ -527,7 +542,7 @@ export function TrafficPanel({
                   ? 'Các bài chưa đóng được tách riêng thành Đang chờ xử lý.'
                   : 'Unclosed attempts remain separate as Pending.'}
               </p>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-figures">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-nums">
                 <div>
                   <dt className="text-ink-secondary">{isVi ? 'Đã bắt đầu (khoảng)' : 'Started (range)'}</dt>
                   <dd className="font-semibold text-ink">{formatTrafficCount(report.totals.cohort.started, lang)}</dd>
@@ -570,7 +585,7 @@ export function TrafficPanel({
                     : 'Select a day or use Arrow keys / Home / End to inspect its 24 Vietnam hours.'}
                 </p>
               </div>
-              <span className="text-xs text-ink-secondary tabular-figures">
+              <span className="text-xs text-ink-secondary tabular-nums">
                 {report.filters.from} → {report.filters.to}
               </span>
             </div>
@@ -614,7 +629,7 @@ export function TrafficPanel({
                     <span className="mt-1 text-xs sm:text-sm font-bold tabular-figures leading-tight text-ink truncate">
                       {uncollected ? '—' : formatTrafficCount(day.starts, lang)}
                     </span>
-                    <span className="hidden sm:block text-xs text-ink-secondary tabular-figures truncate">
+                    <span className="hidden sm:block text-xs text-ink-secondary tabular-nums truncate">
                       {uncollected
                         ? TRAFFIC_STATUS_LABELS[lang][day.dataStatus]
                         : `${isVi ? 'đỉnh' : 'pk'} ${formatTrafficCount(day.peakConcurrent, lang)}`}
@@ -658,11 +673,11 @@ export function TrafficPanel({
                   </h3>
                   <StatusPill status={report.dayDetail.totals.dataStatus} lang={lang} />
                 </div>
-                <p className="mt-1 text-xs text-ink-secondary tabular-figures">
+                <p className="mt-1 text-xs text-ink-secondary tabular-nums">
                   {isVi ? 'Bắt đầu:' : 'Starts:'} <strong className="text-ink">{formatTrafficCount(report.dayDetail.totals.starts, lang)}</strong> ·{' '}
                   {isVi ? 'Nộp:' : 'Submissions:'} <strong className="text-ink">{formatTrafficCount(report.dayDetail.totals.submissions, lang)}</strong> ·{' '}
                   {isVi ? 'Hết giờ:' : 'Expirations:'} <strong className="text-ink">{formatTrafficCount(report.dayDetail.totals.timeouts, lang)}</strong> ·{' '}
-                  {isVi ? 'Đỉnh bài đang mở:' : 'Peak open:'} <strong className="text-pen-red">{formatTrafficCount(report.dayDetail.totals.peakConcurrent, lang)}</strong> ·{' '}
+                  {isVi ? 'Đỉnh bài đang mở:' : 'Peak open:'} <strong className={(report.dayDetail.totals.peakConcurrent ?? 0) > 0 ? 'text-pen-red' : 'text-ink'}>{formatTrafficCount(report.dayDetail.totals.peakConcurrent, lang)}</strong> ·{' '}
                   {isVi ? 'Đang chờ (nhóm ngày):' : 'Cohort pending:'} <strong className="text-ink">{formatTrafficCount(report.dayDetail.totals.cohort.pending, lang)}</strong>
                 </p>
               </div>
@@ -677,7 +692,7 @@ export function TrafficPanel({
                 <p className="font-semibold text-ink">
                   {isVi ? 'Khung giờ êm gợi ý cho bảo trì / phát hành (giờ Việt Nam):' : 'Quieter windows for maintenance / releases (Vietnam time):'}
                 </p>
-                <p className="text-ink-secondary tabular-figures">
+                <p className="text-ink-secondary tabular-nums">
                   {quietAndPeak?.quietHours.length
                     ? quietAndPeak.quietHours.map((h) => `${h.label} (${isVi ? 'đỉnh mở' : 'peak open'} ${h.peakConcurrent}, ${isVi ? 'bắt đầu' : 'starts'} ${h.starts})`).join(' · ')
                     : (isVi ? 'Chưa có giờ đo hợp lệ trong ngày này.' : 'No measured hours on this day yet.')}
@@ -728,7 +743,7 @@ export function TrafficPanel({
 
             {/* Accessible hourly table */}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse tabular-figures" data-testid="traffic-hourly-table">
+              <table className="admin-table w-full text-xs border-collapse tabular-nums" data-testid="traffic-hourly-table">
                 <caption className="sr-only">
                   {isVi
                     ? `Bảng lưu lượng theo 24 giờ Việt Nam ngày ${report.dayDetail.date}, lọc ${TRAFFIC_SECTION_LABELS[lang][report.filters.section]} và ${TRAFFIC_MODE_LABELS[lang][report.filters.practiceMode]}`
@@ -763,7 +778,7 @@ export function TrafficPanel({
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.starts, lang)}</td>
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.submissions, lang)}</td>
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.timeouts, lang)}</td>
-                        <td className="px-2 py-1.5 text-right font-semibold text-pen-red">{uncollected ? '—' : formatTrafficCount(h.peakConcurrent, lang)}</td>
+                        <td className={`px-2 py-1.5 text-right font-semibold ${!uncollected && (h.peakConcurrent ?? 0) > 0 ? 'text-pen-red' : 'text-ink'}`}>{uncollected ? '—' : formatTrafficCount(h.peakConcurrent, lang)}</td>
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.reservations, lang)}</td>
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.cancellations, lang)}</td>
                         <td className="px-2 py-1.5 text-right">{uncollected ? '—' : formatTrafficCount(h.invalidations, lang)}</td>
@@ -792,7 +807,7 @@ export function TrafficPanel({
                 {isVi ? 'Xem bảng tổng hợp từng ngày (đồng bộ với CSV theo ngày)' : 'View daily summary table (matches daily CSV)'}
               </summary>
               <div className="overflow-x-auto mt-2">
-                <table className="w-full text-xs border-collapse tabular-figures" data-testid="traffic-daily-table">
+                <table className="admin-table w-full text-xs border-collapse tabular-nums" data-testid="traffic-daily-table">
                   <caption className="sr-only">
                     {isVi ? 'Bảng tổng hợp lưu lượng theo ngày (giờ Việt Nam)' : 'Daily exam traffic summary table (Vietnam time)'}
                   </caption>

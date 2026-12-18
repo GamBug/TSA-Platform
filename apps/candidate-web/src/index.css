@@ -535,3 +535,9 @@
     page-break-inside: avoid;
   }
 }
+
+/* Admin table density, switched by the admin toolbar's "Gọn" button. Comfortable rows are at least 40 px and compact rows
+   32 px; the Bank list keeps its two-line preview and only loses padding. */
+[data-density='comfortable'] .admin-table :is(td, th) { height: 40px; }
+[data-density='compact'] .admin-table :is(td, th) { height: 32px; padding-top: 0.125rem; padding-bottom: 0.125rem; }
+[data-density='compact'] .admin-list-row { padding-top: 0.25rem; padding-bottom: 0.25rem; }

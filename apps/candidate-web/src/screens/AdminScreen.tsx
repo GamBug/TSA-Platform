@@ -31,6 +31,7 @@ import { formatBankAnswerLines, stepQuestionId } from '@/admin/question-labels'
 import { StateBadge } from '@/admin/StateBadge'
 import { ConfirmModal, publishCheck, type ConfirmModalState } from '@/admin/ConfirmModal'
 import { HistoryView } from '@/admin/HistoryView'
+import { useAdminDensity } from '@/admin/admin-density'
 
 // The owner's & contributor's admin workbench. On desktop (lg+), the page itself scrolls (about three screen heights
 // for the question list): the list flows in the page up to a 300dvh cap, the detail pane stays pinned beside it with
@@ -179,6 +180,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
 }) {
   const c = ADMIN_COPY[lang]
   const number = useMemo(() => new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US'), [lang])
+  const { density, toggleDensity } = useAdminDensity()
   const [tab, setTab] = useState<WorkspaceView>('questions')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -290,7 +292,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
   const toolButton = 'inline-flex items-center gap-1.5 px-2 h-7 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
   return (
-    <main lang={lang} className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-2 pb-3 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace">
+    <main lang={lang} className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-2 pb-3 w-full max-w-[1680px] mx-auto" data-testid="admin-workspace" data-density={density}>
       <nav aria-label={lang === 'vi' ? 'Các mục quản trị' : 'Admin sections'} className="shrink-0 flex flex-wrap items-center gap-1 border-b border-rule-strong">
         {/* Phones scroll the tabs sideways in one row instead of stacking them above the content. */}
         <div className="flex items-center gap-1 max-w-full overflow-x-auto admin-scroll sm:flex-wrap sm:overflow-visible">
@@ -352,6 +354,11 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
               <IconShield size={14} />{lang === 'vi' ? 'Hệ thống' : 'System'} {showStatus ? '▴' : '▾'}
             </button>
           )}
+          <button type="button" onClick={toggleDensity} aria-pressed={density === 'compact'} data-testid="admin-density-toggle"
+            title={lang === 'vi' ? 'Bảng gọn: dòng thấp hơn để thấy nhiều dòng hơn' : 'Compact tables: shorter rows, more of them on screen'}
+            className={`${toolButton} ${density === 'compact' ? 'bg-ink text-paper-sheet border-ink' : 'text-ink bg-paper-sheet border-rule-strong hover:border-ink'}`}>
+            {lang === 'vi' ? 'Gọn' : 'Compact'}
+          </button>
           <button type="button" onClick={onToggleLang} data-testid="admin-lang-toggle" title={c.langToggleTitle}
             className={`${toolButton} text-ink bg-paper-sheet border-rule-strong hover:border-ink`}>
             {c.langToggleLabel}
@@ -605,7 +612,7 @@ const QuestionListRow = React.memo(function QuestionListRow({
       )}
       <button type="button" onClick={() => onSelect(item.versionId)} aria-current={selected ? 'true' : undefined}
         data-testid="admin-question-item" data-version-id={item.versionId}
-        className="flex-1 min-w-0 text-left px-3 py-2 cursor-pointer">
+        className="admin-list-row flex-1 min-w-0 text-left px-3 py-2 cursor-pointer">
         <span className="flex items-center justify-between gap-2 min-w-0">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-xs text-ink-secondary">
             <span className="font-mono text-[11.5px] font-semibold text-ink" data-testid="admin-question-id">{item.displayId}</span>

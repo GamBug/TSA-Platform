@@ -661,6 +661,21 @@ try {
   }
   await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await capture('09-admin-coverage');
+  // The toolbar's density switch makes the admin tables' rows shorter and back.
+  const coverageRowHeight = () => evaluate(`${query('admin-coverage')}.querySelector('tbody tr').getBoundingClientRect().height`);
+  const comfortableRow = await coverageRowHeight();
+  await click('admin-density-toggle');
+  await waitFor(`${query('admin-workspace')}?.dataset.density==='compact'`, 'compact admin tables');
+  const compactRow = await coverageRowHeight();
+  assert.ok(compactRow < comfortableRow, `compact coverage rows are shorter: ${compactRow} < ${comfortableRow}`);
+  await capture('09-admin-coverage-compact');
+  await click('admin-density-toggle');
+  await waitFor(`${query('admin-workspace')}?.dataset.density==='comfortable'`, 'comfortable admin tables');
+  // Traffic: the reading notes fold into one block, while the totals stay in view.
+  await click('admin-traffic-button');
+  await waitFor(`Boolean(${query('traffic-total-starts')})`, 'traffic totals');
+  assert.equal(await evaluate(`${query('traffic-how-to-read')}?.tagName`), 'DETAILS', 'the traffic reading notes are one foldable block');
+  await capture('09-admin-traffic');
   await click('admin-tab-ai');
   // The studio appears once it has listed the agent CLIs on this computer, which may take a while. It must read the
   // disposable folder, which holds only the saved chat, before anything here can write a chat.

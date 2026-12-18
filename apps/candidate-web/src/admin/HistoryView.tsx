@@ -287,7 +287,7 @@ export function HistoryView({
           </span>
           {response?.host && <span className="font-mono">{response.host}</span>}
           {typeof response?.totalMatched === 'number' && (
-            <span className="tabular-figures">
+            <span className="tabular-nums">
               · {entries?.length ?? 0}/{response.totalMatched} {isVi ? 'bản ghi' : 'records'}
             </span>
           )}
@@ -407,7 +407,7 @@ export function HistoryView({
           {entries.map((entry, index) => {
             const identity = formatIdentityBadge(entry, lang)
             return (
-              <li key={`${entry.at}-${entry.action}-${index}`} className="py-2.5 flex items-start justify-between gap-3">
+              <li key={`${entry.at}-${entry.action}-${index}`} className="admin-list-row py-2.5 flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="text-sm text-ink">
                     {describeAuditEntry(entry, lang, names)}

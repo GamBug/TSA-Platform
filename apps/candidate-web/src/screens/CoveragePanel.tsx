@@ -23,13 +23,13 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
     <section className={`border border-rule-strong border-l-[4px] ${SECTION_ACCENT[entry.section]} rounded-[6px] bg-paper-sheet overflow-hidden min-w-0`} data-testid={`coverage-${entry.section}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 border-b border-rule bg-paper/45">
         <h2 className="font-display text-base font-semibold text-ink">{sectionLabels[entry.section] ?? SECTION_NAMES[entry.section]}</h2>
-        <span className="text-xs text-ink-secondary tabular-figures" data-testid={`coverage-${entry.section}-served`}>
+        <span className="text-xs text-ink-secondary tabular-nums" data-testid={`coverage-${entry.section}-served`}>
           {entry.served} {isVi ? 'đang dùng' : 'served'} / {entry.targetTotal} {isVi ? 'mục tiêu' : 'target'} · {entry.pending} {isVi ? 'chờ duyệt' : 'pending'}
           {entry.passageSets ? ` · ${isVi ? 'bài đọc' : 'test passages'} ${entry.passageSets.have}/${entry.passageSets.target} (${entry.passageSets.total})` : ''}
         </span>
       </div>
       <div className="overflow-x-auto px-4 py-2">
-        <table className="text-xs border-collapse w-full">
+        <table className="admin-table text-xs border-collapse w-full">
           <thead>
             <tr className="text-ink-secondary">
               <th className="py-1.5 pr-3 text-left font-semibold">{isVi ? 'Dạng câu' : 'Type'}</th>
@@ -109,7 +109,7 @@ export function CoveragePanel({ lang = 'en', bankVersion, onError, onFill, onQue
     <div className="grid gap-3 grid-cols-[minmax(0,1fr)] max-w-[1160px] pb-4" data-testid="admin-coverage">
       <p className="border border-rule rounded-[6px] bg-paper-sheet px-3.5 py-2 text-xs text-ink-secondary">
         <span className="font-semibold text-ink">{isVi ? 'Mục tiêu:' : 'Targets:'}</span> {isVi ? '6 đề không trùng mỗi môn · Dễ/Trung bình/Khó 4:3:3. Biểu đồ chỉ tính số câu đủ cho từng dạng, không cộng phần dư. Mỗi ô ghi số câu đang dùng/mục tiêu (+chờ duyệt) kèm thanh tỉ lệ; ô tô màu ghi số câu còn thiếu.' : '6 repeat-free tests per section · 4:3:3 difficulty mix. Bars cap each type at its target. Cells show '}
-        {!isVi && <><span className="tabular-figures text-ink">served/target (+pending)</span> with a bar of the share served; shaded cells say how many are missing.</>}
+        {!isVi && <><span className="text-ink">served/target (+pending)</span> with a bar of the share served; shaded cells say how many are missing.</>}
       </p>
       <div className="grid gap-3 md:grid-cols-3" data-testid="coverage-charts">
         {coverage.sections.map((entry) => (
