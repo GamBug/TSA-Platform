@@ -13,7 +13,9 @@ On the public site the page is **view only** by default (`DEMO_LIVE_ADMIN_ENABLE
 with `DEMO_LIVE_ADMIN_ENABLED=true` on staging/live, the workbench unlocks full `AdminBao` live editing (publish,
 withhold, move, bulk actions, **AI studio** with `GPT-` draft creation, inline batch
 question editor, and 1-click **Update live exams** reload) and contributor (`SUB_ADMIN`) draft creation without any
-local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle.
+local Jev/CLI calls (`ensurePool()`). The admin UI defaults to Vietnamese (`vi`) with a 1-click English (`EN`) toggle; since 2026-12-18 the AI studio,
+accounts, feedback, coverage and publish panels are fully Vietnamese too, and on phones the admin tabs scroll sideways
+in one row.
 Decision: [OPEN_DECISIONS 2026-11-24](../decisions/OPEN_DECISIONS.md#question-ids-identical-images-three-states-ai-writers-and-the-view-only-public-admin--2026-11-24)
 and [OPEN_DECISIONS 2026-12-10](../decisions/OPEN_DECISIONS.md#adr-011-live-web-non-technical-admin-and-contributor-workbench--2026-12-10).
 
@@ -176,8 +178,8 @@ a practice choice. Transcriptions keep the source's types under either setting.
 
 The **Coverage** charts count filled slots by difficulty, capping each type at its own target. Pending and unrated
 questions do not fill slots. Below the charts, each section has a table of question type by level (EASY, MEDIUM, HARD, unrated): each cell is
-"served / target", with pending questions (written in a chat but not published) in brackets, and turns red while
-questions are missing. Under it: the test-shaped passage sets of Reading and Science (at least 3 types, one of them
+"served/target", with pending questions (written in a chat but not published) in brackets, a thin bar of the share
+served in the level's colour, and, while questions are missing, a shaded background and "n missing" ("thiếu n"). Under it: the test-shaped passage sets of Reading and Science (at least 3 types, one of them
 fill-in, typed or drag-and-drop, every question rated, levels within one question of 4:3:3), tests of stock without
 repeats, and the plan of the next batch. Targets (owner decision D5, 2026-12-06): 6 tests of stock per section, the type
 shares above and levels 4:3:3; levels are the AI difficulty ratings, else the author's label.

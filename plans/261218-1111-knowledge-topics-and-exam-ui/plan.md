@@ -1,6 +1,6 @@
 ---
 title: "Handbook knowledge, Science passages, topic spread, reuse window, exam UI and waiting cat"
-status: in-progress
+status: completed
 priority: P1
 branch: main
 created: 2026-12-18
@@ -43,6 +43,9 @@ review only for the migration. Live publish, VPS Bank changes, deployment and pu
 | 9 | [Operations and documents](phase-09-operations-and-documents.md) | OPS-113 | Task J review, owner gates listed, guides and state updated |
 
 Order: 0 → 1 → 2 → 3 → 4 → 5; 6 → 7 → 8 after 0; 9 last.
+
+Closed locally on 2026-12-18 ([review and owner gates](../reports/review-261218-1346-adr015-and-owner-gates.md)). The owner's
+live steps and screenshot acceptance remain.
 
 ## Acceptance
 

@@ -1,42 +1,29 @@
-# Handoff — Shared admin Bank
+# Handoff — Handbook knowledge, topics and exam UI
 
-Codex, 2026-12-13 +07:00. Owner request on main at `7c20ac5`. See the
-[plan](../../plans/261213-1532-shared-bank/plan.md) and [rollout procedure](../guides/PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank).
-The owner authorized read-only comparison and conditional backup and activation. After the owner unlocked SSH,
-the PC and VPS copies matched on all 2,261 common versions and 84 images. The VPS also has eight free AI
-Science drafts. Both hosts have verified `track-b-backups/shared-261213-2050` copies beside their Banks.
-The VPS backup contains a separate `prepared/` folder with 145 merged review entries and eight generation
-flags verified by the staged release. No draft was published.
+Claude Code (Opus 5.5), 2026-12-18 +07:00. Owner request of 2026-12-18 on `main`; see the
+[plan](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md), [ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18)
+and the [review with the owner's gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md).
 
-The owner approved clearing the old untimed attempt. The deployment rechecked for other active attempts
-and compared both Banks against their backups. Release `demo-261213-rc2` at `a74b275` replaced `demo-261212-rc1`.
-The new five-minute limits apply to reservations and waiting between sections. The VPS login is unchanged.
-The PC launcher now uses the owner-approved private password file as documented in the runbook.
-
-The live smoke check verified the five-minute reservation and submitted its synthetic attempt. The subsequent
-active count was zero. A PC launcher using a disposable Bank copy and the real SSH relay signed in, showed
-2,269 versions and eight flagged drafts, retrieved a verified image and refreshed. No production question edit
-or real Decider call was made. The local password fallback and smoke cleanup are PC-side follow-ups.
-
-## Previous admin workspace changes
-
-Codex, 2026-12-13 +07:00. Direct owner request on clean main at `3c523fc`.
-See the [plan](../../plans/261213-1507-admin-workspace/plan.md) and
-[owner approval](../decisions/OPEN_DECISIONS.md#owner-decision-on-adminbao-free-ai-usage--2026-12-13).
-
-The candidate web admin now has a System disclosure and coverage charts. The free usage ledger exempts AdminBao
-from site daily caps. Live AI Studio requests a provisional difficulty from Decider with the existing Jev rubric
-and a free-only key. Saved live AI versions enter the recheck log at draft creation. Local Jev is unchanged.
+All ten phases are committed locally (17 commits ahead of `origin/main`, not pushed): Science questions need a passage
+(the 21 without one are withheld on a rehearsal copy only), Jev 1.16, the handbook knowledge map and topic labels (1,054
+labels applied on a copy only), topic-spread selection with a three-attempt reuse window and 30-day guests (migration
+`039`), the question board on the left, the pixel cat, the per-type review, the red full-test card, the complete
+Vietnamese admin mode and the admin coverage and traffic refinements.
 
 ## Verification evidence
 
-Node 24.18.0, PostgreSQL and Chromium on disposable local data. The commit records final gate results.
-The first browser launch had no usable sandbox. The browser reruns exposed a race with the post-publish refresh
-and a viewport reset after the coverage screenshots. The script waits for the approved state and restores 1280px.
-The browser cleanup check saw concurrent demo database suites, so its final run is isolated.
-No independent reviewer. Focused admin and demo database suites cover the change. No full unrelated database sweep.
+Node 24.18.0, PostgreSQL 18 and Chromium on disposable data. `npm run verify`, `verify:student`,
+`test:student-web:browser`, `test:student-web:public`, `test:demo:uni:browser` and `test:demo:public` passed on the
+final commits; the topic-spread, difficulty-shaping and reuse-window PostgreSQL tests passed when migration `039` was committed. Nine alternating capacity runs
+under a 1 vCPU / 1 GB cgroup showed no exam-generation regression. The retained Bank was not written; an attempt to apply
+the labels to it was refused by the session's safety check and not repeated.
 
 ## Continuation
 
-No deploy, push, retained Bank change or paid call. The live server still runs the prior release. A real authenticated
-Decider score remains unverified. The PC should use the updated tag parser before a live draft recheck.
+Owner gates, in order: push, VPS baseline, live Science withhold, `publish:live` (applies migration `039`), live topic
+labels, one real Jev 1.16 batch, the traffic exclusion secret. New Science passages are the next content need (served
+Science drops to 233 after the withhold). Left out on purpose: the admin density switch and day-month traffic dates.
+
+## Previous handoff
+
+The shared admin Bank handoff of 2026-12-13 is in Git history (`git log -- docs/agents/LAST_HANDOFF.md`).

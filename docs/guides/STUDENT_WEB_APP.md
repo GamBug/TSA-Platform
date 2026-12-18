@@ -41,10 +41,12 @@ Owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-dec
   full-test card, whose button starts the guest.
 - During a section test or a full test the site header and footer are hidden; they return on the full-test home, the
   reservation, grading and the result.
-- The question board has its own "Ẩn" button. Hidden, wide screens (1024 px and up) give the question the full width
-  and keep a slim "Bảng câu hỏi" tab on the right edge; phones keep one row "Bảng câu hỏi · Đã làm n/N" with "Hiện".
-  The top bar's "Ẩn bảng câu hỏi" still works on wide screens, and the choice is remembered in the browser. With the
-  board hidden a Reading passage and its question sit side by side from 1024 px instead of 1280 px.
+- The question board sits on the left from 1024 px, so the eye meets it before the question (owner request of
+  2026-12-18). It has its own "Ẩn" button. Hidden, wide screens give the question the full width and keep a slim
+  "Bảng câu hỏi" tab on the left edge; phones keep one row "Bảng câu hỏi · Đã làm n/N" with "Hiện". Phones under
+  640 px start with the board hidden until the student opens it. The top bar's "Ẩn bảng câu hỏi" still works on wide
+  screens, and the choice is remembered in the browser. With the board hidden a Reading passage and its question sit
+  side by side from 1024 px instead of 1280 px.
 - The header has a "Quản trị" button to the admin page wherever the server names one: on the local demo and, view
   only, on the public site.
 
@@ -61,7 +63,10 @@ The full-test page says "Hiện chưa có bài thi thử đầy đủ nào đư�
 footer links to the About page (`/student/?page=about`: unofficial, no HUST affiliation, no official score, temporary
 guest data). The app routes by query only, so unknown `/student/...` paths stay 404 and unknown `mode` values open
 "Thi từng phần". `npm run test:student-web:public` drives this through a throwaway TLS proxy at 1280, 768 and
-360 px (screenshots in `.local/public-launch-qa/cp3/`, or in `STUDENT_WEB_PUBLIC_ARTIFACT_DIR` when set).
+360 px (screenshots in `.local/public-launch-qa/cp3/`, or in `STUDENT_WEB_PUBLIC_ARTIFACT_DIR` when set), and checks
+that the static waiting room draws its cat. The waiting room sends its own Content-Security-Policy, which allows only
+its own inline script by hash, because the public policy (`script-src 'self'`) would otherwise block its countdown and
+retry.
 
 ## Behavior
 
@@ -76,7 +81,14 @@ guest data). The app routes by query only, so unknown `/student/...` paths stay 
 - Keyboard: A–D chooses a single-choice option, N/P move between questions, F flags a question.
   Flags stay in the browser tab only.
 - Results show server-graded correct counts (per section in the simulation) and never an official
-  score. Keys and explanations appear only in the released review.
+  score: the count is written in ink inside a red-pen circle. Keys and explanations appear only in the released review,
+  which shows every question type side by side ("Bạn chọn" and "Đáp án đúng"; tables for true/false, fill-in and
+  drag-and-drop) and marks each question correct, wrong or "Bỏ trống". It opens on the wrong answers when there are any.
+- Waiting has company: an original pixel cat (drawn for the project, 32×20) walks while a page or the cards load, studies
+  while a test is prepared or graded, and sleeps on the static waiting room. Reduced-motion settings get a still cat.
+- A returning guest does not meet questions from their last three tests when stock allows, and a test spreads over
+  the handbook topics instead of piling up one kind ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18)).
+  The guest is the browser's cookie and lasts 30 days.
 - The unofficial, non-profit and content-source notices come from the same server notice as the old app
   and appear on the home, "Thi từng phần", the sign-in, About and result pages.
 

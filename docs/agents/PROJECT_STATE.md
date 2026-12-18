@@ -11,7 +11,10 @@ Students practise three real-length section tests (Math 40 questions / 60 min, R
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
 section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
 numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. Since 2026-12-08 (WEB-106) the student app opens on four cards (Math, Reading, Science, full test), hides the site header during
-tests and lets the student hide the question board. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
+tests and lets the student hide the question board. Locally since 2026-12-18, not yet live: the board sits on the left,
+waiting shows an original pixel cat, the review shows every question type, every Science question needs a passage, tests
+spread over the TSA handbook's topics and a returning guest avoids the questions of their last three tests (ADR-016;
+[owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 
@@ -108,6 +111,11 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
 (`verify:db`: `test:bank` 188, `test:local` 164, `test:student` 74).
 
 ## Known gaps
+
+- 21 served Science questions (Biology captures of 2026-11-19) have no passage; they are withheld only on a rehearsal copy.
+  The live withhold, the live topic labels, the release of migration `039` and a push of the 17 local commits are the
+  owner's ([gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Served Science then drops to
+  233, below the 240 of six disjoint full tests.
 
 - A real OpenRouter Free studio reply on the deployed server and a real local Jev rating remain unverified. The Jev check is owner-run.
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions

@@ -100,14 +100,18 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## WEB-118 Refine results, entry pages and the admin under the notebook identity
 
-- Status: READY · Priority: P2 · Source: identity plan Phases 4–7
+- Status: DONE locally 2026-12-18 (Claude Code; `npm run verify:student`, `test:student-web:browser`, `test:student-web:public`,
+  `test:demo:uni:browser` and `npm run verify` pass). Left out: the admin density switch and day-month dates beside the
+  traffic date inputs ([report](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#not-done-in-this-plan));
+  the owner's screenshot acceptance is open · Priority: P2 · Source: identity plan Phases 4–7
 - Scope: results and review, Magic Cards and entry pages, admin shell and data views.
 - Acceptance: the identity plan's criteria for those phases.
 - Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:demo:uni:browser`, `npm run verify`.
 
 ## OPS-113 Close the live data plan and list the owner's gates
 
-- Status: READY · Priority: P2 · Source: live data plan Task J; owner, 2026-12-18
+- Status: DONE locally 2026-12-18 ([review and owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md));
+  the gates themselves are the owner's · Priority: P2 · Source: live data plan Task J; owner, 2026-12-18
 - Scope: ADR-015 review of the integrated revision; owner-run gates with exact commands; guides, state and handoff.
 - Acceptance: a review report; every owner action listed; documents current.
 - Verify: `npm run verify`.
