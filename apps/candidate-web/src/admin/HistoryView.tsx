@@ -233,7 +233,7 @@ export function HistoryView({
           className="shrink-0 inline-flex items-center px-2.5 h-8 text-xs font-semibold border border-pen-red/60 bg-paper-sheet text-pen-red hover:bg-pen-red-wash cursor-pointer rounded-[4px]">
           {c.historyUndoLatest}
         </button>
-      ) : <span className="shrink-0 text-[11px] text-ink-secondary">{c.historyBackupGone}</span>
+      ) : <span className="shrink-0 text-xs text-ink-secondary">{c.historyBackupGone}</span>
     }
     const undo = reverseUndoFor(entry)
     if (undo) {
@@ -244,7 +244,7 @@ export function HistoryView({
         </button>
       )
     }
-    return isBankChange(entry) ? <span className="shrink-0 text-[11px] text-ink-secondary">{c.historyNoReverse}</span> : null
+    return isBankChange(entry) ? <span className="shrink-0 text-xs text-ink-secondary">{c.historyNoReverse}</span> : null
   }
 
   const coverageReasons: string[] = []
@@ -328,7 +328,7 @@ export function HistoryView({
       )}
 
       <div className="shrink-0 flex flex-wrap items-end gap-2 pb-1">
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {c.historyFilterUser}
           <input
             type="text"
@@ -344,7 +344,7 @@ export function HistoryView({
           </datalist>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {isVi ? 'Loại danh tính' : 'Identity'}
           <select value={identityFilter} onChange={(event) => setIdentityFilter(event.target.value as AuditIdentityFilter)}
             data-testid="admin-history-identity-filter" className={selectClass}>
@@ -354,7 +354,7 @@ export function HistoryView({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {c.historyFilterAction}
           <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as AuditCategoryFilter)}
             data-testid="admin-history-action-filter" className={selectClass}>
@@ -364,7 +364,7 @@ export function HistoryView({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {isVi ? 'Kết quả' : 'Outcome'}
           <select value={outcomeFilter} onChange={(event) => setOutcomeFilter(event.target.value)}
             data-testid="admin-history-outcome-filter" className={selectClass}>
@@ -375,7 +375,7 @@ export function HistoryView({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {isVi ? 'Môi trường' : 'Source'}
           <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as AuditSourceFilter)}
             data-testid="admin-history-source-filter" className={selectClass}>
@@ -385,13 +385,13 @@ export function HistoryView({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {isVi ? 'Từ ngày (VN)' : 'From (VN)'}
           <input type="date" value={fromFilter} onChange={(event) => setFromFilter(event.target.value)}
             data-testid="admin-history-from" className={selectClass} />
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-secondary">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-secondary">
           {isVi ? 'Đến ngày (VN)' : 'To (VN)'}
           <input type="date" value={toFilter} onChange={(event) => setToFilter(event.target.value)}
             data-testid="admin-history-to" className={selectClass} />
@@ -412,10 +412,10 @@ export function HistoryView({
                   <div className="text-sm text-ink">
                     {describeAuditEntry(entry, lang, names)}
                     {entry === latest && (
-                      <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-ink text-paper-sheet align-middle">{c.historyLatestNote}</span>
+                      <span className="ml-2 px-1.5 py-0.5 text-xs font-bold rounded-full bg-ink text-paper-sheet align-middle">{c.historyLatestNote}</span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-secondary">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
                     <span className={`px-1.5 py-0.5 rounded-[3px] border font-semibold ${identityBadgeClass(identity.kind)}`}
                       data-testid="admin-history-identity">
                       {identity.text}

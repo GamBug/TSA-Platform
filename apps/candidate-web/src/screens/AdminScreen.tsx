@@ -297,10 +297,10 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
               className={`-mb-px inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{c.tabs[key]}
-              {key === 'questions' && overview && <span className="tabular-figures text-[11px] font-normal text-ink-secondary">{number.format(overview.total)}</span>}
+              {key === 'questions' && overview && <span className="tabular-figures text-xs font-normal text-ink-secondary">{number.format(overview.total)}</span>}
               {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
                 <span data-testid="admin-feedback-badge"
-                  className="tabular-figures px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-pen-red text-paper-sheet leading-none">
+                  className="tabular-figures px-1.5 py-0.5 text-xs font-bold rounded-full bg-pen-red text-paper-sheet leading-none">
                   {overview?.feedbackNewCount}
                 </span>
               )}
@@ -363,11 +363,11 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
             <h1 className="font-display text-lg leading-tight font-semibold text-ink tracking-tight">{c.adminTitle}</h1>
             <span data-testid="admin-role-pill"
-              className={`text-[10px] font-semibold px-1.5 py-px rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
+              className={`text-xs font-semibold px-1.5 py-px rounded-[3px] border ${isOwner ? 'border-ink/30 bg-paper-recessed text-ink' : 'border-ochre/60 bg-ochre-wash text-ink'}`}>
               {isOwner ? c.ownerRole : c.contributorRole}
             </span>
             {overview && (
-              <p className="text-[11px] text-ink-secondary tabular-figures" data-testid="admin-overview">
+              <p className="text-xs text-ink-secondary tabular-figures" data-testid="admin-overview">
                 {number.format(overview.total)} {c.versionsCount} · {overview.contentMode === 'REHEARSAL' ? c.rehearsalContent : c.realBank} · {c.readAtPrefix} {new Date(overview.readAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
                 {overview.readOnly ? ` · ${c.viewOnlyPublic}` : ''}
               </p>
@@ -384,7 +384,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
             </p>
           )}
           {isOwner && (overview?.traffic || (overview?.health && Object.values(overview.health).some((value) => value !== undefined))) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-ink-secondary tabular-figures">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium text-ink-secondary tabular-figures">
               {overview?.traffic && (
                 <span data-testid="admin-traffic-strip">
                   {c.trafficLabel}: <strong className="text-ink">{number.format(overview.traffic.activeDevices)}
@@ -565,7 +565,7 @@ function SectionStats({ lang, overview, activeSection, onSelectSection }: {
                 <span>{sectionLabels[section]}</span>
                 <span className="tabular-figures font-semibold text-ink">{number.format(total)}</span>
               </span>
-              <span className="flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-figures">
+              <span className="flex flex-wrap items-center gap-x-2.5 text-xs tabular-figures">
                 {states.map((stateName) => (
                   <span key={stateName} className={STATE_COLORS[stateName]}>
                     {number.format(counts[stateName] ?? 0)} {stateLabels[stateName].toLowerCase()}
@@ -603,7 +603,7 @@ const QuestionListRow = React.memo(function QuestionListRow({
         data-testid="admin-question-item" data-version-id={item.versionId}
         className="flex-1 min-w-0 text-left px-3 py-2 cursor-pointer">
         <span className="flex items-center justify-between gap-2 min-w-0">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-[11px] text-ink-secondary">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-xs text-ink-secondary">
             <span className="font-mono text-[11.5px] font-semibold text-ink" data-testid="admin-question-id">{item.displayId}</span>
             <StateBadge lang={lang} state={item.state} eligible={item.eligible} variant="plain" />
             <span>{sectionLabels[item.section]}</span>
@@ -882,7 +882,7 @@ function QuestionsTab({ lang, bankVersion, canChange, liveAdminEnabled, hideAnsw
                 </button>
               )}
             </div>
-            <span className="hidden lg:inline text-[11px] text-ink-muted">{c.keyboardHint}</span>
+            <span className="hidden lg:inline text-xs text-ink-muted">{c.keyboardHint}</span>
           </div>
         </div>
 
@@ -1053,7 +1053,7 @@ function QuestionActions({
           )}
           {active && (
             <div className="flex flex-wrap items-end gap-1.5">
-              <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">{c.moveTo}
+              <label className="grid gap-1 text-xs font-semibold text-ink-secondary">{c.moveTo}
                 <select className={`${fieldClass} admin-select`} value={target} onChange={(e) => setTarget(e.target.value as Section)} data-testid="admin-action-section">
                   {SECTIONS.filter((value) => value !== detail.section).map((value) => <option key={value} value={value}>{sectionLabels[value]}</option>)}
                 </select>
@@ -1065,7 +1065,7 @@ function QuestionActions({
         </div>
         {active && (
           <div className="flex flex-wrap items-end gap-1.5 flex-1 min-w-[220px] max-w-[420px]">
-            <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary flex-1 min-w-[140px]">{c.withholdReasonLabel}
+            <label className="grid gap-1 text-xs font-semibold text-ink-secondary flex-1 min-w-[140px]">{c.withholdReasonLabel}
               <input className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
                 placeholder={c.withholdReasonPlaceholder} data-testid="admin-action-reason" />
             </label>
@@ -1158,7 +1158,7 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="font-mono text-sm font-semibold text-ink" data-testid="admin-detail-id">{detail.displayId}</span>
           <button type="button" onClick={() => void copyId()} data-testid="admin-copy-id"
-            className="px-2 py-0.5 text-[11px] font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink hover:border-ink cursor-pointer">
+            className="px-2 py-0.5 text-xs font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink hover:border-ink cursor-pointer">
             {copied ? c.copiedId : c.copyId}
           </button>
           <StateBadge lang={lang} state={detail.state} eligible={detail.eligible} />
@@ -1166,7 +1166,7 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
           {detail.quarantineReason && <span className="text-xs text-pen-red">{detail.quarantineReason}</span>}
         </div>
         <div className="flex items-center gap-1.5">
-          {position && <span className="text-[11px] tabular-figures text-ink-muted mr-1">{position}</span>}
+          {position && <span className="text-xs tabular-figures text-ink-muted mr-1">{position}</span>}
           <button type="button" className={navBtn} disabled={!onPrev} onClick={onPrev} aria-label={c.prev}>
             <IconChevronLeft size={13} />{c.prev}
           </button>

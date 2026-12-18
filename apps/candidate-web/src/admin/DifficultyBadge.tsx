@@ -9,7 +9,7 @@ import { ADMIN_LEVEL_LABELS, type AdminLang } from '@/admin/admin-i18n'
 export const LEVELS: Level[] = ['EASY', 'MEDIUM', 'HARD']
 
 /** The look every admin chip shares (level, state and section chips). */
-export const CHIP = 'inline-flex items-center gap-1 px-1.5 py-px text-[11px] font-semibold leading-[18px] border rounded-[3px] whitespace-nowrap'
+export const CHIP = 'inline-flex items-center gap-1 px-1.5 py-px text-xs font-semibold leading-[18px] border rounded-[3px] whitespace-nowrap'
 export const NEUTRAL_CHIP = 'text-ink-secondary bg-paper-sheet border-rule-strong'
 
 export const LEVEL_CHIP: Record<Level, string> = {

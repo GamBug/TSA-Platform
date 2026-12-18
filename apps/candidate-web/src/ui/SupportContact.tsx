@@ -60,7 +60,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
         <h2 id="support-contact-heading" className="font-display text-base font-semibold text-ink">
           Liên hệ hỗ trợ
         </h2>
-        <p className="mt-0.5 text-xs text-ink-secondary">
+        <p className="mt-0.5 text-[13px] text-ink-secondary">
           Cần hỗ trợ chung hoặc góp ý về trang luyện tập? Với lỗi cụ thể của từng câu hỏi, bạn vẫn có thể dùng nút Góp ý trong bài làm hoặc phiếu chấm.
         </p>
       </div>
@@ -71,7 +71,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
             <a
               href={`mailto:${email}`}
               data-testid="support-email-link"
-              className={`${buttonClass.secondary} min-h-[40px] text-xs`}
+              className={`${buttonClass.secondary} min-h-[40px] text-[13px]`}
             >
               Gửi email
             </a>
@@ -79,7 +79,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
               type="button"
               onClick={() => void handleCopyEmail()}
               data-testid="support-copy-email"
-              className={`${buttonClass.secondary} min-h-[40px] text-xs`}
+              className={`${buttonClass.secondary} min-h-[40px] text-[13px]`}
             >
               Sao chép email
             </button>
@@ -91,7 +91,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
             target="_blank"
             rel="noopener noreferrer"
             data-testid="support-zalo-link"
-            className={`${buttonClass.secondary} min-h-[40px] text-xs`}
+            className={`${buttonClass.secondary} min-h-[40px] text-[13px]`}
           >
             Tham gia nhóm Zalo
           </a>
@@ -99,7 +99,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
       </div>
 
       {email && (
-        <p className="text-xs text-ink-secondary">
+        <p className="text-[13px] text-ink-secondary">
           Email hỗ trợ:{' '}
           <code className="font-mono text-ink break-all select-all" data-testid="support-email-text">
             {email}
@@ -108,20 +108,20 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
       )}
 
       {zaloUrl && (
-        <p className="text-xs text-ink-secondary" data-testid="support-zalo-note">
+        <p className="text-[13px] text-ink-secondary" data-testid="support-zalo-note">
           Liên kết mở nhóm hỗ trợ bên ngoài trên Zalo ở tab mới (không gửi kèm bài làm hay thông tin phiên của bạn).
         </p>
       )}
 
       <div aria-live="polite" className="space-y-1.5">
         {copyState === 'copied' && (
-          <p className="text-xs font-semibold text-ink-green" data-testid="support-copy-status">
+          <p className="text-[13px] font-semibold text-ink-green" data-testid="support-copy-status">
             Đã sao chép địa chỉ email.
           </p>
         )}
         {copyState === 'fallback' && email && (
           <div className="space-y-1" data-testid="support-copy-fallback">
-            <label htmlFor="support-email-fallback-input" className="block text-xs text-ochre-text font-semibold">
+            <label htmlFor="support-email-fallback-input" className="block text-[13px] text-ochre-text font-semibold">
               Trình duyệt không hỗ trợ sao chép tự động — hãy chọn và sao chép thủ công:
             </label>
             <input
@@ -131,7 +131,7 @@ export function SupportContact({ support: explicitSupport, copyText }: SupportCo
               readOnly
               value={email}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full max-w-[320px] h-9 px-2.5 text-xs font-mono bg-paper text-ink border border-rule-strong rounded-[4px]"
+              className="w-full max-w-[320px] h-9 px-2.5 text-[13px] font-mono bg-paper text-ink border border-rule-strong rounded-[4px]"
             />
           </div>
         )}

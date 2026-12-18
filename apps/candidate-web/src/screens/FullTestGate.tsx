@@ -25,7 +25,7 @@ export function FullTestGate({ busy, message, onEnter }: { busy: boolean; messag
       <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)] lg:items-center"
         data-testid="simulation-gate">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-pen-red uppercase tracking-wide">Thi thử đầy đủ</p>
+          <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">Thi thử đầy đủ</p>
           <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">100 câu, 3 đồng hồ</h1>
           <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Ba phần thi liên tiếp, mỗi phần có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
           <ol className="mt-6 max-w-[34rem] border-t border-ink divide-y divide-rule text-sm">

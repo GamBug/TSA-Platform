@@ -60,7 +60,7 @@ function dayCellTone(day: TrafficCalendarDay, selected: boolean): string {
 
 function StatusPill({ status, lang }: { status: TrafficDataStatus; lang: AdminLang }) {
   return (
-    <span className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold border rounded-[3px] whitespace-nowrap ${trafficStatusTone(status)}`}>
+    <span className={`inline-flex items-center px-1.5 py-0.5 text-xs font-semibold border rounded-[3px] whitespace-nowrap ${trafficStatusTone(status)}`}>
       {TRAFFIC_STATUS_LABELS[lang][status]}
     </span>
   )
@@ -220,7 +220,7 @@ export function TrafficPanel({
               {report && (
                 <span
                   data-testid="traffic-source-badge"
-                  className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border rounded-[3px] ${
+                  className={`inline-flex items-center px-2 py-0.5 text-xs font-semibold border rounded-[3px] ${
                     report.source === 'live'
                       ? 'border-ink-green/50 bg-ink-green-wash text-ink-green'
                       : 'border-rule-strong bg-paper-recessed text-ink'
@@ -233,7 +233,7 @@ export function TrafficPanel({
               )}
               <span
                 data-testid="traffic-timezone"
-                className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono border border-rule rounded-[3px] bg-paper text-ink-secondary"
+                className="inline-flex items-center px-2 py-0.5 text-xs font-mono border border-rule rounded-[3px] bg-paper text-ink-secondary"
               >
                 {report?.timezone ?? 'Asia/Ho_Chi_Minh'} (UTC+7)
               </span>
@@ -331,7 +331,7 @@ export function TrafficPanel({
               {isVi ? '30 ngày' : '30 days'}
             </button>
           </div>
-          <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">
+          <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
             <span>{isVi ? 'Từ ngày (VN)' : 'From (VN)'}</span>
             <input
               type="date"
@@ -341,7 +341,7 @@ export function TrafficPanel({
               data-testid="traffic-filter-from"
             />
           </label>
-          <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">
+          <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
             <span>{isVi ? 'Đến ngày (VN)' : 'To (VN)'}</span>
             <input
               type="date"
@@ -351,7 +351,7 @@ export function TrafficPanel({
               data-testid="traffic-filter-to"
             />
           </label>
-          <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary min-w-[140px]">
+          <label className="grid gap-1 text-xs font-semibold text-ink-secondary min-w-[140px]">
             <span>{isVi ? 'Phần thi' : 'Section'}</span>
             <select
               className={fieldClass}
@@ -364,7 +364,7 @@ export function TrafficPanel({
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary min-w-[165px]">
+          <label className="grid gap-1 text-xs font-semibold text-ink-secondary min-w-[165px]">
             <span>{isVi ? 'Chế độ thi' : 'Practice mode'}</span>
             <select
               className={fieldClass}
@@ -378,7 +378,7 @@ export function TrafficPanel({
             </select>
           </label>
           {hasLiveChannel && (
-            <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary min-w-[130px]">
+            <label className="grid gap-1 text-xs font-semibold text-ink-secondary min-w-[130px]">
               <span>{isVi ? 'Nguồn số liệu' : 'Source'}</span>
               <select
                 className={fieldClass}
@@ -404,61 +404,61 @@ export function TrafficPanel({
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"
           >
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Lượt bắt đầu' : 'Starts'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Lượt bắt đầu' : 'Starts'}</p>
               <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-starts">
                 {formatTrafficCount(report.totals.starts, lang)}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
                 {isVi ? 'Giữ chỗ:' : 'Reserved:'} {formatTrafficCount(report.totals.reservations, lang)}
               </p>
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Đỉnh bài đang mở' : 'Peak open attempts'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Đỉnh bài đang mở' : 'Peak open attempts'}</p>
               <p className="mt-1 text-xl font-bold tabular-figures text-pen-red" data-testid="traffic-total-peak">
                 {formatTrafficCount(report.totals.peakConcurrent, lang)}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-secondary">
+              <p className="mt-0.5 text-xs text-ink-secondary">
                 {isVi ? 'Không phải số người trực tuyến' : 'Not online people'}
               </p>
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Nộp bài' : 'Submissions'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Nộp bài' : 'Submissions'}</p>
               <p className="mt-1 text-xl font-bold tabular-figures text-ink-green" data-testid="traffic-total-submissions">
                 {formatTrafficCount(report.totals.submissions, lang)}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
                 {isVi ? 'Tỉ lệ hoàn thành:' : 'Cohort rate:'}{' '}
                 {cohortCompletionPercent(report.totals.cohort) !== null ? `${cohortCompletionPercent(report.totals.cohort)}%` : '—'}
               </p>
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Hết giờ' : 'Expirations'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Hết giờ' : 'Expirations'}</p>
               <p className="mt-1 text-xl font-bold tabular-figures text-ochre-text" data-testid="traffic-total-timeouts">
                 {formatTrafficCount(report.totals.timeouts, lang)}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-secondary tabular-figures">
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-figures">
                 {isVi ? 'Hủy:' : 'Cancelled:'} {formatTrafficCount(report.totals.cancellations, lang)} · {isVi ? 'Vô hiệu:' : 'Invalid:'} {formatTrafficCount(report.totals.invalidations, lang)}
               </p>
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Phòng chờ' : 'Waiting room'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Phòng chờ' : 'Waiting room'}</p>
               <p className="mt-1 text-xl font-bold tabular-figures text-ink" data-testid="traffic-total-waiting">
                 {report.reporting.waitingRoomMeasured
                   ? formatTrafficCount(report.totals.waitingRoomHits, lang)
                   : (isVi ? 'Chưa đo' : 'Not measured')}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-secondary">
+              <p className="mt-0.5 text-xs text-ink-secondary">
                 {report.reporting.waitingRoomMeasured
                   ? (isVi ? 'Lượt chuyển phòng chờ' : 'Measured redirects')
                   : (isVi ? 'Chưa bật bộ đếm phòng chờ' : 'Waiting room not measured')}
               </p>
             </article>
             <article className="border border-rule-strong rounded-[6px] bg-paper-sheet p-3">
-              <p className="text-[11px] font-semibold text-ink-secondary">{isVi ? 'Trạng thái dữ liệu' : 'Data status'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">{isVi ? 'Trạng thái dữ liệu' : 'Data status'}</p>
               <div className="mt-1.5" data-testid="traffic-total-status">
                 <StatusPill status={report.totals.dataStatus} lang={lang} />
               </div>
-              <p className="mt-1 text-[11px] text-ink-secondary tabular-figures">
+              <p className="mt-1 text-xs text-ink-secondary tabular-figures">
                 {isVi
                   ? `Thiếu ${report.totals.missingHours}g · Giảm tải ${report.totals.shedHours}g · Chưa thu ${report.totals.uncollectedHours}g`
                   : `${report.totals.missingHours}h missing · ${report.totals.shedHours}h shed · ${report.totals.uncollectedHours}h uncollected`}
@@ -481,7 +481,7 @@ export function TrafficPanel({
                   <h3 className="text-sm font-semibold text-ink">{title}</h3>
                   <StatusPill status={data.dataStatus} lang={lang} />
                 </div>
-                <p className="text-[11px] text-ink-secondary tabular-figures">
+                <p className="text-xs text-ink-secondary tabular-figures">
                   {data.from} → {data.to} {isVi ? 'so với' : 'vs'} {data.previous.from} → {data.previous.to}{' '}
                   ({TRAFFIC_STATUS_LABELS[lang][data.previous.dataStatus]})
                 </p>
@@ -522,7 +522,7 @@ export function TrafficPanel({
               <h3 className="text-sm font-semibold text-ink">
                 {isVi ? 'Hoàn thành theo nhóm ngày bắt đầu' : 'Completion by start cohort'}
               </h3>
-              <p className="text-[11px] text-ink-secondary">
+              <p className="text-xs text-ink-secondary">
                 {isVi
                   ? 'Các bài chưa đóng được tách riêng thành Đang chờ xử lý.'
                   : 'Unclosed attempts remain separate as Pending.'}
@@ -575,7 +575,7 @@ export function TrafficPanel({
               </span>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-semibold text-ink-secondary">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-xs font-semibold text-ink-secondary">
               {TRAFFIC_WEEKDAYS[lang].map((dayName) => (
                 <div key={dayName} className="py-1">{dayName}</div>
               ))}
@@ -605,16 +605,16 @@ export function TrafficPanel({
                     onKeyDown={(e) => handleCalendarKeyDown(day.date, e)}
                     className={`min-w-0 min-h-[54px] sm:min-h-[64px] p-1 sm:p-2 rounded-[4px] border text-left flex flex-col justify-between cursor-pointer transition-colors ${dayCellTone(day, selected)}`}
                   >
-                    <span className="flex items-center justify-between gap-0.5 text-[10px] sm:text-[11px] font-mono leading-none">
+                    <span className="flex items-center justify-between gap-0.5 text-xs sm:text-xs font-mono leading-none">
                       <span className={selected ? 'font-bold text-pen-red' : 'text-ink-secondary'}>{formatShortVnDate(day.date)}</span>
                       {hasGap && (
-                        <span className="text-[9px] font-bold text-pen-red" title={TRAFFIC_STATUS_LABELS[lang][day.dataStatus]}>!</span>
+                        <span className="text-xs font-bold text-pen-red" title={TRAFFIC_STATUS_LABELS[lang][day.dataStatus]}>!</span>
                       )}
                     </span>
                     <span className="mt-1 text-xs sm:text-sm font-bold tabular-figures leading-tight text-ink truncate">
                       {uncollected ? '—' : formatTrafficCount(day.starts, lang)}
                     </span>
-                    <span className="hidden sm:block text-[10px] text-ink-secondary tabular-figures truncate">
+                    <span className="hidden sm:block text-xs text-ink-secondary tabular-figures truncate">
                       {uncollected
                         ? TRAFFIC_STATUS_LABELS[lang][day.dataStatus]
                         : `${isVi ? 'đỉnh' : 'pk'} ${formatTrafficCount(day.peakConcurrent, lang)}`}
@@ -624,7 +624,7 @@ export function TrafficPanel({
               }))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-secondary pt-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary pt-1">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-[2px] border border-rule bg-paper-sheet inline-block" aria-hidden="true" />
                 {isVi ? 'Đo đủ (0 = thật sự 0 lượt)' : 'Measured (0 = true zero)'}
@@ -720,7 +720,7 @@ export function TrafficPanel({
                 return (
                   <div key={h.hour} className="flex flex-col items-center justify-end h-full min-w-0" title={`${h.label}: ${val}`}>
                     <div className={`w-full rounded-t-[2px] ${barTone}`} style={{ height: `${pct}%` }} />
-                    <span className="text-[9px] font-mono text-ink-muted leading-none mt-0.5">{String(h.hour).padStart(2, '0')}</span>
+                    <span className="text-xs font-mono text-ink-muted leading-none mt-0.5">{String(h.hour).padStart(2, '0')}</span>
                   </div>
                 )
               })}

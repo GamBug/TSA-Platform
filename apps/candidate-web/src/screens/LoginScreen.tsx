@@ -14,9 +14,9 @@ export function LoginScreen({ busy, message, onLogin }: {
 }) {
   return (
     <main className="flex-1 grid grid-cols-1 lg:grid-cols-[176px_1fr]">
-      <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-xs font-semibold text-ink-secondary">Trang 01 · Đăng nhập</div>
+      <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-[13px] font-semibold text-ink-secondary">Trang 01 · Đăng nhập</div>
       <section className="px-5 py-10 sm:px-10 sm:py-14 max-w-[760px]" data-testid="login">
-        <p className="text-xs font-semibold text-ink-secondary mb-3">Vở luyện tập đánh giá tư duy bậc THPT</p>
+        <p className="text-[13px] font-semibold text-ink-secondary mb-3">Vở luyện tập đánh giá tư duy bậc THPT</p>
         <h1 tabIndex={-1} className="font-display text-[32px] sm:text-[48px] leading-[1.1] font-semibold text-ink tracking-[-0.02em]">
           Chọn hồ sơ để bắt đầu luyện tập
         </h1>

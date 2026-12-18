@@ -103,7 +103,7 @@ export function ReviewList({
               aria-pressed={filter === key}
               onClick={() => setFilter(key)}
               data-testid={`review-filter-${key}`}
-              className={`px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+              className={`px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
                 filter === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'
               }`}
             >
@@ -121,7 +121,7 @@ export function ReviewList({
             aria-selected={sectionTab === 'all'}
             onClick={() => setSectionTab('all')}
             data-testid="review-section-all"
-            className={`px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+            className={`px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
               sectionTab === 'all' ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper-sheet text-ink'
             }`}
           >
@@ -137,7 +137,7 @@ export function ReviewList({
                 aria-selected={sectionTab === sec.id}
                 onClick={() => setSectionTab(sec.id)}
                 data-testid={`review-section-${sec.id}`}
-                className={`px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+                className={`px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
                   sectionTab === sec.id ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper-sheet text-ink'
                 }`}
               >
@@ -166,11 +166,11 @@ export function ReviewList({
             <li key={item.slotId} className="py-5 break-inside-avoid" data-testid={`review-item-${item.ordinal}`}>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="tabular-figures text-xs font-bold border border-rule-strong px-2 py-0.5 rounded-[2px]">
+                  <span className="tabular-figures text-[13px] font-bold border border-rule-strong px-2 py-0.5 rounded-[2px]">
                     Câu {String(item.ordinal).padStart(2, '0')}
                   </span>
-                  <span className="text-xs text-ink-secondary">{KIND_LABELS[slot.interaction.type]}</span>
-                  <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 border rounded-[2px] ${
+                  <span className="text-[13px] text-ink-secondary">{KIND_LABELS[slot.interaction.type]}</span>
+                  <span className={`inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 border rounded-[2px] ${
                     correct ? 'text-ink-green border-ink-green bg-ink-green-wash' : 'text-pen-red border-pen-red bg-pen-red-wash'
                   }`}>
                     {correct ? <IconCheck size={12} /> : <IconCross size={12} />}{correct ? 'Đúng' : 'Chưa đúng'}
@@ -212,7 +212,7 @@ export function ReviewList({
                 </ul>
               )}
 
-              <p className="mt-3 tabular-figures text-xs">
+              <p className="mt-3 tabular-figures text-[13px]">
                 <span className="text-ink-secondary">Bài làm: </span>
                 <span className={correct ? 'text-ink-green font-semibold' : 'text-pen-red font-semibold'}>
                   {describeResponse(slot, answerBySlot.get(slot.slotId))}

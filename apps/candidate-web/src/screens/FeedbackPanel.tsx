@@ -208,7 +208,7 @@ export function FeedbackPanel({
                     </span>
                   )}
                 </div>
-                <span className="tabular-figures text-[11px] text-ink-muted">
+                <span className="tabular-figures text-xs text-ink-muted">
                   {new Date(item.at).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}
                 </span>
               </div>
@@ -258,7 +258,7 @@ export function FeedbackPanel({
 
               {isOwner && (
                 <div className="border-t border-rule pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[11px] text-ink-muted">
+                  <span className="text-xs text-ink-muted">
                     {item.reviewedBy ? `${item.reviewedBy}${item.reviewedAt ? ` · ${new Date(item.reviewedAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')}` : ''}` : ''}
                   </span>
                   <div className="flex flex-wrap gap-1.5">

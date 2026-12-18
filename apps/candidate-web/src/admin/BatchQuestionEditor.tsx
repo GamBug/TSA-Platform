@@ -550,7 +550,7 @@ export function QuestionFieldsEditor({
 
       {/* Live student-accurate KaTeX preview */}
       <aside className="border border-rule rounded-[6px] bg-paper-recessed/60 p-3.5 space-y-2.5 min-w-0" data-testid="editor-preview">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
           {isVi ? 'Xem trước hiển thị thí sinh (KaTeX)' : 'Live student preview (KaTeX)'}
         </p>
         <div className="text-xs text-ink-secondary flex flex-wrap gap-2">
@@ -636,7 +636,7 @@ export function BatchQuestionEditor({
         <p className="text-xs font-semibold text-ink">
           {isVi ? 'Chỉnh sửa câu hỏi trực tiếp' : 'Edit question inline'} · <span className="font-mono">{question.question_id}</span>
         </p>
-        <span className="text-[11px] text-ink-secondary">
+        <span className="text-xs text-ink-secondary">
           {isVi ? 'Lưu sẽ đặt lại trạng thái duyệt AI của câu này.' : 'Saving clears stale AI review & rating on this question.'}
         </span>
       </div>

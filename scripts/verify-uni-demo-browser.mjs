@@ -689,7 +689,7 @@ try {
   const raterRows = await evaluate(`[...${query('studio-raters')}.querySelectorAll('li')].map(li=>({role:li.firstElementChild.textContent.trim(),
     level:li.querySelector('[data-level]')?.dataset.level??null,text:li.textContent.replace(/\\s+/g,' ')}))`);
   assert.deepEqual(raterRows.map(({ role, level }) => [role, level]), [['A', 'MEDIUM'], ['B', 'HARD'], ['J', 'MEDIUM']], 'the raters A and B, and Jev as J, each with its level');
-  assert.match(raterRows[2].text, /Jev · typesafe\/jev-1\.14.*81%/, 'Jev\'s row names its model and its confidence');
+  assert.match(raterRows[2].text, /Jev · typesafe\/jev-1\.16.*81%/, 'Jev\'s row names its model and its confidence');
   await capture('10-admin-ai-studio-batch');
 
   // A new chat is only saved settings (no AI call) and keeps the open chat's section. The server refuses one when no

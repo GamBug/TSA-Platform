@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { normalizeSimulationReview, simulationApi, SimulationError, toAnswerValue, toRawValue, type SectionId, type SimulationOffer, type SimulationResult, type SimulationView, type SimulationHistoryItem } from '@/api/simulation'
-import { ContentBlocks } from '@/content/ContentBlocks'
 import { recordPracticeHistory } from '@/attempt/history'
-import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
+import { QuestionBoard, type BoardFilter } from '@/attempt/QuestionBoard'
+import { QuestionSheet } from '@/attempt/QuestionSheet'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 import { ReviewList } from '@/attempt/ReviewList'
-import { GeneralFeedbackModal, QuestionFeedbackButton } from '@/components/FeedbackWidgets'
+import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 import { formatClockMMSS } from '@/components/TimerChip'
-import { IconArrowLeft, IconArrowRight, IconClock, IconFlag, IconLock } from '@/components/Icons'
+import { IconArrowLeft, IconArrowRight, IconClock, IconLock } from '@/components/Icons'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { SupportContact } from '@/ui/SupportContact'
 
@@ -34,7 +34,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   const [message, setMessage] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null)
   const [dirty, setDirty] = useState(false)
   const [leaveWarned, setLeaveWarned] = useState(false)
-  const [boardFilter, setBoardFilter] = useState<'all' | 'unanswered' | 'flagged'>('all')
+  const [boardFilter, setBoardFilter] = useState<BoardFilter>('all')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [resultFeedbackOpen, setResultFeedbackOpen] = useState(false)
   const [reportedSlots, setReportedSlots] = useState<Set<string>>(() => new Set())
@@ -212,9 +212,9 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   if (!view) {
     return (
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[176px_1fr]">
-        <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-xs font-semibold text-ink-secondary">Trang 02 · Thi thử</div>
+        <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-[13px] font-semibold text-ink-secondary">Trang 02 · Thi thử</div>
         <section className="px-5 py-8 sm:px-10 sm:py-12 max-w-[900px]" data-testid="simulation-home">
-          <p className="text-xs font-semibold text-pen-red uppercase tracking-wide">Giả lập đủ thời lượng</p>
+          <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">Giả lập đủ thời lượng</p>
           <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">Thi thử đầy đủ — 100 câu, 3 đồng hồ</h1>
           <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Mỗi phần thi có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
           <div className="mt-6"><DemoNoticePanel /></div>
@@ -259,7 +259,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
     return (
       <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]">
         <h1 tabIndex={-1} className="font-display text-[34px] font-semibold">Bài thi thử đã được giữ</h1>
-        <p className="mt-3 font-semibold text-pen-red tabular-figures" data-testid="preparation-clock">Còn {formatClockMMSS(preparation())} để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
+        <p className="mt-3 font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation())}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <p className="mt-2 text-sm">Khi một phần hết giờ, bạn có tổng cộng 5 phút cho cả bài để chọn phần tiếp theo. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</p>
         <p className="mt-3 text-sm text-ink-secondary">Đồng hồ phần Toán học bắt đầu khi bạn bấm “Bắt đầu”.</p>
         {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
@@ -273,7 +273,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
     return (
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr]" data-testid="result">
         <aside className="notebook-margin-lg px-5 py-8 border-b lg:border-b-0 border-rule">
-          <p className="text-xs font-bold text-pen-red uppercase tracking-wide">Tổng số câu đúng</p>
+          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Tổng số câu đúng</p>
           <p className="mt-2 tabular-figures text-pen-red leading-none" data-testid="result-score"><span className="text-[60px] font-bold">{result.correctCount}</span><span className="text-xl font-semibold"> /{result.totalCount}</span></p>
           <table className="mt-5 w-full text-sm border-t-2 border-pen-red">
             <tbody className="divide-y divide-rule">
@@ -297,7 +297,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
           </div>
         </aside>
         <section className="px-5 py-8 sm:px-10 max-w-[980px] min-w-0">
-          <p className="text-xs font-semibold text-ink-secondary">Kết quả thi thử</p>
+          <p className="text-[13px] font-semibold text-ink-secondary">Kết quả thi thử</p>
           <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Phiếu chấm bút đỏ</h1>
           <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng theo từng phần và tổng 100 câu, chấm đúng/sai từng câu. Đây là luyện tập không chính thức, không phải điểm TSA và không quy đổi sang thang điểm nào.</p>
           <div className="mt-5 space-y-3">
@@ -383,7 +383,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
       <header className="px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3 xl:contents">
         <div className="min-w-0 xl:order-1">
           <p className="font-display text-base sm:text-lg font-semibold">Thi thử đầy đủ</p>
-          <p className="text-xs text-ink-secondary tabular-figures">Đã làm {answeredTotal}/100 · Luyện tập không chính thức</p>
+          <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredTotal}/100</span> · Luyện tập không chính thức</p>
         </div>
         <div className="flex items-center gap-2 xl:order-3 xl:py-1.5">
           <PanelToggle open={panel.open} onToggle={panel.toggle} />
@@ -401,11 +401,11 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
             <button key={item.sectionId} type="button" role="tab" aria-selected={selected} disabled={busy}
               data-testid={`section-${item.sectionId}`} onClick={() => !selected && switchTo(item.sectionId)}
               className={`grid grid-rows-[1fr_auto] text-left px-2 sm:px-3 py-1 border border-t-[3px] rounded-[3px] cursor-pointer min-w-0 min-h-[44px] ${
-                selected ? 'border-pen-red bg-pen-red-wash' : 'border-rule-strong border-t-rule-strong bg-paper-sheet hover:border-ink'}`}>
-              <span className="text-xs font-semibold leading-tight">{SECTION_NAMES[item.sectionId]}</span>
+                selected ? 'border-ink border-t-pen-red bg-paper-sheet shadow-[0_2px_0_0_var(--ink-primary)]' : 'border-control border-t-control bg-paper hover:border-ink'}`}>
+              <span className="text-[13px] font-semibold leading-tight">{SECTION_NAMES[item.sectionId]}</span>
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className={`tabular-figures text-lg font-bold leading-tight ${item.isOpen && time <= 300 ? 'text-pen-red' : 'text-ink'}`}>{formatClockMMSS(time)}</span>
-                <span className="flex items-center gap-1 text-[11px] leading-tight text-ink-secondary">{(item.isLocked || time <= 0) && <IconLock size={11} className="shrink-0" />}{status}</span>
+                <span className="flex items-center gap-1 text-[13px] leading-tight text-ink-secondary">{(item.isLocked || time <= 0) && <IconLock size={11} className="shrink-0" />}{status}</span>
               </span>
             </button>
           )
@@ -420,112 +420,30 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
             {waiting && <div className="mb-4 tabular-figures" data-testid="preparation-clock"><Notice tone="info">Chọn phần tiếp theo trong {formatClockMMSS(preparation())}. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</Notice></div>}
             {locked && <div className="mb-4"><Notice tone="info">Phần thi này đã hết giờ. Bạn chỉ xem lại được, không sửa câu trả lời.</Notice></div>}
             {slot && (
-              <div className={slot.stimulus?.content?.length ? layout.split : ''}>
-                {slot.stimulus?.content?.length ? (
-                  <section aria-label="Đoạn văn" className={`bg-paper-sheet border border-rule-strong rounded-[3px] p-5 ${panel.open
-                    ? 'xl:sticky xl:top-[76px] xl:max-h-[calc(100dvh-152px)] xl:overflow-y-auto'
-                    : 'lg:sticky lg:top-[128px] lg:max-h-[calc(100dvh-204px)] lg:overflow-y-auto xl:top-[76px] xl:max-h-[calc(100dvh-152px)]'}`}>
-                    <ContentBlocks blocks={slot.stimulus.content} attemptId={view.attemptId} apiVersion="v5" className="text-[15px] leading-[1.75]" />
-                  </section>
-                ) : null}
-                <article className="flex min-w-0">
-                  <div className="w-10 sm:w-12 shrink-0 notebook-margin-double flex flex-col items-center pt-1 gap-3 select-none">
-                    <span className="tabular-figures text-xs font-bold text-ink">C.{String(position + 1).padStart(2, '0')}</span>
-                    {flags.has(slot.slotId) && <IconFlag size={14} className="text-ochre" />}
-                  </div>
-                  <div className="flex-1 min-w-0 pl-4 sm:pl-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-rule">
-                      <p className="text-sm text-ink-secondary"><span className="tabular-figures font-semibold text-ink">{position + 1}/{slots.length}</span> · {KIND_LABELS[slot.interaction.type]}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <QuestionFeedbackButton
-                          attemptId={view.attemptId}
-                          slotId={slot.slotId}
-                          apiVersion="v5"
-                          section={SECTION_TO_DOMAIN[section]}
-                          scope="in_exam"
-                          reported={reportedSlots.has(slot.slotId)}
-                          onReported={(id) => setReportedSlots((prev) => new Set(prev).add(id))}
-                          onOpenChange={setFeedbackOpen}
-                        />
-                        <button type="button" aria-pressed={flags.has(slot.slotId)} onClick={() => toggle(slot.slotId)} data-testid="flag-toggle"
-                          className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${flags.has(slot.slotId) ? 'border-ochre bg-ochre-wash text-ink' : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink'}`}>
-                          <IconFlag size={13} /> {flags.has(slot.slotId) ? 'Đã đánh dấu' : 'Đánh dấu'} (F)
-                        </button>
-                      </div>
-                    </div>
-                    <section id="question-title" tabIndex={-1} aria-label={`Câu ${position + 1}`} className="mt-5 text-[17px] font-semibold leading-[1.6]">
-                      <ContentBlocks blocks={slot.content} attemptId={view.attemptId} apiVersion="v5" />
-                    </section>
-                    <div className="mt-5">
-                      <AnswerControl key={slot.slotId} slot={slot} saved={answers.get(slot.slotId)} disabled={locked} pending={busy}
-                        attemptId={view.attemptId} apiVersion="v5" onSave={save} onDirtyChange={onDirtyChange} />
-                    </div>
-                    <p className="mt-4 tabular-figures text-xs text-ink-secondary" role="status" data-testid="save-status">
-                      {busy ? 'Đang lưu…' : isAnswered(slot, answers.get(slot.slotId)) ? 'Đã lưu' : 'Chưa có câu trả lời được lưu'}
-                    </p>
-                  </div>
-                </article>
-              </div>
+              <QuestionSheet slot={slot} position={position} passage={slot.stimulus?.content?.length ? slot.stimulus.content : null} splitClassName={layout.split}
+                passageClassName={panel.open
+                  ? 'xl:sticky xl:top-[76px] xl:max-h-[calc(100dvh-152px)] xl:overflow-y-auto'
+                  : 'lg:sticky lg:top-[128px] lg:max-h-[calc(100dvh-204px)] lg:overflow-y-auto xl:top-[76px] xl:max-h-[calc(100dvh-152px)]'}
+                attemptId={view.attemptId} apiVersion="v5" flagged={flags.has(slot.slotId)} onToggleFlag={() => toggle(slot.slotId)}
+                feedback={{ section: SECTION_TO_DOMAIN[section], reported: reportedSlots.has(slot.slotId), onReported: (id) => setReportedSlots((prev) => new Set(prev).add(id)), onOpenChange: setFeedbackOpen }}
+                saved={answers.get(slot.slotId)} disabled={locked} pending={busy} onSave={save} onDirtyChange={onDirtyChange}
+                saveStatus={busy ? { state: 'saving', text: 'Đang lưu…' } : isAnswered(slot, answers.get(slot.slotId))
+                  ? { state: 'saved', text: 'Đã lưu' } : { state: 'empty', text: 'Chưa có câu trả lời được lưu' }} />
             )}
           </div>
         </main>
         {panel.open ? (
-          <aside className="border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-4" aria-label="Bảng câu hỏi của phần">
+          <aside className="border-t lg:border-t-0 lg:border-r border-ink bg-paper px-4 py-4 lg:order-first" aria-label="Bảng câu hỏi của phần">
             <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
-            <p className="mt-1 text-xs text-ink-secondary"><span className="font-semibold text-ink">{SECTION_NAMES[section]}</span> · <span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span></p>
-            <ol className="mt-3 grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5" data-testid="question-grid">
-              {slots.map((item, itemIndex) => {
-                const done = isAnswered(item, answers.get(item.slotId))
-                const flagged = flags.has(item.slotId)
-                if (boardFilter === 'unanswered' && done) return null
-                if (boardFilter === 'flagged' && !flagged) return null
-                return (
-                  <li key={item.slotId}>
-                    <button type="button" onClick={() => goTo(section, itemIndex)} aria-current={itemIndex === position ? 'step' : undefined}
-                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flagged ? ', đã đánh dấu' : ''}`}
-                      data-testid={`question-jump-${itemIndex + 1}`}
-                      className={`relative w-full aspect-square min-h-[44px] tabular-figures text-[11px] font-bold border rounded-[2px] cursor-pointer ${done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet border-rule-strong'} ${itemIndex === position ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
-                      {String(itemIndex + 1).padStart(2, '0')}
-                      {flagged && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-            {boardFilter !== 'all' && slots.every((item) => {
-              const done = isAnswered(item, answers.get(item.slotId))
-              const flagged = flags.has(item.slotId)
-              return boardFilter === 'unanswered' ? done : !flagged
-            }) && <p className="mt-2 text-[11px] text-ink-secondary">Không có câu nào trong bộ lọc này.</p>}
-            <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Lọc bảng câu hỏi">
-              {([['all', 'Tất cả'], ['unanswered', 'Chưa làm'], ['flagged', 'Đánh dấu']] as const).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={boardFilter === key}
-                  onClick={() => setBoardFilter(key)}
-                  data-testid={`board-filter-${key}`}
-                  className={`px-2.5 min-h-[44px] min-w-[44px] text-[11px] font-semibold border rounded-[3px] cursor-pointer ${
-                    boardFilter === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink-secondary border-rule-strong hover:border-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong relative"><span className="absolute top-0 right-0 w-1.5 h-1.5 bg-ochre" /></span>Đánh dấu</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border-2 border-pen-red" />Đang xem</li>
-            </ul>
+            <p className="mt-1 text-[13px] text-ink-secondary"><span className="font-semibold text-ink">{SECTION_NAMES[section]}</span> · Đã làm <span className="tabular-figures">{answeredHere}/{slots.length}</span></p>
+            <QuestionBoard slots={slots} answers={answers} flags={flags} position={position} filter={boardFilter} onFilter={setBoardFilter} onJump={(index) => goTo(section, index)} />
           </aside>
-        ) : <HiddenBoard summary={<span className="tabular-figures">Đã làm {answeredHere}/{slots.length}</span>} onShow={panel.show} />}
+        ) : <HiddenBoard summary={<span>Đã làm <span className="tabular-figures">{answeredHere}/{slots.length}</span></span>} onShow={panel.show} />}
       </div>
 
       <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-1.5">
         <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => goTo(section, position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
-        <span className="tabular-figures text-sm font-semibold">{position + 1} / {slots.length}</span>
+        <span aria-hidden="true" />
         <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => goTo(section, position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
       </footer>
 
@@ -538,13 +456,13 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
             const secAnswered = view.slots.filter((item) => item.sectionId === secId && isAnswered(item, answers.get(item.slotId))).length
             return (
               <div key={secId} className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
-                <dt className="text-[11px] text-ink-secondary">{SECTION_SHORT[secId]}</dt>
+                <dt className="text-[13px] text-ink-secondary">{SECTION_SHORT[secId]}</dt>
                 <dd className="tabular-figures text-sm font-bold">{secAnswered}/{secTotal}</dd>
               </div>
             )
           })}
           <div className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
-            <dt className="text-[11px] text-ink-secondary">Đánh dấu</dt>
+            <dt className="text-[13px] text-ink-secondary">Đánh dấu</dt>
             <dd className="tabular-figures text-sm font-bold">{flags.size}</dd>
           </div>
         </dl>

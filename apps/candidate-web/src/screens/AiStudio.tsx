@@ -111,9 +111,9 @@ function toBlocks(blocks: any[] | undefined, figure: (key: string) => string | n
 }
 
 function Verdict({ review }: { review: Review | null | undefined }) {
-  if (!review) return <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] border border-rule text-ink-secondary">unreviewed</span>
+  if (!review) return <span className="text-xs px-1.5 py-0.5 rounded-[3px] border border-rule text-ink-secondary">unreviewed</span>
   const tone = review.verdict === 'PASS' ? 'border-ink-green/40 text-ink-green bg-ink-green-wash' : 'border-pen-red/40 text-pen-red bg-pen-red-wash'
-  return <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${tone}`} data-testid="studio-verdict">{review.verdict === 'PASS' ? 'AI-checked ✓' : review.verdict}</span>
+  return <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-[3px] border ${tone}`} data-testid="studio-verdict">{review.verdict === 'PASS' ? 'AI-checked ✓' : review.verdict}</span>
 }
 
 // ---------------------------------------------------------------- agent pickers
@@ -154,7 +154,7 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
           )}
         </div>
       )}
-      {current?.note && <p className="text-[11px] text-ink-secondary [overflow-wrap:anywhere]">{current.note}</p>}
+      {current?.note && <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]">{current.note}</p>}
     </div>
   )
 }
@@ -162,7 +162,7 @@ function AgentPicker({ label, value, providers, allowNone, onChange, testId }: {
 function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div role="group" aria-label={title} className="grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0 pt-2.5 first:pt-0 border-t first:border-t-0 border-rule">
-      <h3 className="text-[11px] font-semibold text-ink-secondary">{title}</h3>
+      <h3 className="text-xs font-semibold text-ink-secondary">{title}</h3>
       {children}
     </div>
   )
@@ -189,7 +189,7 @@ function SettingsPanel({
         onChange={(event) => onChange({ [key]: event.target.checked })} data-testid={`studio-${key}`} />
       <span className="min-w-0 leading-snug">
         <span className="font-semibold text-ink">{text}</span>
-        {hint && <span className="block text-[11px] text-ink-secondary">{hint}</span>}
+        {hint && <span className="block text-xs text-ink-secondary">{hint}</span>}
       </span>
     </label>
   )
@@ -197,12 +197,12 @@ function SettingsPanel({
     <div className={`grid grid-cols-[minmax(0,1fr)] gap-2.5 min-w-0 ${disabled ? 'opacity-70' : ''}`} data-testid="studio-settings">
       <SettingsGroup title={isVi ? 'Cuộc trò chuyện' : 'Chat'}>
         <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-1.5 min-w-0">
-          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">{isVi ? 'Môn thi' : 'Subject'}
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs font-semibold text-ink-secondary min-w-0">{isVi ? 'Môn thi' : 'Subject'}
             <select className={selectClass} value={settings.section} disabled={disabled} onChange={(event) => onChange({ section: event.target.value as Section })} data-testid="studio-section">
               {SECTIONS.map((section) => <option key={section} value={section}>{sectionLabels[section]}</option>)}
             </select>
           </label>
-          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-[11px] font-semibold text-ink-secondary min-w-0">{isVi ? 'Dạng câu hỏi' : 'Types'}
+          <label className="grid grid-cols-[minmax(0,1fr)] gap-1 text-xs font-semibold text-ink-secondary min-w-0">{isVi ? 'Dạng câu hỏi' : 'Types'}
             <select className={selectClass} value={settings.questionTypes ?? 'MIX'} disabled={disabled} onChange={(event) => onChange({ questionTypes: event.target.value as 'MIX' | 'CHOICE' })} data-testid="studio-question-types"
               title={QUESTION_TYPES_TOOLTIP[settings.questionTypes ?? 'MIX']}>
               <option value="MIX">{isVi ? 'Đủ 6 dạng TSA' : QUESTION_TYPES.MIX}</option>
@@ -213,15 +213,15 @@ function SettingsPanel({
       </SettingsGroup>
       <SettingsGroup title={isVi ? 'Mô hình AI' : 'Agents'}>
         <AgentPicker label={isVi ? 'AI viết đề' : 'Writer'} value={settings.writer} providers={providers} onChange={(writer) => onChange({ writer })} testId="studio-writer" />
-        <p className="text-[11px] text-ink-secondary" data-testid="studio-writer-hint" title={WRITER_TOOLTIP}>
+        <p className="text-xs text-ink-secondary" data-testid="studio-writer-hint" title={WRITER_TOOLTIP}>
           {isVi ? 'Gợi ý: chọn mô hình mạnh nhất ở mức suy luận cao.' : 'Tip: strongest model at high effort.'}
         </p>
         <AgentPicker label={isVi ? 'AI kiểm tra' : 'Reviewer'} value={settings.reviewer} providers={providers} allowNone onChange={(reviewer) => onChange({ reviewer })} testId="studio-reviewer" />
         {settings.reviewer && settings.writer && settings.reviewer.provider === settings.writer.provider && (
-          <p className="text-[11px] text-ochre-text">{isVi ? 'Gợi ý: chọn 2 AI khác nhau để bắt lỗi tốt hơn.' : 'Tip: a different reviewer catches more errors.'}</p>
+          <p className="text-xs text-ochre-text">{isVi ? 'Gợi ý: chọn 2 AI khác nhau để bắt lỗi tốt hơn.' : 'Tip: a different reviewer catches more errors.'}</p>
         )}
         {openRouterFree?.configured && (
-          <p className="text-[11px] text-ink-secondary tabular-figures" data-testid="studio-free-quota">
+          <p className="text-xs text-ink-secondary tabular-figures" data-testid="studio-free-quota">
             Free API: {isSubAdmin
               ? `${openRouterFree.userCallsToday}/${openRouterFree.userDailyLimit} (${isVi ? 'toàn web' : 'shared'}: ${openRouterFree.callsToday}/${openRouterFree.dailyLimit})`
               : `${openRouterFree.userCallsToday} ${isVi ? 'lượt hôm nay · không giới hạn nội bộ' : 'calls today · no site cap'}`}
@@ -234,7 +234,7 @@ function SettingsPanel({
           liveFree ? (isVi ? 'Mỗi câu dùng một lượt AI miễn phí.' : 'Uses one free call per question.') : RATE_TOOLTIP)}
         {jev && <div className="pl-5"><JevLine jev={jev} /></div>}
         {liveFree && (
-          <p className="pl-5 text-[11px] text-ink-secondary" data-testid="studio-decider">
+          <p className="pl-5 text-xs text-ink-secondary" data-testid="studio-decider">
             {isVi ? 'Mỗi câu dùng một lượt. Nếu chưa chấm được, giữ mức độ của người viết. Câu lưu trên web sẽ được đánh dấu để kiểm tra lại.'
               : 'One call per question. Unrated questions keep the writer’s level. Questions saved online are flagged for recheck.'}
           </p>
@@ -344,7 +344,7 @@ function QuestionLevel({ question }: { question: BatchQuestion }) {
     : level ? 'The writer\'s label (not rated)' : 'No level'
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {decided && label && label !== decided && <s className="text-[11px] text-ink-secondary" title="The writer's label">{label}</s>}
+      {decided && label && label !== decided && <s className="text-xs text-ink-secondary" title="The writer's label">{label}</s>}
       <LevelBadge level={level} note={decided ? 'rated' : undefined} title={title} testId="studio-level" />
       {question.rating?.jev && <JevBadge jev={question.rating.jev} />}
     </span>
@@ -494,8 +494,8 @@ function BatchCard({
                 <li key={question.id} className="min-w-0">
                   <button type="button" className="w-full text-left flex flex-wrap items-center gap-2 px-2.5 py-2 cursor-pointer hover:bg-paper transition-colors" aria-expanded={open === question.id}
                     onClick={() => setOpen(open === question.id ? null : question.id)}>
-                    <span className="font-mono text-[11px] text-ink-secondary">{question.id.split('-').at(-1)}</span>
-                    <span className="text-[11px] text-ink-secondary">{formatInteractionType(question.type)}{question.skill ? ` · ${question.skill}` : ''}</span>
+                    <span className="font-mono text-xs text-ink-secondary">{question.id.split('-').at(-1)}</span>
+                    <span className="text-xs text-ink-secondary">{formatInteractionType(question.type)}{question.skill ? ` · ${question.skill}` : ''}</span>
                     <QuestionLevel question={question} />
                     <span lang="vi" className="text-sm flex-1 min-w-[12rem] truncate text-ink">{question.preview}</span>
                     <Verdict review={question.review} />
@@ -564,7 +564,7 @@ function BatchCard({
               )}
             </>
           )}
-          <span className="text-[11px] text-ink-secondary">
+          <span className="text-xs text-ink-secondary">
             {batch.reviewed && passed === batch.questions.length
               ? (isVi ? 'Tất cả câu đã vượt qua kiểm tra và đánh giá AI.' : 'All questions passed validation and AI review.')
               : (isVi ? 'Hãy kiểm tra kỹ các câu chưa qua đánh giá trước khi xuất bản.' : 'Check unreviewed items before publishing.')}
@@ -620,7 +620,7 @@ function DraftReviewCard({ lang = 'en', review, busy, onPublish }: { lang?: Admi
       <ol className="px-3 py-1.5 grid grid-cols-[minmax(0,1fr)] divide-y divide-rule">
         {review.items.map((item) => (
           <li key={item.versionId} className="flex flex-wrap items-start gap-2 text-sm py-1.5">
-            <span className="font-mono text-[11px] pt-0.5 text-ink-secondary">{item.displayId}</span>
+            <span className="font-mono text-xs pt-0.5 text-ink-secondary">{item.displayId}</span>
             <span className="flex-1 min-w-[12rem]"><span lang="vi">{item.preview}</span>{item.review?.issues?.length ? <span className="block text-xs text-ink-secondary">{item.review.issues.join(' ')}</span> : null}</span>
             <Verdict review={item.review} />
           </li>
@@ -651,7 +651,7 @@ function MessageItem({
           <div className="mt-2 flex flex-wrap gap-2">
             {message.attachments.map((attachment) => attachment.kind === 'image'
               ? <img key={attachment.name} src={studioFileUrl(session.id, 'attachment', message.id, attachment.name)} alt={attachment.name} className="h-16 rounded-[8px] border border-rule" />
-              : <span key={attachment.name} className="text-[11px] px-2 py-1 rounded-full bg-paper-sheet border border-rule">{attachment.name}</span>)}
+              : <span key={attachment.name} className="text-xs px-2 py-1 rounded-full bg-paper-sheet border border-rule">{attachment.name}</span>)}
           </div>
         )}
       </li>
@@ -714,7 +714,7 @@ function FreeCallsLeft({ lang, status }: { lang: AdminLang; status: OpenRouterFr
   const paused = status.circuitTripped || Boolean(status.problem)
   const left = status.remainingToday
   return (
-    <p className={`shrink-0 text-[11px] font-semibold tabular-figures ${paused || left === 0 ? 'text-pen-red' : 'text-ink-secondary'}`}
+    <p className={`shrink-0 text-xs font-semibold tabular-figures ${paused || left === 0 ? 'text-pen-red' : 'text-ink-secondary'}`}
       title={status.circuitReason ?? status.problem ?? (lang === 'vi'
         ? 'Giới hạn riêng của trang web. OpenRouter còn giới hạn theo tài khoản, có thể hết sớm hơn.'
         : "The site's own limit. OpenRouter also limits the account, which can run out sooner.")} data-testid="studio-free-left">
@@ -938,7 +938,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
               aria-label={isVi ? 'Đính kèm tệp' : 'Attach files'} title={isVi ? 'Đính kèm tệp' : 'Attach files'}>
               <IconPaperclip size={15} />
             </button>
-            <span className="hidden sm:inline truncate text-[11px] text-ink-muted">{liveAdmin
+            <span className="hidden sm:inline truncate text-xs text-ink-muted">{liveAdmin
                 ? (isVi ? 'Chỉ ảnh · mỗi ảnh 2 MB, tối đa 10 ảnh / 4 MB' : 'Pictures only · 2 MB each, max 10 / 4 MB')
                 : isVi ? 'Ảnh, PDF, văn bản · tối đa 10 tệp / 24 MB' : 'Images, PDF, text · max 10 files / 24 MB'}</span>
           </div>
@@ -980,7 +980,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
             </button>
           )}
         </div>
-        <p className="shrink-0 px-4 pt-2 pb-1 text-[11px] font-semibold text-ink-muted">{isVi ? 'Gần đây' : 'Recent'}</p>
+        <p className="shrink-0 px-4 pt-2 pb-1 text-xs font-semibold text-ink-muted">{isVi ? 'Gần đây' : 'Recent'}</p>
         {chats.length > 0 ? (
           <ul className="flex-1 min-h-0 overflow-y-auto admin-scroll px-2 pb-3 grid content-start gap-0.5" aria-label="Chats" data-testid="studio-chats">
             {chats.map((chat) => {
@@ -991,11 +991,11 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
                   <button type="button" onClick={() => { setConfirmDelete(null); pickChat(chat.id) }} aria-current={active ? 'true' : undefined}
                     className="flex-1 min-w-0 text-left px-2.5 py-1.5 cursor-pointer">
                     <span className={`block truncate text-[13px] text-ink ${active ? 'font-semibold' : 'font-medium'}`}>{chat.working ? '● ' : ''}{chat.title}</span>
-                    <span className="block truncate text-[11px] text-ink-muted">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleDateString()}</span>
+                    <span className="block truncate text-xs text-ink-muted">{SECTION_NAMES[chat.section] ?? chat.section} · {new Date(chat.updatedAt).toLocaleDateString()}</span>
                   </button>
                   {deleting ? (
                     <div className="shrink-0 flex items-center gap-1 pr-1.5 rounded-r-[8px] bg-pen-red-wash">
-                      <button type="button" className="px-1.5 py-1 text-[11px] font-semibold text-pen-red hover:underline cursor-pointer"
+                      <button type="button" className="px-1.5 py-1 text-xs font-semibold text-pen-red hover:underline cursor-pointer"
                         onClick={() => { setConfirmDelete(null); void act(async () => { await deleteChat(chat.id); if (session?.id === chat.id) setSession(null) }) }}>
                         Delete
                       </button>
@@ -1033,7 +1033,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
             {!isSubAdmin && overview.jobs.available && (
               <div className="pt-2.5 border-t border-rule grid grid-cols-[minmax(0,1fr)] gap-1.5 text-xs">
                 <p className="font-semibold text-ink">{isVi ? 'Kiểm tra bản nháp trong kho' : 'Check drafts in Bank'}</p>
-                <p className="text-[11px] text-ink-secondary">{isVi ? `Đánh giá các bản nháp ${sectionLabels[session.settings.section]} chưa được duyệt.` : `Review unreviewed ${SECTION_NAMES[session.settings.section]} drafts in the practice pool.`}</p>
+                <p className="text-xs text-ink-secondary">{isVi ? `Đánh giá các bản nháp ${sectionLabels[session.settings.section]} chưa được duyệt.` : `Review unreviewed ${SECTION_NAMES[session.settings.section]} drafts in the practice pool.`}</p>
                 <div className="flex flex-wrap gap-1.5 items-center">
                   <input type="number" min={1} max={40} value={draftLimit}
                     onChange={(event) => setDraftLimit(Math.max(1, Math.min(40, Number(event.target.value) || 1)))}

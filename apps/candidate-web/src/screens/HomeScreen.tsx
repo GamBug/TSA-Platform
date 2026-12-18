@@ -62,7 +62,7 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rule">
               <div>
                 <h2 className="font-display text-lg font-semibold text-ink">Lịch sử luyện tập trên máy này</h2>
-                <p className="text-xs text-ink-secondary">Lưu tạm trên trình duyệt của bạn (tối đa 50 lượt gần nhất).</p>
+                <p className="text-[13px] text-ink-secondary">Lưu tạm trên trình duyệt của bạn (tối đa 50 lượt gần nhất).</p>
               </div>
               <button type="button" onClick={clearHistory} data-testid="clear-local-history" className={buttonClass.secondary}>
                 Xóa lịch sử trên máy này
@@ -70,12 +70,12 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
             </div>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {history.slice(0, 6).map((item) => (
-                <li key={item.id} className="border border-rule bg-paper rounded-[3px] px-3 py-2.5 text-xs space-y-1">
+                <li key={item.id} className="border border-rule bg-paper rounded-[3px] px-3 py-2.5 text-[13px] space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ink truncate">{item.title}</span>
                     <span className="tabular-figures font-bold text-pen-red shrink-0">{item.correctCount}/{item.totalCount}</span>
                   </div>
-                  <p className="tabular-figures text-[11px] text-ink-secondary">
+                  <p className="tabular-figures text-[13px] text-ink-secondary">
                     {new Date(item.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
                     {item.sections?.length ? ` · ${item.sections.map((s) => `${s.correctCount}/${s.totalCount}`).join(' · ')}` : ''}
                   </p>

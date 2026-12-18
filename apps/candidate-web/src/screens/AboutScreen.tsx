@@ -5,7 +5,7 @@ import { SupportContact } from '@/ui/SupportContact'
 export function AboutScreen() {
   return (
     <main className="flex-1 grid grid-cols-1 lg:grid-cols-[176px_1fr]">
-      <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-xs font-semibold text-ink-secondary">Giới thiệu</div>
+      <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-[13px] font-semibold text-ink-secondary">Giới thiệu</div>
       <section className="px-5 py-10 sm:px-10 sm:py-14 max-w-[760px]" data-testid="about">
         <h1 tabIndex={-1} className="font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold text-ink tracking-[-0.02em]">Về trang luyện tập này</h1>
         <div className="mt-6 space-y-4 text-[16px] leading-[1.68] text-ink-secondary max-w-[62ch]">

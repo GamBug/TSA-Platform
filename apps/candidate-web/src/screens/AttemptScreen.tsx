@@ -1,10 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ApiError, Attempt, ReviewSlot, StudentApi } from '@/api/types'
-import { ContentBlocks } from '@/content/ContentBlocks'
-import { AnswerControl, KIND_LABELS } from '@/attempt/Interactions'
+import { QuestionBoard, type BoardFilter } from '@/attempt/QuestionBoard'
+import { QuestionSheet } from '@/attempt/QuestionSheet'
 import { TimerChip, formatClockMMSS } from '@/components/TimerChip'
-import { IconFlag, IconArrowLeft, IconArrowRight } from '@/components/Icons'
-import { QuestionFeedbackButton } from '@/components/FeedbackWidgets'
+import { IconArrowLeft, IconArrowRight } from '@/components/Icons'
 import { BoardHeader, buttonClass, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 
@@ -34,7 +33,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   const [review, setReview] = useState<ReviewSlot[] | null>(null)
   const [dirty, setDirty] = useState(false)
   const [leaveWarned, setLeaveWarned] = useState(false)
-  const [boardFilter, setBoardFilter] = useState<'all' | 'unanswered' | 'flagged'>('all')
+  const [boardFilter, setBoardFilter] = useState<BoardFilter>('all')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [reportedSlots, setReportedSlots] = useState<Set<string>>(() => new Set())
   const [offset, setOffset] = useState(() => Date.parse(initial.serverNow) - Date.now())
@@ -164,7 +163,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   if (attempt.state === 'CREATED') {
     return (
       <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]" data-testid="attempt-created">
-        <p className="text-xs font-semibold text-pen-red tabular-figures" data-testid="preparation-clock">Còn {formatClockMMSS(preparation)} để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
+        <p className="text-[13px] font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation)}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">{title}</h1>
         <p className="mt-3 tabular-figures text-sm text-ink-secondary">{attempt.questionCount} câu · đồng hồ bắt đầu khi bạn bấm “Bắt đầu làm bài”</p>
         {message && <div className="mt-5"><Notice tone={message.tone}>{message.text}</Notice></div>}
@@ -202,7 +201,6 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   const saved = answers.get(slot.slotId)
   const position = slots.indexOf(slot)
   const passage = slot.stimulus?.content?.length ? slot.stimulus.content : null
-  const lowTime = remaining <= 5 * 60
   const layout = testLayout(panel.open, Boolean(passage))
 
   return (
@@ -211,7 +209,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5">
           <div className="min-w-0">
             <p className="font-display text-base sm:text-lg font-semibold truncate">{title}</p>
-            <p className="text-xs text-ink-secondary tabular-figures">{attempt.questionCount} câu · Luyện tập không chính thức</p>
+            <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span> · Luyện tập không chính thức</p>
           </div>
           <div className="flex items-center gap-2">
             <PanelToggle open={panel.open} onToggle={panel.toggle} />
@@ -226,121 +224,29 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
         <main className={`question-oly-surface min-w-0 ${layout.main}`}>
           <div className={`mx-auto px-4 sm:px-8 py-5 sm:py-6 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="screen-message">{message.text}</Notice></div>}
-            <div className={passage ? layout.split : ''}>
-              {passage && (
-                <section aria-label="Đoạn văn" className={`bg-paper-sheet border border-rule-strong rounded-[3px] p-5 ${panel.open
-                  ? 'xl:sticky xl:top-20 xl:max-h-[calc(100dvh-140px)] xl:overflow-y-auto'
-                  : 'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto'}`}>
-                  <p className="text-xs font-bold text-ink-secondary uppercase tracking-wide mb-3">Đoạn văn</p>
-                  <ContentBlocks blocks={passage} attemptId={attempt.attemptId} apiVersion={apiVersion} className="text-[15px] leading-[1.75]" />
-                </section>
-              )}
-              <article className="flex min-w-0">
-                <div className="w-10 sm:w-12 shrink-0 notebook-margin-double flex flex-col items-center pt-1 gap-3 select-none">
-                  <span className="tabular-figures text-xs font-bold text-ink">C.{String(position + 1).padStart(2, '0')}</span>
-                  {flags.has(slot.slotId) && <IconFlag size={14} className="text-ochre" />}
-                </div>
-                <div className="flex-1 min-w-0 pl-4 sm:pl-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-rule">
-                    <p className="text-sm text-ink-secondary"><span className="tabular-figures font-semibold text-ink">{position + 1}/{slots.length}</span> · {KIND_LABELS[slot.interaction.type] ?? ''}</p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <QuestionFeedbackButton
-                        attemptId={attempt.attemptId}
-                        slotId={slot.slotId}
-                        apiVersion={apiVersion}
-                        section={attempt.domain}
-                        scope="in_exam"
-                        reported={reportedSlots.has(slot.slotId)}
-                        onReported={(id) => setReportedSlots((prev) => new Set(prev).add(id))}
-                        onOpenChange={setFeedbackOpen}
-                      />
-                      <button type="button" aria-pressed={flags.has(slot.slotId)} onClick={() => toggle(slot.slotId)} data-testid="flag-toggle"
-                        className={`inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
-                          flags.has(slot.slotId) ? 'border-ochre bg-ochre-wash text-ink' : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink'}`}>
-                        <IconFlag size={13} /> {flags.has(slot.slotId) ? 'Đã đánh dấu' : 'Đánh dấu'} (F)
-                      </button>
-                    </div>
-                  </div>
-                  <section id="question-title" tabIndex={-1} aria-label={`Câu ${position + 1}`} className="mt-5 text-[17px] sm:text-[18px] font-semibold leading-[1.6]">
-                    <ContentBlocks blocks={slot.content} attemptId={attempt.attemptId} apiVersion={apiVersion} />
-                  </section>
-                  <div className="mt-5">
-                    <AnswerControl key={slot.slotId} slot={slot} saved={saved} disabled={false} pending={saving}
-                      attemptId={attempt.attemptId} apiVersion={apiVersion} onSave={save} onDirtyChange={onDirtyChange} />
-                  </div>
-                  <p className="mt-4 tabular-figures text-xs text-ink-secondary" role="status" data-testid="save-status">
-                    {saving ? 'Đang lưu…' : isAnswered(slot, saved) ? `Đã lưu${savedAt ? ` lúc ${savedAt}` : ''}` : 'Chưa có câu trả lời được lưu'}
-                  </p>
-                </div>
-              </article>
-            </div>
+            <QuestionSheet slot={slot} position={position} passage={passage} splitClassName={layout.split}
+              passageClassName={panel.open ? 'xl:sticky xl:top-20 xl:max-h-[calc(100dvh-140px)] xl:overflow-y-auto' : 'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto'}
+              attemptId={attempt.attemptId} apiVersion={apiVersion} flagged={flags.has(slot.slotId)} onToggleFlag={() => toggle(slot.slotId)}
+              feedback={{ section: attempt.domain, reported: reportedSlots.has(slot.slotId), onReported: (id) => setReportedSlots((prev) => new Set(prev).add(id)), onOpenChange: setFeedbackOpen }}
+              saved={saved} disabled={false} pending={saving} onSave={save} onDirtyChange={onDirtyChange}
+              saveStatus={saving ? { state: 'saving', text: 'Đang lưu…' } : isAnswered(slot, saved)
+                ? { state: 'saved', text: `Đã lưu${savedAt ? ` lúc ${savedAt}` : ''}` } : { state: 'empty', text: 'Chưa có câu trả lời được lưu' }} />
           </div>
         </main>
 
         {panel.open ? (
-          <aside className="border-t lg:border-t-0 lg:border-l border-ink bg-paper px-4 py-4 lg:overflow-y-auto" aria-label="Bảng câu hỏi">
+          <aside className="border-t lg:border-t-0 lg:border-r border-ink bg-paper px-4 py-4 lg:order-first lg:overflow-y-auto" aria-label="Bảng câu hỏi">
             <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
-            <div className="hidden lg:block mt-3 mb-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-ink-secondary">Đồng hồ</p>
-              <p className={`mt-1 tabular-figures text-3xl font-bold ${lowTime ? 'text-pen-red' : 'text-ink'}`} aria-live="off">{formatClockMMSS(remaining)}</p>
-            </div>
-            <p className="mt-1 lg:mt-0 tabular-figures text-xs text-ink-secondary" data-testid="answered-count">Đã làm {answeredCount}/{slots.length}</p>
-            <ol className="mt-3 grid grid-cols-5 gap-1.5" data-testid="question-grid">
-              {slots.map((item, itemIndex) => {
-                const done = isAnswered(item, answers.get(item.slotId))
-                const flagged = flags.has(item.slotId)
-                if (boardFilter === 'unanswered' && done) return null
-                if (boardFilter === 'flagged' && !flagged) return null
-                const current = itemIndex === position
-                return (
-                  <li key={item.slotId}>
-                    <button type="button" onClick={() => go(itemIndex)} aria-current={current ? 'step' : undefined}
-                      aria-label={`Câu ${itemIndex + 1}${done ? ', đã làm' : ', chưa làm'}${flagged ? ', đã đánh dấu' : ''}`}
-                      data-testid={`question-jump-${itemIndex + 1}`}
-                      className={`relative w-full aspect-square min-h-[44px] tabular-figures text-xs font-bold border rounded-[2px] cursor-pointer ${
-                        done ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'} ${current ? 'outline-2 outline-pen-red outline-offset-1' : ''}`}>
-                      {String(itemIndex + 1).padStart(2, '0')}
-                      {flagged && <span aria-hidden="true" className="absolute top-1 right-1 w-1.5 h-1.5 bg-ochre" />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-            {boardFilter !== 'all' && slots.every((item) => {
-              const done = isAnswered(item, answers.get(item.slotId))
-              const flagged = flags.has(item.slotId)
-              return boardFilter === 'unanswered' ? done : !flagged
-            }) && <p className="mt-2 text-[11px] text-ink-secondary">Không có câu nào trong bộ lọc này.</p>}
-            <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Lọc bảng câu hỏi">
-              {([['all', 'Tất cả'], ['unanswered', 'Chưa làm'], ['flagged', 'Đánh dấu']] as const).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={boardFilter === key}
-                  onClick={() => setBoardFilter(key)}
-                  data-testid={`board-filter-${key}`}
-                  className={`px-2.5 min-h-[44px] min-w-[44px] text-[11px] font-semibold border rounded-[3px] cursor-pointer ${
-                    boardFilter === key ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink-secondary border-rule-strong hover:border-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <ul className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-ink-secondary">
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong bg-paper-sheet" />Chưa làm</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 bg-ink" />Đã làm</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border border-rule-strong relative"><span className="absolute top-0 right-0 w-1.5 h-1.5 bg-ochre" /></span>Đánh dấu</li>
-              <li className="flex items-center gap-1.5"><span className="w-3 h-3 border-2 border-pen-red" />Đang xem</li>
-            </ul>
+            <p className="mt-1 text-[13px] text-ink-secondary" data-testid="answered-count">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span></p>
+            <QuestionBoard slots={slots} answers={answers} flags={flags} position={position} filter={boardFilter} onFilter={setBoardFilter} onJump={go} />
           </aside>
-        ) : <HiddenBoard summary={<span className="tabular-figures" data-testid="answered-count">Đã làm {answeredCount}/{slots.length}</span>} onShow={panel.show} />}
+        ) : <HiddenBoard summary={<span data-testid="answered-count">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span></span>} onShow={panel.show} />}
       </div>
 
       <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink">
         <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5">
           <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => go(position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
-          <span className="tabular-figures text-sm font-semibold">Câu {position + 1} / {slots.length}</span>
+          <span aria-hidden="true" />
           <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => go(position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
         </div>
       </footer>
@@ -355,7 +261,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
             <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
               {[[answeredCount, 'Đã làm'], [slots.length - answeredCount, 'Chưa làm'], [flags.size, 'Đánh dấu']].map(([value, label]) => (
                 <div key={label as string} className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
-                  <dt className="text-[11px] text-ink-secondary">{label}</dt><dd className="tabular-figures text-lg font-bold">{value}</dd>
+                  <dt className="text-[13px] text-ink-secondary">{label}</dt><dd className="tabular-figures text-lg font-bold">{value}</dd>
                 </div>
               ))}
             </dl>

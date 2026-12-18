@@ -166,7 +166,7 @@ export function GeoExportModal({
                   : 'Re-enter the owner (AdminBao) password to preview the filtered geographic export:'}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">
+                <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
                   <span>{isVi ? 'Mật khẩu AdminBao' : 'Owner password'}</span>
                   <input
                     type="password"
@@ -179,7 +179,7 @@ export function GeoExportModal({
                   />
                 </label>
                 {needsTotp && (
-                  <label className="grid gap-1 text-[11px] font-semibold text-ink-secondary">
+                  <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
                     <span>{isVi ? 'Mã xác thực 2FA / mã khôi phục' : '2FA / recovery code'}</span>
                     <input
                       type="text"
@@ -228,7 +228,7 @@ export function GeoExportModal({
                 </p>
               ) : (
                 <div className="overflow-x-auto border border-rule rounded-[4px]">
-                  <table className="w-full text-left border-collapse text-[11px]">
+                  <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-paper border-b border-rule text-ink-secondary">
                       <tr>
                         <th className="py-1.5 px-2">{isVi ? 'Thời gian (VN)' : 'Time (VN)'}</th>

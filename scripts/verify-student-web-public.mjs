@@ -162,6 +162,8 @@ async function journey(browser, viewport, label) {
   await a.page.reload();
   await a.byId('attempt-workspace').waitFor();
   assert.equal(await a.guestId(), guestA, 'reload keeps the guest');
+  // A phone opens the test with the board as one row; open it to count the questions.
+  if (await a.byId('panel-show').count()) await a.byId('panel-show').click();
   const count = await a.page.locator('[data-testid^="question-jump-"]').count();
   let typed = 0;
   for (let position = 0; position < count; position += 1) {

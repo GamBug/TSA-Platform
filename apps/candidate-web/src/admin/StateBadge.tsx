@@ -35,7 +35,7 @@ export function StateBadge({ state, eligible = true, count, variant = 'chip', la
   const numLocale = lang === 'vi' ? 'vi-VN' : 'en-US'
   if (variant === 'plain') {
     return (
-      <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap ${STATE_TEXT[state] ?? 'text-ink-secondary'}`}
+      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${STATE_TEXT[state] ?? 'text-ink-secondary'}`}
         data-state={state} title={title}>
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATE_DOT[state] ?? 'bg-ink-muted'}`} aria-hidden="true" />
         <span>{label}</span>

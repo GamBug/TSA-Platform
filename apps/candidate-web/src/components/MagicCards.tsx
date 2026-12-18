@@ -208,7 +208,7 @@ export function FullTestCard({ index, total, busy, opening, closed, href, featur
 export function DeckHero({ kicker, title, lead }: { kicker: string; title: React.ReactNode; lead: React.ReactNode }) {
   return (
     <header className="mx-auto max-w-[46rem] text-center">
-      <p className="magic-kicker text-xs font-semibold text-pen-red">{kicker}</p>
+      <p className="magic-kicker text-[13px] font-semibold text-pen-red">{kicker}</p>
       <h1 tabIndex={-1} className="mt-3 font-display text-[34px] sm:text-[52px] leading-[1.06] font-semibold text-ink tracking-[-0.02em] text-balance">{title}</h1>
       <p className="mt-4 text-[16px] sm:text-[17px] leading-[1.6] text-ink-secondary text-pretty">{lead}</p>
     </header>

@@ -14,7 +14,7 @@ export function JevLine({ jev }: { jev: JevStatus }) {
   const budget = typeof jev.budgetUsd === 'number' && Number.isFinite(jev.budgetUsd) ? jev.budgetUsd : null
   const off = (why: React.ReactNode) => <><span className="font-semibold text-ink">Jev: off</span> — {why}</>
   return (
-    <p className="text-[11px] text-ink-secondary [overflow-wrap:anywhere]" data-testid="studio-jev-status">
+    <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]" data-testid="studio-jev-status">
       {!jev.configured ? off(<>start the demo with <code className="font-mono">OPENROUTER_API_KEY</code> set</>)
         : jev.problem ? off(jev.problem)
         : budget === 0 ? off('budget is $0')

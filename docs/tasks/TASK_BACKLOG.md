@@ -84,7 +84,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## WEB-116 Exam workspace with the question board on the left
 
-- Status: READY · Priority: P1 · Source: student and lecturer feedback, 2026-12-18; identity plan Phases 1–3
+- Status: DONE locally 2026-12-18 (Claude Code; `npm run verify:student`, `test:student-web:browser`, `test:student-web:public`
+  and `test:demo:uni:browser` pass) · Priority: P1 · Source: student and lecturer feedback, 2026-12-18; identity plan Phases 1–3
 - Scope: design tokens, shared primitives, section-test and full-test screens; `data-testid` values unchanged.
 - Acceptance: board left and sheet right from the large breakpoint; one question number and one clock; identity plan criteria 1–6.
 - Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run test:student-web:public`, `npm run verify`.

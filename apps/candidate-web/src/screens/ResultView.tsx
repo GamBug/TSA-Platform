@@ -36,10 +36,10 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
   return (
     <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr]" data-testid="result">
       <aside className="notebook-margin-lg border-b lg:border-b-0 border-rule px-5 py-8">
-        <p className="text-xs font-bold text-pen-red uppercase tracking-wide">Phần chấm của bút đỏ</p>
-        <p className="mt-1 text-[11px] text-ink-secondary">Kết quả luyện tập không chính thức</p>
+        <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Phần chấm của bút đỏ</p>
+        <p className="mt-1 text-[13px] text-ink-secondary">Kết quả luyện tập không chính thức</p>
         <div className="mt-5 pt-4 border-t-2 border-pen-red">
-          <p className="text-xs font-semibold text-pen-red">Số câu đúng</p>
+          <p className="text-[13px] font-semibold text-pen-red">Số câu đúng</p>
           <p className="tabular-figures text-pen-red leading-none mt-1" data-testid="result-score">
             <span className="text-[56px] font-bold">{result?.correctCount ?? '—'}</span>
             <span className="text-xl font-semibold"> /{result?.totalCount ?? attempt.questionCount}</span>
@@ -63,7 +63,7 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
       </aside>
 
       <section className="px-5 py-8 sm:px-10 max-w-[980px] min-w-0">
-        <p className="text-xs font-semibold text-ink-secondary">Kết quả tự luyện</p>
+        <p className="text-[13px] font-semibold text-ink-secondary">Kết quả tự luyện</p>
         <h1 tabIndex={-1} className="mt-1 font-display text-[30px] sm:text-[38px] font-semibold leading-tight">{title}</h1>
         <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng do máy chủ chấm cho bài luyện tập này. Đây không phải điểm TSA chính thức và không quy đổi sang thang điểm nào.</p>
         <div className="mt-5 space-y-3">

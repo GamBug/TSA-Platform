@@ -171,12 +171,12 @@ export function QuestionFeedbackButton({
         aria-expanded={open}
         onClick={() => { setError(null); setExpanded(!open) }}
         data-testid="question-feedback-btn"
-        className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer transition-colors ${
+        className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-semibold rounded-[4px] cursor-pointer transition-colors ${
           reported
-            ? 'border-ink-green bg-ink-green-wash text-ink-green'
+            ? 'text-ink-green hover:bg-paper-recessed'
             : open
-              ? 'border-ink bg-paper-recessed text-ink'
-              : 'border-rule-strong bg-paper-sheet text-ink-secondary hover:border-ink hover:text-ink'
+              ? 'bg-paper-recessed text-ink'
+              : 'text-ink-secondary hover:bg-paper-recessed hover:text-ink'
         }`}
       >
         {reported ? <IconCheck size={13} /> : <IconAlert size={13} />}
@@ -184,7 +184,7 @@ export function QuestionFeedbackButton({
       </button>
 
       {toast && !open && (
-        <span role="status" className="text-xs font-semibold text-ink-green" data-testid="question-feedback-toast">
+        <span role="status" className="text-[13px] font-semibold text-ink-green" data-testid="question-feedback-toast">
           {toast}
         </span>
       )}
@@ -197,7 +197,7 @@ export function QuestionFeedbackButton({
           className="fixed inset-x-3 bottom-16 z-40 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] border border-ink bg-paper-sheet rounded-[4px] p-3.5 shadow-xl space-y-3 text-left"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-ink">Báo lỗi câu hỏi</p>
+            <p className="text-[13px] font-bold uppercase tracking-wide text-ink">Báo lỗi câu hỏi</p>
             <button
               type="button"
               onClick={() => setExpanded(false)}
@@ -218,7 +218,7 @@ export function QuestionFeedbackButton({
                   aria-pressed={active}
                   onClick={() => toggleChoice(choice.code)}
                   data-testid={`feedback-choice-${choice.code}`}
-                  className={`px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer text-left ${
+                  className={`px-3 min-h-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer text-left ${
                     active ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper text-ink hover:border-ink'
                   }`}
                 >
@@ -229,7 +229,7 @@ export function QuestionFeedbackButton({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-ink-secondary mr-1">Mức độ:</span>
+            <span className="text-[13px] font-semibold text-ink-secondary mr-1">Mức độ:</span>
             {QUESTION_PRIORITIES.map((item) => (
               <button
                 key={item.value}
@@ -237,7 +237,7 @@ export function QuestionFeedbackButton({
                 aria-pressed={priority === item.value}
                 onClick={() => { setPriority(item.value); setPriorityEdited(true) }}
                 data-testid={`feedback-priority-${item.value}`}
-                className={`px-2.5 min-h-[44px] min-w-[44px] text-[11px] font-semibold border rounded-[3px] cursor-pointer ${
+                className={`px-2.5 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
                   priority === item.value ? 'border-ink bg-ink text-paper-sheet' : 'border-rule-strong bg-paper text-ink-secondary hover:border-ink'
                 }`}
               >
@@ -254,16 +254,16 @@ export function QuestionFeedbackButton({
             placeholder="Ghi chú ngắn (không bắt buộc)…"
             aria-label="Ghi chú báo lỗi"
             data-testid="question-feedback-note"
-            className="w-full min-h-[44px] px-3 text-xs bg-paper border border-rule-strong rounded-[3px] focus:border-ink"
+            className="w-full min-h-[44px] px-3 text-[13px] bg-paper border border-rule-strong rounded-[3px] focus:border-ink"
           />
 
-          {error && <p role="alert" className="text-xs font-semibold text-pen-red">{error}</p>}
+          {error && <p role="alert" className="text-[13px] font-semibold text-pen-red">{error}</p>}
 
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setExpanded(false)}
-              className="px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink cursor-pointer"
+              className="px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink cursor-pointer"
             >
               Đóng
             </button>
@@ -365,7 +365,7 @@ export function GeneralFeedbackModal({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 id="general-feedback-title" className="font-display text-xl font-semibold text-ink">Góp ý cải thiện trang luyện thi</h2>
-            <p className="mt-1 text-xs text-ink-secondary">Chọn nhanh chủ đề bạn muốn phản ánh — không cần đăng nhập.</p>
+            <p className="mt-1 text-[13px] text-ink-secondary">Chọn nhanh chủ đề bạn muốn phản ánh — không cần đăng nhập.</p>
           </div>
           <button
             type="button"
@@ -399,7 +399,7 @@ export function GeneralFeedbackModal({
                     aria-pressed={active}
                     onClick={() => toggleChoice(choice.code)}
                     data-testid={`general-choice-${choice.code}`}
-                    className={`px-3 min-h-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+                    className={`px-3 min-h-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
                       active ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper text-ink hover:border-ink'
                     }`}
                   >
@@ -410,14 +410,14 @@ export function GeneralFeedbackModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-ink-secondary mr-1">Mức độ:</span>
+              <span className="text-[13px] font-semibold text-ink-secondary mr-1">Mức độ:</span>
               {GENERAL_PRIORITIES.map((item) => (
                 <button
                   key={item.value}
                   type="button"
                   aria-pressed={priority === item.value}
                   onClick={() => { setPriority(item.value); setPriorityEdited(true) }}
-                  className={`px-3 min-h-[44px] min-w-[44px] text-xs font-semibold border rounded-[3px] cursor-pointer ${
+                  className={`px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
                     priority === item.value ? 'border-ink bg-ink text-paper-sheet' : 'border-rule-strong bg-paper text-ink-secondary hover:border-ink'
                   }`}
                 >
@@ -437,7 +437,7 @@ export function GeneralFeedbackModal({
               className="w-full p-3 text-sm bg-paper border border-rule-strong rounded-[3px] focus:border-ink"
             />
 
-            {error && <p role="alert" className="text-xs font-semibold text-pen-red">{error}</p>}
+            {error && <p role="alert" className="text-[13px] font-semibold text-pen-red">{error}</p>}
 
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={resetAndClose} className={buttonClass.secondary}>Hủy</button>

@@ -302,7 +302,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm text-ink">{account.displayName}</span>
                         <span className="font-mono text-xs text-ink-secondary">@{account.username}</span>
-                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-[3px] border ${account.active ? 'border-ink-green/40 bg-ink-green-wash text-ink-green' : 'border-pen-red/40 bg-pen-red-wash text-pen-red'}`}>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-[3px] border ${account.active ? 'border-ink-green/40 bg-ink-green-wash text-ink-green' : 'border-pen-red/40 bg-pen-red-wash text-pen-red'}`}>
                           {account.active ? 'Active' : 'Disabled'}
                         </span>
                         <span className="text-xs text-ink-muted">
@@ -445,7 +445,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                 <li key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{item.username}</span>
-                    <span className="px-1.5 py-0.5 rounded-[3px] border border-rule text-[11px] text-ink-secondary">
+                    <span className="px-1.5 py-0.5 rounded-[3px] border border-rule text-xs text-ink-secondary">
                       {item.role === 'OWNER' ? 'Owner' : 'Contributor'}
                     </span>
                     <span className="font-mono text-ink-muted">{item.ip}</span>
@@ -490,7 +490,7 @@ export function AccountsPanel({ lang = 'en', onError, onSignedOut }: { lang?: Ad
                     </span>
                     <span className="font-mono text-ink-secondary">{entry.action}</span>
                     {entry.targetId && <span className="font-mono text-ink-muted">{entry.targetId}</span>}
-                    {entry.source && <span className="px-1 py-px rounded-[3px] border border-rule text-[10px] text-ink-secondary">{entry.source}</span>}
+                    {entry.source && <span className="px-1 py-px rounded-[3px] border border-rule text-xs text-ink-secondary">{entry.source}</span>}
                   </span>
                   <span className="flex items-center gap-2">
                     <span className={entry.outcome === 'SUCCESS' || entry.outcome === 'STARTED' ? 'text-ink-green font-semibold' : 'text-pen-red font-semibold'}>

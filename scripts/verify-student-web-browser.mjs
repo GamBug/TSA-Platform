@@ -268,8 +268,10 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
   assert.ok(await savedOption.evaluate((option) => option === document.activeElement),
     'the practice answer keeps keyboard focus after saving');
   if (viewport.width < 1024) {
-    // Under 1024 px the board sits below the question; hidden, it shrinks to one row with a "Hiện" button.
-    await byId('panel-hide').click();
+    // Under 1024 px the board sits below the question; hidden, it shrinks to one row with a "Hiện" button. Under 640 px it
+    // starts that way, so the question comes first.
+    if (viewport.width < 640) assert.equal(await byId('panel-hide').count(), 0, 'a phone opens the test with the board as one row');
+    else await byId('panel-hide').click();
     await byId('panel-hidden').waitFor();
     assert.equal(await byId('question-grid').count(), 0, 'the hidden board shows no question grid');
     assert.match(await byId('panel-hidden').innerText(), /Bảng câu hỏi · Đã làm 1\/40[\s\S]*Hiện/,
@@ -308,18 +310,20 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
     const grid = page.locator('aside[aria-label="Bảng câu hỏi"]');
     const area = page.locator('main.question-oly-surface');
     const before = (await area.boundingBox()).width;
+    // The board sits left of the question (eyes scan left to right, owner 2026-12-18).
+    assert.ok((await grid.boundingBox()).x + 1 < (await area.boundingBox()).x, 'the board is on the left of the question');
     await byId('panel-toggle').click();
     assert.equal(await grid.isVisible(), false, 'hiding the grid removes it');
     assert.ok((await area.boundingBox()).width > before + 200, 'the question area takes the freed width');
     await byId('panel-toggle').click();
     assert.equal(await grid.isVisible(), true, 'the grid comes back');
-    // The board's own "Ẩn" button hides it; a slim tab on the right edge brings it back. All three controls share one choice.
+    // The board's own "Ẩn" button hides it; a slim tab on the left edge brings it back. All three controls share one choice.
     await byId('panel-hide').click();
     assert.equal(await grid.isVisible(), false, 'the board hides from its own button');
     assert.ok((await area.boundingBox()).width > before + 200, 'the question takes the board\'s width');
     assert.match(await byId('panel-toggle').innerText(), /Hiện bảng câu hỏi/, 'the top-bar toggle follows the board\'s button');
     const tab = await byId('panel-show').boundingBox();
-    assert.ok(tab && tab.width <= 48 && tab.x + tab.width >= viewport.width - 1, 'the show tab is a slim tab on the right edge');
+    assert.ok(tab && tab.width <= 48 && tab.x <= 1, 'the show tab is a slim tab on the left edge');
     await snap(`${label}-practice-board-hidden`);
     await byId('panel-show').click();
     assert.equal(await grid.isVisible(), true, 'the tab brings the board back');
@@ -380,7 +384,7 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
     await byId('logout').waitFor();
     await byId('start-READING').click();
     await byId('attempt-workspace').waitFor();
-    assert.match(await page.locator('[data-testid="attempt-workspace"] header').first().innerText(), /Đọc hiểu[\s\S]*20 câu/,
+    assert.match(await page.locator('[data-testid="attempt-workspace"] header').first().innerText(), /Đọc hiểu[\s\S]*Đã làm 0\/20/,
       'the Reading card of a signed-in home opens the 20-question Reading test');
     assert.equal(await guestOf(page), guest, 'the Reading card keeps the same guest');
   }
@@ -436,8 +440,16 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
     return page.evaluate((wanted) => ({ matches: Boolean(document.activeElement?.matches(wanted)),
       element: `${document.activeElement?.tagName}[${document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label') ?? ''}]` }), selector);
   };
-  const toHide = await focusAfterTab('aside [data-testid="panel-hide"]');
-  assert.ok(toHide.matches, `Tab continues from the saved answer to the board's hide button (focus on ${toHide.element})`);
+  if (viewport.width < 640) {
+    // A phone starts with the board as one row: Tab reaches its "Hiện" button, which opens the board and moves focus to "Ẩn".
+    const toShow = await focusAfterTab('[data-testid="panel-show"]');
+    assert.ok(toShow.matches, `Tab continues from the saved answer to the board's show button (focus on ${toShow.element})`);
+    await page.keyboard.press('Enter');
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('aside [data-testid="panel-hide"]')), 'opening the board moves focus to its hide button');
+  } else {
+    const toHide = await focusAfterTab('aside [data-testid="panel-hide"]');
+    assert.ok(toHide.matches, `Tab continues from the saved answer to the board's hide button (focus on ${toHide.element})`);
+  }
   const nextStop = skippedTyped ? 'aside ol li:first-child > button' : 'aside ol button[aria-current="step"]';
   const focused = await focusAfterTab(nextStop);
   assert.ok(focused.matches, `Tab continues from the hide button into the question grid (focus on ${focused.element}, skipped ${skippedTyped})`);
@@ -465,10 +477,11 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   await page.waitForFunction(() => /Đang tính giờ/.test(document.querySelector('[data-testid="section-math"]')?.textContent ?? ''));
   await snap(`${label}-simulation`);
   if (viewport.width >= 1024) {
-    // The full test's board has the same controls as a section test's: "Ẩn" on the board, the tab on the right edge.
+    // The full test's board has the same controls as a section test's: "Ẩn" on the board, the tab on the left edge.
     const board = page.locator('aside[aria-label="Bảng câu hỏi của phần"]');
     const area = page.locator('main.question-oly-surface');
     const before = (await area.boundingBox()).width;
+    assert.ok((await board.boundingBox()).x + 1 < (await area.boundingBox()).x, 'the full test\'s board is on the left');
     await byId('panel-hide').click();
     assert.equal(await board.isVisible(), false, 'the full test\'s board hides from its own button');
     assert.ok((await area.boundingBox()).width > before + 200, 'the full test\'s question takes the board\'s width');

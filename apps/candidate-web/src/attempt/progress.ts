@@ -45,8 +45,13 @@ function rememberPanel(open: boolean) {
  * show buttons all change this one choice.
  */
 export function useQuestionPanel() {
+  // Without a remembered choice the board starts open, except under 640 px, where it starts as its one-line summary so the
+  // question comes first.
   const [open, setOpen] = useState<boolean>(() => {
-    try { return localStorage.getItem(PANEL_KEY) !== 'hidden' } catch { return true }
+    let stored: string | null = null
+    try { stored = localStorage.getItem(PANEL_KEY) } catch { /* no storage */ }
+    if (stored) return stored !== 'hidden'
+    return typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 640px)').matches
   })
   const set = (next: boolean) => { rememberPanel(next); setOpen(next) }
   const toggle = () => setOpen((current) => { rememberPanel(!current); return !current })

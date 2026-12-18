@@ -38,6 +38,30 @@
   /* Small amber text on the washes and paper: #B7791F reads at only 3.2:1, this at 5.2:1 (WCAG AA). */
   --ink-ochre-text: #8A5A12;
 
+  /* Mực của học sinh (student ink): selection, focus and the student's own answers; red stays the teacher's pen. */
+  --student-ink: #2E4A7D;
+  --student-ink-hover: #223A64;
+  --student-ink-wash: #E8EDF6;
+  --student-ink-tint: #C9D4E8;
+  /* Edges of controls reach at least 3:1 on the sheet (WCAG 1.4.11); --rule-ink stays for decorative dividers. */
+  --border-control: #8E8573;
+
+  /* Semantic roles: screens use these, not the raw colours above. */
+  --surface-page: var(--paper-bg);
+  --surface-sheet: var(--paper-sheet);
+  --surface-raised: #FFFDF8;
+  --text: var(--ink-primary);
+  --text-secondary: var(--ink-secondary);
+  --border: var(--rule-ink);
+  --action-primary: var(--pen-red);
+  --selection: var(--student-ink);
+  --focus: var(--student-ink);
+  --correct: var(--ink-green);
+  --wrong: var(--pen-red);
+  --flag: var(--ink-ochre);
+  --warning: var(--ink-ochre-text);
+  --danger: var(--pen-red);
+
   /* Họ phông chữ (Typography Families) */
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
@@ -61,6 +85,11 @@
   --color-ochre: var(--ink-ochre);
   --color-ochre-wash: var(--ink-ochre-wash);
   --color-ochre-text: var(--ink-ochre-text);
+  --color-selection: var(--student-ink);
+  --color-selection-hover: var(--student-ink-hover);
+  --color-selection-wash: var(--student-ink-wash);
+  --color-selection-tint: var(--student-ink-tint);
+  --color-control: var(--border-control);
 
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
@@ -84,13 +113,13 @@
   }
 
   ::selection {
-    background-color: var(--pen-red-wash);
-    color: var(--pen-red);
+    background-color: var(--student-ink-tint);
+    color: var(--ink-primary);
   }
 
-  /* Vòng tiêu điểm 3px rõ nét cho điều hướng bàn phím (WCAG AA) */
+  /* Vòng tiêu điểm 3px rõ nét cho điều hướng bàn phím (WCAG AA), in the student's ink. */
   :focus-visible {
-    outline: 3px solid var(--pen-red);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -99,8 +128,8 @@
   }
 }
 
-/* Mặt giấy kẻ ô ly 4mm (~15.1px -> chuẩn lưới 16px = 4mm ở tỷ lệ đọc tiêu chuẩn)
-   CHỈ áp dụng cho bề mặt tờ câu hỏi & nháp, tuyệt đối không phủ toàn trang */
+/* Mặt bàn kẻ ô ly 4mm: the notebook page around the question sheet. Text never sits on the grid: questions and passages
+   rest on a plain .notebook-sheet. */
 .question-oly-surface {
   background-color: var(--paper-sheet);
   background-image:
@@ -114,6 +143,19 @@
     64px 64px,
     64px 64px;
   background-position: -1px -1px;
+}
+
+/* A plain sheet of exam paper resting on the notebook page. */
+.notebook-sheet {
+  background-color: var(--surface-sheet);
+  border: 1px solid var(--rule-ink);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(27, 34, 48, 0.06), 0 8px 20px -16px rgba(27, 34, 48, 0.35);
+}
+
+/* Questions and passages read at about 68 characters a line. */
+.reading-measure {
+  max-width: 68ch;
 }
 
 /* Đường kẻ lề đôi kiểu vở học sinh Việt Nam */
@@ -423,9 +465,10 @@
      and one transform per card for its lift, tilt and press, eased by its transition. */
   @media (prefers-reduced-motion: no-preference) {
     .magic-slot { animation: magic-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--magic-i, 0) * 60ms); }
-    .magic-card__foil::before { animation: magic-spin 8s linear infinite; animation-delay: calc(var(--magic-i, 0) * -2s); }
-    .magic-card__glyph { animation: magic-float 6s ease-in-out infinite; animation-delay: calc(var(--magic-i, 0) * -1.5s); }
-    .magic-card--full .magic-card__art::before { animation: magic-glow 4s ease-in-out infinite; }
+    /* The foil, glyph and glow move only while the card is pointed at or focused (owner, 2026-12-18): nothing loops on idle. */
+    .magic-slot:is(:hover, :focus-within) .magic-card__foil::before { animation: magic-spin 8s linear infinite; }
+    .magic-slot:is(:hover, :focus-within) .magic-card__glyph { animation: magic-float 6s ease-in-out infinite; }
+    .magic-slot:is(:hover, :focus-within) .magic-card--full .magic-card__art::before { animation: magic-glow 4s ease-in-out infinite; }
     .magic-slot[data-state='opening'] .magic-card__arrow { animation: magic-blink 1s ease-in-out infinite; }
 
     .magic-card {
