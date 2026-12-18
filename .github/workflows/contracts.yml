@@ -55,9 +55,19 @@ jobs:
         run: npm run verify:student
 
   verify-db:
-    name: PostgreSQL integration suites
+    name: PostgreSQL integration suites (${{ matrix.group }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # One run of every suite took 22-29 minutes; two groups of about 13 minutes each run side by side. A new suite
+    # joins the core group, which runs every suite the server group does not name.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: servers
+            suites: test:local test:demo:public test:admin test:simulation
+          - group: core
+            suites: --except test:local test:demo:public test:admin test:simulation
     env:
       PG_BIN: /usr/lib/postgresql/18/bin
     steps:
@@ -86,5 +96,5 @@ jobs:
       - name: Install dependencies and build contracts and the student app
         run: npm ci && npm run build && npm run setup:student && npm run build:student
 
-      - name: Verify every disposable PostgreSQL suite
-        run: npm run verify:db
+      - name: Verify the disposable PostgreSQL suites of this group
+        run: npm run verify:db -- ${{ matrix.suites }}

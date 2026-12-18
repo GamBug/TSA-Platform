@@ -524,36 +524,123 @@ async function fullSimulation(browser, viewport, label, layoutOnly = false) {
   await page.close();
 }
 
+/** Start the rehearsal demo on this port and wait until it serves the built student app. */
+async function startDemo(env = {}) {
+  let log = '';
+  const child = spawn(process.execPath, ['scripts/start-uni-demo.mjs', '--rehearsal'], {
+    cwd: ROOT, env: { ...process.env, DEMO_UNI_PORT: port, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { log += chunk; });
+  for (let waited = 0; waited < 180_000 && !log.includes('{"event":"ready"'); waited += 100) {
+    if (child.exitCode !== null) throw new Error(`Demo exited before it was ready:\n${log}`);
+    await delay(100);
+  }
+  if (!log.includes('{"event":"ready"')) { await stop(child); throw new Error(`Demo did not become ready:\n${log}`); }
+  const index = await fetch(`${origin}/student/`);
+  assert.equal(index.status, 200, 'student app is built (run npm run build:student)');
+  return child;
+}
+
+/**
+ * Pre-made papers on a demo that serves them. Every card offers "Đề soạn sẵn" beside "Đề ngẫu nhiên". The Reading paper
+ * opens as a 20-question section test, is graded and can be taken again. The full-test card reserves the full test
+ * combined from the papers, which the full-test page then resumes, runs and lists as pre-made.
+ */
+async function paperJourney(browser, viewport, label) {
+  const { page, problems, byId, snap } = await journeyPage(browser, viewport);
+  await page.goto(`${origin}/student/`);
+  await byId('home').waitFor();
+  await page.locator('[data-testid="catalog-item"]').first().waitFor();
+  const choices = await page.locator('.magic-card__ctas').evaluateAll((groups) => groups.map((group) =>
+    [...group.querySelectorAll('button, a')].map((control) => control.firstChild?.textContent?.trim())));
+  assert.deepEqual(choices, Array.from({ length: 4 }, () => ['Đề soạn sẵn', 'Đề ngẫu nhiên']),
+    'each of the four cards offers the pre-made test beside the random one');
+  const wrapped = await page.locator('.magic-card__ctas .magic-card__cta').evaluateAll((controls) => controls.filter((control) => {
+    const range = document.createRange();
+    range.selectNodeContents(control.firstChild);
+    return range.getClientRects().length > 1 || control.scrollWidth > control.clientWidth;
+  }).length);
+  assert.equal(wrapped, 0, 'each choice label fits its button on one line');
+  await assertTapTargets(page);
+  await snap(`${label}-papers-home`);
+
+  await byId('papers-READING').click();
+  await byId('paper-item').waitFor();
+  assert.equal(await page.locator('[data-testid="paper-item"]').count(), 1, 'the Reading card lists the one published paper');
+  assert.match(await byId('paper-item').innerText(), /Đề diễn tập A[\s\S]*20 câu · 30 phút · chưa làm/);
+  assert.ok(await guestOf(page), 'the paper list started this browser\'s guest');
+  await assertTapTargets(page);
+  await snap(`${label}-papers-reading`);
+  await byId('paper-start').click();
+  await byId('attempt-workspace').waitFor();
+  await expectChrome(page, CHROME_HIDDEN, 'a section paper in progress has no site header or footer');
+  if (await byId('panel-show').count()) await byId('panel-show').click();
+  await byId('question-grid').waitFor();
+  assert.equal(await page.locator('[data-testid^="question-jump-"]').count(), 20, 'the Reading paper has its 20 questions');
+  await snap(`${label}-papers-reading-test`);
+  await byId('submit-open').click();
+  await byId('submit-confirm').click();
+  await byId('result-score').waitFor({ timeout: 30_000 });
+  assert.equal((await byId('result-score').innerText()).replace(/\s+/g, ''), '0/20', 'the unanswered paper is graded');
+
+  await page.goto(`${origin}/student/`);
+  await byId('papers-READING').click();
+  await byId('paper-item').waitFor();
+  assert.match(await byId('paper-meta').innerText(), /đã làm 1 lần/, 'the list counts the attempt');
+  assert.match(await byId('paper-start').innerText(), /^Làm lại đề này/, 'the paper can be taken again');
+  await byId('paper-back').click();
+  await byId('home').waitFor();
+
+  await byId('full-test-paper').click();
+  await page.waitForURL(/mode=simulation/);
+  await byId('demo-start').waitFor({ timeout: 30_000 });
+  await snap(`${label}-papers-full-reserved`);
+  await byId('demo-start').click();
+  await page.locator('#question-title').waitFor();
+  await byId('submit-open').click();
+  await byId('submit-confirm').click();
+  await byId('result-score').waitFor({ timeout: 60_000 });
+  assert.equal((await byId('result-score').innerText()).replace(/\s+/g, ''), '0/100', 'the pre-made full test is graded');
+  await byId('simulation-home-button').click();
+  await byId('simulation-home').waitFor();
+  // The home shows at once and reads the history behind it.
+  const finished = page.locator('[data-testid="simulation-home"] li', { hasText: 'Đề soạn sẵn ·' }).first();
+  await finished.waitFor();
+  assert.match(await finished.innerText(), /Đề soạn sẵn · 0\/100 câu đúng/, 'the history marks the pre-made full test');
+  assert.equal(await byId('simulation-paper-create').count(), 1, 'the full-test page offers the pre-made full test again');
+  await snap(`${label}-papers-full-home`);
+  assert.deepEqual(problems, []);
+  report.checks.push(`${label}: pre-made papers: two choices on all four cards, the Reading paper (20 questions) graded 0/20 and offered again, the pre-made full test reserved from the card, run and graded 0/100, and listed as pre-made`);
+  await page.close();
+}
+
 await mkdir(artifacts, { recursive: true });
 let launcher;
 let browser;
-let log = '';
 try {
-  launcher = spawn(process.execPath, ['scripts/start-uni-demo.mjs', '--rehearsal'], {
-    cwd: ROOT, env: { ...process.env, DEMO_UNI_PORT: port }, stdio: ['ignore', 'pipe', 'pipe'] });
-  for (const stream of [launcher.stdout, launcher.stderr]) stream.on('data', (chunk) => { log += chunk; });
-  for (let waited = 0; waited < 180_000 && !log.includes('{"event":"ready"'); waited += 100) {
-    if (launcher.exitCode !== null) throw new Error(`Demo exited before it was ready:\n${log}`);
-    await delay(100);
-  }
-  assert.ok(log.includes('{"event":"ready"'), `Demo did not become ready:\n${log}`);
-  const index = await fetch(`${origin}/student/`);
-  assert.equal(index.status, 200, 'student app is built (run npm run build:student)');
-
   browser = await chromium.launch({ executablePath: process.env.STUDENT_BROWSER ?? '/snap/bin/chromium' });
   const desktop = { width: 1440, height: 900 };
   const mobile = { width: 390, height: 844 };
   const phone = { width: 360, height: 800 };
   const layoutOnly = process.env.STUDENT_WEB_LAYOUT_ONLY === 'true';
-  // The phone starts its section test from "Thi từng phần"; the other journeys start from the home.
-  await sectionPractice(browser, phone, 'phone-360', true, 'practice');
-  await fullSimulation(browser, phone, 'phone-360', true);
-  await sectionPractice(browser, desktop, 'desktop', layoutOnly, 'home', true);
-  await fullSimulation(browser, desktop, 'desktop', layoutOnly);
-  await sectionPractice(browser, mobile, 'mobile', layoutOnly);
-  await fullSimulation(browser, mobile, 'mobile', layoutOnly);
+  // STUDENT_WEB_PAPERS_ONLY=true runs only the pre-made paper journeys.
+  const papersOnly = process.env.STUDENT_WEB_PAPERS_ONLY === 'true';
+  if (!papersOnly) {
+    launcher = await startDemo();
+    // The phone starts its section test from "Thi từng phần"; the other journeys start from the home.
+    await sectionPractice(browser, phone, 'phone-360', true, 'practice');
+    await fullSimulation(browser, phone, 'phone-360', true);
+    await sectionPractice(browser, desktop, 'desktop', layoutOnly, 'home', true);
+    await fullSimulation(browser, desktop, 'desktop', layoutOnly);
+    await sectionPractice(browser, mobile, 'mobile', layoutOnly);
+    await fullSimulation(browser, mobile, 'mobile', layoutOnly);
+    await stop(launcher);
+  }
+  // The same rehearsal serving pre-made papers, with one synthetic paper published.
+  launcher = await startDemo({ DEMO_PAPERS_ENABLED: 'true' });
+  await paperJourney(browser, desktop, 'desktop');
+  await paperJourney(browser, phone, 'phone-360');
 
-  if (!layoutOnly) {
+  if (!layoutOnly && !papersOnly) {
     // 30 cloze and matching questions among 135 Math ones: the mixed Math draws hold some of each.
     assert.ok(typedAnswers.cloze > 0 && typedAnswers.matching > 0, `typed and dragged answers given: ${JSON.stringify(typedAnswers)}`);
     report.checks.push(`mixed tests: answered ${typedAnswers.numeric} numeric, ${typedAnswers.cloze} cloze and ${typedAnswers.matching} matching (dragged) questions in the browser`);

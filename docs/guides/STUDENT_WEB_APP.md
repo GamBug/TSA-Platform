@@ -22,7 +22,7 @@ allowlist (index plus `assets/` files with known types); without a build it answ
 |------|------|-----|
 | `/student/` | Home: four cards, Toán học, Đọc hiểu, Khoa học and Thi thử đầy đủ | v4 (session) |
 | `/student/?mode=practice` | "Thi từng phần": the three mixed section tests at the real length, Math 40 (60 min), Reading 20 (30 min), Science 40 (60 min) | v4 |
-| `/student/?mode=simulation` | "Thi thử đầy đủ": the mixed full simulation, 100 questions, three section clocks | v5 |
+| `/student/?mode=simulation` | "Thi thử đầy đủ": the mixed full simulation, 100 questions, three section clocks | v5 (v6 with pre-made tests on) |
 
 Owner decision 2026-11-21: students see only the three section tests and the full test. Numeric and cloze/matching
 practice are no longer linked; their old `?mode=numeric` and `?mode=interactions` links, like any other `mode` value,
@@ -68,6 +68,19 @@ that the static waiting room draws its cat. The waiting room sends its own Conte
 its own inline script by hash, because the public policy (`script-src 'self'`) would otherwise block its countdown and
 retry.
 
+## Pre-made tests
+
+Behind `DEMO_PAPERS_ENABLED=true` (default `false`; [ADR-017](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18)) every card offers two buttons side by side:
+"Đề soạn sẵn" and "Đề ngẫu nhiên". "Đề ngẫu nhiên" is the random test, unchanged. On a section card "Đề soạn sẵn" lists the
+published section papers ("Phần N: …"): the paper's name and source, "20 câu · 30 phút", the substitutes it contains and
+how often the student took it. "Làm đề này" ("Làm lại đề này" after a first attempt) starts it at once, in the original
+paper's order and with the section's clock (60/30/60 minutes). Without a published paper the list says so and offers the
+random test. On the full-test card, and on the full-test page as "Giữ chỗ đề soạn sẵn (ghép ba đề gốc)", "Đề soạn sẵn"
+reserves a full test that the server combines from one published Math, Reading and Science paper; its history row starts
+with "Đề soạn sẵn · ". The app learns the switch from `papers.enabled` in `/local/demo-notice` and then reads the full
+test through `/api/v6` (the v5 routes plus fixed forms); section papers use the v4 section-test views. A student with
+another test open is taken back to it first.
+
 ## Behavior
 
 - On a server without guests (old fixture servers) the synthetic accounts A and B are chosen explicitly; an
@@ -106,7 +119,11 @@ review, hides and restores the question board with its own buttons and the top b
 gone during a full test and back after it, and runs the full simulation (6/100 with 3/40, 2/20, 1/40) at desktop
 width, then the Math test and the simulation again at phone width. Back on the home, the signed-in guest sees the four
 cards and the full-test and Reading cards open with the same guest; the signed-in full-test home has 44 px tap targets
-and no horizontal scroll; the full-test result is still shown 4 seconds after it appears.
+and no horizontal scroll; the full-test result is still shown 4 seconds after it appears. It then restarts the demo with
+`DEMO_PAPERS_ENABLED=true` and a rehearsal paper ("Đề diễn tập A", one gap filled by a substitute) and, at desktop width
+and at 360 px, checks that every card shows both buttons on one line each with 44 px targets, takes the 20-question Reading
+paper (0/20), sees "đã làm 1 lần" and "Làm lại đề này", and takes the pre-made full test (0/100) with its history row.
+`STUDENT_WEB_PAPERS_ONLY=true` runs only these paper journeys.
 
 ## Design reference
 

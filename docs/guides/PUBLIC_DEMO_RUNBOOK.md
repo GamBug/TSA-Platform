@@ -229,6 +229,17 @@ Implemented in phase 5 (`CONTENT-107`) with unit tests for the tag file, the mer
 `track-b-backups/before-start-*` grows by about 4 MB per start and is automatically pruned by rolling retention
 (keep last `20` and last `7` days via `TSA_BACKUP_KEEP_LAST` / `TSA_BACKUP_KEEP_DAYS`).
 
+## Pre-made tests
+
+`DEMO_PAPERS_ENABLED=true` turns on "Đề soạn sẵn" ([ADR-017](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18)):
+the `/api/v6` routes, the two buttons on every student card and the pre-made full test. It is `false` by default and
+`start-uni-demo` refuses any other value than `true` or `false`. Students see only the sections published in the Bank; the
+serving copy carries the papers, their publications and withdrawals with the rest of the Bank. Going live takes the owner's
+approval for each step: register the papers on the server Bank (`npm run bank:papers -- apply`), fill or publish each
+complete section (the [admin page](ADMIN_PAGE.md#original-papers) or the CLI), then set the variable in the service
+environment and restart. Rollback: set it to `false` and restart; the buttons and the v6 routes disappear, random tests are
+unchanged, and the paper tables stay unused.
+
 ## Live checks
 
 `node scripts/verify-public-live.mjs https://<host> [--guests 50] [--full 10]` checks the public surface (the bare link redirects to `/student/` through nginx, staff paths 404, foreign

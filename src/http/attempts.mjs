@@ -15,6 +15,7 @@ import { studentRouteRegistryV3, releasedReviewRouteRegistryV3 } from '../../pac
 import { createHttpBoundaryHandlerV2 } from '../../packages/contracts/dist/http-boundary.js';
 import { studentRouteRegistryV4, releasedReviewRouteRegistryV4 } from '../../packages/contracts/dist/routes-v4.js';
 import { studentRouteRegistryV5, releasedReviewRouteRegistryV5 } from '../../packages/contracts/dist/routes-v5.js';
+import { studentRouteRegistryV6, releasedReviewRouteRegistryV6 } from '../../packages/contracts/dist/routes-v6.js';
 
 const MAX_JSON_BYTES = 64 * 1024;
 
@@ -155,7 +156,7 @@ async function readJson(request) {
 }
 
 /** Loopback-only student create/start/save/submit/GET adapter using frozen routes. */
-export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, reuseWindowAttempts = null, onWorkEnqueued = null, onAttemptLifecycle = null } = {}) {
+export function createAttemptHandler({ examPool, identityService, trustedOrigin, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, imageStore = null, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, reuseWindowAttempts = null, enablePaperViews = false, onWorkEnqueued = null, onAttemptLifecycle = null } = {}) {
   if (!identityService || typeof identityService.authenticate !== 'function'
       || typeof identityService.validateMutation !== 'function'
       || typeof identityService.mayPerform !== 'function') {
@@ -166,18 +167,19 @@ export function createAttemptHandler({ examPool, identityService, trustedOrigin,
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (enableClozeMatching && (enableNumericPractice || enableFullSimulation)) throw new TypeError('Student protocol opt-ins must be enabled separately');
   if (typeof enableMixedSimulation !== 'boolean' || (enableMixedSimulation && !enableFullSimulation)) throw new TypeError('The mixed simulation is a simulation protocol');
-  const apiVersion = enableClozeMatching ? 'v4' : enableMixedSimulation ? 'v5' : enableFullSimulation ? 'v3' : enableNumericPractice ? 'v2' : 'v1';
+  const apiVersion = enableClozeMatching ? 'v4' : enablePaperViews ? 'v6' : enableMixedSimulation ? 'v5' : enableFullSimulation ? 'v3' : enableNumericPractice ? 'v2' : 'v1';
   const registry = enableClozeMatching ? {...studentRouteRegistryV4,...releasedReviewRouteRegistryV4}
+    : enablePaperViews ? {...studentRouteRegistryV6,...releasedReviewRouteRegistryV6}
     : enableMixedSimulation ? {...studentRouteRegistryV5,...releasedReviewRouteRegistryV5}
     : enableFullSimulation ? {...studentRouteRegistryV3,...releasedReviewRouteRegistryV3} : enableNumericPractice ? studentRouteRegistryV2 : studentRouteRegistry;
   const routeResponse = (operation, status, body, requestId, headers) => serializeRouteResponse(operation, status, body, requestId, headers, registry);
   const assets = createAttemptAssetHandler({ identityService, trustedOrigin: trusted,
     apiVersion, assetService: createAttemptAssetService({ examPool, identityService, imageStore, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching }) });
-  const service = createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching, enableDifficultyShaping, reuseWindowAttempts });
-  const directory = createStudentDirectoryService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching });
+  const service = createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching, enableDifficultyShaping, reuseWindowAttempts, enablePaperViews });
+  const directory = createStudentDirectoryService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching, enablePaperViews });
 
   return async function handleAttemptRequest(request) {
-    if (/^\/api\/v[1-5]\/attempts\/[^/]+\/assets(?:\/|$)/.test(new URL(request.url).pathname)) return assets(request);
+    if (/^\/api\/v[1-6]\/attempts\/[^/]+\/assets(?:\/|$)/.test(new URL(request.url).pathname)) return assets(request);
     const requestId = randomUUID();
     let operation = 'createAttempt';
     try {

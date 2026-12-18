@@ -27,6 +27,8 @@ import { ResponseValueV3Schema } from '../../../packages/contracts/dist/question
 import { AuthorizedReleasedReviewV4Schema } from '../../../packages/contracts/dist/released-review-v4.js';
 import { SimulationAttemptViewV5Schema } from '../../../packages/contracts/dist/student-v5.js';
 import { AuthorizedReleasedReviewV5Schema } from '../../../packages/contracts/dist/released-review-v5.js';
+import { SimulationAttemptViewV6Schema } from '../../../packages/contracts/dist/student-v6.js';
+import { AuthorizedReleasedReviewV6Schema } from '../../../packages/contracts/dist/released-review-v6.js';
 
 const ROUTE_ONLY_STATUS = Object.freeze({
   NOT_FOUND: 404,
@@ -221,7 +223,7 @@ function parseReleasedReview(value, attemptId, schema = AuthorizedReleasedReview
  * budgets commit in separate PostgreSQL transactions; SQL owns each command's
  * persisted receipt, current lifecycle guards, and answer revision.
  */
-export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, reuseWindowAttempts = null } = {}) {
+export function createAttemptService({ examPool, identityService, createRate, saveRate, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableTopicPractice = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enableDifficultyShaping = false, reuseWindowAttempts = null, enablePaperViews = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') {
     throw new TypeError('identityService is required');
@@ -231,14 +233,16 @@ export function createAttemptService({ examPool, identityService, createRate, sa
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (typeof enableMixedSimulation !== 'boolean' || (enableMixedSimulation && !enableFullSimulation)) throw new TypeError('The mixed simulation is a simulation protocol');
   if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
+  // The v6 views read the mixed full simulation, random or pre-made from original papers.
+  if (typeof enablePaperViews !== 'boolean' || (enablePaperViews && !enableMixedSimulation)) throw new TypeError('Pre-made full tests are mixed simulations');
   // The mixed simulation answers every interaction type, like the cloze/matching protocol.
   const allTypes = enableClozeMatching || enableMixedSimulation;
   const allocation = createAllocationService({ examPool, identityService, enableReviewPractice, enableFixedPractice, enableShortPractice, enableReadingExperiment, enableTopicPractice, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching, enableDifficultyShaping, reuseWindowAttempts });
-  const viewSchema = enableMixedSimulation ? SimulationAttemptViewV5Schema : enableFullSimulation ? SimulationAttemptViewV3Schema : enableClozeMatching ? AttemptViewV4Schema : enableNumericPractice ? AttemptViewV2Schema : AttemptViewSchema;
+  const viewSchema = enablePaperViews ? SimulationAttemptViewV6Schema : enableMixedSimulation ? SimulationAttemptViewV5Schema : enableFullSimulation ? SimulationAttemptViewV3Schema : enableClozeMatching ? AttemptViewV4Schema : enableNumericPractice ? AttemptViewV2Schema : AttemptViewSchema;
   const ackSchema = allTypes ? AnswerAckV4Schema : enableNumericPractice ? AnswerAckV2Schema : AnswerAckSchema;
   const requestSchema = allTypes ? AnswerSubmissionRequestV4Schema : enableNumericPractice ? AnswerSubmissionRequestV2Schema : AnswerSubmissionRequestSchema;
   const responseSchema = allTypes ? ResponseValueV3Schema : enableNumericPractice ? ResponseValueV2Schema : ResponseValueSchema;
-  const reviewSchema = enableMixedSimulation ? AuthorizedReleasedReviewV5Schema : enableFullSimulation ? AuthorizedReleasedReviewV3Schema : enableClozeMatching ? AuthorizedReleasedReviewV4Schema : enableNumericPractice ? AuthorizedReleasedReviewV2Schema : AuthorizedReleasedReviewSchema;
+  const reviewSchema = enablePaperViews ? AuthorizedReleasedReviewV6Schema : enableMixedSimulation ? AuthorizedReleasedReviewV5Schema : enableFullSimulation ? AuthorizedReleasedReviewV3Schema : enableClozeMatching ? AuthorizedReleasedReviewV4Schema : enableNumericPractice ? AuthorizedReleasedReviewV2Schema : AuthorizedReleasedReviewSchema;
 
   async function runReceipt(principal, key, requestHash) {
     return withTransaction(examPool, async (client) => {

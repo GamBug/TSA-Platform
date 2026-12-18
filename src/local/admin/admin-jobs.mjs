@@ -23,6 +23,7 @@ export const MAX_FIGURE_BYTES = 2 * 1024 * 1024;
 export const MAX_ARCHIVE_BYTES = 24 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES = 100;
 export const QUESTION_CHANGE_ACTIONS = Object.freeze(['PUBLISH', 'WITHHOLD', 'RESTORE', 'MOVE']);
+export const PAPER_ACTIONS = Object.freeze(['fill', 'publish', 'withdraw']);
 const ERRORS_SUFFIX = '.errors.txt';
 const MAX_OUTPUT = 64 * 1024;
 const JOB_TIMEOUT_MS = 10 * 60 * 1000;
@@ -288,6 +289,28 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
         await tagLiveChange({ versionIds: [versionId], action, actor, section: action === 'MOVE' ? section : null });
       }
       return result;
+    }),
+
+    /**
+     * An original paper section (ADR-017): fill a gap with an approved version, publish the section or withdraw it. A dry
+     * run without `confirm`; with the phrase it printed, the owner command backs the Bank up and applies it.
+     */
+    paper: ({ kind, paper, section, ordinal = null, versionId = null, reason = null, confirm, actor = null } = {}) => exclusive('papers', async () => {
+      if (!PAPER_ACTIONS.includes(kind)) return { ok: false, code: 'INVALID_ACTION', output: 'Unknown paper action.' };
+      if (typeof paper !== 'string' || !/^[A-Z0-9][A-Z0-9-]{2,63}$/.test(paper)) return { ok: false, code: 'INVALID_PAPER', output: 'Unknown paper.' };
+      if (!Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Choose a section.' };
+      if (kind === 'fill' && (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > 40 || !UUID.test(versionId ?? ''))) {
+        return { ok: false, code: 'INVALID_SLOT', output: 'Choose a slot and an approved question version.' };
+      }
+      if (kind === 'withdraw' && (typeof reason !== 'string' || reason.trim().length < 3 || reason.length > 500)) {
+        return { ok: false, code: 'REASON_REQUIRED', output: 'Write why the section is withdrawn (3-500 characters).' };
+      }
+      const args = [kind, '--paper', paper, '--section', section,
+        ...(kind === 'fill' ? ['--ordinal', String(ordinal), '--version', versionId] : []),
+        ...(kind === 'withdraw' ? ['--reason', reason.trim()] : []),
+        ...(actor ? ['--actor', String(actor)] : []),
+        ...(confirm === undefined ? [] : ['--confirm', String(confirm)])];
+      return run('bank-papers.mjs', args, { changesBank: confirm !== undefined });
     }),
 
     /**

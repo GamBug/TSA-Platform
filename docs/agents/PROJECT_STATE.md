@@ -14,7 +14,9 @@ numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-o
 tests and lets the student hide the question board. Locally since 2026-12-18, not yet live: the board sits on the left,
 waiting shows an original pixel cat, the review shows every question type, every Science question needs a passage, tests
 spread over the TSA handbook's topics and a returning guest avoids the questions of their last three tests (ADR-016;
-[owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). The owner (the only reviewer) curates the question Bank through a local admin page with an AI
+[owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). On `feat/original-papers` (2026-12-18, off
+by default, not live): every card offers "Đề soạn sẵn", the owner's original papers in their own order, beside "Đề ngẫu
+nhiên" (ADR-017, `EXAM-104`); nothing is registered or published on the live Bank yet. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 

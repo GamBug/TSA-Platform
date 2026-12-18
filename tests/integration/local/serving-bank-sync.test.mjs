@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { computeBankFingerprint, syncBankIntoServingDb } from '../../../src/local/serving-bank-sync.mjs';
 import { createDatabasePool } from '../../../src/modules/database/pool.mjs';
 import { createImageFixture } from '../student-runtime/image-fixture.mjs';
+import { createSimulationFixture } from '../student-runtime/simulation-fixture.mjs';
 
 const run = promisify(execFile);
 
@@ -17,14 +18,13 @@ const READ_VERSIONS = `SELECT v.id::text, tsa.bank_question_selection_allowed(v.
   (SELECT count(*)::int FROM tsa.question_taxonomy x WHERE x.question_version_id = v.id) AS taxonomy
   FROM tsa.question_versions v ORDER BY v.id`;
 const READ_INSPECTIONS = 'SELECT asset_version_id::text AS id FROM tsa_private.asset_inspections ORDER BY 1';
+const READ_OFFERINGS = 'SELECT id::text, paper_id::text, section, versions, content_hash FROM tsa.original_paper_current_offerings ORDER BY id';
 
-test('a serving copy takes in a Bank version approved after it was made, with its taxonomy and inspected images', { timeout: 180_000 }, async (t) => {
-  const f = await createImageFixture(t);
+/** A serving database restored from the fixture Bank as it stands now. */
+async function copyBank(t, f) {
   const config = f.harness.database.connectionConfig;
   const directory = await mkdtemp(join(tmpdir(), 'tsa-serving-sync-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-
-  // The serving copy is a copy of the Bank as it stood before the image questions were approved.
   const bin = await pgBinaries();
   const connection = ['--host', config.host, '--port', String(config.port), '--username', config.user, '--no-password'];
   const env = { ...process.env, ...(config.password ? { PGPASSWORD: config.password } : {}) };
@@ -32,7 +32,13 @@ test('a serving copy takes in a Bank version approved after it was made, with it
   await run(join(bin, 'pg_dump'), [...connection, '--dbname', config.database, '--format', 'custom', '--file', archive], { env });
   await f.pool.query('CREATE DATABASE serving_copy');
   await run(join(bin, 'pg_restore'), [...connection, '--dbname', 'serving_copy', '--exit-on-error', archive], { env });
-  const serving = createDatabasePool({ ...config, database: 'serving_copy' }, { applicationName: 'tsa-serving-sync-test', max: 2 });
+  return createDatabasePool({ ...config, database: 'serving_copy' }, { applicationName: 'tsa-serving-sync-test', max: 2 });
+}
+
+test('a serving copy takes in a Bank version approved after it was made, with its taxonomy and inspected images', { timeout: 180_000 }, async (t) => {
+  const f = await createImageFixture(t);
+  // The serving copy is a copy of the Bank as it stood before the image questions were approved.
+  const serving = await copyBank(t, f);
   try {
     const copiedVersions = new Set((await serving.query('SELECT id::text FROM tsa.question_versions')).rows.map((row) => row.id));
     const fingerprint = await computeBankFingerprint(f.pool);
@@ -54,6 +60,38 @@ test('a serving copy takes in a Bank version approved after it was made, with it
 
     // A second sync changes nothing.
     assert.equal((await syncBankIntoServingDb({ servingOwnerPool: serving, sourceOwnerPool: f.pool })).insertedQuestionVersions, 0);
+  } finally {
+    await serving.end();
+  }
+});
+
+test('a serving copy takes in a pre-made paper section published and withdrawn after it was made', { timeout: 180_000 }, async (t) => {
+  const f = await createSimulationFixture();
+  t.after(() => f.close());
+  const reading = (await f.pool.query(`SELECT id, content_hash FROM tsa.question_versions WHERE id = ANY($1::uuid[]) AND section = 'READING' ORDER BY id`,
+    [f.questions.map((question) => question.versionId)])).rows;
+  const paperId = '0b7f3c1e-5d2a-4e8b-9c61-2f4a7d9e0b13';
+  await f.pool.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by) VALUES($1,'SYNC-PAPER','Đề đồng bộ','Nguồn thử nghiệm','test')`, [paperId]);
+  await f.pool.query(`INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,'READING',20)`, [paperId]);
+  assert.equal(reading.length, 20);
+  for (const [index, row] of reading.entries()) {
+    await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,recorded_by)
+      VALUES(gen_random_uuid(),$1,'READING',$2,$2,$3,$4,'test')`, [paperId, index + 1, row.id, row.content_hash]);
+  }
+  const serving = await copyBank(t, f);
+  try {
+    const fingerprint = await computeBankFingerprint(f.pool);
+    const offeringId = (await f.pool.query(`SELECT tsa_private.original_paper_publish($1,'READING','test') AS id`, [paperId])).rows[0].id;
+    assert.notEqual(await computeBankFingerprint(f.pool), fingerprint, 'publishing a paper section changes the Bank fingerprint');
+    assert.equal((await syncBankIntoServingDb({ servingOwnerPool: serving, sourceOwnerPool: f.pool })).insertedPaperOfferings, 1);
+    assert.deepEqual((await serving.query(READ_OFFERINGS)).rows, (await f.pool.query(READ_OFFERINGS)).rows);
+    assert.equal((await serving.query(READ_OFFERINGS)).rows[0].id, offeringId);
+    assert.equal(await computeBankFingerprint(serving), await computeBankFingerprint(f.pool));
+
+    await f.pool.query(`SELECT tsa_private.original_paper_withdraw($1,'Rút thử','test')`, [offeringId]);
+    assert.equal((await syncBankIntoServingDb({ servingOwnerPool: serving, sourceOwnerPool: f.pool })).insertedPaperOfferings, 0);
+    assert.deepEqual((await serving.query(READ_OFFERINGS)).rows, [], 'the withdrawal reaches the serving copy');
+    assert.equal(await computeBankFingerprint(serving), await computeBankFingerprint(f.pool));
   } finally {
     await serving.end();
   }

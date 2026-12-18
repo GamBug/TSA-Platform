@@ -32,7 +32,7 @@ function Intro({ intro }: { intro: HomeIntro }) {
  * The student home: four cards for every visitor. A click signs a new visitor in as a guest and opens that test. The
  * full-test card is closed ("Chưa mở") once the server is known to offer no full test.
  */
-export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, intro, onOpenSection, onOpenFullTest }: {
+export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, intro, onOpenSection, onOpenFullTest, onOpenPapers, onOpenFullPaper }: {
   profiles: CatalogProfile[] | null
   busy: boolean
   opening: string | null
@@ -41,6 +41,9 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
   intro: HomeIntro
   onOpenSection: (domain: Domain) => void
   onOpenFullTest: (event: React.MouseEvent<HTMLElement>) => void
+  /** Set when the server serves pre-made papers: every card then offers them beside the random test. */
+  onOpenPapers?: (domain: Domain) => void
+  onOpenFullPaper?: () => void
 }) {
   const [history, setHistory] = useState(() => readPracticeHistory())
   const clearHistory = () => { clearPracticeHistory(); setHistory([]) }
@@ -53,9 +56,9 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
           lead="Chọn một thẻ để bắt đầu." />
         <DeckStatus opening={opening !== null} message={message} testId="home-message" />
         <ol className="magic-deck magic-deck--4" aria-label="Bài thi">
-          <SectionCards profiles={profiles} busy={busy} opening={opening} total={4} onOpen={onOpenSection} />
+          <SectionCards profiles={profiles} busy={busy} opening={opening} total={4} onOpen={onOpenSection} onOpenPapers={onOpenPapers} />
           <FullTestCard index={4} total={4} busy={busy} opening={opening === 'FULL'} closed={fullTestClosed} href={modeHref('simulation')}
-            onSelect={onOpenFullTest} />
+            onSelect={onOpenFullTest} onSelectPaper={onOpenFullPaper} />
         </ol>
         {history.length > 0 && (
           <section className="mt-10 border border-rule-strong rounded-[4px] bg-paper-sheet p-4 sm:p-5" data-testid="local-history" aria-label="Lịch sử luyện tập trên máy này">

@@ -303,6 +303,8 @@ export async function startUniDemo({
   difficultyDirectory = process.env.TSA_DIFFICULTY_DIRECTORY ?? fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
   adminEnv = process.env,
   liveAdminEnabled = adminEnv.DEMO_LIVE_ADMIN_ENABLED === 'true',
+  // Pre-made papers (ADR-017) stay hidden until the owner turns them on.
+  papersEnabled = adminEnv.DEMO_PAPERS_ENABLED === 'true',
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
   adminPublishOptions,
@@ -476,6 +478,7 @@ export async function startUniDemo({
       onSweepReconciled: () => { void trafficTracker.reconcileFromDatabase().catch(() => {}); },
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
+        LOCAL_ORIGINAL_PAPERS_ENABLED: papersEnabled ? 'true' : 'false',
         LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false',
         LOCAL_REUSE_WINDOW_ATTEMPTS: reuseWindowAttempts === null ? 'lifetime' : String(reuseWindowAttempts) },
       dataDirectory: clusterDirectory, port, pgBin,
@@ -584,9 +587,11 @@ export async function startUniDemo({
       },
       localRoutes: { ...liveRoutes, '/local/demo-notice': (request) => request.method === 'GET'
         // The student app reads where guests start (publicDemo.guestPath on the public site, localGuests.guestPath on the
-        // loopback demo) and where the admin page is (the public one is view-only).
-        ? Response.json(local ? { ...notice, localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
-          : { ...notice, publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
+        // loopback demo), where the admin page is (the public one is view-only) and whether pre-made papers are served.
+        ? Response.json({ ...notice, ...(papersEnabled ? { papers: { enabled: true } } : {}),
+          ...(local ? { localGuests: { guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }
+            : { publicDemo: { enabled: true, guestPath: PUBLIC_DEMO_GUEST_PATH, adminPath: ADMIN_PAGE_PATH } }) },
+          { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
         : Response.json({ error: 'METHOD_NOT_ALLOWED' }, { status: 405 }),
       [FEEDBACK_PATH]: (request, context) => (feedbackHandler ? feedbackHandler(request, context) : ADMIN_UNAVAILABLE()),
       [ADMIN_ROUTE_PREFIX]: (request, context) => (adminHandler ? adminHandler(request, context) : ADMIN_UNAVAILABLE()) },

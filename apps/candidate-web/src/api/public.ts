@@ -1,6 +1,6 @@
 // Guest start: the demo notice says where a visitor's synthetic guest starts and where the admin page is. The public
 // demo sends publicDemo.guestPath and publicDemo.adminPath; the local demo sends localGuests.guestPath and adminPath.
-export interface PublicDemo { enabled: boolean; guestPath: string; localGuestPath?: string; adminPath?: string }
+export interface PublicDemo { enabled: boolean; guestPath: string; localGuestPath?: string; adminPath?: string; papers?: boolean }
 
 const LOCAL: PublicDemo = { enabled: false, guestPath: '' }
 let cached: Promise<PublicDemo> | null = null
@@ -17,14 +17,17 @@ export function loadPublicDemo(): Promise<PublicDemo> {
       const response = await fetch('/local/demo-notice', { headers: { accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
       if (!response.ok) return LOCAL
       const notice = await response.json()
+      // The server serves pre-made papers beside the random tests (each card then offers both).
+      const papers = notice?.papers?.enabled === true ? { papers: true } : {}
       const flag = notice?.publicDemo
       if (flag?.enabled === true && typeof flag.guestPath === 'string' && flag.guestPath.startsWith('/local-auth/')) {
-        return { enabled: true, guestPath: flag.guestPath, ...adminPathOf(flag) }
+        return { enabled: true, guestPath: flag.guestPath, ...adminPathOf(flag), ...papers }
       }
       const local = notice?.localGuests
       if (typeof local?.guestPath === 'string' && local.guestPath.startsWith('/local-auth/')) {
-        return { ...LOCAL, localGuestPath: local.guestPath, ...adminPathOf(local) }
+        return { ...LOCAL, localGuestPath: local.guestPath, ...adminPathOf(local), ...papers }
       }
+      return { ...LOCAL, ...papers }
     } catch { /* an unreachable notice means local mode */ }
     return LOCAL
   })()

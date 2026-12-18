@@ -48,7 +48,7 @@ const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', 
 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
-  'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate',
+  'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate', 'papers/action',
   'bulk-change', 'live-apply', 'maintenance', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
@@ -57,7 +57,7 @@ const OWNER_ONLY_POST_ROUTES = new Set([
 ]);
 
 const OWNER_ONLY_GET_ROUTES = new Set([
-  'coverage', 'inbox', 'accounts', 'sessions', 'audit', 'audit/geo-status', 'security/totp', 'maintenance', 'traffic', 'traffic.csv',
+  'coverage', 'papers', 'inbox', 'accounts', 'sessions', 'audit', 'audit/geo-status', 'security/totp', 'maintenance', 'traffic', 'traffic.csv',
 ]);
 
 // Owner-only account, two-factor and session management happen on the local PC; the live web never serves them.
@@ -120,6 +120,17 @@ async function readBody(request, limit = MAX_BODY_BYTES) {
 }
 
 const section = (value) => (Object.hasOwn(INBOX_FOLDERS, value) ? value : null);
+const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** The approved version a question id names: a version id itself, or the newest approved version of a Q-… or exchange id. */
+export function approvedVersionOf(snapshot, named) {
+  const value = typeof named === 'string' ? named.trim() : '';
+  if (!value) return null;
+  if (VERSION_ID.test(value)) return snapshot.detail(value)?.state === 'APPROVED' ? value : null;
+  const wanted = value.toUpperCase();
+  const matches = snapshot.summaries.filter((row) => row.state === 'APPROVED' && String(row.displayId).toUpperCase() === wanted);
+  return matches.sort((a, b) => b.versionNo - a.versionNo)[0]?.versionId ?? null;
+}
 
 function resolveRole(session) {
   if (session?.role === 'OWNER' || session?.role === 'SUB_ADMIN') return session.role;
@@ -646,6 +657,11 @@ export function createAdminRoutes({
       }
 
       // Coverage and deficits drive the studio, so they exist only when writable (never on read-only public site).
+      // The original papers: each section's gaps, substitutes and publication (changed through papers/action).
+      if (!readOnly && route === 'papers') {
+        const snapshot = getSnapshot();
+        return json(200, { readAt: snapshot.readAt, papers: snapshot.papers ?? [] });
+      }
       if (!readOnly && route === 'coverage') {
         return studio ? studioCall(() => studio.coverage()) : json(200, { readAt: getSnapshot().readAt, sections: coverageReport(getSnapshot()) });
       }
@@ -1099,6 +1115,28 @@ export function createAdminRoutes({
         ? await jobs.saveFigure({ section: section(input.section), fileName: input.fileName, base64: input.base64 })
         : await jobs.retryRejected({ section: section(input.section), name: input.name });
       return result.ok ? json(201, result) : error(400, result.code);
+    }
+    if (route === 'papers/action') {
+      const kind = typeof input.kind === 'string' ? input.kind : '';
+      // A gap is filled with an approved version; the page may name it by the question's id (Q-…, an exchange id).
+      let versionId = null;
+      if (kind === 'fill') {
+        versionId = approvedVersionOf(getSnapshot(), input.question);
+        if (!versionId) {
+          return json(200, { ok: false, code: 'UNKNOWN_QUESTION', confirmation: null,
+            output: 'No approved question has this id. Use the version id or the id shown in All questions.' });
+        }
+      }
+      const reason = typeof input.reason === 'string' ? input.reason : null;
+      const result = await jobs.paper({ kind, paper: input.paper, section: section(input.section), ordinal: Number(input.ordinal),
+        versionId, reason, confirm, actor: session.username });
+      if (confirm && result.ok) {
+        await audit(request, context, { actor: session.username, role, action: `PAPER_${kind.toUpperCase()}`,
+          targetId: `${input.paper} ${input.section}`, outcome: 'SUCCESS',
+          detail: { paper: input.paper, section: input.section, ordinal: kind === 'fill' ? String(Number(input.ordinal)) : null,
+            versionId, reason, backup: result.backupName ?? null } });
+      }
+      return json(200, { ...result, versionId });
     }
     const expected = bankSync && ['question/change', 'questions/bulk-change'].includes(route)
       ? precondition(getSnapshot(), route === 'question/change' ? { versionId: input.versionId } : { versionIds: input.versionIds }) : null;

@@ -13,6 +13,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
+- **Active 2026-12-18:** the [pre-made and random tests plan](../../plans/261218-1536-premade-and-random-tests/plan.md)
+  (`EXAM-104`, ADR-017): "Đề soạn sẵn" from the owner's original papers beside "Đề ngẫu nhiên", on `feat/original-papers`.
 - **Active 2026-12-18:** the [knowledge, topics and exam UI plan](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md): Science passages (`CONTENT-108`), Jev 1.16
   (`AI-108`), the handbook map and topic labels (`CONTENT-109`, `CONTENT-110`), topic spread and the reuse window (`EXAM-103`),
   the exam workspace, pixel cat and identity refinement (`WEB-116`–`WEB-118`) and the operations close-out (`OPS-113`).
@@ -114,6 +116,18 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 - Scope: ADR-015 review of the integrated revision; owner-run gates with exact commands; guides, state and handoff.
 - Acceptance: a review report; every owner action listed; documents current.
 - Verify: `npm run verify`.
+
+## EXAM-104 Pre-made tests from original papers beside random tests
+
+- Status: DONE on `feat/original-papers` 2026-12-18 (Claude Code); live registration, publication and `DEMO_PAPERS_ENABLED=true`
+  wait for the owner · Priority: P1 · Source: owner request and ADR-017, 2026-12-18
+  ([decisions](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18))
+- Scope: migration `040`, `/api/v6` papers and views, `bank:papers`, the serving copy, the admin **Đề gốc** tab and the
+  student cards; random tests unchanged; no published question or answer key changes.
+- Acceptance: the plan's five acceptance criteria; an incomplete section cannot be published; a paper can be taken again.
+- Verify: `npm run verify`, `npm run verify:student`, `node --test tests/integration/bank/original-papers.test.mjs
+  tests/integration/student-runtime/original-papers.test.mjs tests/integration/local/serving-bank-sync.test.mjs`,
+  `npm run test:student-web:browser`, `npm run test:demo:uni:browser`.
 
 ## Blocked on the owner
 

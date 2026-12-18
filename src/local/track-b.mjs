@@ -142,7 +142,7 @@ function normalizeLocalGuests(localGuests, publicMode) {
 }
 
 function notFoundResponse(pathname) {
-  if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
+  if (/^\/api\/v[1-6](?:\/|$)/.test(pathname)) {
     const requestId = randomUUID();
     return response(404, { error: { code: 'NOT_FOUND', message: 'Resource not found', requestId, details: {} } },
       { 'x-request-id': requestId });
@@ -276,6 +276,13 @@ export async function createTrackBRuntime({
     throw new Error('LOCAL_DIFFICULTY_SHAPING_ENABLED must be true or false');
   }
   const difficultyShapingEnabled = env.LOCAL_DIFFICULTY_SHAPING_ENABLED === 'true';
+  if (env.LOCAL_ORIGINAL_PAPERS_ENABLED !== undefined && !['true', 'false'].includes(env.LOCAL_ORIGINAL_PAPERS_ENABLED)) {
+    throw new Error('LOCAL_ORIGINAL_PAPERS_ENABLED must be true or false');
+  }
+  const originalPapersEnabled = env.LOCAL_ORIGINAL_PAPERS_ENABLED === 'true';
+  if (originalPapersEnabled && !(studentEnabled && fullSimulationEnabled && clozeMatchingEnabled)) {
+    throw new Error('Pre-made papers require the student runtime with the section tests and the full test');
+  }
   const reuseWindowAttempts = parseReuseWindow(env.LOCAL_REUSE_WINDOW_ATTEMPTS, { name: 'LOCAL_REUSE_WINDOW_ATTEMPTS', fallback: null });
   if (fullSimulationEnabled && !studentEnabled) throw new Error('Full simulation requires the local student runtime');
   if (numericEnabled && !studentEnabled) throw new Error('Numeric practice requires the local student runtime');
@@ -445,6 +452,7 @@ export async function createTrackBRuntime({
       leaseSeconds: 30, retrySeconds: 1,
       createRate: rate, saveRate: { user: rate, attempt: rate }, enableNumericPractice: numericEnabled,
       enableClozeMatching: clozeMatchingEnabled, enableFullSimulation: fullSimulationEnabled,
+      enableOriginalPapers: originalPapersEnabled,
       enableDifficultyShaping: difficultyShapingEnabled,
       reuseWindowAttempts,
       onAttemptLifecycle,
@@ -453,6 +461,7 @@ export async function createTrackBRuntime({
 
     const isStudentApiPath = (pathname) => student && (
       (fullSimulationEnabled && (pathname.startsWith('/api/v3/') || pathname.startsWith('/api/v5/')))
+      || (originalPapersEnabled && pathname.startsWith('/api/v6/'))
       || pathname === '/api/v1/topics' || pathname === '/api/v1/topic-practice'
       || pathname === '/api/v1/catalog' || pathname === '/api/v1/attempts'
       || pathname.startsWith('/api/v1/attempts/')
@@ -460,8 +469,9 @@ export async function createTrackBRuntime({
         || pathname.startsWith('/api/v2/attempts/')))
       || (clozeMatchingEnabled && (pathname === '/api/v4/catalog' || pathname === '/api/v4/attempts'
         || pathname.startsWith('/api/v4/attempts/'))));
-    const isNewAttemptPath = (pathname) => /^\/api\/v[1-5]\/attempts$/.test(pathname) || pathname === '/api/v1/topic-practice';
-    const isStartAttemptPath = (pathname) => /^\/api\/v[1-5]\/attempts\/[^/]+\/start$/.test(pathname);
+    const isNewAttemptPath = (pathname) => /^\/api\/v[1-6]\/attempts$/.test(pathname) || pathname === '/api/v1/topic-practice'
+      || /^\/api\/v6\/papers\/[^/]+\/attempts$/.test(pathname);
+    const isStartAttemptPath = (pathname) => /^\/api\/v[1-6]\/attempts\/[^/]+\/start$/.test(pathname);
     const handleStudentApi = async (request, pathname) => {
       if (maintenance && request.method === 'POST') {
         if (isNewAttemptPath(pathname)) {
@@ -487,7 +497,7 @@ export async function createTrackBRuntime({
       if (!routeHandlers) {
         const requestId = randomUUID();
         const pathName = new URL(request.url).pathname;
-        if (/^\/api\/v[1-5]\//.test(pathName)) return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId);
+        if (/^\/api\/v[1-6]\//.test(pathName)) return asError('TEMPORARILY_UNAVAILABLE', 'The local request could not be completed', requestId);
         return response(503, { error: 'LOCAL_WORKSPACE_UNAVAILABLE' });
       }
       const pathname = new URL(request.url).pathname;
@@ -659,7 +669,8 @@ export async function createTrackBRuntime({
         if (!identityService.mayPerform(principal, 'candidate.attempt.read')) {
           return { ok: false, status: 403, code: 'FORBIDDEN' };
         }
-        const isV5 = apiVersion === 'v5';
+        // v6 serves the same mixed full test, pre-made forms included.
+        const isV5 = apiVersion === 'v5' || apiVersion === 'v6';
         const isV3 = apiVersion === 'v3';
         const isV4 = apiVersion === 'v4';
         const isV2 = apiVersion === 'v2';

@@ -67,10 +67,10 @@ export interface NormalizedSimulationReview {
 }
 
 export interface SimulationOffer { blueprintVersionId: string; name?: string }
-export interface SimulationHistoryItem { attemptId: string; state: SimulationView['state']; score?: { correctCount: number } | null }
+export interface SimulationHistoryItem { attemptId: string; state: SimulationView['state']; score?: { correctCount: number } | null; formMode?: 'PERSONALIZED_PRACTICE' | 'PUBLISHED_FIXED' }
 
 export class SimulationError extends Error {
-  constructor(message: string, public code: string, public status: number) { super(message) }
+  constructor(message: string, public code: string, public status: number, public details: Record<string, unknown> = {}) { super(message) }
 }
 
 const MESSAGES: Record<string, string> = {
@@ -87,7 +87,7 @@ const csrf = () => document.cookie.split(';').map((part) => part.trim())
 
 const pendingKeys = new Map<string, string>()
 
-async function request<T>(path: string, body?: unknown, explicitKey?: string): Promise<T> {
+export async function request<T>(path: string, body?: unknown, explicitKey?: string): Promise<T> {
   const nonce = csrf()
   const headers: Record<string, string> = { accept: 'application/json' }
   const signature = path + JSON.stringify(body ?? null)
@@ -100,7 +100,7 @@ async function request<T>(path: string, body?: unknown, explicitKey?: string): P
     headers['idempotency-key'] = key
   }
   let response: Response
-  let data: { error?: { code?: string } } & Record<string, unknown>
+  let data: { error?: { code?: string; details?: Record<string, unknown> } } & Record<string, unknown>
   try {
     response = await fetch(path, {
       method: body === undefined ? 'GET' : path.includes('/answers/') ? 'PUT' : 'POST',
@@ -115,23 +115,27 @@ async function request<T>(path: string, body?: unknown, explicitKey?: string): P
   if (!response.ok) {
     if (response.status < 500 && response.status !== 429) pendingKeys.delete(signature)
     const code = data.error?.code ?? 'REQUEST_FAILED'
-    throw new SimulationError(MESSAGES[code] ?? 'Yêu cầu chưa hoàn tất. Hãy thử lại.', code, response.status)
+    throw new SimulationError(MESSAGES[code] ?? 'Yêu cầu chưa hoàn tất. Hãy thử lại.', code, response.status, data.error?.details ?? {})
   }
   pendingKeys.delete(signature)
   return data as T
 }
 
+// v5 serves random full tests only; a server with pre-made papers serves every full test, pre-made ones too, through v6.
+let root = '/api/v5'
+export function enablePaperFullTests(): void { root = '/api/v6' }
+
 export const simulationApi = {
-  catalog: () => request<{ items: SimulationOffer[] }>('/api/v5/catalog?limit=100').then((value) => value.items),
-  history: () => request<{ items: SimulationHistoryItem[] }>('/api/v5/attempts?limit=100').then((value) => value.items),
-  read: (id: string) => request<SimulationView>(`/api/v5/attempts/${encodeURIComponent(id)}`),
-  result: (id: string) => request<SimulationResult>(`/api/v5/attempts/${encodeURIComponent(id)}/result`),
-  create: (blueprintVersionId: string) => request<{ attemptId: string }>('/api/v5/attempts', { blueprintVersionId }),
-  start: (id: string) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/start`, {}),
-  switchSection: (id: string, sectionId: SectionId) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/section`, { sectionId }),
+  catalog: () => request<{ items: SimulationOffer[] }>(`${root}/catalog?limit=100`).then((value) => value.items),
+  history: () => request<{ items: SimulationHistoryItem[] }>(`${root}/attempts?limit=100`).then((value) => value.items),
+  read: (id: string) => request<SimulationView>(`${root}/attempts/${encodeURIComponent(id)}`),
+  result: (id: string) => request<SimulationResult>(`${root}/attempts/${encodeURIComponent(id)}/result`),
+  create: (blueprintVersionId: string) => request<{ attemptId: string }>(`${root}/attempts`, { blueprintVersionId }),
+  start: (id: string) => request<unknown>(`${root}/attempts/${encodeURIComponent(id)}/start`, {}),
+  switchSection: (id: string, sectionId: SectionId) => request<unknown>(`${root}/attempts/${encodeURIComponent(id)}/section`, { sectionId }),
   save: (id: string, slotId: string, expectedRevision: number, value: RawValue) =>
-    request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/answers/${encodeURIComponent(slotId)}`, { expectedRevision, value }),
-  submit: (id: string) => request<unknown>(`/api/v5/attempts/${encodeURIComponent(id)}/submit`, {}),
+    request<unknown>(`${root}/attempts/${encodeURIComponent(id)}/answers/${encodeURIComponent(slotId)}`, { expectedRevision, value }),
+  submit: (id: string) => request<unknown>(`${root}/attempts/${encodeURIComponent(id)}/submit`, {}),
 }
 
 /** Raw server values to the shape the shared answer controls read. */

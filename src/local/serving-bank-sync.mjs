@@ -19,7 +19,11 @@ export async function computeBankFingerprint(pool) {
       'inspections', COALESCE((SELECT jsonb_agg(asset_version_id ORDER BY asset_version_id) FROM tsa_private.asset_inspections), '[]'::jsonb),
       'bundles', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.bundles), '[]'::jsonb),
       'duplicates', COALESCE((SELECT jsonb_agg(jsonb_build_array(id, resolution) ORDER BY id) FROM tsa.duplicate_relations), '[]'::jsonb),
-      'topicLabels', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.question_topic_labels), '[]'::jsonb)
+      'topicLabels', COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.question_topic_labels), '[]'::jsonb),
+      'originalPapers', jsonb_build_array(
+        COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.original_paper_slots), '[]'::jsonb),
+        COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.original_paper_offerings), '[]'::jsonb),
+        COALESCE((SELECT jsonb_agg(offering_id ORDER BY offering_id) FROM tsa.original_paper_withdrawals), '[]'::jsonb))
     )::text AS payload
   `);
   return `sha256:${createHash('sha256').update(row.payload).digest('hex')}`;
@@ -93,6 +97,11 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
       duplicateGroupMembers: await readRows(client, 'SELECT group_id, question_id FROM tsa.duplicate_group_members ORDER BY question_id'),
       duplicateRelations: await readRows(client, 'SELECT * FROM tsa.duplicate_relations ORDER BY created_at, id'),
       bankState: (await readRows(client, 'SELECT eligibility_revision FROM tsa.bank_state WHERE id = 1'))[0] ?? null,
+      papers: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_papers t ORDER BY created_at, id'),
+      paperSections: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_sections t ORDER BY paper_id, section'),
+      paperSlots: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_slots t ORDER BY recorded_at, id'),
+      paperOfferings: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_offerings t ORDER BY published_at, id'),
+      paperWithdrawals: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_withdrawals t ORDER BY withdrawn_at, offering_id'),
     };
   });
 
@@ -319,8 +328,16 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
       );
     }
 
+    // Published pre-made papers travel last: their slots and offerings pin question versions synced above.
+    await insertMissingByPopulate(target, 'tsa.original_papers', extract(source.papers), ['id']);
+    await insertMissingByPopulate(target, 'tsa.original_paper_sections', extract(source.paperSections), ['paper_id', 'section']);
+    await insertMissingByPopulate(target, 'tsa.original_paper_slots', extract(source.paperSlots), ['id']);
+    const newOfferingIds = await insertMissingByPopulate(target, 'tsa.original_paper_offerings', extract(source.paperOfferings), ['id'], { returningId: 'id' });
+    await insertMissingByPopulate(target, 'tsa.original_paper_withdrawals', extract(source.paperWithdrawals), ['offering_id']);
+
     return {
       insertedQuestionVersions: newVersionIds.size,
+      insertedPaperOfferings: newOfferingIds.length,
       insertedTaxonomyVersions: newTaxIds.size,
       insertedStimulusVersions: newStimulusIds.size,
       insertedBundles: newBundleIds.size,

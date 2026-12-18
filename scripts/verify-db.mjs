@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Runs every PostgreSQL-backed suite in sequence and prints one result line per suite.
+//   node scripts/verify-db.mjs [suite ...]            only these suites
+//   node scripts/verify-db.mjs --except suite ...     every suite but these (CI splits the run in two groups this way)
 // Needs PostgreSQL 18.6 binaries on PATH or in PG_BIN. Each suite creates and removes its own disposable cluster;
 // none of them touches the retained Bank in .local/track-b.
 import { spawnSync } from 'node:child_process';
@@ -12,8 +14,15 @@ const SUITES = [
   'test:exchange-import', 'test:owner-twins', 'test:image-library', 'test:corpus:import',
 ];
 
-const only = process.argv.slice(2);
-const selected = only.length ? SUITES.filter((name) => only.includes(name)) : SUITES;
+const args = process.argv.slice(2);
+const except = args[0] === '--except';
+const names = except ? args.slice(1) : args;
+const unknown = names.filter((name) => !SUITES.includes(name));
+if (unknown.length) {
+  console.error(`Unknown suites: ${unknown.join(', ')}`);
+  process.exit(2);
+}
+const selected = except ? SUITES.filter((name) => !names.includes(name)) : (names.length ? SUITES.filter((name) => names.includes(name)) : SUITES);
 const failed = [];
 for (const name of selected) {
   const started = Date.now();
