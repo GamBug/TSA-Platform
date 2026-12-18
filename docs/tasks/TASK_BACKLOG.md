@@ -131,7 +131,11 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Blocked on the owner
 
-None.
+- `AI-108`: a real Jev 1.16 rating call needs the owner's `OPENROUTER_API_KEY` in the shell that runs the studio or the rater;
+  the code and its tests are done.
+- `EXAM-104`: pre-made tests reach students only after the owner publishes the release (`npm run publish:live`, which also
+  migrates the server Bank to `040`), registers and publishes the original papers on the server Bank, and sets
+  `DEMO_PAPERS_ENABLED=true` there ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)).
 
 ## Card template
 
