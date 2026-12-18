@@ -180,9 +180,11 @@ DECLARE pinned jsonb; existing record; offering_id uuid:=gen_random_uuid(); expe
 BEGIN
   SELECT question_count INTO expected FROM tsa.original_paper_sections WHERE paper_id=target_paper AND section=target_section;
   IF NOT FOUND THEN RAISE EXCEPTION 'No such paper section' USING ERRCODE='22023'; END IF;
-  SELECT string_agg(s.ordinal::text, ', ' ORDER BY s.ordinal) INTO problem FROM tsa.original_paper_current_slots s
-    WHERE s.paper_id=target_paper AND s.section=target_section
-      AND (s.gap_reason IS NOT NULL OR s.question_version_id IS NULL OR NOT tsa_private.original_paper_version_ready(s.question_version_id));
+  -- Every ordinal without a slot, or whose current slot is a gap or holds a version that cannot be served.
+  SELECT string_agg(n::text, ', ' ORDER BY n) INTO problem FROM generate_series(1, expected) AS n
+    LEFT JOIN tsa.original_paper_current_slots s ON s.paper_id=target_paper AND s.section=target_section AND s.ordinal=n
+    WHERE s.ordinal IS NULL OR s.gap_reason IS NOT NULL OR s.question_version_id IS NULL
+       OR NOT tsa_private.original_paper_version_ready(s.question_version_id);
   IF problem IS NOT NULL THEN
     RAISE EXCEPTION 'The paper section still has gaps or unusable questions at %', problem USING ERRCODE='22023';
   END IF;

@@ -180,3 +180,73 @@ export async function writePapers(client, plan, recordedBy) {
 
 /** The confirmation phrase of an apply. Pure. */
 export const paperConfirmation = (plan) => `PAPERS ${plan.papers.length} SLOTS ${plan.slots.length}`;
+
+const SECTIONS = Object.freeze(Object.keys(SECTION_LENGTH));
+const ACTIONS = Object.freeze(['fill', 'publish', 'withdraw']);
+
+/**
+ * Every registered paper section (or one paper's): the ordinals still without a usable question, the substitutes
+ * written for gaps, filled slots whose version can no longer be served, and the publication students currently see.
+ */
+export async function readPaperStatus(client, code = null) {
+  const { rows } = await client.query(`
+    SELECT p.code, p.name, s.section, s.question_count AS "questionCount",
+           (SELECT COALESCE(jsonb_agg(n ORDER BY n), '[]'::jsonb) FROM generate_series(1, s.question_count) AS n
+             WHERE NOT EXISTS (SELECT 1 FROM tsa.original_paper_current_slots c
+                                WHERE c.paper_id = p.id AND c.section = s.section AND c.ordinal = n
+                                  AND c.question_version_id IS NOT NULL AND c.gap_reason IS NULL)) AS gaps,
+           (SELECT count(*)::int FROM tsa.original_paper_current_slots c
+             WHERE c.paper_id = p.id AND c.section = s.section AND c.substitute) AS substitutes,
+           (SELECT COALESCE(jsonb_agg(c.ordinal ORDER BY c.ordinal), '[]'::jsonb) FROM tsa.original_paper_current_slots c
+             WHERE c.paper_id = p.id AND c.section = s.section AND c.question_version_id IS NOT NULL AND c.gap_reason IS NULL
+               AND NOT tsa_private.original_paper_version_ready(c.question_version_id)) AS unusable,
+           o.id AS "offeringId", o.published_at AS "publishedAt"
+      FROM tsa.original_papers p
+      JOIN tsa.original_paper_sections s ON s.paper_id = p.id
+      LEFT JOIN tsa.original_paper_current_offerings o ON o.paper_id = p.id AND o.section = s.section
+     WHERE $1::text IS NULL OR p.code = $1
+     ORDER BY p.code, array_position(ARRAY['MATH','READING','SCIENCE'], s.section)`, [code]);
+  return rows.map((row) => ({ ...row, publishedAt: row.publishedAt ? new Date(row.publishedAt).toISOString() : null }));
+}
+
+/** Check an owner action on one paper section: fill a gap, publish the section, or withdraw its publication. */
+export function parsePaperAction({ kind, code, section, ordinal = null, versionId = null, reason = null, actor } = {}) {
+  if (!ACTIONS.includes(kind)) throw new Error(`Unknown paper action ${kind}`);
+  if (typeof code !== 'string' || !/^[A-Z0-9][A-Z0-9-]{2,63}$/.test(code)) throw new Error('--paper must be a paper code');
+  if (!SECTIONS.includes(section)) throw new Error('--section must be MATH, READING or SCIENCE');
+  if (typeof actor !== 'string' || !actor.trim()) throw new Error('An actor is required');
+  if (kind === 'fill') {
+    const at = Number(ordinal);
+    if (!Number.isSafeInteger(at) || at < 1 || at > SECTION_LENGTH[section]) throw new Error(`--ordinal must be 1 through ${SECTION_LENGTH[section]}`);
+    if (typeof versionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(versionId)) {
+      throw new Error('--version must be a question version id');
+    }
+    return Object.freeze({ kind, code, section, ordinal: at, versionId, actor });
+  }
+  if (kind === 'withdraw' && (typeof reason !== 'string' || reason.trim().length < 3)) throw new Error('--reason is required to withdraw');
+  return Object.freeze({ kind, code, section, ...(kind === 'withdraw' ? { reason: reason.trim() } : {}), actor });
+}
+
+export const paperActionConfirmation = (action) =>
+  [action.kind.toUpperCase(), action.code, action.section, ...(action.kind === 'fill' ? [String(action.ordinal)] : [])].join(' ');
+
+/** Run a checked action through the database functions, which refuse unready versions, gaps and repeated questions. */
+export async function runPaperAction(client, action) {
+  const paper = (await client.query('SELECT id FROM tsa.original_papers WHERE code = $1', [action.code])).rows[0];
+  if (!paper) throw new Error(`No paper ${action.code} is registered`);
+  if (action.kind === 'fill') {
+    await client.query('SELECT tsa_private.original_paper_fill($1, $2, $3, $4, $5)',
+      [paper.id, action.section, action.ordinal, action.versionId, action.actor]);
+    return { paperId: paper.id };
+  }
+  if (action.kind === 'publish') {
+    const offeringId = (await client.query('SELECT tsa_private.original_paper_publish($1, $2, $3) AS id',
+      [paper.id, action.section, action.actor])).rows[0].id;
+    return { paperId: paper.id, offeringId };
+  }
+  const current = (await client.query('SELECT id FROM tsa.original_paper_current_offerings WHERE paper_id = $1 AND section = $2',
+    [paper.id, action.section])).rows[0];
+  if (!current) throw new Error(`${action.code} ${action.section} is not published`);
+  await client.query('SELECT tsa_private.original_paper_withdraw($1, $2, $3)', [current.id, action.reason, action.actor]);
+  return { paperId: paper.id, offeringId: current.id };
+}

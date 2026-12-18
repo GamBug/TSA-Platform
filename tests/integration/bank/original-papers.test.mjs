@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { paperConfirmation, parsePaperDefinitions, planPaperWrites, writePapers } from '../../../src/local/original-papers.mjs';
+import { paperActionConfirmation, paperConfirmation, parsePaperAction, parsePaperDefinitions, planPaperWrites, readPaperStatus, runPaperAction,
+  writePapers } from '../../../src/local/original-papers.mjs';
 import { withTransaction } from '../../../src/modules/database/pool.mjs';
 import { createAllocationFixture } from '../assembly/fixtures.mjs';
+import { createSimulationFixture } from '../student-runtime/simulation-fixture.mjs';
 
 const HASH = `sha256:${'0'.repeat(64)}`;
 
@@ -73,4 +75,52 @@ test('original papers register append-only slots bound to approved versions and 
   const refused = await withTransaction(pool, (client) => planPaperWrites(client, renamed));
   assert.equal(refused.problems.length, 1);
   assert.equal(refused.slots.length, 0);
+});
+
+test('the owner fills a gap with a substitute, publishes the section and withdraws it, each through the database checks', { timeout: 120_000 }, async (t) => {
+  const f = await createSimulationFixture();
+  t.after(() => f.close());
+  const reading = (await f.pool.query(`SELECT id, content_hash FROM tsa.question_versions
+    WHERE id = ANY($1::uuid[]) AND section = 'READING' ORDER BY id`, [f.questions.map((question) => question.versionId)])).rows;
+  assert.equal(reading.length, 20);
+  const paperId = randomUUID();
+  await f.pool.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by)
+    VALUES($1,'OWNER-PAPER-1','Đề của chủ dự án','Nguồn thử nghiệm; không phải đề thi chính thức.','test')`, [paperId]);
+  await f.pool.query(`INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,'READING',20)`, [paperId]);
+  for (let ordinal = 1; ordinal <= 19; ordinal += 1) {
+    await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,recorded_by)
+      VALUES($1,$2,'READING',$3,$3,$4,$5,'test')`, [randomUUID(), paperId, ordinal, reading[ordinal - 1].id, reading[ordinal - 1].content_hash]);
+  }
+  // Registration records every ordinal; the original paper's question 20 is missing.
+  await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,gap_reason,recorded_by)
+    VALUES($1,$2,'READING',20,20,'MISSING','test')`, [randomUUID(), paperId]);
+  const statusOf = async () => (await withTransaction(f.pool, (client) => readPaperStatus(client, 'OWNER-PAPER-1')))[0];
+  assert.deepEqual(await statusOf(), { code: 'OWNER-PAPER-1', name: 'Đề của chủ dự án', section: 'READING', questionCount: 20,
+    gaps: [20], substitutes: 0, unusable: [], offeringId: null, publishedAt: null });
+
+  const action = (input) => parsePaperAction({ code: 'OWNER-PAPER-1', section: 'READING', actor: 'owner-test', ...input });
+  const run = (input) => withTransaction(f.pool, (client) => runPaperAction(client, action(input)));
+  await assert.rejects(run({ kind: 'publish' }), /still has gaps or unusable questions at 20/);
+  await assert.rejects(run({ kind: 'fill', ordinal: 20, versionId: reading[0].id }), /already in this paper section/);
+  await assert.rejects(run({ kind: 'withdraw', reason: 'Chưa đăng' }), /is not published/);
+  await run({ kind: 'fill', ordinal: 20, versionId: reading[19].id });
+  assert.deepEqual({ ...(await statusOf()), offeringId: null }, { code: 'OWNER-PAPER-1', name: 'Đề của chủ dự án', section: 'READING',
+    questionCount: 20, gaps: [], substitutes: 1, unusable: [], offeringId: null, publishedAt: null });
+
+  const { offeringId } = await run({ kind: 'publish' });
+  const published = await statusOf();
+  assert.equal(published.offeringId, offeringId);
+  assert.ok(published.publishedAt);
+  assert.equal((await run({ kind: 'publish' })).offeringId, offeringId, 'publishing an unchanged section keeps its publication');
+  await run({ kind: 'withdraw', reason: 'Rút để sửa câu bù' });
+  assert.equal((await statusOf()).offeringId, null);
+  assert.equal((await f.pool.query('SELECT reason FROM tsa.original_paper_withdrawals WHERE offering_id = $1', [offeringId])).rows[0].reason,
+    'Rút để sửa câu bù');
+
+  assert.equal(paperActionConfirmation(action({ kind: 'fill', ordinal: '20', versionId: reading[19].id })), 'FILL OWNER-PAPER-1 READING 20');
+  assert.equal(paperActionConfirmation(action({ kind: 'withdraw', reason: 'Lý do' })), 'WITHDRAW OWNER-PAPER-1 READING');
+  for (const bad of [{ kind: 'erase' }, { kind: 'fill', ordinal: 21, versionId: reading[0].id }, { kind: 'fill', ordinal: 1, versionId: 'x' },
+    { kind: 'withdraw' }, { kind: 'publish', section: 'ART' }, { kind: 'publish', code: 'lower' }]) {
+    assert.throws(() => action(bad), Error, JSON.stringify(bad));
+  }
 });
