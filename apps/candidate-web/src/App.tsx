@@ -8,6 +8,7 @@ import { FullTestGate } from '@/screens/FullTestGate'
 import { guestPathOf, loadPublicDemo, startGuest, type PublicDemo } from '@/api/public'
 import { simulationApi } from '@/api/simulation'
 import { sectionProfile, type DeckMessage } from '@/components/MagicCards'
+import { PixelCat } from '@/components/PixelCat'
 import { Masthead, PageFooter } from '@/ui/Shell'
 
 const AttemptScreen = lazy(() => import('@/screens/AttemptScreen').then((m) => ({ default: m.AttemptScreen })))
@@ -16,7 +17,7 @@ const AboutScreen = lazy(() => import('@/screens/AboutScreen').then((m) => ({ de
 const AdminScreen = lazy(() => import('@/screens/AdminScreen').then((m) => ({ default: m.AdminScreen })))
 
 const ScreenFallback = ({ label = 'Đang tải trang…' }: { label?: string }) => (
-  <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">{label}</main>
+  <main className="flex-1 grid place-items-center px-8 py-16" role="status"><PixelCat animation="walk" caption={label} /></main>
 )
 
 type View =

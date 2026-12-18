@@ -249,6 +249,11 @@ async function journey(browser, viewport, label) {
   const waitingRoom = await b.page.request.get(`${origin}/waiting-room.html`);
   assert.equal(waitingRoom.status(), 200, 'static waiting room is reachable in public mode');
   assert.match(await waitingRoom.text(), /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
+  // The waiting room draws its sleeping pixel cat without a script error (the problems list below stays empty).
+  await b.page.goto(`${origin}/waiting-room.html`);
+  assert.ok(await b.page.locator('#cat').evaluate((canvas) => canvas.getContext('2d').getImageData(0, 0, 32, 20).data
+    .some((value, index) => index % 4 === 3 && value > 0)), 'the waiting room draws the cat');
+  await b.snap(`${label}-waiting-room`);
 
   assert.deepEqual([...a.problems, ...b.problems], []);
   report.checks.push(`${label}: home with four cards, intro, notice and "Quản trị"; "Thi từng phần" with three cards; the Math card starts the guest, reload keeps it and resumes, second browser isolated, section practice ${count}/${count} (${typed} typed or matched), full test 6/100 via the headline card with no site header while in progress, the returning guest's home with the four cards, the same guest and no error, About page, root 404`);

@@ -92,7 +92,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## WEB-117 Pixel cat while students wait
 
-- Status: READY · Priority: P2 · Source: owner, 2026-12-18
+- Status: DONE locally 2026-12-18 (Claude Code; the waiting room's inline scripts now run under the public script
+  policy, which had blocked its countdown) · Priority: P2 · Source: owner, 2026-12-18
 - Scope: Codex-drawn original frames, a `PixelCat` component, waiting states of the student app, the studio and the waiting room.
 - Acceptance: the cat shows wherever a student or the owner waits more than a moment; reduced motion shows a still frame.
 - Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run verify`.

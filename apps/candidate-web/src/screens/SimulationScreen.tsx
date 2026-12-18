@@ -8,6 +8,7 @@ import { ReviewList } from '@/attempt/ReviewList'
 import { GeneralFeedbackModal } from '@/components/FeedbackWidgets'
 import { formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight, IconClock, IconLock } from '@/components/Icons'
+import { PixelCat } from '@/components/PixelCat'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { SupportContact } from '@/ui/SupportContact'
 
@@ -207,7 +208,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, dirty, fail, feedbackOpen, index, leaveWarned, load, resultFeedbackOpen, section, slots, syncedAt, toggle, view])
 
-  if (offers === null && !view) return <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang tải bài thi thử…</main>
+  if (offers === null && !view) return <main className="flex-1 grid place-items-center px-8 py-16" role="status"><PixelCat animation="walk" caption="Đang tải bài thi thử…" /></main>
 
   if (!view) {
     return (
@@ -236,7 +237,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
             ))}
             {offers?.length === 0 && <p className="text-sm text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
           </div>
-          {busy && <p className="mt-3 text-sm text-ink-secondary" role="status">Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
+          {busy && <p className="mt-3 flex items-center gap-3 text-sm text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
           {history.some((item) => item.state === 'GRADED') && (
             <div className="mt-10">
               <h2 className="font-display text-xl font-semibold">Bài đã làm</h2>
@@ -323,6 +324,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange }: { onSessionLo
   if (view.state !== 'IN_PROGRESS') {
     return (
       <main className="flex-1 px-5 py-16 sm:px-10 max-w-[760px]" data-testid="attempt-grading">
+        {['SUBMITTED', 'EXPIRED'].includes(view.state) && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{['SUBMITTED', 'EXPIRED'].includes(view.state) ? 'Đang chấm bài thi thử…' : 'Bài thi thử đã khép lại'}</h1>
         <p className="mt-3 text-sm text-ink-secondary" role="status">Câu trả lời đã được máy chủ ghi nhận. Trang sẽ tự cập nhật khi có kết quả.</p>
         {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}

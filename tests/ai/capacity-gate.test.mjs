@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createCapacityGate, WAITING_ROOM_PATH } from '../../src/http/capacity-gate.mjs';
+import { createHash } from 'node:crypto';
+import { createCapacityGate, WAITING_ROOM_PATH, waitingRoomContentSecurityPolicy } from '../../src/http/capacity-gate.mjs';
 
 const waitingHtml = readFileSync(new URL('../../infra/server/waiting-room.html', import.meta.url));
 
@@ -12,6 +13,20 @@ test('waiting-room.html is self-contained, Vietnamese, and under 4 KB', () => {
   assert.match(text, /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
   assert.match(text, /Thử vào lại ngay/);
   assert.doesNotMatch(text, /https?:\/\//i, 'zero external CDN/font links');
+});
+
+test('the waiting room policy allows its own inline scripts by hash and nothing else', () => {
+  const text = waitingHtml.toString('utf8');
+  const scripts = [...text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, script]) => script);
+  assert.ok(scripts.length >= 1, 'the room has its countdown and cat script');
+  const policy = waitingRoomContentSecurityPolicy(waitingHtml);
+  for (const script of scripts) {
+    assert.ok(policy.includes(`'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`), 'each inline script is allowed by its hash');
+  }
+  assert.match(policy, /^default-src 'none'; /);
+  assert.doesNotMatch(policy, /script-src[^;]*unsafe/, 'no unsafe script source');
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.match(waitingRoomContentSecurityPolicy(''), /script-src 'none'/, 'a room without scripts allows none');
 });
 
 test('capacity gate admits up to maxActiveDevices, protects active sessions & admin routes, and expires idle sessions', () => {
@@ -54,6 +69,7 @@ test('capacity gate admits up to maxActiveDevices, protects active sessions & ad
   assert.equal(htmlBlock.headers['Retry-After'], '20');
   assert.equal(htmlBlock.headers['Cache-Control'], 'no-store');
   assert.match(htmlBlock.body.toString('utf8'), /Thử vào lại ngay/);
+  assert.equal(htmlBlock.headers['Content-Security-Policy'], gate.waitingRoomCsp, 'the 503 room carries its own script policy');
 
   const forgedBlock = gate.checkRequest({
     method: 'POST',

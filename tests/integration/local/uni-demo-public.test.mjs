@@ -873,6 +873,9 @@ test('public mode capacity gate admits up to maxActiveDevices, serves static wai
   const directWaiting = await call(demo, '/waiting-room.html', { headers: { accept: 'text/html' } });
   assert.equal(directWaiting.status, 200);
   assert.match(directWaiting.text, /Hệ thống đang có nhiều thí sinh truy cập cùng lúc/);
+  // The public script policy would block the room's inline countdown and cat; the room allows exactly those by hash.
+  assert.match(directWaiting.headers['content-security-policy'], /^default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]+=*';/);
+  assert.equal(directWaiting.headers['x-frame-options'], 'DENY');
 
   // Admit guests 1 and 2.
   const g1 = await newGuest(demo, { headers: { 'x-forwarded-for': '203.0.113.101' } });

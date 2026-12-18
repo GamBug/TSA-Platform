@@ -6,6 +6,7 @@ import {
   type Section, type StudioBatch, type StudioMessage, type StudioSession, type StudioSettings, type StudioSummary,
 } from '@/api/admin'
 import { ContentBlocks } from '@/content/ContentBlocks'
+import { PixelCat } from '@/components/PixelCat'
 import { buttonClass, Notice } from '@/ui/Shell'
 import type { ContentBlock } from '@/api/types'
 import { IconArrowUp, IconChart, IconPaperclip, IconPlus, IconSidebar, IconSliders, IconSpark, IconTrash, IconX } from '@/admin/AdminIcons'
@@ -695,7 +696,7 @@ function TurnStatus({ session, onStop }: { session: StudioSession; onStop: () =>
   return (
     <li className="w-full border border-rule rounded-[14px] bg-paper px-4 py-3" role="status" data-testid="studio-working">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="inline-block w-2 h-2 rounded-full bg-ochre animate-pulse" aria-hidden="true" />
+        <PixelCat animation="study" size={40} />
         <span className="flex-1">{turn.note}</span>
         <span className="text-xs tabular-figures text-ink-secondary">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
         <button type="button" className={compactBtn + ' bg-paper-sheet text-ink border-rule-strong hover:border-ink'} onClick={onStop} data-testid="studio-stop">Stop</button>

@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { resolveClientIp } from "../../src/http/client-ip.mjs";
-import { WAITING_ROOM_PATH } from "../../src/http/capacity-gate.mjs";
+import { WAITING_ROOM_PATH, waitingRoomContentSecurityPolicy } from "../../src/http/capacity-gate.mjs";
 import { createMockApiService } from "./src/mock-api.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -273,6 +273,7 @@ export function createPrototypeServer({
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": capacityGate?.waitingRoomCsp ?? waitingRoomContentSecurityPolicy(body),
         }, body), extraHeaders);
         return;
       }

@@ -17,6 +17,8 @@ p{margin:0 0 14px;color:#4a443b}
 .sec{font-variant-numeric:tabular-nums;font-weight:700;color:#b3261e}
 button{appearance:none;cursor:pointer;border:0;border-radius:4px;padding:11px 18px;font:600 15px/1.2 inherit;background:#1f1c18;color:#fcfaf5;min-height:44px}
 button:hover{opacity:.9}
+canvas{display:block;width:128px;height:80px;margin:0 auto;image-rendering:pixelated}
+.cat{margin:4px 0 0;text-align:center;font-size:13px}
 .foot{margin:16px 0 0;padding-top:12px;border-top:1px solid #e5dec9;font-size:12px;color:#6c655a}
 </style>
 </head>
@@ -25,6 +27,8 @@ button:hover{opacity:.9}
 <p class="tag">TSA Practice · Phòng chờ</p>
 <h1>Đang đông thí sinh truy cập</h1>
 <p>Hệ thống đang có nhiều thí sinh truy cập cùng lúc (hoặc đang cập nhật đề thi mới). Trang sẽ tự động kết nối lại sau ít giây — bạn không cần tải lại thủ công.</p>
+<canvas id="cat" width="32" height="20" aria-hidden="true"></canvas>
+<p class="cat">Mèo chợp mắt một lát trong lúc chờ cùng bạn.</p>
 <div class="box" role="status" aria-live="polite">
 <span>Tự động thử lại sau <span id="s" class="sec">20</span> giây</span>
 <button id="go" type="button">Thử vào lại ngay</button>
@@ -39,6 +43,11 @@ button:hover{opacity:.9}
   function retry(){location.replace(target);}
   btn.addEventListener('click',retry);
   var t=setInterval(function(){left-=1;if(left<=0){clearInterval(t);retry();return;}el.textContent=String(left);},1000);
+})();
+(function(){
+  var F=["///////9.9X/7.2X2os2os2Xs2X4.2X/6.X4os2osXoX2oX2.XoX/5.X8osX2r5X2rX/4.Xs9oXr2osos2orX/4.X2s7oX4osos4oX/4.X4o6X11oX/4.X4os2oso2Xo2X3w2X2oX/4.2X3os2oso2wXo2wr2w3oX/5.2X6o3wXo6wsX/6.19X//","//25.4r/27.r/26.r/25.4r/9.9X/7.2X2os2os2os2X/6.X4os2os2Xs2oX3.2X/5.X8osXoX3oX.XoX/4.Xs9oX2r5X2rX/4.X2s8oXr2osos2orX/4.X8owX4osos4oX/4.X4o6X11oX/4.X4os2oso2Xo2X3w2X2oX/5.X3os2oso2wXo2wr2w3oX/6.X6o3wXo6wsX/7.18X//"],P={"X":"#1B2230","o":"#F3AD58","s":"#B96531","w":"#FFF3D5","r":"#C4322B","h":"#FFFFFF"},c=document.getElementById('cat').getContext('2d'),i=0;
+  function draw(){c.clearRect(0,0,32,20);F[i].split('/').forEach(function(row,y){var x=0;row.replace(/(\d*)(\D)/g,function(m,n,s){n=+n||1;if(P[s]){c.fillStyle=P[s];c.fillRect(x,y,n,1);}x+=n;});});i=(i+1)%F.length;}
+  draw();if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))setInterval(draw,800);
 })();
 </script>
 </body>

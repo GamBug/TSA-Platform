@@ -1,10 +1,24 @@
 // In-memory active-device capacity gate and static Vietnamese Waiting Room response builder.
 // Zero database queries: active sessions, /healthz, /waiting-room.html, and admin routes always bypass.
+import { createHash } from 'node:crypto';
+
 export const DEFAULT_IDLE_TTL_MS = 20 * 60 * 1000;
 export const DEFAULT_RETRY_AFTER_SECONDS = 20;
 export const WAITING_ROOM_PATH = '/waiting-room.html';
 const SESSION_COOKIE_NAME = 'tsa_local_session';
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * The waiting room's own Content-Security-Policy. The public pages allow scripts from the site only, which would block
+ * the room's inline countdown and sleeping cat; this policy allows exactly those inline scripts by their hashes.
+ */
+export function waitingRoomContentSecurityPolicy(html) {
+  const text = Buffer.isBuffer(html) ? html.toString('utf8') : String(html ?? '');
+  const hashes = [...text.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([, script]) => `'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`);
+  return `default-src 'none'; script-src ${hashes.length ? hashes.join(' ') : "'none'"}; style-src 'unsafe-inline'; `
+    + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+}
 
 function headerValue(headers, name) {
   if (!headers) return '';
@@ -67,6 +81,8 @@ export function createCapacityGate({
   const waitingRoomBuffer = Buffer.isBuffer(waitingRoomHtml)
     ? waitingRoomHtml
     : Buffer.from(String(waitingRoomHtml || '<!doctype html><html lang="vi"><meta charset="utf-8"><title>Phòng chờ</title><body>Hệ thống đang bận, vui lòng thử lại sau.</body></html>'), 'utf8');
+
+  const waitingRoomCsp = waitingRoomContentSecurityPolicy(waitingRoomBuffer);
 
   const sessions = new Map();
   let waitingRoomHits = 0;
@@ -183,6 +199,7 @@ export function createCapacityGate({
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': waitingRoomCsp,
           'Retry-After': String(retryAfterSeconds),
         },
         body: waitingRoomBuffer,
@@ -218,6 +235,7 @@ export function createCapacityGate({
   return Object.freeze({
     enabled: maxActiveDevices !== null,
     waitingRoomBuffer,
+    waitingRoomCsp,
     checkRequest,
     observeResponse,
     registerSession,

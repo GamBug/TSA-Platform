@@ -4,6 +4,7 @@ import { QuestionBoard, type BoardFilter } from '@/attempt/QuestionBoard'
 import { QuestionSheet } from '@/attempt/QuestionSheet'
 import { TimerChip, formatClockMMSS } from '@/components/TimerChip'
 import { IconArrowLeft, IconArrowRight } from '@/components/Icons'
+import { PixelCat } from '@/components/PixelCat'
 import { BoardHeader, buttonClass, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { isAnswered, useFlags, useQuestionPanel } from '@/attempt/progress'
 
@@ -187,6 +188,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
     const closed = attempt.state === 'CANCELLED' || attempt.state === 'INVALIDATED'
     return (
       <main className="flex-1 px-5 py-16 sm:px-10 max-w-[760px]" data-testid="attempt-grading">
+        {!closed && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{closed ? 'Bài luyện tập đã khép lại' : 'Đang chấm bài…'}</h1>
         <p className="mt-3 text-sm text-ink-secondary" role="status">
           {closed ? 'Bài này không còn được tiếp tục.' : attempt.state === 'EXPIRED' ? 'Hết giờ. Máy chủ đang chấm các câu trả lời đã được ghi nhận.' : 'Bài đã được nộp. Kết quả sẽ hiện khi máy chủ phát hành.'}

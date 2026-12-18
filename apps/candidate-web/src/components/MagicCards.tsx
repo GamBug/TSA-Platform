@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react'
 import type { CatalogProfile, Domain } from '@/api/types'
 import { IconArrowRight, IconLock } from '@/components/Icons'
+import { PixelCat } from '@/components/PixelCat'
 import { Notice } from '@/ui/Shell'
 
 // The collectible test cards: Math, Reading, Science and the full test on the home, the three section cards on
@@ -223,7 +224,7 @@ export function DeckStatus({ opening, message, testId, align = 'center' }: { ope
   return (
     <div className={`mt-5 mb-4 grid gap-2 ${align === 'center' ? 'justify-items-center text-center' : 'justify-items-start'}`}>
       {message && <div className={`w-full max-w-[46rem] text-left ${align === 'center' ? 'mx-auto' : ''}`}><Notice tone={message.tone} testId={testId}>{message.text}</Notice></div>}
-      <p role="status" className="min-h-6 text-sm font-semibold text-ink-secondary">{opening ? 'Đang mở bài thi…' : ''}</p>
+      <p role="status" className="min-h-7 inline-flex items-center gap-2 text-sm font-semibold text-ink-secondary">{opening && <PixelCat animation="walk" size={40} />}{opening ? 'Đang mở bài thi…' : ''}</p>
     </div>
   )
 }
