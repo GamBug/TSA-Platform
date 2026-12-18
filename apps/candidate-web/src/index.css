@@ -294,14 +294,14 @@
     --magic-grid: rgba(107, 58, 110, 0.06); --magic-grid-major: rgba(107, 58, 110, 0.1); --magic-line: rgba(107, 58, 110, 0.26);
     --magic-foil-a: #6B3A6E;
   }
-  /* The legendary card: ink face, gold foil, a red glow and light text. */
+  /* The flagship card: ink face, the teacher's red-pen foil with one gold glint, light text and the home's only red action. */
   .magic-card--full {
-    --magic-ink: #F3D98B; --magic-ink-strong: #F8E7B4; --magic-on-ink: #1B2230; --magic-title: #F3D98B;
+    --magic-ink: #F3D98B; --magic-ink-strong: #F8E7B4; --magic-on-ink: #1B2230; --magic-title: #FBF8F1;
     --magic-wash: #1B2230; --magic-text: rgba(251, 248, 241, 0.8); --magic-accent: #EC6A5F;
     --magic-tint: rgba(243, 217, 139, 0.12); --magic-glow: rgba(196, 50, 43, 0.55);
     --magic-grid: rgba(243, 217, 139, 0.045); --magic-grid-major: rgba(243, 217, 139, 0.08); --magic-line: rgba(243, 217, 139, 0.34);
     --magic-chip: rgba(243, 217, 139, 0.1);
-    --magic-foil-a: #A57C2C; --magic-foil-b: #C9A04A; --magic-foil-c: #F3D98B;
+    --magic-foil-a: #8E1F1A; --magic-foil-b: #C4322B; --magic-foil-c: #F3D98B;
     --magic-shadow: 0 1px 1px rgba(27, 34, 48, 0.1), 0 4px 8px -2px rgba(27, 34, 48, 0.18), 0 18px 36px -16px rgba(196, 50, 43, 0.42);
     --magic-shadow-lifted: 0 28px 50px -18px rgba(196, 50, 43, 0.55), 0 12px 22px -12px rgba(27, 34, 48, 0.35);
   }
@@ -397,6 +397,7 @@
   }
   .magic-card__cta::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
   .magic-card__cta:focus-visible { outline: none; }
+  .magic-card--full .magic-card__cta { color: var(--paper-sheet); background: var(--pen-red); border-color: var(--pen-red); }
   .magic-card__cta:disabled,
   .magic-card__cta[aria-disabled='true'] { cursor: not-allowed; }
   .magic-card__arrow { flex: none; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -423,6 +424,7 @@
   .magic-slot[data-state='closed'] :is(.magic-card__foil, .magic-card__art) { opacity: 0.6; filter: grayscale(0.65); }
   .magic-slot[data-state='closed'] .magic-card__cta { opacity: 0.6; }
   .magic-slot:not([data-state]) .magic-card__cta:hover { background: var(--magic-ink-strong); border-color: var(--magic-ink-strong); }
+  .magic-slot:not([data-state]) .magic-card--full .magic-card__cta:hover { background: var(--pen-red-hover); border-color: var(--pen-red-hover); }
 
   /* Decks: one column of compact cards on phones; two from 640 px; three ("Thi từng phần") from 768 px; four from 1280 px. */
   @media (min-width: 640px) {

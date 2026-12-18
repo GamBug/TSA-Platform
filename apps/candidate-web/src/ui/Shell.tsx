@@ -21,19 +21,19 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
     <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink print:hidden`}>
       <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 ${compact ? 'py-1.5' : 'py-3'}`}>
         <div className="flex items-baseline gap-3 min-w-0">
-          <a href={HOME_HREF} className={`inline-flex items-center ${height} font-display font-bold ${compact ? 'text-lg' : 'text-lg sm:text-xl'} text-ink tracking-tight`}>TSA Practice</a>
+          <a href={HOME_HREF} className={`inline-flex items-center ${height} pl-2.5 border-l-2 border-pen-red font-display font-bold ${compact ? 'text-lg' : 'text-lg sm:text-xl'} text-ink tracking-tight`}>TSA Practice</a>
           <span className="hidden sm:inline text-[13px] text-ink-secondary border-l border-rule-strong pl-3">Bản luyện tập không chính thức</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <nav aria-label="Chế độ luyện tập" className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="Chế độ luyện tập" className="flex flex-wrap items-center gap-x-1">
             {(Object.keys(MODES) as PracticeMode[]).map((key) => (
               <a
                 key={key}
                 href={modeHref(key)}
                 aria-current={key === mode ? 'page' : undefined}
                 data-testid={`mode-${key}`}
-                className={`px-3 ${height} inline-flex items-center text-[13px] font-semibold border rounded-[3px] transition-colors ${
-                  key === mode ? 'bg-ink text-paper-sheet border-ink' : 'bg-paper-sheet text-ink border-rule-strong hover:border-ink'
+                className={`px-2.5 ${height} inline-flex items-center text-sm font-semibold border-b-2 transition-colors ${
+                  key === mode ? 'border-ink text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'
                 }`}
               >
                 {MODES[key].label}
@@ -60,7 +60,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
               type="button"
               onClick={onLogout}
               data-testid="logout"
-              className="ml-1 px-3 min-h-[44px] text-[13px] font-semibold text-pen-red border border-pen-red bg-paper-sheet hover:bg-pen-red-wash rounded-[3px] cursor-pointer"
+              className="ml-1 px-3 min-h-[44px] text-[13px] font-semibold text-ink border border-control bg-paper-sheet hover:border-ink rounded-[4px] cursor-pointer"
             >
               Đăng xuất{actorLabel ? ` · ${actorLabel}` : ''}
             </button>
@@ -94,6 +94,10 @@ export function DemoNoticePanel() {
   )
 }
 
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-block min-w-[1.5em] px-1 mx-0.5 text-center tabular-figures text-[12px] text-ink bg-paper-sheet border border-control border-b-2 rounded-[3px]">{children}</kbd>
+}
+
 export function PageFooter() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   return (
@@ -107,7 +111,7 @@ export function PageFooter() {
             Góp ý
           </button>
         </span>
-        <span className="tabular-figures text-ink-muted">Phím tắt khi làm bài: A–D chọn · N câu sau · P câu trước · F đánh dấu</span>
+        <span className="text-ink-secondary">Phím tắt khi làm bài: <Kbd>A</Kbd>–<Kbd>D</Kbd> chọn đáp án, <Kbd>N</Kbd> câu sau, <Kbd>P</Kbd> câu trước, <Kbd>F</Kbd> đánh dấu.</span>
       </footer>
       <GeneralFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </>
