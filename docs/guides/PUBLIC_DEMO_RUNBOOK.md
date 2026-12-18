@@ -240,6 +240,15 @@ complete section (the [admin page](ADMIN_PAGE.md#original-papers) or the CLI), t
 environment and restart. Rollback: set it to `false` and restart; the buttons and the v6 routes disappear, random tests are
 unchanged, and the paper tables stay unused.
 
+On the server the command starts its own PostgreSQL on the Bank, so it runs in a drained window with the service stopped:
+`scripts/bank-activity.mjs begin` and `drain` (as `tsa`), then `systemctl stop tsa-demo`; a reservation also blocks the
+drain, so wait until `bank-activity.mjs status` shows no active work. Run it as `tsa` from `/opt/tsa-platform/current`
+with `HOME=/var/lib/tsa TRACK_B_DATA_DIRECTORY=/var/lib/tsa/track-b PG_BIN=/usr/lib/postgresql/18/bin` and
+`/opt/node/bin/node scripts/bank-papers.mjs`. The release is a `git archive` without `question-inbox`: copy the imported
+files of the kíp papers' batch (`question-inbox/math/imported/*SRC-MATH-261124-A*`) to a private folder whose path
+contains `/imported/`, pass its parent with `--inbox`, and remove it afterwards. Start the service again at the end
+([first rollout](../../plans/reports/live-rollout-261219-0023-premade-tests.md)).
+
 ## Live checks
 
 `node scripts/verify-public-live.mjs https://<host> [--guests 50] [--full 10]` checks the public surface (the bare link redirects to `/student/` through nginx, staff paths 404, foreign

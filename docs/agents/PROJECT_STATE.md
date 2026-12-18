@@ -29,7 +29,8 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 |---|---|---|
 | The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | owner's phone and laptop check passed on 2026-12-08: typed-number question seen, fill-in and drag-and-drop saved, reload kept the answer, submission showed the correct count and the credit line |
 | Shared admin Bank and five-minute preparation on `demo-261213-rc2` (`a74b275`), live since 2026-12-13 | VERIFIED on December 13. Public smoke passed. The PC loaded 2,269 versions through SSH, with eight free AI Science drafts awaiting review. Real Decider calls remain unverified. | [Shared mode and rollback](../guides/PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank). Previous serving release was `demo-261212-rc1`. |
-| Server access | The owner runs every server command; agents have no SSH access | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
+| Pre-made tests on `demo-261218-rc3` (`f47a0e0`), live since 2026-12-19 | VERIFIED 2026-12-19: `/local/demo-notice` reports `papers.enabled`; a guest sees `DE22-DGTD-2024` in Math (40 questions, 60 min), Reading (20, 30 min) and Science (40, 60 min) and the pre-made full test (100, 150 min). The other five papers are registered and unpublished. | [rollout report](../../plans/reports/live-rollout-261219-0023-premade-tests.md) |
+| Server access | The owner approves every server command; an agent runs one only through the owner's loaded SSH key after an explicit approval | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 One-action publish (OPS-104) VERIFIED locally on 2026-12-06: `npm run publish:live` checks a Bank snapshot before it
 publishes; an open and a closed copy each matched the served stock and the mixed-simulation smoke check passed over
@@ -120,6 +121,9 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
   owner's ([gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Served Science then drops to
   233, below the 240 of six disjoint full tests.
 
+- Pre-made tests: only `DE22-DGTD-2024` is published. The questions of `THITHU-2027-WEB` and `AECK-2026-L2-02A` are only
+  in the PC's retained Bank, so their server sections are empty; the kíp papers miss questions
+  ([rollout report](../../plans/reports/live-rollout-261219-0023-premade-tests.md)).
 - A real OpenRouter Free studio reply on the deployed server remains unverified (a real local Jev 1.16 rating passed on 2026-12-18).
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392

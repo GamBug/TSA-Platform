@@ -1,6 +1,6 @@
 ---
 title: "Pre-made tests from original papers beside random tests"
-status: in-progress
+status: completed
 priority: P1
 branch: feat/original-papers
 created: 2026-12-18
@@ -58,7 +58,9 @@ Order: 0 → 1 → 2 → (3, 4) → 5 → 6.
 Phases 0–6 are done on `feat/original-papers`; the implementation note is in
 [ADR-017](../../docs/decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18). Left for the
 owner: registering and publishing the papers on the live Bank and setting `DEMO_PAPERS_ENABLED=true` there
-([runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)).
+([runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)). Live since 2026-12-19 with paper `DE22-DGTD-2024`
+([rollout report](../reports/live-rollout-261219-0023-premade-tests.md)); the other papers wait for their questions or
+substitutes.
 
 ## Open questions for the owner (answered 2026-12-18 in ADR-017: section papers combined into the full test; 60/30/60 minutes)
 
