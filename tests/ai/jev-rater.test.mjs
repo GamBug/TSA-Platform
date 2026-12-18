@@ -21,7 +21,7 @@ const QUESTION = { question_id: 'MATH-G261208A-000001', question_type: 'SINGLE_C
 const view = exchangeRaterView(QUESTION, 'MATH', blocksToText);
 
 /** A Decisions API answer: Jev's level index (0-2) with probabilities, or a refusal. */
-const answerBody = (index, { cost = 0.00004 } = {}) => ({ model: 'typesafe/jev-1.14-20261014', usage: { cost, input_tokens: 800 },
+const answerBody = (index, { cost = 0.00004 } = {}) => ({ model: 'typesafe/jev-1.16-20261212', usage: { cost, input_tokens: 800 },
   answers: { level: index === null ? { type: 'refusal', reason: 'unsure' }
     : { type: 'score', score: index, confidence: 0.81, probabilities: Object.fromEntries([0, 1, 2].map((i) => [String(i), i === index ? 0.81 : i === (index === 1 ? 2 : 1) ? 0.18 : 0.01])) } } });
 const reply = (status, body) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -41,7 +41,7 @@ const items = (count) => Array.from({ length: count }, (_, index) => ({ id: `Q${
 test('the request carries the model, zero retention, the score question, the passage and the figure note', () => {
   const request = jevRequest({ section: 'MATH', type: 'SINGLE_CHOICE', view });
   assert.equal(request.model, JEV_MODEL);
-  assert.equal(JEV_MODEL, 'typesafe/jev-1.14');
+  assert.equal(JEV_MODEL, 'typesafe/jev-1.16');
   assert.deepEqual(request.provider, { zdr: true });
   assert.deepEqual(request.questions, { level: jevQuestion });
   assert.equal(jevQuestion.type, 'score');
@@ -70,7 +70,7 @@ test('the request carries the model, zero retention, the score question, the pas
 
 test('the answer parser takes the most probable level, falls back to the score, and never guesses', () => {
   assert.deepEqual(parseJevAnswer(answerBody(2)), { level: 'M3', confidence: 0.81, probabilities: { M1: 0.01, M2: 0.18, M3: 0.81 }, score: 2,
-    model: 'typesafe/jev-1.14-20261014', cost: 0.00004 });
+    model: 'typesafe/jev-1.16-20261212', cost: 0.00004 });
   // The most probable criterion decides even when the score rounds elsewhere.
   const leaning = { answers: { level: { type: 'score', score: 1.5, confidence: 0.24, probabilities: { 0: 0.02, 1: 0.51, 2: 0.47 } } } };
   assert.equal(parseJevAnswer(leaning).level, 'M2');
@@ -89,9 +89,9 @@ test('the answer parser takes the most probable level, falls back to the score, 
   }
 
   const parsed = parseJevAnswer(answerBody(2));
-  assert.deepEqual(jevRaterEntry(parsed), { role: 'J', rater: 'Jev · typesafe/jev-1.14', level: 'HARD', reason: 'confidence 0.81 · EASY 0.01 · MEDIUM 0.18 · HARD 0.81', confidence: 0.81 });
+  assert.deepEqual(jevRaterEntry(parsed), { role: 'J', rater: 'Jev · typesafe/jev-1.16', level: 'HARD', reason: 'confidence 0.81 · EASY 0.01 · MEDIUM 0.18 · HARD 0.81', confidence: 0.81 });
   assert.deepEqual(jevSummary(parsed), { level: 'HARD', confidence: 0.81, probabilities: { EASY: 0.01, MEDIUM: 0.18, HARD: 0.81 } });
-  assert.deepEqual(jevRaterEntry(partial), { role: 'J', rater: 'Jev · typesafe/jev-1.14', level: 'MEDIUM', reason: 'score 1.00', confidence: null });
+  assert.deepEqual(jevRaterEntry(partial), { role: 'J', rater: 'Jev · typesafe/jev-1.16', level: 'MEDIUM', reason: 'score 1.00', confidence: null });
 });
 
 test('Jev is off without a key, and the key leaves no trace in its status', async () => {

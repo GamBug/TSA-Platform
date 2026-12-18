@@ -190,7 +190,7 @@ test('the admin list carries each version\'s level, the studio\'s rating where i
     detail: (id) => (['v-rated', 'v-none'].includes(id) ? { versionId: id, state: 'DRAFT', effectiveDifficulty: UNRATED } : null) };
   const rating = (level) => ({ level, confidence: 'MEDIUM', decidedBy: 'jev', raters: [], jev: null, at: '2026-12-08T09:00:00.000Z', batchId: 'GPT-MATH-261208-A' });
   const records = { 'v-rated': { verdict: 'PASS', rating: rating('HARD') }, 'v-relabelled': { rating: rating('MEDIUM') }, 'v-bank': { verdict: 'FIX', rating: rating('MEDIUM') } };
-  const jev = { configured: true, spentUsd: 0.0123, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null };
+  const jev = { configured: true, spentUsd: 0.0123, budgetUsd: 0.9, model: 'typesafe/jev-1.16', problem: null };
   const studio = { reviewOf: (id) => records[id] ?? null, ratingOf: (id) => records[id]?.rating ?? null, jevStatus: async () => jev };
   const auth = { session: () => ({ username: 'AdminBao', csrf: 'token' }), mutation: () => null };
   const routes = (readOnly) => createAdminRoutes({ auth, jobs: readOnly ? null : { status: () => ({ available: false, running: null }) }, studio: readOnly ? null : studio,
@@ -349,7 +349,7 @@ test('the local demo starts guests, hides the old staff home and serves the whol
   // Jev is off without OPENROUTER_API_KEY; the page still shows its budget and what it spent.
   assert.deepEqual(Object.keys(overview.jev).sort(), ['budgetUsd', 'configured', 'model', 'problem', 'spentUsd']);
   assert.equal(overview.jev.problem, null, 'a valid setup reports no Jev problem');
-  assert.deepEqual([overview.jev.configured, overview.jev.budgetUsd, overview.jev.model, typeof overview.jev.spentUsd], [false, 0.9, 'typesafe/jev-1.14', 'number']);
+  assert.deepEqual([overview.jev.configured, overview.jev.budgetUsd, overview.jev.model, typeof overview.jev.spentUsd], [false, 0.9, 'typesafe/jev-1.16', 'number']);
   const { items } = await (await fetch(`${origin}/local/admin/questions`, { headers: admin })).json();
   assert.equal(items.length, overview.total);
   for (const item of items) {
@@ -595,7 +595,7 @@ test('SUB_ADMIN RBAC, live permission toggles, answer-key redaction, TOTP 2FA, s
     remove: async () => ({ ok: true }),
     reviewOf: () => null,
     ratingOf: () => null,
-    jevStatus: async () => ({ configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null }),
+    jevStatus: async () => ({ configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.16', problem: null }),
   };
   const livePublish = { status: async () => ({ live: null, job: null }), start: () => ({ status: 202 }) };
   const handler = createAdminRoutes({

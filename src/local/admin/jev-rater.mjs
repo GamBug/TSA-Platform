@@ -1,4 +1,4 @@
-// Jev 1.14 (TypeSafe), a one-pass decision model, rates the difficulty of new AI-studio questions through OpenRouter's
+// Jev 1.16 (TypeSafe), a one-pass decision model, rates the difficulty of new AI-studio questions through OpenRouter's
 // Decisions API (owner decision 2026-12-08, "rates all, breaks ties"; benchmark of 2026-12-06 in
 // plans/reports/jev-difficulty-rater-261206-2155.md). Each question is one score question with the rubric's three
 // levels, and zero data retention is requested on every call. A ledger file caps the spending. The key comes from
@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { LEVELS, STORED_LEVEL } from './difficulty-rating.mjs';
 
-export const JEV_MODEL = 'typesafe/jev-1.14';
+export const JEV_MODEL = 'typesafe/jev-1.16';
 export const JEV_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
 export const JEV_LABEL = `Jev · ${JEV_MODEL}`;
 /** The owner's OpenRouter key has a $1 total limit and $0.05 of it went to the benchmark of 2026-12-06. */

@@ -52,7 +52,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## AI-108 Rate difficulty with Jev 1.16
 
-- Status: READY · Priority: P1 · Source: owner, 2026-12-18
+- Status: DONE 2026-12-18 (code and tests; a real rating call needs the owner's `OPENROUTER_API_KEY`, not set in the agent shell)
+  · Priority: P1 · Source: owner, 2026-12-18
 - Scope: model id `typesafe/jev-1.16` in the rater, tests, browser script and guides.
 - Acceptance: every Jev request and label names `typesafe/jev-1.16`; tests pass.
 - Verify: `node --test tests/ai/jev-rater.test.mjs`, `npm run test:admin`, `npm run verify`.

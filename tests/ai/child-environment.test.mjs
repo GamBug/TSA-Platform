@@ -80,7 +80,7 @@ test('the demo isolates secrets: routes, livePublish allowlist, and agent CLIs n
   assert.equal(routes.env.PATH, '/usr/bin:/bin', 'the routes keep PATH');
 
   // The studio sees Jev's variables, and keeps its chats in TSA_AI_STUDIO_DIRECTORY.
-  assert.deepEqual(await routes.studio.jevStatus(), { configured: true, spentUsd: 0.125, budgetUsd: 0.5, model: 'typesafe/jev-1.14', problem: null });
+  assert.deepEqual(await routes.studio.jevStatus(), { configured: true, spentUsd: 0.125, budgetUsd: 0.5, model: 'typesafe/jev-1.16', problem: null });
 
   // Agent CLI environment scrubs ALL secrets, including OPENAI_API_KEY and TRACK_B_DATA_DIRECTORY.
   const scrubbedAgent = agentEnv({

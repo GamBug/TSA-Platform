@@ -33,7 +33,7 @@ Owner decision of 2026-12-08 ("rates all, breaks ties",
 [record](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08)),
 which amends ADR-010 part A for the studio's new questions only:
 
-- When the demo is started with `OPENROUTER_API_KEY` set in the shell, Jev 1.14 (TypeSafe, `typesafe/jev-1.14` through
+- When the demo is started with `OPENROUTER_API_KEY` set in the shell, Jev 1.16 (TypeSafe, `typesafe/jev-1.16` through
   OpenRouter's Decisions API with zero data retention) rates every new question of a chat whose **Rate the difficulty**
   is on, beside Claude Sonnet and Gemini 4 Hydrogen. Its three criteria are the rubric's levels
   (`src/local/admin/jev-rater.mjs`).

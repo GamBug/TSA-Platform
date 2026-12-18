@@ -79,7 +79,7 @@ function fakeJev(level, requests) {
     requests.push({ url, authorization: init.headers.authorization, body });
     const index = level(body);
     const probabilities = Object.fromEntries([0, 1, 2].map((i) => [String(i), i === index ? 0.81 : i === (index === 1 ? 2 : 1) ? 0.18 : 0.01]));
-    return new Response(JSON.stringify({ model: 'typesafe/jev-1.14-20261014', usage: { cost: 0.00004 },
+    return new Response(JSON.stringify({ model: 'typesafe/jev-1.16-20261212', usage: { cost: 0.00004 },
       answers: { level: index === null ? { type: 'refusal', reason: 'unsure' } : { type: 'score', score: index, confidence: 0.81, probabilities } } }), { status: 200 });
   };
 }
@@ -327,7 +327,7 @@ test('two raters decide the level: a HARD slot rated MEDIUM gets one "harder" ro
     assert.equal(jevRequests, 0);
     assert.equal(batch.jevNote, JEV_OFF_NOTE);
     assert.equal(batch.ratingNote, null);
-    assert.deepEqual(await studio.jevStatus(), { configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.14', problem: null });
+    assert.deepEqual(await studio.jevStatus(), { configured: false, spentUsd: 0, budgetUsd: 0.9, model: 'typesafe/jev-1.16', problem: null });
     const hardSlots = batch.plan.levels.HARD;
     assert.ok(hardSlots > 0);
     assert.deepEqual(calls.map((call) => call.role), ['writer', 'reviewer', 'writer', 'reviewer']);
@@ -436,7 +436,7 @@ test('Jev rates every new question beside the two raters and casts the third vot
     for (const request of requests) {
       assert.equal(request.url, JEV_ENDPOINT);
       assert.equal(request.authorization, `Bearer ${JEV_KEY}`);
-      assert.deepEqual([request.body.model, request.body.provider, request.body.questions], ['typesafe/jev-1.14', { zdr: true }, { level: jevQuestion }]);
+      assert.deepEqual([request.body.model, request.body.provider, request.body.questions], ['typesafe/jev-1.16', { zdr: true }, { level: jevQuestion }]);
       assert.equal(request.body.state.section, 'MATH');
       assert.doesNotMatch(JSON.stringify(request.body), /sk-or/);
     }
@@ -452,7 +452,7 @@ test('Jev rates every new question beside the two raters and casts the third vot
     for (const question of medium) {
       assert.equal(question.rating.confidence, 'MEDIUM');
       assert.deepEqual(question.rating.raters.map((item) => item.level), ['MEDIUM', 'EASY', 'MEDIUM']);
-      assert.deepEqual(question.rating.raters[2], { role: 'J', rater: 'Jev · typesafe/jev-1.14', level: 'MEDIUM', reason: 'confidence 0.81 · EASY 0.01 · MEDIUM 0.81 · HARD 0.18', confidence: 0.81 });
+      assert.deepEqual(question.rating.raters[2], { role: 'J', rater: 'Jev · typesafe/jev-1.16', level: 'MEDIUM', reason: 'confidence 0.81 · EASY 0.01 · MEDIUM 0.81 · HARD 0.18', confidence: 0.81 });
       assert.deepEqual(question.rating.jev, { level: 'MEDIUM', confidence: 0.81, probabilities: { EASY: 0.01, MEDIUM: 0.81, HARD: 0.18 } });
     }
     assert.equal(batch.ratingNote, null);
@@ -464,7 +464,7 @@ test('Jev rates every new question beside the two raters and casts the third vot
     assert.deepEqual(Object.keys(usage), ['spentUsd', 'calls', 'lastAt']);
     assert.deepEqual([usage.spentUsd, usage.calls], [0.0004, 10]);
     assert.ok(asked.at < usage.lastAt && usage.lastAt < message.at, `${asked.at} < ${usage.lastAt} < ${message.at}`);
-    assert.deepEqual(await studio.jevStatus(), { configured: true, spentUsd: 0.0004, budgetUsd: 0.5, model: 'typesafe/jev-1.14', problem: null });
+    assert.deepEqual(await studio.jevStatus(), { configured: true, spentUsd: 0.0004, budgetUsd: 0.5, model: 'typesafe/jev-1.16', problem: null });
     for (const text of await filesText(path.join(root, 'studio'))) assert.doesNotMatch(text, /sk-or/);
     assert.ok(withoutJev(calls.envs), 'no agent run gets Jev\'s key or budget');
   } finally { await rm(root, { recursive: true, force: true }); }

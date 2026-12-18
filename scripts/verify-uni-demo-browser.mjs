@@ -71,7 +71,7 @@ async function writeStudioFixture(directory) {
     review: { verdict: 'PASS', myAnswer: 'B', issues: [], reviewer: 'Antigravity · gemini-4-hydrogen-high · high' },
     rating: { status: 'DECIDED', level: decided, confidence: votes[0] === votes[1] ? 'HIGH' : 'MEDIUM', decidedBy: 'ensemble', jev,
       raters: [...votes.map((level, index) => ({ role: 'AB'[index], rater: raters[index], level, reason: `Rated ${level} for the browser check.` })),
-        ...(jev ? [{ role: 'J', rater: 'Jev · typesafe/jev-1.14', level: jev.level, confidence: jev.confidence,
+        ...(jev ? [{ role: 'J', rater: 'Jev · typesafe/jev-1.16', level: jev.level, confidence: jev.confidence,
           reason: [`confidence ${jev.confidence.toFixed(2)}`, ...Object.entries(jev.probabilities).map(([level, share]) => `${level} ${share.toFixed(2)}`)].join(' · ') }] : [])] } }));
   const messageId = randomUUID();
   const session = { id: randomUUID(), title: 'Science · three questions on one data table', createdAt: at, updatedAt: at, turn: null,
