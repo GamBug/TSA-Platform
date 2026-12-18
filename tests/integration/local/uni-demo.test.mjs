@@ -13,6 +13,7 @@ import { createImageFixture } from '../student-runtime/image-fixture.mjs';
 import { backupLocalDatabase } from '../../../src/local/database-backup.mjs';
 import { buildDemoNotice, startUniDemo } from '../../../src/local/uni-demo.mjs';
 import { bankRequest, loginActor } from '../bank/harness.mjs';
+import { cleanupInReverse } from './cleanup-order.mjs';
 
 const absent = (target) => assert.rejects(access(target), (error) => error.code === 'ENOENT');
 const json = async (response, status = 200) => {
@@ -107,8 +108,9 @@ test('the demo serves only published versions of its source Bank and removes its
 });
 
 test('published mode backs up the private Bank, leaves it unchanged and reports an empty stock honestly', { timeout: 120_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-uni-demo-source-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
   const dataDirectory = path.join(root, 'track-b');
   const inspect = async () => {
     const database = await startPersistentPostgres(dataDirectory);
@@ -130,7 +132,7 @@ test('published mode backs up the private Bank, leaves it unchanged and reports 
 
   const demo = await startUniDemo({ mode: 'PUBLISHED', port: 0, sourceDataDirectory: dataDirectory, sourceCredit: undefined });
   let closed = false;
-  t.after(async () => { if (!closed) await demo.close(); });
+  cleanup(async () => { if (!closed) await demo.close(); });
   assert.equal(path.dirname(path.dirname(demo.sourceBackup)), `${dataDirectory}-backups`);
   await access(demo.sourceBackup);
   assert.deepEqual(demo.report.published, { MATH: 0, READING: 0, SCIENCE: 0 });

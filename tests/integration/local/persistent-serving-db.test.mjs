@@ -30,6 +30,7 @@ import { ownerApprove, ownerConfirmSingleton } from '../../../src/local/owner-pu
 import { createTrackBRuntime } from '../../../src/local/track-b.mjs';
 import { restoreArchive, startUniDemo } from '../../../src/local/uni-demo.mjs';
 import { bankRequest, loginActor } from '../bank/harness.mjs';
+import { cleanupInReverse } from './cleanup-order.mjs';
 
 const PUBLIC_ORIGIN = 'https://demo.example';
 const SYNTH_ENV = {
@@ -240,10 +241,11 @@ test('migration 038 enforces CANDIDATE-only guest minting, fail-closed persisten
 });
 
 test('persistent serving DB survives restart + incremental Bank change, preserves original form/deadline/answers, grades once, and protects backups/epochs', { timeout: 240_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-persistent-serving-'));
   const sourceBankDir = path.join(root, 'source-bank');
   const servingDir = path.join(root, 'serving-db');
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
 
   const source1 = await buildRehearsalSource({ counts: { MATH: 40, READING: 20, SCIENCE: 40 }, queue: { draft: 2, inReview: 0 } });
   await restoreArchive({ archive: source1.archive, roles: source1.roles, clusterDirectory: sourceBankDir, workDirectory: root, transient: true });
@@ -263,7 +265,7 @@ test('persistent serving DB survives restart + incremental Bank change, preserve
     releaseUnusedBankPool: true,
     pgSettings: { shared_buffers: '32MB', work_mem: '2MB', max_connections: 32, jit: 'off' },
   });
-  t.after(async () => { await demo?.close().catch(() => {}); });
+  cleanup(async () => { await demo?.close().catch(() => {}); });
 
   assert.equal(demo.persistentServing, true);
   assert.equal((await demo.activity()).persistentServingDb, true);
@@ -535,12 +537,13 @@ test('persistent serving DB survives restart + incremental Bank change, preserve
 });
 
 test('expiry across restart and D-opt3/D-opt4/D-opt5/D-opt6 runtime flags behave cleanly', { timeout: 120_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const root = await mkdtemp(path.join(os.tmpdir(), 'tsa-expiry-dopts-'));
   const servingDir = path.join(root, 'serving-db');
-  t.after(() => rm(root, { recursive: true, force: true }));
+  cleanup(() => rm(root, { recursive: true, force: true }));
 
   const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 20, SCIENCE: 40 } });
-  t.after(() => source.close());
+  cleanup(() => source.close());
 
   let demo = await startUniDemo({
     mode: 'REHEARSAL',
@@ -555,7 +558,7 @@ test('expiry across restart and D-opt3/D-opt4/D-opt5/D-opt6 runtime flags behave
     poolLimits: { exam: 4, identity: 2, worker: 2, bank: 2 },
     pgSettings: { shared_buffers: '16MB', work_mem: '2MB', maintenance_work_mem: '16MB', max_connections: 24, jit: 'off' },
   });
-  t.after(async () => { await demo?.close().catch(() => {}); });
+  cleanup(async () => { await demo?.close().catch(() => {}); });
 
   const guest = await newGuest(demo);
   const mathOffering = demo.report.offerings.find((o) => o.kind === 'SECTION_PRACTICE' && o.section === 'MATH');

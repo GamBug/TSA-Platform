@@ -20,6 +20,7 @@ import { setupPracticePool } from '../../../scripts/questions-inbox.mjs';
 import { socketRequest } from '../../../src/local/admin/bank-channel.mjs';
 import { createBankReplica } from '../../../src/local/admin/bank-replica.mjs';
 import { restoreArchive, startUniDemo } from '../../../src/local/uni-demo.mjs';
+import { cleanupInReverse } from './cleanup-order.mjs';
 
 const PUBLIC_ORIGIN = 'https://demo.example';
 const run = promisify(execFile);
@@ -542,8 +543,9 @@ test('writable live admin refuses startup without an explicit strong password, a
 });
 
 test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- only), pre-body 413 gate, bulk publish, and live-apply', { timeout: 240_000 }, async (t) => {
+  const cleanup = cleanupInReverse(t);
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'tsa-live-writable-'));
-  t.after(() => rm(workDir, { recursive: true, force: true }));
+  cleanup(() => rm(workDir, { recursive: true, force: true }));
 
   const source = await buildRehearsalSource({ counts: { MATH: 40, READING: 3, SCIENCE: 5 } });
   const liveBankDir = path.join(workDir, 'track-b');
@@ -573,7 +575,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     },
     onLiveApply: async () => { liveApplyCalls += 1; return { scheduled: true }; },
   });
-  t.after(() => demo.close());
+  cleanup(() => demo.close());
 
   const admin = (pathname, options = {}) => call(demo, `/local/admin/${pathname}`, options);
 
@@ -710,7 +712,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
         return reply;
       }); } };
     let pc = await createBankReplica(options);
-    t.after(() => pc.close());
+    cleanup(() => pc.close());
     assert.equal(pc.getSnapshot().detail(newVersionId).state, 'DRAFT');
     const hold = { versionId: newVersionId, action: 'WITHHOLD', reason: 'Test offline queue' };
     offline = true;
