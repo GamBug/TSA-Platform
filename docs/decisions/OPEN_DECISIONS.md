@@ -15,9 +15,22 @@ Evidence: request "Anh muốn cải thiện lại cơ chế vào làm đề: là
    by AI.
 5. **Entry.** Each student card offers both buttons. A pre-made paper can be taken again.
 
-## ADR-017 — Original papers as pre-made tests (PROPOSED 2026-12-18, awaiting the owner)
+## ADR-017 — Original papers as pre-made tests (approved 2026-12-18)
 
-Status: PROPOSED. Owner decisions: [pre-made and random tests](#owner-decisions-pre-made-tests-from-original-papers-and-random-tests--2026-12-18).
+Approval: human project owner in a Claude Code session, 2026-12-18 about 16:39 (`+07:00`), answer "Duyệt" to "Anh có duyệt
+ADR-017 không: thêm migration 040 (bảng đề gốc), route /api/v6/papers và trang quản lý đề để làm "Đề soạn sẵn"?". Status: APPROVED
+with the owner's changes below, which replace the draft's `FULL` scope and its first assumption.
+
+- **Section papers, combined full test (owner).** "Tính là đề của từng section Math, Reading, Science, đề tổng hợp đơn giản là
+  ghép 3 phần với nhau. Đề từng phần sẽ được chọn còn đề đầy đủ chỉ chọn 1 trong 2: đề ghép từ đề soạn sẵn, đề từ đề ngẫu
+  nhiên." A paper offering is one section of an original paper. On the Toán học, Đọc hiểu and Khoa học cards the student picks
+  a section paper from the list. The full-test card offers only two buttons: a pre-made full test that the server combines
+  from one published Math, one Reading and one Science section paper, or the random full test. ASSUMPTION until the owner says
+  otherwise: the server picks each section paper at random among the published ones, preferring those the student has taken
+  least.
+- **Times (owner).** "60/30/60 phút": Math 60, Reading 30, Science 60 minutes, as for random tests.
+
+Draft status was PROPOSED. Owner decisions: [pre-made and random tests](#owner-decisions-pre-made-tests-from-original-papers-and-random-tests--2026-12-18).
 Inventory: [original papers](../../plans/reports/inventory-261218-1536-original-papers.md) (two complete papers, one paper
 with one gap, three Math-only shift papers with 1–7 gaps).
 
@@ -25,7 +38,8 @@ with one gap, three Math-only shift papers with 1–7 gaps).
   owner-entered source label, sections covered, creator, time). `tsa.original_paper_slots` (paper, section, exam number,
   question version or null, the version's content hash, gap reason `MISSING`/`QUARANTINED`/`WITHHELD`, author, time; a fill
   appends a row, the latest row per slot wins). `tsa.original_paper_offerings` (paper, scope `FULL`/`MATH`/`READING`/`SCIENCE`,
-  sealed form, published/withdrawn events). A sealing function writes a `PUBLISHED_FIXED` form through the existing
+  sealed form, published/withdrawn events; scope is one section, the combined full test is sealed per combination of three
+  section offerings when first requested). A sealing function writes a `PUBLISHED_FIXED` form through the existing
   `tsa.forms`, `tsa.form_sections` and `tsa.form_slots` in the paper's order; it refuses a scope with any gap, any version
   that is not APPROVED or whose hash changed. Sealing from an explicit list is new: the existing
   `fixed-form-sealing.mjs` assembles from a blueprint and cannot keep an original order.
@@ -44,8 +58,7 @@ with one gap, three Math-only shift papers with 1–7 gaps).
   `npm run bank:papers -- plan|apply` builds papers from the inventory (dry run first, backup, confirmation phrase).
 - **Rollback.** `DEMO_PAPERS_ENABLED=false` hides the "Đề soạn sẵn" buttons and the v6 routes; the new tables stay unused;
   past paper attempts stay readable.
-- **Assumptions to confirm.** The full-test card offers only papers with all three sections from one original paper; paper
-  times follow the platform (60/30/60 minutes), not the source's.
+- **Settled by the owner.** See the approval block above: section papers, a combined full test, 60/30/60 minutes.
 
 ## Owner decisions: push, UI acceptance and the live rollout of the handbook topics and exam UI work — 2026-12-18
 
