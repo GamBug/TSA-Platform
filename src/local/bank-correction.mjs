@@ -10,7 +10,7 @@ import { ownerApprove, ownerConfirmSingleton } from './owner-publication.mjs';
 export const CORRECTION_ACTIONS = Object.freeze(['REVISE', 'WITHHOLD']);
 export const CORRECTION_CLASSIFICATIONS = Object.freeze([
   'INCORRECT_ANSWER_KEY', 'INCORRECT_OPTIONS', 'INCORRECT_EXPRESSION', 'INCORRECT_TRANSCRIPTION',
-  'AMBIGUOUS_QUESTION', 'INVALID_PROBLEM', 'DUPLICATE_OF_SERVED_QUESTION',
+  'AMBIGUOUS_QUESTION', 'INVALID_PROBLEM', 'DUPLICATE_OF_SERVED_QUESTION', 'MISSING_PASSAGE',
 ]);
 export const REVISABLE_FIELDS = Object.freeze(['answerKey', 'content', 'interaction', 'explanation']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

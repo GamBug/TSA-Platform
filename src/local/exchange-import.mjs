@@ -6,6 +6,7 @@ import { INTERNAL_SCHEMA_BY_TYPE, toInternalParts } from '../../packages/contrac
 import { validateExchange } from '../../tools/question-bank/validate.mjs';
 import { activeAssetCodes, ensureAssetVersion, getImageAsset } from '../modules/bank/image-library.mjs';
 import { ensureStimulus, passageHash, passageImageIds } from './exchange-passage.mjs';
+import { needsSciencePassage, SCIENCE_PASSAGE_MESSAGE, SCIENCE_PASSAGE_REQUIRED } from './science-passage.mjs';
 
 export const IMPORT_ROUTE = Object.freeze({ 'question/1': 'v1', 'question/2': 'v2', 'question/3': 'v4' });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -70,6 +71,7 @@ export async function planExchangeImport(client, document, { sourceVersionId, to
   for (const question of set.questions) {
     const id = question.question_id;
     const passage = question.passage_ref === undefined ? null : set.passages.find((candidate) => candidate.passage_id === question.passage_ref) ?? null;
+    if (needsSciencePassage(question)) problem(id, SCIENCE_PASSAGE_REQUIRED, SCIENCE_PASSAGE_MESSAGE);
     if (passage) {
       for (const assetId of new Set(passageImageIds(passage))) {
         let asset;

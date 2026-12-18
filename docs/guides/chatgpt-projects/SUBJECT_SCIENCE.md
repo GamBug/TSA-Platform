@@ -29,7 +29,8 @@
 - **Scenario first, several questions each, as in the real test** (HUST 2026, Đợt 1: 8 texts with about 5 questions
   each). Put the scenario in `passages` (an introduction of several paragraphs: the phenomenon, the experiment or
   model, the method, plus `table` blocks of data) and write **5 questions per passage** by default (the owner may
-  ask for 4 or 6). Never 2-question passages, and no standalone Science questions unless the owner asks.
+  ask for 4 or 6). Never 2-question passages. Every Science question references a passage: the studio and the importer
+  reject a standalone Science question (`SCIENCE_PASSAGE_REQUIRED`, owner decision of 2026-12-18).
 - The questions of one scenario build on each other: read the data, explain a mechanism, predict a value, judge a
   conclusion or an experimental design, with the 4:3:3 EASY:MEDIUM:HARD mix.
 - **Data is synthetic and consistent.** Invent the measurements, then check that every number obeys the physics or

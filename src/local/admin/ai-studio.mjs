@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractJson, chatGptFixMessage } from '../../../scripts/questions-inbox.mjs';
 import { validateExchange } from '../../../tools/question-bank/validate.mjs';
+import { needsSciencePassage, SCIENCE_PASSAGE_MESSAGE, SCIENCE_PASSAGE_REQUIRED } from '../science-passage.mjs';
 import { sniffMediaType } from '../../modules/bank/image-library.mjs';
 import { imageRequests, parseFigureName } from '../inbox-figures.mjs';
 import { batchDate } from './admin-generate.mjs';
@@ -62,6 +63,7 @@ const COMPACT_SCHEMA_NOTE = [
   '- format: "tsa-question-set/1", batch_id, passages (array, empty for standalone), questions (non-empty array).',
   '- Each passage: { passage_id, title, content_blocks: [{ type: "text", content }] }.',
   '- Each question: { question_id, subject ("MATH"|"READING"|"SCIENCE"), question_type, difficulty ("EASY"|"MEDIUM"|"HARD"), topic, passage_ref (or null), content_blocks, response_config, answer, answer_validation, explanation: [{ type: "text", content }], tags: ["ai-original", ...] }.',
+  '- SCIENCE questions always belong to a passage (passage_ref): a scenario, experiment, data table or short text they are about. There are no standalone SCIENCE questions.',
   '- Supported question_type values, with their exact shapes (no other field names are accepted):',
   '  1) SINGLE_CHOICE: options: [{ option_id: "A".."D", content_blocks }], response_config: { selection: "SINGLE" }, answer: { option_id: "A" }, answer_validation: { match: "EXACT_SELECTION" }.',
   '  2) MULTIPLE_CHOICE: options: [{ option_id: "A".."D", content_blocks }], response_config: { selection: "MULTIPLE", min_selections: 1, max_selections: 4 }, answer: { option_ids: ["A", "C"] }, answer_validation: { match: "EXACT_SELECTION" }.',
@@ -192,6 +194,7 @@ export function localProblems(document, figureKeys, { allowed = ALL_TYPES } = {}
     if (!allowed.includes(question?.question_type)) {
       problems.push({ questionId, code: 'TYPE_NOT_ALLOWED', message: `question_type ${question?.question_type} is not allowed in this chat; use ${allowed.join(', ')}` });
     }
+    if (needsSciencePassage(question)) problems.push({ questionId, code: SCIENCE_PASSAGE_REQUIRED, message: SCIENCE_PASSAGE_MESSAGE });
     if (plainLabels(question).some((label) => /\$|\\[a-zA-Z]/.test(label))) {
       problems.push({ questionId, code: 'LABEL_NOT_PLAIN', message: 'Labels of NUMERIC, CLOZE and MATCHING are shown as plain text: remove $...$ and TeX commands, write symbols in Unicode (x², √2, π) or move the formula into content_blocks' });
     }

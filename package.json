@@ -83,6 +83,7 @@
     "bank:register-taxonomy": "npm run build && node scripts/register-taxonomy.mjs",
     "bank:register-source": "npm run build && node scripts/register-corpus-source.mjs",
     "bank:correct": "npm run build && node scripts/bank-correct.mjs",
+    "bank:science-audit": "node scripts/science-passage-audit.mjs",
     "bank:rate-difficulty": "npm run build && node scripts/difficulty-rate.mjs",
     "bank:question": "npm run build && node scripts/question-change.mjs",
     "bank:backfill-explanations": "npm run build && node scripts/backfill-explanations.mjs",

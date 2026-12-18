@@ -40,7 +40,7 @@ Unknown fields are errors everywhere. This keeps a typo from silently dropping a
 | `content_blocks` | yes | The prompt, as an ordered list of blocks (section 3). This is the question's stem. |
 | `options` | choice types only | 2-10 `{option_id, content_blocks}`. |
 | `response_config` | yes | What the student fills in; shape depends on the type (section 4). |
-| `passage_ref` | no | The `passage_id` of a passage in the same set. |
+| `passage_ref` | SCIENCE: yes | The `passage_id` of a passage in the same set. Required for every SCIENCE question. |
 | `asset_refs` | yes | Every image asset id used anywhere in this question (may be `[]`). Must equal the images actually used. |
 | `explanation` | yes | Blocks shown after results are released. At least one block. |
 | `answer` | yes | The correct answer; shape depends on the type. Never shown to students before release. |
@@ -138,7 +138,9 @@ Each question keeps its own id, options and answer. The importer stores a passag
 question that references it. The stimulus gets a stable id derived from the passage id and its content, so importing again
 reuses it, and a changed passage is a new stimulus (a question whose passage changed needs a higher `content_version`).
 A passage may contain `image` blocks; the images must already be in the [image library](../guides/IMAGE_LIBRARY.md).
-Passages are not limited to Reading: Science questions use them as well. A passage that no question references is not imported.
+Passages are not limited to Reading: every Science question must reference one (the scenario, experiment, data table or
+text it is about). The importer and the AI studio reject a standalone Science question with `SCIENCE_PASSAGE_REQUIRED`.
+A passage that no question references is not imported.
 
 The owner publication workflow supplies the private local image store to submission and approval for all three internal
 question versions. It re-reads and decodes referenced image bytes and verifies registered asset metadata, pinned inspection

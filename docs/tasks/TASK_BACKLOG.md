@@ -42,7 +42,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## CONTENT-108 Every served Science question has a reading passage
 
-- Status: IN_PROGRESS (Claude Code, from `f4e5ca2`) · Priority: P0 · Source: student reports relayed by the owner, 2026-12-18
+- Status: DONE locally 2026-12-18 ([report](../../plans/reports/science-passages-261218-1125-audit-and-withhold.md)); the live withhold of
+  the 21 versions is the owner's · Priority: P0 · Source: student reports relayed by the owner, 2026-12-18
 - Problem: 21 of 254 served Science questions (Biology HTML captures of 2026-11-19) show no passage.
 - Scope: read-only audit, a WITHHOLD spec rehearsed on a `cp -a` copy, studio and import validation. The live Bank is the owner's.
 - Acceptance: the audit lists every served Science question without a stimulus; the rehearsal withholds exactly them; new

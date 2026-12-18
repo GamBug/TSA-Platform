@@ -18,7 +18,12 @@ meant for the project owner. The specification it reads carries answer keys, so 
 - `REVISE` may change `answerKey`, `content`, `interaction` and `explanation`; everything else is copied from the parent
   version. Classifications: `INCORRECT_ANSWER_KEY`, `INCORRECT_OPTIONS`, `INCORRECT_EXPRESSION`, `INCORRECT_TRANSCRIPTION`,
   `AMBIGUOUS_QUESTION`, `INVALID_PROBLEM`, `DUPLICATE_OF_SERVED_QUESTION`.
-- `WITHHOLD` quarantines the version with the reason `NEEDS_MANUAL_REVIEW (<classification>): <note>`.
+- `WITHHOLD` quarantines the version with the reason `NEEDS_MANUAL_REVIEW (<classification>): <note>`. It also accepts
+  `MISSING_PASSAGE`, a Science question served without its reading passage.
+- `npm run bank:science-audit -- [--snapshot <file>] [--spec <private-spec.json>]` lists the served Science questions
+  without a passage in a Bank snapshot (default: the shared-Bank cache `.local/bank-sync/vps/snapshot.json`) and can write
+  their WITHHOLD specification (mode 0600). In shared-Bank mode the VPS Bank is authoritative: withhold there through the
+  admin page instead of running this local writer.
 
 ## Run
 

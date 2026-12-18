@@ -72,7 +72,7 @@ AVAILABLE IMAGE ASSETS (the only image ids you may use; empty means you may use 
 "content_blocks": the question prompt, a list of blocks (see Blocks)
 "options":       (only SINGLE_CHOICE and MULTIPLE_CHOICE) see below
 "response_config": depends on the type (see Types)
-"passage_ref":  (optional) the passage_id of a passage in this file
+"passage_ref":  the passage_id of a passage in this file; required for every SCIENCE question, optional otherwise
 "asset_refs":    list of EVERY image asset id used anywhere in this question; [] if none. It must match the
                  image blocks exactly: no id missing, none extra.
 "explanation":   list of blocks explaining the solution in Vietnamese (at least one block)
