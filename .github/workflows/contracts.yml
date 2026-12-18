@@ -70,6 +70,10 @@ jobs:
             suites: --except test:local test:demo:public test:admin test:simulation
     env:
       PG_BIN: /usr/lib/postgresql/18/bin
+      # Each suite's output shows as it runs, and a suite that hangs is stopped after 12 minutes with the test file it
+      # hangs in, instead of the whole job being cancelled at 30 minutes without a word.
+      VERIFY_DB_STREAM: '1'
+      VERIFY_DB_SUITE_MINUTES: '12'
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
