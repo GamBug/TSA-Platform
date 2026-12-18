@@ -54,7 +54,8 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## AI-108 Rate difficulty with Jev 1.16
 
-- Status: DONE 2026-12-18 (code and tests; a real rating call needs the owner's `OPENROUTER_API_KEY`, not set in the agent shell)
+- Status: DONE 2026-12-18 (code, tests and one real rating call: 5 studio questions answered by
+  `typesafe/jev-1.16-20261216` for $0.000151)
   · Priority: P1 · Source: owner, 2026-12-18
 - Scope: model id `typesafe/jev-1.16` in the rater, tests, browser script and guides.
 - Acceptance: every Jev request and label names `typesafe/jev-1.16`; tests pass.
@@ -131,8 +132,6 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Blocked on the owner
 
-- `AI-108`: a real Jev 1.16 rating call needs the owner's `OPENROUTER_API_KEY` in the shell that runs the studio or the rater;
-  the code and its tests are done.
 - `EXAM-104`: pre-made tests reach students only after the owner publishes the release (`npm run publish:live`, which also
   migrates the server Bank to `040`), registers and publishes the original papers on the server Bank, and sets
   `DEMO_PAPERS_ENABLED=true` there ([runbook](../guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)).
@@ -673,7 +672,7 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 ## AI-105 Jev rates new studio questions; the studio corrects a wrong section
 
 - Status: DONE 2026-12-08 (with WEB-106, same branch and pull request 27; `node --test` of the three files in Verify
-  PASS, `npm run test:admin` PASS with 40 tests; a real Jev request is REQUIRES_VERIFICATION) · Priority: P1 · Source:
+  PASS, `npm run test:admin` PASS with 40 tests; a real Jev request was verified on 2026-12-18, see `AI-108`) · Priority: P1 · Source:
   owner request and answer of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-and-admin-ui-upgrade-and-jev-in-the-ai-studio--2026-12-08))
 - Problem: new studio questions are rated only by the two AI raters, and a Math request in a Reading chat is written
   and saved as Reading.

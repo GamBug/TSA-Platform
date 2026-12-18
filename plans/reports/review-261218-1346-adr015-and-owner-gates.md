@@ -67,7 +67,8 @@ Each is the owner's action; agents have no SSH access and push only when asked.
    file `.local/topic-labels/labels.json` holds 1,054 labels from the 2026-12-16 snapshot; re-run `propose` on a fresh
    snapshot first if the live Bank changed. Until labels are applied tests still assemble, with no topic caps.
 6. **Jev 1.16.** One real studio batch with `OPENROUTER_API_KEY` set, inside the $1 cap, to confirm the model id
-   `typesafe/jev-1.16` answers; this also closes the unverified Jev batch of the post-pitch plan.
+   `typesafe/jev-1.16` answers; this also closes the unverified Jev batch of the post-pitch plan. Done 2026-12-18: five
+   studio questions, all answered by `typesafe/jev-1.16-20261216`, $0.000151.
 7. **Traffic secret.** Set `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS and on the PC smoke runner (open since the
    2026-12-16 acceptance review), otherwise smoke runs count as real traffic.
 

@@ -105,6 +105,7 @@ Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` A
 | Shaped 6-full-test verification on `cp -a` Bank copy (run 2026-12-10) | PASS (migration `037` applied on copy; 6 full tests committed, 600 unique questions; Test 1 Math `16/12/12`, Reading `8/7/5`, Science `16/12/12`; Test 2 Science `16/12/12`; per-section unshaped fallback on remaining tests) |
 | `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
 | GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites) |
+| Real Jev 1.16 request (5 Science questions of a studio batch, the studio's rater and ledger, run 2026-12-18) | PASS (5/5 answered by `typesafe/jev-1.16-20261216`, $0.000151; ledger 16 calls, $0.000823 of $0.90; 4/5 at the studio's decided level, one a level higher at confidence 0.35) |
 
 Not run: `test:real-pool:browser`,
 `test:corpus:private`, a real Jev request (tests use a fake; no paid call was made). The live site was checked from outside only (see Deployed).
@@ -119,7 +120,7 @@ Re-verified 2026-12-11 after the legacy removal (Node.js 24.18.0, PostgreSQL 18,
   owner's ([gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Served Science then drops to
   233, below the 240 of six disjoint full tests.
 
-- A real OpenRouter Free studio reply on the deployed server and a real local Jev rating remain unverified. The Jev check is owner-run.
+- A real OpenRouter Free studio reply on the deployed server remains unverified (a real local Jev 1.16 rating passed on 2026-12-18).
 - The pool now supports 6 different full tests (Science 245 >= 240); Reading has 4 typed/fill-in/drag-and-drop questions
   (3 matching, 1 fill-in, 0 numeric) and 11 HARD questions; Math has 28 EASY questions in the pool of 392
   (CONTENT-103). The 8 held corpus Math questions were withheld on 2026-12-10 (`CONTENT-104`) and the change was published with `demo-261210-rc3`.
