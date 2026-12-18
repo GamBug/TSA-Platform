@@ -73,6 +73,12 @@ Evidence: answers to three questions asked in the session after the [review and 
    withhold of the 21 Science versions without a passage, `npm run publish:live` (migration `039`), the topic labels on the
    live Bank, one real Jev 1.16 batch within the $1 cap, and `DEMO_TRAFFIC_EXCLUDE_SECRET` on the VPS. It stops and reports
    on any failed check; a rollback follows the runbook.
+4. **Outage repair** (the release `demo-261218-rc1` did not start; [rollout report](../../plans/reports/live-rollout-261218-1640-handbook-topics-release.md#3-code-release-outage-and-repair-1737-1813)).
+   At about 17:47 the owner answered "Duyệt, làm ngay" to: stop `tsa-demo`, back up the live Bank, apply migration `039` to it
+   and start `demo-261218-rc1` again. At about 18:05 the owner answered "Duyệt, làm ngay" to: commit the serving-copy fix
+   after `npm run verify`, copy `rc1` to `demo-261218-rc2` on the VPS with only `src/local/serving-bank-sync.mjs` and the
+   release commit marker changed, switch `current` to it, start the service and check health, because `publish:live`
+   refuses to run while public health fails.
 
 ## Owner decisions: handbook knowledge, Science passages, topic spread, reuse window and waiting animation — 2026-12-18
 

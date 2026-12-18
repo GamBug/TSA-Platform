@@ -17,3 +17,42 @@ a passage, exactly the 21 versions of the [audit](science-passages-261218-1125-a
 question version(s) ready", then `WITHHOLD 21 QUESTIONS`: "Withheld 21 question(s)". The job backs up the Bank before writing.
 After: 393 Science questions in the Bank's served pool, none without a passage (the pool includes the 120-question LAB set and
 the 40 Science questions of paper 22 published on 2026-12-16). Students see the change after the next serving reload.
+
+## 3. Code release, outage and repair (17:37-18:13)
+
+The owner ran `npm run publish:live` in their own terminal (the command needs a terminal to confirm). Preflight was clean
+(0 active attempts, replica fresh). Release `demo-261218-rc1` (`b9423cc`) was deployed at 17:37 and the service did not come
+back: "Public /healthz did not become ready." The public site answered 502 from about 17:40 to 18:13.
+
+Causes, each proved on the server log and reproduced on the PC with a copy of the 2026-12-15 Bank as the serving copy and the
+current PC Bank as the source:
+
+1. **The shared Bank was never migrated.** In shared mode `publish:live` ships code only, and nothing applied migration
+   `039` to `/var/lib/tsa/track-b`. The persistent serving copy reads that Bank with the new code at start:
+   `relation "tsa.question_topic_labels" does not exist`. The runbook rollback command (17:41) could not help either: the new
+   release had already applied `039` to the serving copy, so `demo-261216-rc1` stopped on "Applied migration is missing from
+   disk: 039_topic_labels_and_reuse_window.sql".
+2. **The serving-copy sync had two faults since 2026-12-15.** They show only when the Bank holds a question version the copy
+   lacks, which happened for the first time at this restart. The taxonomy rows were inserted with `ON CONFLICT
+   (question_version_id)`, which matches no unique index ("there is no unique or exclusion constraint matching the ON CONFLICT
+   specification"). And `tsa_private.asset_inspections` was not copied, so 124 new versions with images (119 Science, 5 Math in
+   the PC reproduction) would have failed the delivery gate in the copy and dropped silently out of the served stock.
+
+Repair, with the owner's two approvals ([record](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-push-ui-acceptance-and-the-live-rollout-of-the-handbook-topics-and-exam-ui-work--2026-12-18)):
+
+| Time | Step | Evidence |
+|---|---|---|
+| 17:48 | Stopped `tsa-demo`; backed up the live Bank; applied `039` with the `rc1` code | backup `before-start-u7jZBw`; applied `["039_topic_labels_and_reuse_window.sql"]` |
+| 17:49 | Started `rc1` again | failed on the `ON CONFLICT` fault; stopped at 17:56 so restart backups could not prune the pre-migration backup |
+| 18:00-18:04 | Reproduced both sync faults on the PC; fixed them | reopened copy published Math 682, Reading 300, Science 494, the same as a fresh build; gate inputs identical for every version |
+| 18:11 | Commit `0bdb25d` after `npm run verify` (exit 0) | persistent-serving suite 3/3 |
+| 18:12 | `demo-261218-rc2` = `rc1` with only the fixed file and the commit marker changed; `current` switched; service started | `diff -rq` showed only those two files; file SHA-256 equal to the commit |
+| 18:13 | Health and public smoke check | `/healthz` 200 locally and publicly, 0 restarts; `verify-public-live --skip-load`: "All checks passed", no 5xx |
+
+Live now serves Math 600, Reading 260, Science 393 (the 393 matches section 2). Guest attempts in progress were cleared by the
+restart, as `publish:live` warns.
+
+Follow-ups in the same session: a regression test of the serving-copy sync that fails on both faults
+(`tests/integration/local/serving-bank-sync.test.mjs`), and `scripts/bank-migrate.mjs`, which `infra/server/deploy.sh` now
+runs with the new release before switching (see the [runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#deploy-a-release-manually)).
+The next `publish:live` ships these and names its release `demo-261218-rc3` or later.
