@@ -59,6 +59,16 @@ with one gap, three Math-only shift papers with 1–7 gaps).
 - **Rollback.** `DEMO_PAPERS_ENABLED=false` hides the "Đề soạn sẵn" buttons and the v6 routes; the new tables stay unused;
   past paper attempts stay readable.
 - **Settled by the owner.** See the approval block above: section papers, a combined full test, 60/30/60 minutes.
+- **Implementation (2026-12-18, branch `feat/original-papers`).** A section paper runs as a `PUBLISHED_FIXED` form on the
+  section-test engine (v4 with cloze and matching on: six types and the section clock), so its attempt views need no new
+  contract; only the pre-made full test runs on the mixed full-simulation engine and is read through the v6 views.
+  `POST /api/v6/papers/{offeringId}/attempts` takes `{scope}` (a section, or `FULL` with the path segment `full`), replays
+  by idempotency key and answers 409 with the open attempt's id. A form is sealed in the exam database when first requested
+  from the offerings published in the Bank; the serving copy carries papers, offerings and withdrawals. `npm run bank:papers`
+  has `apply`, `status`, `fill`, `publish` and `withdraw` (the draft's `plan` is `apply` without `--confirm`); the admin
+  page's **Đề gốc** tab runs the same fill, publish and withdraw through the owner jobs, in shared-Bank mode on the server
+  Bank, and is absent on the view-only site. `DEMO_PAPERS_ENABLED` (default `false`) gates the student side. Nothing is
+  registered or published on the live Bank yet; each of those steps and the switch-on is the owner's.
 
 ## Owner decisions: push, UI acceptance and the live rollout of the handbook topics and exam UI work — 2026-12-18
 

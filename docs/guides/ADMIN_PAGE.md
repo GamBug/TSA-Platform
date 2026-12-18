@@ -77,6 +77,7 @@ while the tag history stays. A newer live change queues the question again. See
 |---|---|
 | **All questions** | Every question version in the Bank in three states: **DRAFT** (including versions waiting for Publish), **APPROVED** (an older approved version is marked superseded) and **QUARANTINED** (withheld). Each question shows its **id**: the exchange id of an imported question (`MATH-S261122A-000031`), otherwise `Q-` and 8 hex digits (`Q-08EBF611`), and its difficulty in colour: EASY green, MEDIUM amber, HARD red, unrated grey. Each image shows its library code (`IMG-GEO-000123`) under the picture and in the detail. Filter by section, state, type, difficulty, author/batch, missing explanation, and live drafts and changes awaiting a PC recheck (**Trên web — cần kiểm tra lại**); search text, question id, image code or taxonomy. Pages: first, previous, numbered pages, next, last, **Go to page** and 25, 50 or 100 per page. On the local real Bank, **Change status or section** changes the open question (below). |
 | **Coverage** | Served questions per section by type and level against the targets, and the plan of the next batch. See [Coverage and gap planning](#coverage-and-gap-planning). |
+| **Đề gốc** (Original papers) | The owner's original papers ([ADR-017](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18)), one row per section: filled slots, gaps, substitutes, slots whose question can no longer be served and the publication students see. On a writable Bank: **Lấp ô** (fill a slot), **Đăng** (publish) and **Rút đề** (withdraw); **Nhờ AI viết câu bù** opens the AI studio with a request for the missing slots. See [Original papers](#original-papers). Owner only; absent on the view-only site. |
 | **AI studio** | A chat with an AI writer for new questions or transcriptions; the platform checks, repairs, rates and AI-reviews every batch, then you press **Publish** (or the chat publishes on its own when **Auto-publish** is on). See [AI studio](#ai-studio) below. |
 | **Live site** | Publish the local Bank and this release to the public demo (below). Shown only on the local demo with the real Bank. |
 | **Lịch sử thay đổi** | The audit log in plain language with undo (below). Owner only. |
@@ -87,6 +88,34 @@ questions come from the AI studio, and drafts are found in **All questions** wit
 The **Import & publish** tab is gone (owner decision of 2026-12-08: the AI studio replaces the ChatGPT inbox). Files
 from the ChatGPT Projects still import from the terminal with `npm run questions:inbox`
 ([guide](CHATGPT_QUESTION_INBOX.md)); its routes stay on the server for that path and for the tests.
+
+## Original papers
+
+A pre-made test ("Đề soạn sẵn") is one section of an original paper, in the paper's own order. A section can be published
+only when every slot holds an approved question that tests may serve; a gap (a question missing from the source, withheld
+or no longer servable) is filled with a substitute, written in the AI studio or by hand and approved like any new
+question. Every change is a dry run first, then a confirmation; the owner command backs the Bank up before it writes, and
+the change history records it (`PAPER_FILL`, `PAPER_PUBLISH`, `PAPER_WITHDRAW`) with the usual undo of the latest change.
+
+- **Lấp ô** takes the slot and an approved question: its id from **All questions** (`Q-…` or an exchange id; the newest
+  approved version is used) or a version id. The database refuses a draft, a withheld question, a question of another section and a
+  question already in the section.
+- **Đăng** publishes a complete section. Students see it under "Đề soạn sẵn" only where the server runs with
+  `DEMO_PAPERS_ENABLED=true` ([runbook](PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)); publishing an unchanged section again
+  keeps its publication.
+- **Rút đề** asks for a reason and stops new attempts on the section; past attempts stay readable.
+
+In shared-Bank mode the PC page sends these changes to the server Bank like any other change. The same actions run in a
+terminal on the machine that holds the Bank (`TRACK_B_DATA_DIRECTORY`, default `.local/track-b`); the CLI refuses the PC's
+retained Bank in shared-Bank mode:
+
+```sh
+npm run bank:papers -- apply [--confirm "PAPERS n SLOTS m"]     # register the papers of data/original-papers.json
+npm run bank:papers -- status [--paper CODE]                    # gaps, substitutes, unservable slots, publication (read only)
+npm run bank:papers -- fill --paper CODE --section MATH --ordinal 40 --version <version id> [--confirm "FILL CODE MATH 40"]
+npm run bank:papers -- publish --paper CODE --section MATH [--confirm "PUBLISH CODE MATH"]
+npm run bank:papers -- withdraw --paper CODE --section MATH --reason "..." [--confirm "WITHDRAW CODE MATH"]
+```
 
 ## Health strip and change history
 

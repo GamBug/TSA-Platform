@@ -1,8 +1,8 @@
 ---
 title: "Pre-made tests from original papers beside random tests"
-status: pending-approval
+status: in-progress
 priority: P1
-branch: main
+branch: feat/original-papers
 created: 2026-12-18
 ---
 
@@ -34,13 +34,13 @@ with its slots, its gaps and the questions that fill them, and publishes a paper
 
 | # | Phase | Exit test |
 |---|---|---|
-| 0 | [Records and ADR-017](phase-00-records-and-adr.md) | Decisions recorded; ADR-017 approved by the owner |
+| 0 | [Records and ADR-017](phase-00-records-and-adr.md) (done) | Decisions recorded; ADR-017 approved by the owner |
 | 1 | [Paper inventory](phase-01-paper-inventory.md) (done) | Report lists each original paper, its sections and slots, the Bank versions that fill them and every gap |
-| 2 | [Paper registry](phase-02-paper-registry.md) | Papers and slots stored append-only on a copy; validator refuses a slot whose version changed |
-| 3 | [Gap filling](phase-03-gap-filling.md) | Admin fills a gap by hand or through the AI studio; the new version is validated and approved before it fills the slot |
-| 4 | [Sealing and publication](phase-04-sealing-and-publication.md) | A complete paper seals into a fixed form; the owner publishes it; attempts repeat on the same form |
-| 5 | [Student entry](phase-05-student-entry.md) | Each card shows "Đề soạn sẵn" and "Đề ngẫu nhiên"; browser journeys pass at desktop and phone widths |
-| 6 | [Documents and release](phase-06-documents-and-release.md) | Guides, state, backlog updated; `npm run verify` and the touched suites pass |
+| 2 | [Paper registry](phase-02-paper-registry.md) (done) | Papers and slots stored append-only on a copy; validator refuses a slot whose version changed |
+| 3 | [Gap filling](phase-03-gap-filling.md) (done) | Admin fills a gap by hand or through the AI studio; the new version is validated and approved before it fills the slot |
+| 4 | [Sealing and publication](phase-04-sealing-and-publication.md) (done) | A complete paper seals into a fixed form; the owner publishes it; attempts repeat on the same form |
+| 5 | [Student entry](phase-05-student-entry.md) (done) | Each card shows "Đề soạn sẵn" and "Đề ngẫu nhiên"; browser journeys pass at desktop and phone widths |
+| 6 | [Documents and release](phase-06-documents-and-release.md) (done) | Guides, state, backlog updated; `npm run verify` and the touched suites pass |
 
 Order: 0 → 1 → 2 → (3, 4) → 5 → 6.
 
@@ -53,7 +53,14 @@ Order: 0 → 1 → 2 → (3, 4) → 5 → 6.
 4. No published question, answer key or past attempt changes.
 5. `npm run verify`, `verify:student`, the PostgreSQL suites touched and the browser suites pass.
 
-## Open questions for the owner
+## Status (2026-12-18)
+
+Phases 0–6 are done on `feat/original-papers`; the implementation note is in
+[ADR-017](../../docs/decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18). Left for the
+owner: registering and publishing the papers on the live Bank and setting `DEMO_PAPERS_ENABLED=true` there
+([runbook](../../docs/guides/PUBLIC_DEMO_RUNBOOK.md#pre-made-tests)).
+
+## Open questions for the owner (answered 2026-12-18 in ADR-017: section papers combined into the full test; 60/30/60 minutes)
 
 1. Does the full-test card's "Đề soạn sẵn" need all three sections from one original paper, or may it combine section
    papers? (ASSUMPTION until answered: one original paper with all three sections.)
