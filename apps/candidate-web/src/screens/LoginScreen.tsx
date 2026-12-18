@@ -13,10 +13,11 @@ export function LoginScreen({ busy, message, onLogin }: {
   onLogin: (actor: 'studentA' | 'studentB') => void
 }) {
   return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 py-10 sm:py-14" data-testid="login">
-        <p className="text-sm font-semibold text-accent-strong mb-2">Luyện tập đánh giá tư duy bậc THPT</p>
-        <h1 tabIndex={-1} className="font-display text-[32px] sm:text-[42px] leading-[1.1] font-semibold text-ink tracking-[-0.015em]">
+    <main className="flex-1 grid grid-cols-1 lg:grid-cols-[176px_1fr]">
+      <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-xs font-semibold text-ink-secondary">Trang 01 · Đăng nhập</div>
+      <section className="px-5 py-10 sm:px-10 sm:py-14 max-w-[760px]" data-testid="login">
+        <p className="text-xs font-semibold text-ink-secondary mb-3">Vở luyện tập đánh giá tư duy bậc THPT</p>
+        <h1 tabIndex={-1} className="font-display text-[32px] sm:text-[48px] leading-[1.1] font-semibold text-ink tracking-[-0.02em]">
           Chọn hồ sơ để bắt đầu luyện tập
         </h1>
         <p className="mt-4 text-[16px] leading-[1.68] text-ink-secondary max-w-[60ch]">
@@ -31,7 +32,7 @@ export function LoginScreen({ busy, message, onLogin }: {
             </button>
           ))}
         </div>
-        <div className="mt-10 max-w-[46rem]"><DemoNoticePanel /></div>
+        <div className="mt-10"><DemoNoticePanel /></div>
       </section>
     </main>
   )

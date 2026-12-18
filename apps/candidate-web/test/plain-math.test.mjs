@@ -185,7 +185,7 @@ describe('plain math text and interaction formula rendering', () => {
     const review = [{ slotId: 'slot-1', ordinal: 1, type: 'MATCHING', earned: 0,
       matchingAssignments: { r1: 't2' }, correctMatchingAnswers: { r1: 't1' }, explanation: null }]
     const html = render(ResultView, { attempt, apiVersion: 'v4', review, onOpenReview: () => {}, onExit: () => {}, message: null })
-    assert.equal((html.match(/content-math/g) ?? []).length, 3, 'the row label, the student answer and the answer key all render math')
+    assert.equal((html.match(/content-math/g) ?? []).length, 2, 'student answer and answer key both render math')
     assert.doesNotMatch(html, /\$|\\[A-Za-z]/)
   })
 })

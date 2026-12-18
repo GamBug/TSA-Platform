@@ -21,7 +21,7 @@ export function CatalogScreen({ profiles, busy, opening, message, onOpenSection 
         <ol className="magic-deck magic-deck--3" aria-label="Các phần thi">
           <SectionCards profiles={profiles} busy={busy} opening={opening} total={3} onOpen={onOpenSection} />
         </ol>
-        <div className="mt-12 max-w-[46rem]"><DemoNoticePanel /></div>
+        <div className="mt-12 mx-auto max-w-[46rem]"><DemoNoticePanel /></div>
       </section>
     </main>
   )
