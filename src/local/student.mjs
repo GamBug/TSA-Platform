@@ -1,5 +1,6 @@
 import { assertReuseWindow } from '../modules/assembly/reuse-window.mjs';
 import { createTopicPracticeHandler } from '../http/topic-practice.mjs';
+import { createPaperHandler } from '../http/papers.mjs';
 import { randomUUID } from 'node:crypto';
 import { createAttemptHandler } from '../http/attempts.mjs';
 import { createLocalAuthHandler } from '../http/local-auth.mjs';
@@ -97,7 +98,7 @@ function jsonResponse(status, payload) {
 }
 
 function unavailableResponse(pathname) {
-  if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
+  if (/^\/api\/v[1-6](?:\/|$)/.test(pathname)) {
     const requestId = randomUUID();
     return new Response(JSON.stringify({ error: {
       code: 'TEMPORARILY_UNAVAILABLE',
@@ -260,6 +261,7 @@ export async function prepareStudentComponents({
   enableNumericPractice = false,
   enableFullSimulation = false,
   enableClozeMatching = false,
+  enableOriginalPapers = false,
   enableDifficultyShaping = false,
   reuseWindowAttempts = null,
   imageStore = null,
@@ -272,6 +274,10 @@ export async function prepareStudentComponents({
   if (typeof enableNumericPractice !== 'boolean') throw new TypeError('Numeric practice opt-in must be boolean');
   if (typeof enableClozeMatching !== 'boolean') throw new TypeError('Cloze/matching opt-in must be boolean');
   if (typeof enableDifficultyShaping !== 'boolean') throw new TypeError('Difficulty shaping opt-in must be boolean');
+  // Pre-made papers run on the section tests and the mixed full test, so both must be served.
+  if (typeof enableOriginalPapers !== 'boolean' || (enableOriginalPapers && !(enableClozeMatching && enableFullSimulation))) {
+    throw new TypeError('Pre-made papers need the section tests and the full test');
+  }
   assertReuseWindow(reuseWindowAttempts);
   if (typeof immediateWake !== 'boolean') throw new TypeError('immediateWake must be boolean');
   const effectiveIdlePoll = idlePollMilliseconds ?? pollMilliseconds;
@@ -303,10 +309,18 @@ export async function prepareStudentComponents({
         createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       const clozeMatching = enableClozeMatching ? createAttemptHandler({ examPool, identityService, trustedOrigin,
         enableClozeMatching: true, enableDifficultyShaping, imageStore, createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
+      // Pre-made papers (ADR-017): their list and attempts, and v6 views of full tests that may be pre-made.
+      const papers = enableOriginalPapers ? createPaperHandler({ examPool, identityService, trustedOrigin,
+        createRate: config.rates.createRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
+      const paperViews = enableOriginalPapers ? createAttemptHandler({ examPool, identityService, trustedOrigin,
+        enableFullSimulation: true, enableMixedSimulation: true, enablePaperViews: true, enableDifficultyShaping, reuseWindowAttempts, imageStore,
+        createRate: config.rates.createRate, saveRate: config.rates.saveRate, onWorkEnqueued: notifyWork, onAttemptLifecycle }) : null;
       return (request) => {
         const pathname = new URL(request.url).pathname;
         if (simulation && pathname.startsWith('/api/v3/')) return simulation(request);
         if (mixedSimulation && pathname.startsWith('/api/v5/')) return mixedSimulation(request);
+        if (papers && (pathname === '/api/v6/papers' || pathname.startsWith('/api/v6/papers/'))) return papers(request);
+        if (paperViews && pathname.startsWith('/api/v6/')) return paperViews(request);
         if (numeric && pathname.startsWith('/api/v2/')) return numeric(request);
         if (clozeMatching && pathname.startsWith('/api/v4/')) return clozeMatching(request);
         return ['/api/v1/topics', '/api/v1/topic-practice'].includes(pathname) ? topics(request) : attempts(request);
@@ -344,7 +358,7 @@ export async function createStudentRuntime(options = {}) {
     if (pathname === '/local-auth' || pathname.startsWith('/local-auth/')) {
       return routes.authHandler(request);
     }
-    if (/^\/api\/v[1-5](?:\/|$)/.test(pathname)) {
+    if (/^\/api\/v[1-6](?:\/|$)/.test(pathname)) {
       return routes.attemptHandler(request);
     }
     return jsonResponse(404, { error: 'NOT_FOUND' });

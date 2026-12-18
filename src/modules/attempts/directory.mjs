@@ -11,6 +11,7 @@ import { BankCommandError, reject, requireActor, UUID_PATTERN } from '../bank/co
 import { parseClozeMatchingConfig, parseNumericPracticeConfig } from '../assembly/versioned-contracts.mjs';
 import { FullSimulationCatalogPageV3Schema } from '../../../packages/contracts/dist/simulation.js';
 import { SimulationAttemptHistoryPageV3Schema } from '../../../packages/contracts/dist/student-v3.js';
+import { SimulationAttemptHistoryPageV6Schema } from '../../../packages/contracts/dist/student-v6.js';
 
 const DEFAULT_PAGE_LIMIT = 20;
 const MAX_CURSOR_LENGTH = 1_024;
@@ -211,11 +212,12 @@ async function runQuery(examPool, work, enableNumericPractice = false, enableFul
 }
 
 /** Owner-scoped catalog and compact attempt-history reads over the restricted exam role. */
-export function createStudentDirectoryService({ examPool, identityService, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false } = {}) {
+export function createStudentDirectoryService({ examPool, identityService, enableReviewPractice = false, enableFixedPractice = false, enableShortPractice = false, enableReadingExperiment = false, enableNumericPractice = false, enableFullSimulation = false, enableMixedSimulation = false, enableClozeMatching = false, enablePaperViews = false } = {}) {
   if (!examPool || typeof examPool.connect !== 'function') throw new TypeError('examPool is required');
   if (!identityService || typeof identityService.mayPerform !== 'function') {
     throw new TypeError('identityService is required');
   }
+  if (typeof enablePaperViews !== 'boolean') throw new TypeError('Paper view opt-in must be boolean');
 
   if (typeof enableShortPractice !== 'boolean') throw new TypeError('Short practice opt-in must be boolean');
   if (typeof enableReadingExperiment !== 'boolean') throw new TypeError('Reading experiment opt-in must be boolean');
@@ -281,7 +283,9 @@ export function createStudentDirectoryService({ examPool, identityService, enabl
     }, enableNumericPractice, enableFullSimulation, enableMixedSimulation, enableClozeMatching);
     if (enableFullSimulation) {
       if (!value || !Array.isArray(value.items) || value.items.length>query.limit || (value.next!==null && (!isUtcMicrosecondInstant(value.next?.createdAt) || !UUID_PATTERN.test(value.next?.id)))) reject(503,'TEMPORARILY_UNAVAILABLE');
-      return SimulationAttemptHistoryPageV3Schema.parse({items:value.items,nextCursor:value.next===null?null:encodeCursor({v:1,kind:'history',beforeCreatedAt:value.next.createdAt,beforeId:value.next.id})});
+      // v6 lists pre-made full tests beside random ones; earlier versions never had them and keep their schema.
+      const items = enablePaperViews ? value.items : value.items.filter((item) => item?.formMode !== 'PUBLISHED_FIXED');
+      return (enablePaperViews ? SimulationAttemptHistoryPageV6Schema : SimulationAttemptHistoryPageV3Schema).parse({items,nextCursor:value.next===null?null:encodeCursor({v:1,kind:'history',beforeCreatedAt:value.next.createdAt,beforeId:value.next.id})});
     }
     return parseHistoryEnvelope(value, query.limit);
   }

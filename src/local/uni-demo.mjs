@@ -303,6 +303,8 @@ export async function startUniDemo({
   difficultyDirectory = process.env.TSA_DIFFICULTY_DIRECTORY ?? fileURLToPath(new URL('../../.local/difficulty-ratings', import.meta.url)),
   adminEnv = process.env,
   liveAdminEnabled = adminEnv.DEMO_LIVE_ADMIN_ENABLED === 'true',
+  // Pre-made papers (ADR-017) stay hidden until the owner turns them on.
+  papersEnabled = adminEnv.DEMO_PAPERS_ENABLED === 'true',
   // Injectable for tests: runs one admin job command.
   adminRunCommand,
   adminPublishOptions,
@@ -476,6 +478,7 @@ export async function startUniDemo({
       onSweepReconciled: () => { void trafficTracker.reconcileFromDatabase().catch(() => {}); },
       env: { NODE_ENV: 'development', LOCAL_SYNTHETIC_ONLY: 'true', LOCAL_STUDENT_ENABLED: 'true', LOCAL_FULL_SIMULATION_ENABLED: 'true',
         LOCAL_NUMERIC_PRACTICE_ENABLED: 'true', LOCAL_CLOZE_MATCHING_ENABLED: 'true',
+        LOCAL_ORIGINAL_PAPERS_ENABLED: papersEnabled ? 'true' : 'false',
         LOCAL_DIFFICULTY_SHAPING_ENABLED: enableDifficultyShaping ? 'true' : 'false',
         LOCAL_REUSE_WINDOW_ATTEMPTS: reuseWindowAttempts === null ? 'lifetime' : String(reuseWindowAttempts) },
       dataDirectory: clusterDirectory, port, pgBin,

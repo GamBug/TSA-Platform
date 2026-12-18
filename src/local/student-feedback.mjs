@@ -17,7 +17,7 @@ export const FEEDBACK_SCOPES = Object.freeze(['in_exam', 'post_review', 'general
 export const FEEDBACK_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
 export const FEEDBACK_STATUSES = Object.freeze(['NEW', 'REVIEWED', 'RESOLVED']);
 const FEEDBACK_SECTIONS = Object.freeze(['MATH', 'READING', 'SCIENCE']);
-const ALLOWED_API_VERSIONS = Object.freeze(['v1', 'v2', 'v3', 'v4', 'v5']);
+const ALLOWED_API_VERSIONS = Object.freeze(['v1', 'v2', 'v3', 'v4', 'v5', 'v6']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export const QUESTION_FEEDBACK_CHOICES = Object.freeze({

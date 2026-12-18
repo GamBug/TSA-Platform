@@ -120,6 +120,9 @@ export async function startUniDemoFromEnvironment({ env = process.env, rehearsal
   if (env.DEMO_LIVE_ADMIN_ENABLED !== undefined && !['true', 'false'].includes(env.DEMO_LIVE_ADMIN_ENABLED)) {
     throw new Error('DEMO_LIVE_ADMIN_ENABLED must be true or false');
   }
+  if (env.DEMO_PAPERS_ENABLED !== undefined && !['true', 'false'].includes(env.DEMO_PAPERS_ENABLED)) {
+    throw new Error('DEMO_PAPERS_ENABLED must be true or false');
+  }
   if (env.DEMO_SHAPED_TESTS !== undefined && !['true', 'false'].includes(env.DEMO_SHAPED_TESTS)) {
     throw new Error('DEMO_SHAPED_TESTS must be true or false');
   }
