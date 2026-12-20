@@ -1,5 +1,20 @@
 # Architectural decisions and open questions
 
+## Owner decisions: student web redesign and its live release — 2026-12-20
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-20. Evidence: the
+session goal ("Ra lệnh cho codex GPT6.3 Astra low làm lại UI/UX nhé (không đăng lên vps ngay mà phải để anh kiểm tra), vẫn
+giữ yếu tố magic card, màu chủ đạo đỏ, gif mèo pixel…"), the round-2 feedback on the first preview, and "Ok duyệt, đưa lên
+live đi" (19:52) after the local previews ([rollout report](../../plans/reports/live-rollout-261220-1952-student-web-redesign.md)).
+
+1. **Implementer.** Codex CLI, `gpt-6.3-astra`, effort `low`, reviewed by Claude Code. Codex ran out of credits during
+   round 2, so the reviewer ran the checks.
+2. **Identity.** Keep the Magic Cards, red as the main colour and the pixel cat. Take references from large education
+   sites, with the TSA exam screen as the main one.
+3. **No side-stripe accents.** A card or notice must not carry a thick coloured border on one side. The red bar beside
+   "TSA Practice" stays as the brand mark. The signed-in full-test page shows the full-test card.
+4. **Approved as previewed** (with the copper Science card) and released as `demo-261220-rc1`.
+
 ## Owner decisions: mock-paper questions and original-paper gaps — 2026-12-19/20
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`). Evidence: "Duyệt cả bốn, câu bù

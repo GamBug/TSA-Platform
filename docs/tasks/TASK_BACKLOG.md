@@ -13,6 +13,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
+- **Done 2026-12-20:** the [student web redesign plan](../../plans/261220-1739-ui-ux-redesign-codex/plan.md) (Codex,
+  owner-approved), live as `demo-261220-rc1` ([rollout](../../plans/reports/live-rollout-261220-1952-student-web-redesign.md)).
 - **Active 2026-12-18:** the [pre-made and random tests plan](../../plans/261218-1536-premade-and-random-tests/plan.md)
   (`EXAM-104`, ADR-017): "Đề soạn sẵn" from the owner's original papers beside "Đề ngẫu nhiên", on `feat/original-papers`.
 - **Active 2026-12-18:** the [knowledge, topics and exam UI plan](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md): Science passages (`CONTENT-108`), Jev 1.16
