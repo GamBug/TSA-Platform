@@ -48,14 +48,15 @@ function usePrefersReducedMotion() {
  * test is prepared or graded, asleep in the waiting room. Decorative only; the caller's status text says what happens.
  * With reduced motion it shows one still frame.
  */
-export function PixelCat({ animation = 'walk', caption, size = 96, className = '' }: {
+export function PixelCat({ animation = 'walk', caption, size = 96, className = '', still = false }: {
   animation?: PixelCatAnimation
   caption?: string
+  still?: boolean
   size?: number
   className?: string
 }) {
   const frames = framesOf(animation)
-  const reduced = usePrefersReducedMotion()
+  const reduced = usePrefersReducedMotion() || still
   const [frame, setFrame] = useState(0)
   useEffect(() => {
     setFrame(0)

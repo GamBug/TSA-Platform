@@ -22,12 +22,12 @@ const SECTION_PLAN: [keyof typeof SECTION_NAMES, number, number][] = [
 export function FullTestGate({ busy, message, onEnter }: { busy: boolean; message: DeckMessage | null; onEnter: () => void }) {
   return (
     <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)] lg:items-center"
+      <section className="student-frame student-page grid gap-6 lg:grid-cols-[minmax(0,48rem)_22rem] lg:gap-x-10 lg:items-start"
         data-testid="simulation-gate">
-        <div className="min-w-0">
+        <div className="student-sheet">
           <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">Thi thử đầy đủ</p>
           <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">100 câu, 3 đồng hồ</h1>
-          <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Ba phần thi liên tiếp, mỗi phần có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
+          <p className="mt-3 text-base leading-[1.68] text-ink-secondary max-w-[62ch]">Chỉ phần đang mở mới tính giờ. Bạn có thể quay lại làm tiếp khi còn giờ hoặc xem lại khi hết giờ.</p>
           <ol className="mt-6 max-w-[34rem] border-t border-ink divide-y divide-rule text-sm">
             {SECTION_PLAN.map(([id, count, minutes], position) => (
               <li key={id} className="flex items-center justify-between gap-3 py-3">
@@ -36,12 +36,12 @@ export function FullTestGate({ busy, message, onEnter }: { busy: boolean; messag
               </li>
             ))}
           </ol>
-          <DeckStatus opening={busy} message={message} testId="gate-message" align="start" />
-          <DemoNoticePanel />
+          <DeckStatus opening={busy} message={message} testId="gate-message" />
         </div>
         <ol className="magic-deck magic-deck--1" aria-label="Bài thi">
           <FullTestCard total={1} busy={busy} opening={busy} featured onSelect={onEnter} />
         </ol>
+        <div className="max-w-[48rem]"><DemoNoticePanel /></div>
       </section>
     </main>
   )

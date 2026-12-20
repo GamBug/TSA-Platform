@@ -221,13 +221,11 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (!view) {
     return (
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[176px_1fr]">
-        <div className="hidden lg:block notebook-margin-lg px-5 py-10 text-[13px] font-semibold text-ink-secondary">Trang 02 · Thi thử</div>
-        <section className="px-5 py-8 sm:px-10 sm:py-12 max-w-[900px]" data-testid="simulation-home">
-          <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">Giả lập đủ thời lượng</p>
-          <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">Thi thử đầy đủ — 100 câu, 3 đồng hồ</h1>
-          <p className="mt-3 text-[15px] leading-[1.68] text-ink-secondary max-w-[62ch]">Mỗi phần thi có đồng hồ riêng; chỉ phần đang mở mới tính giờ. Bạn được quay lại phần khác khi đồng hồ phần đó còn thời gian; hết giờ thì phần đó chỉ còn xem lại.</p>
-          <div className="mt-6"><DemoNoticePanel /></div>
+      <main className="flex-1 student-frame student-page">
+        <section className="student-sheet" data-testid="simulation-home">
+          <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">100 câu · 150 phút</p>
+          <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">Thi thử đầy đủ</h1>
+          <p className="mt-3 text-base leading-[1.68] text-ink-secondary max-w-[62ch]">Chỉ phần đang mở mới tính giờ. Bạn có thể quay lại làm tiếp khi còn giờ hoặc xem lại khi hết giờ.</p>
           {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
           <table className="mt-8 w-full text-sm border-t border-ink">
             <tbody className="divide-y divide-rule">
@@ -239,7 +237,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
           </table>
           <div className="mt-6 flex flex-wrap gap-3">
             {offers?.map((offer) => (
-              <button key={offer.blueprintVersionId} type="button" className={buttonClass.ink} disabled={busy} data-testid="simulation-create"
+              <button key={offer.blueprintVersionId} type="button" className={buttonClass.primary} disabled={busy} data-testid="simulation-create"
                 onClick={() => run(async () => { const receipt = await simulationApi.create(offer.blueprintVersionId); await load(receipt.attemptId) })}>
                 {papers ? 'Giữ chỗ đề ngẫu nhiên (100 câu)' : 'Giữ chỗ bài thi thử (100 câu)'} <IconArrowRight />
               </button>
@@ -250,9 +248,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
                 Giữ chỗ đề soạn sẵn (ghép ba đề gốc)
               </button>
             )}
-            {offers?.length === 0 && !paperReady && <p className="text-sm text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
+            {offers?.length === 0 && !paperReady && <p className="text-base text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
           </div>
-          {busy && <p className="mt-3 flex items-center gap-3 text-sm text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
+          {busy && <p className="mt-3 flex items-center gap-3 text-base text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
+          <div className="mt-6"><DemoNoticePanel /></div>
           {history.some((item) => item.state === 'GRADED') && (
             <div className="mt-10">
               <h2 className="font-display text-xl font-semibold">Bài đã làm</h2>
@@ -273,23 +272,23 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (view.state === 'CREATED') {
     return (
-      <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]">
+      <main className="student-sheet mx-auto w-full my-8">
         <h1 tabIndex={-1} className="font-display text-[34px] font-semibold">Bài thi thử đã được giữ</h1>
         <p className="mt-3 font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation())}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
-        <p className="mt-2 text-sm">Khi một phần hết giờ, bạn có tổng cộng 5 phút cho cả bài để chọn phần tiếp theo. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</p>
-        <p className="mt-3 text-sm text-ink-secondary">Đồng hồ phần Toán học bắt đầu khi bạn bấm “Bắt đầu”.</p>
+        <p className="mt-2 text-base">Khi một phần hết giờ, bạn có tổng cộng 5 phút cho cả bài để chọn phần tiếp theo. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</p>
+        <p className="mt-3 text-base text-ink-secondary">Đồng hồ phần Toán học bắt đầu khi bạn bấm “Bắt đầu”.</p>
         {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
         <button type="button" className={`${buttonClass.primary} mt-8`} disabled={busy || preparation() === 0} data-testid="demo-start"
-          onClick={() => run(async () => { await simulationApi.start(view.attemptId); await load(view.attemptId) })}>Bắt đầu bài thi thử</button>
+          onClick={() => run(async () => { await simulationApi.start(view.attemptId); await load(view.attemptId) })}>{busy && <PixelCat size={40} />}Bắt đầu bài thi thử</button>
       </main>
     )
   }
 
   if (view.state === 'GRADED' && result) {
     return (
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr]" data-testid="result">
-        <aside className="notebook-margin-lg px-5 py-8 border-b lg:border-b-0 border-rule">
-          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Phần chấm của bút đỏ</p>
+      <main className="student-frame student-page flex-1 grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="result">
+        <aside className="bg-paper-sheet rounded-lg border border-rule p-5 lg:sticky lg:top-6">
+          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Kết quả</p>
           <div className="mt-4"><ScoreMark label="Tổng số câu đúng" correct={result.correctCount} total={result.totalCount} /></div>
           <table className="mt-5 w-full text-sm border-t border-rule">
             <tbody className="divide-y divide-rule">
@@ -302,7 +301,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
             </tbody>
           </table>
           <div className="mt-6 grid gap-2 print:hidden">
-            <button type="button" className={`${buttonClass.ink} w-full`} onClick={() => window.print()} data-testid="print-result">
+            <button type="button" className={`${buttonClass.primary} w-full`} onClick={() => window.print()} data-testid="print-result">
               In / Lưu PDF phiếu chấm
             </button>
             <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => setResultFeedbackOpen(true)} data-testid="result-feedback-btn">
@@ -312,10 +311,9 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
               onClick={() => { shownAttempt.current = null; setView(null); setResult(null); void home() }}><IconArrowLeft /> Về trang thi thử</button>
           </div>
         </aside>
-        <section className="px-5 py-8 sm:px-10 max-w-[980px] min-w-0">
-          <p className="text-[13px] font-semibold text-ink-secondary">Kết quả thi thử</p>
-          <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Phiếu chấm bút đỏ</h1>
-          <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng theo từng phần và tổng 100 câu, chấm đúng/sai từng câu. Đây là luyện tập không chính thức, không phải điểm TSA và không quy đổi sang thang điểm nào.</p>
+        <section className="min-w-0">
+          <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Kết quả thi thử</h1>
+          <p className="mt-2 text-base text-ink-secondary max-w-[62ch]">Số câu đúng chỉ dùng để tự luyện, không quy đổi thành điểm TSA chính thức.</p>
           {normalizedReview.review.length > 0 && (
             <ReviewList
               attemptId={view.attemptId}
@@ -338,10 +336,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (view.state !== 'IN_PROGRESS') {
     return (
-      <main className="flex-1 px-5 py-16 sm:px-10 max-w-[760px]" data-testid="attempt-grading">
+      <main className="student-sheet mx-auto w-full my-8" data-testid="attempt-grading">
         {['SUBMITTED', 'EXPIRED'].includes(view.state) && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{['SUBMITTED', 'EXPIRED'].includes(view.state) ? 'Đang chấm bài thi thử…' : 'Bài thi thử đã khép lại'}</h1>
-        <p className="mt-3 text-sm text-ink-secondary" role="status">Câu trả lời đã được máy chủ ghi nhận. Trang sẽ tự cập nhật khi có kết quả.</p>
+        <p className="mt-3 text-base text-ink-secondary" role="status">Câu trả lời đã được máy chủ ghi nhận. Trang sẽ tự cập nhật khi có kết quả.</p>
         {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
       </main>
     )
@@ -396,11 +394,11 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="attempt-workspace">
-      <div className="sticky top-0 z-30 bg-paper border-b border-ink xl:flex xl:items-center xl:gap-4 xl:px-6">
+      <div className="sticky top-0 z-30 bg-paper-sheet border-b border-rule xl:flex xl:items-center xl:gap-4 xl:px-6">
       <header className="px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3 xl:contents">
         <div className="min-w-0 xl:order-1">
           <p className="font-display text-base sm:text-lg font-semibold">Thi thử đầy đủ</p>
-          <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredTotal}/100</span> · Luyện tập không chính thức</p>
+          <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredTotal}/100</span><span className="hidden sm:inline"> · Luyện tập không chính thức</span></p>
         </div>
         <div className="flex items-center gap-2 xl:order-3 xl:py-1.5">
           <PanelToggle open={panel.open} onToggle={panel.toggle} />
@@ -418,10 +416,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
             <button key={item.sectionId} type="button" role="tab" aria-selected={selected} disabled={busy}
               data-testid={`section-${item.sectionId}`} onClick={() => !selected && switchTo(item.sectionId)}
               className={`grid grid-rows-[1fr_auto] text-left px-2 sm:px-3 py-1 border border-t-[3px] rounded-[3px] cursor-pointer min-w-0 min-h-[44px] ${
-                selected ? 'border-ink border-t-pen-red bg-paper-sheet shadow-[0_2px_0_0_var(--ink-primary)]' : 'border-control border-t-control bg-paper hover:border-ink'}`}>
+                selected ? 'border-selection border-t-selection bg-selection-wash' : 'border-control border-t-control bg-paper-sheet hover:border-ink'}`}>
               <span className="text-[13px] font-semibold leading-tight">{SECTION_NAMES[item.sectionId]}</span>
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className={`tabular-figures text-lg font-bold leading-tight ${item.isOpen && time <= 300 ? 'text-pen-red' : 'text-ink'}`}>{formatClockMMSS(time)}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2 min-h-10 sm:min-h-6">
+                <span className={`tabular-figures leading-tight ${item.isOpen ? 'text-lg font-bold' : 'text-[13px] font-medium text-ink-secondary'} ${item.isOpen && time <= 300 ? 'text-pen-red' : ''}`}>{formatClockMMSS(time)}</span>
                 <span className="flex items-center gap-1 text-[13px] leading-tight text-ink-secondary">{(item.isLocked || time <= 0) && <IconLock size={11} className="shrink-0" />}{status}</span>
               </span>
             </button>
@@ -432,7 +430,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
       <div className={layout.body}>
         <main className={`question-oly-surface min-w-0 ${layout.main}`} role="tabpanel" aria-label={SECTION_NAMES[section]}>
-          <div className={`mx-auto px-4 sm:px-8 py-4 ${layout.width}`}>
+          <div className={`mx-auto px-3 sm:px-8 py-3 sm:py-6 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="simulation-notice">{message.text}</Notice></div>}
             {waiting && <div className="mb-4 tabular-figures" data-testid="preparation-clock"><Notice tone="info">Chọn phần tiếp theo trong {formatClockMMSS(preparation())}. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</Notice></div>}
             {locked && <div className="mb-4"><Notice tone="info">Phần thi này đã hết giờ. Bạn chỉ xem lại được, không sửa câu trả lời.</Notice></div>}
@@ -450,7 +448,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
           </div>
         </main>
         {panel.open ? (
-          <aside className="border-t lg:border-t-0 lg:border-r border-ink bg-paper px-4 py-4 lg:order-first" aria-label="Bảng câu hỏi của phần">
+          <aside className="border-t lg:border-t-0 lg:border-r border-rule bg-paper-sheet p-4 lg:order-first" aria-label="Bảng câu hỏi của phần">
             <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
             <p className="mt-1 text-[13px] text-ink-secondary"><span className="font-semibold text-ink">{SECTION_NAMES[section]}</span> · Đã làm <span className="tabular-figures">{answeredHere}/{slots.length}</span></p>
             <QuestionBoard slots={slots} answers={answers} flags={flags} position={position} filter={boardFilter} onFilter={setBoardFilter} onJump={(index) => goTo(section, index)} />
@@ -458,7 +456,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
         ) : <HiddenBoard summary={<span>Đã làm <span className="tabular-figures">{answeredHere}/{slots.length}</span></span>} onShow={panel.show} />}
       </div>
 
-      <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink flex items-center justify-between gap-2 px-4 sm:px-6 py-1.5">
+      <footer className="sticky bottom-0 z-20 bg-paper-sheet border-t border-rule flex items-center justify-between gap-2 px-4 sm:px-6 py-1.5">
         <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => goTo(section, position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
         <span aria-hidden="true" />
         <button type="button" className={buttonClass.secondary} disabled={position >= slots.length - 1} onClick={() => goTo(section, position + 1)} data-testid="question-next">Câu sau <IconArrowRight /></button>
@@ -466,8 +464,8 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
       <dialog ref={submitDialog} aria-labelledby="sim-submit-title" className="m-auto w-[min(460px,calc(100%-32px))] p-6 bg-paper-sheet border border-ink rounded-[4px] backdrop:bg-ink/45">
         <h2 id="sim-submit-title" className="font-display text-2xl font-semibold">Nộp cả 100 câu?</h2>
-        <p className="mt-2 text-sm text-ink-secondary">Bạn đã làm <span className="tabular-figures font-semibold text-ink">{answeredTotal}/100</span> câu. Sau khi nộp, mọi phần thi đều khóa và không sửa được.</p>
-        {dirty && <p className="mt-2 text-sm font-semibold text-pen-red" data-testid="submit-unsaved">Câu đang xem có thay đổi chưa lưu và sẽ không được tính.</p>}
+        <p className="mt-2 text-base text-ink-secondary">Bạn đã làm <span className="tabular-figures font-semibold text-ink">{answeredTotal}/100</span> câu. Sau khi nộp, mọi phần thi đều khóa và không sửa được.</p>
+        {dirty && <p className="mt-2 text-base font-semibold text-pen-red" data-testid="submit-unsaved">Câu đang xem có thay đổi chưa lưu và sẽ không được tính.</p>}
         <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
           {SECTION_PLAN.map(([secId, secTotal]) => {
             const secAnswered = view.slots.filter((item) => item.sectionId === secId && isAnswered(item, answers.get(item.slotId))).length
@@ -485,7 +483,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
         </dl>
         <div className="mt-5 grid gap-2">
           <button type="button" className={buttonClass.primary} disabled={busy} data-testid="submit-confirm"
-            onClick={() => run(async () => { await simulationApi.submit(view.attemptId); submitDialog.current?.close(); await load(view.attemptId) })}>Xác nhận nộp</button>
+            onClick={() => run(async () => { await simulationApi.submit(view.attemptId); submitDialog.current?.close(); await load(view.attemptId) })}>{busy && <PixelCat still size={32} />}Xác nhận nộp</button>
           <button type="button" className={buttonClass.secondary} onClick={() => submitDialog.current?.close()}>Tiếp tục làm</button>
         </div>
       </dialog>

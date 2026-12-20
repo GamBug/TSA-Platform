@@ -163,7 +163,7 @@ export function NumericControl({ slot, saved, disabled, onSave, onDirtyChange }:
       <input id={`numeric-${slot.slotId}`} type="text" inputMode="decimal" maxLength={64} autoComplete="off" spellCheck={false}
         aria-label={plainLabel !== label ? plainLabel : undefined}
         value={draft} disabled={disabled} data-testid="numeric-answer-input" onChange={(event) => setDraft(event.target.value)}
-        className="tabular-figures w-full sm:w-[360px] min-h-[52px] px-4 text-lg bg-paper-sheet border border-rule-strong focus:border-ink rounded-[3px]" />
+        className="tabular-figures w-full sm:w-[360px] min-h-[52px] px-4 text-lg bg-paper-sheet border border-control focus:border-ink rounded-[3px]" />
       <p className="text-[13px] text-ink-secondary">Có thể có dấu + hoặc −; dấu phẩy là dấu thập phân. Ví dụ: <span className="tabular-figures">-12,5</span></p>
       <SaveBar dirty={draft.trim() !== savedValue.trim()} saved={savedValue.trim() !== ''} disabled={disabled} invalid={invalid}
         onSave={() => void onSave({ type: 'NUMERIC_RESPONSE', value: draft.trim() === '' ? null : draft })} />
@@ -192,7 +192,7 @@ export function ClozeControl({ slot, saved, disabled, onSave, onDirtyChange }: C
               aria-label={plainLabel !== field.label ? `(${index + 1}) ${plainLabel}` : undefined}
               value={draft[field.id] ?? ''} data-testid={`cloze-answer-${field.id}`}
               onChange={(event) => setDraft((current) => ({ ...current, [field.id]: event.target.value }))}
-              className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-ink/40 focus:border-selection text-base" />
+              className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-control focus:border-selection text-base" />
           </label>
         )
       })}
@@ -257,13 +257,13 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
                     onClick={() => picked ? assign(row.id, picked) : assign(row.id, null)}
                     aria-label={picked ? `Ghép “${plainTarget.get(picked) ?? picked}” vào dòng ${index + 1}` : value ? `Bỏ ghép “${plainTarget.get(value) ?? value}” khỏi dòng ${index + 1}` : `Dòng ${index + 1} chưa ghép`}
                     data-testid={`matching-drop-${row.id}`}
-                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-1.5 text-left text-sm border border-dashed rounded-[3px] ${
-                      value ? 'border-ink bg-paper font-semibold text-ink' : picked ? 'border-selection text-selection' : 'border-control text-ink-muted'}`}>
+                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-1.5 text-left text-base border border-dashed rounded-[3px] ${
+                      value ? 'border-selection bg-selection-wash font-semibold text-selection' : picked ? 'border-selection text-selection' : 'border-control text-ink-muted'}`}>
                     {value ? <TextWithMath text={targetLabel.get(value) ?? value} /> : picked ? 'Chạm để ghép vào đây' : 'Thả thẻ vào đây'}
                   </button>
                   <select aria-label={`Chọn mục ghép cho dòng ${index + 1}: ${plainMathText(row.label)}`} disabled={disabled} value={value ?? ''}
                     data-testid={`matching-answer-${row.id}`} onChange={(event) => assign(row.id, event.target.value || null)}
-                    className="w-11 sm:w-auto sm:max-w-[120px] min-h-[44px] px-1 text-[13px] bg-paper-sheet border border-rule-strong rounded-[3px]">
+                    className="w-11 sm:w-auto sm:max-w-[120px] min-h-[44px] px-1 text-[13px] bg-paper-sheet border border-control rounded-[3px]">
                     <option value="">—</option>
                     {targets.map((target) => (
                       <option key={target.id} value={target.id} disabled={target.id !== value && remaining(target.id) <= 0}>{plainTarget.get(target.id) ?? target.label}</option>
@@ -283,7 +283,7 @@ export function MatchingControl({ slot, saved, disabled, onSave, onDirtyChange }
                 aria-pressed={picked === target.id} aria-label={`${readable}, còn ${Math.max(0, left)}`} data-testid={`matching-card-${target.id}`}
                 onDragStart={(event) => { event.dataTransfer.setData('text/plain', target.id); event.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => setPicked((current) => current === target.id ? null : target.id)}
-                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 text-left text-sm font-semibold border rounded-[3px] cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-1.5 text-left text-base font-semibold border rounded-[3px] cursor-grab active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-45 ${
                   picked === target.id ? 'border-selection bg-selection-wash text-selection' : 'border-ink bg-paper-sheet text-ink'}`}>
                 <span className="min-w-0"><TextWithMath text={target.label} /></span>
                 <span className="tabular-figures text-[13px] font-medium text-ink-secondary shrink-0">còn {Math.max(0, left)}</span>
@@ -306,7 +306,7 @@ export function AnswerControl(props: ControlProps) {
     case 'NUMERIC_RESPONSE': return <NumericControl {...props} disabled={blocked} />
     case 'CLOZE': return <ClozeControl {...props} disabled={blocked} />
     case 'MATCHING': return <MatchingControl {...props} disabled={blocked} />
-    default: return <p className="text-sm text-pen-red">Loại câu hỏi này chưa được hỗ trợ trong giao diện mới.</p>
+    default: return <p className="text-base text-pen-red">Loại câu hỏi này chưa được hỗ trợ trong giao diện mới.</p>
   }
 }
 

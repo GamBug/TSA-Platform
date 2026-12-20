@@ -243,7 +243,8 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
   assert.equal(await page.locator('[data-testid^="mode-"]').count(), 2, 'only section tests and the full test are offered');
   assert.equal(await guestOf(page), null, 'opening the card pages starts no guest');
   if (viewport.width < 640) {
-    await byId('start-MATH').evaluate((button) => button.scrollIntoView({ block: 'center' }));
+    // The compact deck can place Math above the viewport midpoint. Still exercise a real scroll before entry.
+    await byId('start-MATH').evaluate((button) => button.scrollIntoView({ block: 'start' }));
     assert.ok(await page.evaluate(() => window.scrollY > 0), 'the phone card page scrolls to its Math card');
   }
   await byId('start-MATH').click();

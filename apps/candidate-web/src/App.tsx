@@ -362,7 +362,7 @@ export default function App() {
   }
   if (aboutPage) {
     return (
-      <div className="min-h-dvh flex flex-col bg-paper text-ink">
+      <div className="student-site min-h-dvh flex flex-col bg-paper text-ink">
         <Masthead mode={page} adminPath={adminPath} />
         <Suspense fallback={<ScreenFallback />}>
           <AboutScreen />
@@ -374,10 +374,10 @@ export default function App() {
   // During a test the test is the whole screen: no site header, no footer.
   const focused = view.name === 'attempt' || (view.name === 'simulation' && examFocus)
   return (
-    <div className="min-h-dvh flex flex-col bg-paper text-ink">
+    <div className="student-site min-h-dvh flex flex-col bg-paper text-ink">
       {!focused && <Masthead mode={page} actorLabel={actor} onLogout={signedIn && !isPublic ? logout : undefined} adminPath={adminPath}
         sticky={view.name !== 'simulation'} />}
-      {view.name === 'loading' && <main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang mở phiên luyện tập…</main>}
+      {view.name === 'loading' && <ScreenFallback label="Đang mở phiên luyện tập…" />}
       {view.name === 'login' && <LoginScreen busy={busy} message={view.message} onLogin={login} />}
       {view.name === 'cards' && page === 'home' && (
         <HomeScreen profiles={profiles} busy={busy || signingOut} opening={opening} fullTestClosed={fullTestOffered === false}

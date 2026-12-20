@@ -1,3 +1,4 @@
+import { PixelCat } from '@/components/PixelCat'
 import React, { useEffect, useRef, useState } from 'react'
 import { submitFeedback, type FeedbackPriority } from '@/api/public'
 import { IconAlert, IconCheck, IconCross } from '@/components/Icons'
@@ -171,7 +172,7 @@ export function QuestionFeedbackButton({
         aria-expanded={open}
         onClick={() => { setError(null); setExpanded(!open) }}
         data-testid="question-feedback-btn"
-        className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-semibold rounded-[4px] cursor-pointer transition-colors ${
+        className={`inline-flex items-center gap-1.5 px-1 sm:px-3 min-h-[44px] text-[13px] sm:text-sm font-semibold rounded-[4px] cursor-pointer transition-colors ${
           reported
             ? 'text-ink-green hover:bg-paper-recessed'
             : open
@@ -194,7 +195,7 @@ export function QuestionFeedbackButton({
           role="dialog"
           aria-label="Báo lỗi câu hỏi"
           data-testid="question-feedback-popover"
-          className="fixed inset-x-3 bottom-16 z-40 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] border border-ink bg-paper-sheet rounded-[4px] p-3.5 shadow-xl space-y-3 text-left"
+          className="fixed inset-x-3 bottom-16 z-40 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] max-h-[calc(100dvh-6rem)] overflow-y-auto border border-rule bg-paper-sheet rounded-lg p-4 shadow-(--raised-shadow) space-y-3 text-left"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] font-bold uppercase tracking-wide text-ink">Báo lỗi câu hỏi</p>
@@ -219,7 +220,7 @@ export function QuestionFeedbackButton({
                   onClick={() => toggleChoice(choice.code)}
                   data-testid={`feedback-choice-${choice.code}`}
                   className={`px-3 min-h-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer text-left ${
-                    active ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper text-ink hover:border-ink'
+                    active ? 'border-selection bg-selection-wash text-selection' : 'border-control bg-paper text-ink hover:border-ink'
                   }`}
                 >
                   {choice.label}
@@ -238,7 +239,7 @@ export function QuestionFeedbackButton({
                 onClick={() => { setPriority(item.value); setPriorityEdited(true) }}
                 data-testid={`feedback-priority-${item.value}`}
                 className={`px-2.5 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
-                  priority === item.value ? 'border-ink bg-ink text-paper-sheet' : 'border-rule-strong bg-paper text-ink-secondary hover:border-ink'
+                  priority === item.value ? 'border-selection bg-selection text-paper-sheet' : 'border-control bg-paper text-ink-secondary hover:border-ink'
                 }`}
               >
                 {item.label}
@@ -254,7 +255,7 @@ export function QuestionFeedbackButton({
             placeholder="Ghi chú ngắn (không bắt buộc)…"
             aria-label="Ghi chú báo lỗi"
             data-testid="question-feedback-note"
-            className="w-full min-h-[44px] px-3 text-[13px] bg-paper border border-rule-strong rounded-[3px] focus:border-ink"
+            className="w-full min-h-[44px] px-3 text-[13px] bg-paper border border-control rounded-[3px] focus:border-ink"
           />
 
           {error && <p role="alert" className="text-[13px] font-semibold text-pen-red">{error}</p>}
@@ -263,7 +264,7 @@ export function QuestionFeedbackButton({
             <button
               type="button"
               onClick={() => setExpanded(false)}
-              className="px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-rule-strong rounded-[3px] bg-paper text-ink cursor-pointer"
+              className="px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-control rounded-[3px] bg-paper text-ink cursor-pointer"
             >
               Đóng
             </button>
@@ -274,7 +275,7 @@ export function QuestionFeedbackButton({
               data-testid="question-feedback-submit"
               className={buttonClass.primary}
             >
-              {busy ? 'Đang gửi…' : 'Gửi'}
+              {busy ? <><PixelCat still size={32} />Đang gửi…</> : 'Gửi'}
             </button>
           </div>
         </div>
@@ -359,9 +360,9 @@ export function GeneralFeedbackModal({
       aria-modal="true"
       aria-labelledby="general-feedback-title"
       data-testid="general-feedback-modal"
-      className="fixed inset-0 z-50 bg-ink/45 grid place-items-center p-4 print:hidden"
+      className="fixed inset-0 z-50 bg-ink/45 overflow-y-auto grid place-items-center p-4 print:hidden"
     >
-      <div className="w-full max-w-[460px] bg-paper-sheet border border-ink rounded-[4px] p-5 space-y-4 shadow-xl">
+      <div className="w-full max-w-[460px] bg-paper-sheet border border-rule rounded-lg p-5 space-y-4 shadow-(--raised-shadow)">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 id="general-feedback-title" className="font-display text-xl font-semibold text-ink">Góp ý cải thiện trang luyện thi</h2>
@@ -400,7 +401,7 @@ export function GeneralFeedbackModal({
                     onClick={() => toggleChoice(choice.code)}
                     data-testid={`general-choice-${choice.code}`}
                     className={`px-3 min-h-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
-                      active ? 'border-pen-red bg-pen-red-wash text-pen-red' : 'border-rule-strong bg-paper text-ink hover:border-ink'
+                      active ? 'border-selection bg-selection-wash text-selection' : 'border-control bg-paper text-ink hover:border-ink'
                     }`}
                   >
                     {choice.label}
@@ -418,7 +419,7 @@ export function GeneralFeedbackModal({
                   aria-pressed={priority === item.value}
                   onClick={() => { setPriority(item.value); setPriorityEdited(true) }}
                   className={`px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border rounded-[3px] cursor-pointer ${
-                    priority === item.value ? 'border-ink bg-ink text-paper-sheet' : 'border-rule-strong bg-paper text-ink-secondary hover:border-ink'
+                    priority === item.value ? 'border-selection bg-selection text-paper-sheet' : 'border-control bg-paper text-ink-secondary hover:border-ink'
                   }`}
                 >
                   {item.label}
@@ -434,7 +435,7 @@ export function GeneralFeedbackModal({
               placeholder="Ghi chú thêm (không bắt buộc, tối đa 500 ký tự)…"
               aria-label="Nội dung góp ý"
               data-testid="general-feedback-note"
-              className="w-full p-3 text-sm bg-paper border border-rule-strong rounded-[3px] focus:border-ink"
+              className="w-full p-3 text-sm bg-paper border border-control rounded-[3px] focus:border-ink"
             />
 
             {error && <p role="alert" className="text-[13px] font-semibold text-pen-red">{error}</p>}
@@ -448,7 +449,7 @@ export function GeneralFeedbackModal({
                 data-testid="general-feedback-submit"
                 className={buttonClass.primary}
               >
-                {busy ? 'Đang gửi…' : 'Gửi góp ý'}
+                {busy ? <><PixelCat animation="walk" size={32} />Đang gửi…</> : 'Gửi góp ý'}
               </button>
             </div>
           </>
