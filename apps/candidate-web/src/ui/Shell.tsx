@@ -32,8 +32,8 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
                 href={modeHref(key)}
                 aria-current={key === mode ? 'page' : undefined}
                 data-testid={`mode-${key}`}
-                className={`px-2.5 ${height} inline-flex items-center text-sm font-semibold border-b-2 transition-colors ${
-                  key === mode ? 'border-selection text-selection' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'
+                className={`px-2.5 ${height} inline-flex items-center text-sm font-semibold border rounded transition-colors ${
+                  key === mode ? 'border-selection bg-selection-wash text-selection' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'
                 }`}
               >
                 {MODES[key].label}
@@ -85,7 +85,7 @@ export function DemoNoticePanel() {
   const rehearsal = notice.contentMode === 'REHEARSAL'
   return (
     <aside data-testid="demo-notice" aria-label="Thông tin về trang luyện tập"
-      className={`${rehearsal ? 'demo-notice--rehearsal ' : ''}border border-rule border-l-[3px] border-l-ochre bg-paper-sheet px-4 py-4 text-[13px] leading-relaxed text-ink rounded-[3px]`}>
+      className={`${rehearsal ? 'demo-notice--rehearsal ' : ''}border-t border-rule pt-4 text-[13px] leading-relaxed text-ink`}>
       {rehearsal && <strong data-testid="demo-notice-mode" className="block mb-1 text-[13px] tracking-wide">DIỄN TẬP · NỘI DUNG TỔNG HỢP</strong>}
       <ul className="space-y-1 text-ink-secondary">
         <li data-testid="demo-notice-unofficial">Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội (HUST).</li>
@@ -97,7 +97,7 @@ export function DemoNoticePanel() {
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-block min-w-[1.5em] px-1 mx-0.5 text-center tabular-figures text-[13px] text-ink bg-paper-sheet border border-control border-b-2 rounded-[3px]">{children}</kbd>
+  return <kbd className="inline-block min-w-[1.5em] px-1 mx-0.5 text-center tabular-figures text-[13px] text-ink bg-paper-sheet border border-control rounded-[3px]">{children}</kbd>
 }
 
 export function PageFooter() {
@@ -108,11 +108,13 @@ export function PageFooter() {
         <div className="student-frame flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-x-2">
             <span>TSA Practice · Luyện tập không chính thức</span>
-            <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1">Giới thiệu</a>
-            <button type="button" onClick={() => setFeedbackOpen(true)} data-testid="footer-feedback"
-              className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1 cursor-pointer">
-              Góp ý
-            </button>
+            <span className="inline-flex items-center gap-3 whitespace-nowrap">
+              <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1">Giới thiệu</a>
+              <button type="button" onClick={() => setFeedbackOpen(true)} data-testid="footer-feedback"
+                className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1 cursor-pointer">
+                Góp ý
+              </button>
+            </span>
           </span>
           <span className="text-ink-secondary">Phím tắt khi làm bài: <Kbd>A</Kbd>–<Kbd>D</Kbd> chọn đáp án, <Kbd>N</Kbd> câu sau, <Kbd>P</Kbd> câu trước, <Kbd>F</Kbd> đánh dấu.</span>
         </div>
@@ -124,13 +126,13 @@ export function PageFooter() {
 
 export function Notice({ tone = 'info', children, testId }: { tone?: 'info' | 'error' | 'success'; children: React.ReactNode; testId?: string }) {
   const styles = {
-    info: 'border-l-selection bg-selection-wash',
-    error: 'border-l-pen-red bg-pen-red-wash',
-    success: 'border-l-ink-green bg-ink-green-wash',
+    info: 'border-selection bg-selection-wash',
+    error: 'border-pen-red bg-pen-red-wash',
+    success: 'border-ink-green bg-ink-green-wash',
   }[tone]
   return (
     <p role={tone === 'error' ? 'alert' : 'status'} data-testid={testId}
-      className={`border border-rule border-l-[3px] ${styles} px-4 py-3 text-base text-ink rounded-lg`}>
+      className={`border ${styles} px-4 py-3 text-base text-ink rounded-lg`}>
       {children}
     </p>
   )

@@ -223,7 +223,7 @@ describe('admin helpers', () => {
     assert.ok(scienceChipClasses.includes('text-[#6B3A6E]'), scienceChipClasses.join(' '))
     assert.ok(scienceChipClasses.includes('bg-[#F1E8F2]'), scienceChipClasses.join(' '))
     assert.notEqual(SECTION_ACCENT.SCIENCE, SECTION_ACCENT.READING)
-    assert.equal(SECTION_ACCENT.SCIENCE, 'border-l-[#6B3A6E]')
+    assert.equal(SECTION_ACCENT.SCIENCE, 'text-[#6B3A6E]')
     assert.notEqual(SECTION_DOT.SCIENCE, SECTION_DOT.READING)
     assert.equal(SECTION_DOT.SCIENCE, 'bg-[#6B3A6E]')
     assert.ok(!readingChipClasses.includes('text-[#6B3A6E]'))

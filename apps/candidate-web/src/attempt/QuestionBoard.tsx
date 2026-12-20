@@ -6,13 +6,13 @@ export type BoardFilter = 'all' | 'unanswered' | 'flagged'
 
 const FILTERS = [['all', 'Tất cả'], ['unanswered', 'Chưa làm'], ['flagged', 'Đánh dấu']] as const
 
-// Cell states differ by shape as well as colour: answered cells carry a solid student-ink bottom edge, the current cell a
+// Cell states differ by shape as well as colour: answered cells carry a double student-ink border, the current cell a
 // 2 px ink ring and flagged cells a highlighter corner.
 const cellClass = (done: boolean, current: boolean) => `relative w-full aspect-square min-h-[44px] tabular-figures text-[13px] font-bold border rounded-[3px] cursor-pointer ${
-  done ? 'bg-selection-wash text-selection border-selection border-b-[3px] border-b-selection' : 'bg-paper-sheet text-ink border-control hover:border-ink'} ${
+  done ? 'bg-selection-wash text-selection border-selection border-double border-[3px]' : 'bg-paper-sheet text-ink border-control hover:border-ink'} ${
   current ? 'outline-2 outline-ink outline-offset-1' : ''}`
 
-const FlagCorner = () => <span aria-hidden="true" className="absolute top-0 right-0 w-0 h-0 border-t-[10px] border-l-[10px] border-t-ochre border-l-transparent" />
+const FlagCorner = () => <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 bg-ochre [clip-path:polygon(0_0,100%_0,100%_100%)]" />
 
 /** The question grid of a test, its filter and its legend; the screen supplies the header row and the jump. */
 export function QuestionBoard({ slots, answers, flags, position, filter, onFilter, onJump }: {
@@ -52,7 +52,7 @@ export function QuestionBoard({ slots, answers, flags, position, filter, onFilte
       </div>
       <ul className="mt-4 grid grid-cols-2 gap-2 text-[13px] text-ink-secondary">
         <li className="flex items-center gap-1.5"><span className="w-4 h-4 rounded-[2px] border border-control bg-paper-sheet" />Chưa làm</li>
-        <li className="flex items-center gap-1.5"><span className="w-4 h-4 rounded-[2px] border border-selection border-b-[3px] border-b-selection bg-selection-wash" />Đã làm</li>
+        <li className="flex items-center gap-1.5"><span className="w-4 h-4 rounded-[2px] border border-selection border-double border-[3px] bg-selection-wash" />Đã làm</li>
         <li className="flex items-center gap-1.5"><span className="relative w-4 h-4 rounded-[2px] border border-control bg-paper-sheet"><FlagCorner /></span>Đánh dấu</li>
         <li className="flex items-center gap-1.5"><span className="w-4 h-4 rounded-[2px] border border-control outline-2 outline-ink outline-offset-1" />Đang xem</li>
       </ul>

@@ -5,7 +5,7 @@ import { SupportContact } from '@/ui/SupportContact'
 export function AboutScreen() {
   return (
     <main className="flex-1 student-frame student-page">
-      <section className="student-sheet" data-testid="about">
+      <section className="max-w-[48rem]" data-testid="about">
         <h1 tabIndex={-1} className="font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold text-ink tracking-[-0.02em]">Về trang luyện tập này</h1>
         <div className="mt-6 space-y-4 text-[16px] leading-[1.68] text-ink-secondary max-w-[62ch]">
           <p>TSA Practice là trang luyện tập <strong className="text-ink">không chính thức</strong> cho học sinh THPT tự ôn bài đánh giá tư duy. Trang <strong className="text-ink">không liên kết với Đại học Bách khoa Hà Nội (HUST)</strong> và không phải là bài thi thật.</p>

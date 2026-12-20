@@ -139,11 +139,26 @@
   .student-page {
     padding-block: clamp(1.5rem, 4vw, 3rem);
   }
+  .full-test-layout {
+    display: grid;
+    align-content: start;
+    gap: 1.5rem;
+  }
+  @media (min-width: 64rem) {
+    .full-test-layout {
+      grid-template-columns: minmax(0, 48rem) 22rem;
+      grid-template-rows: auto 1fr;
+      align-items: start;
+      column-gap: 2.5rem;
+    }
+    .full-test-layout > .magic-deck { grid-area: 1 / 2 / 3; }
+  }
+  .magic-reservations { display: grid; gap: 0.5rem; width: 100%; }
+  .magic-reservations .magic-card__cta::after { content: none; }
   .student-sheet {
     max-width: 48rem;
     background: var(--surface-sheet);
     border: 1px solid var(--border);
-    border-left: 3px solid var(--margin-red-line);
     border-radius: var(--card-radius);
     padding: clamp(1rem, 3vw, 2rem);
     overflow-wrap: anywhere;
@@ -172,7 +187,6 @@
 
 .student-site .tabular-figures { font-family: var(--font-sans); }
 .student-site :is(input, textarea, select) { font-size: max(1rem, 1em); }
-.student-site > main.student-sheet { width: calc(100% - 2rem); }
 .student-site [data-testid="attempt-workspace"] * { transition: none; }
 .student-site dialog { border-radius: var(--card-radius); border-color: var(--border); }
 

@@ -258,7 +258,7 @@ export function PublishLivePanel({ lang = 'en', onError, onOpenTraffic }: {
         {status?.statusError && <Notice tone="error">{status.statusError}</Notice>}
         {status && <>
           <PublishLivePreview status={status} lang={lang} quietWindows={quietWindows} onOpenTraffic={onOpenTraffic} />
-          <p className="text-sm border border-rule border-l-[3px] border-l-pen-red bg-pen-red-wash rounded-[4px] px-3.5 py-2.5">{status.warning}</p>
+          <p className="text-sm border border-rule bg-pen-red-wash rounded-[4px] px-3.5 py-2.5">{status.warning}</p>
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="grid gap-1 text-xs font-semibold text-ink-secondary">
               <span>{lang === 'vi' ? 'Gõ ' : 'Type '}<span className="font-mono text-ink">{status.confirmation}</span>{lang === 'vi' ? ' để xác nhận' : ' to confirm'}</span>

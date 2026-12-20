@@ -87,8 +87,8 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
             </ul>
           </section>
         )}
-        <div className="mt-10 grid gap-6 border-t border-rule pt-6 lg:grid-cols-2 lg:gap-10 items-start">
-          <div>
+        <div className="mt-10 space-y-6">
+          <div className="max-w-[68ch]">
             <h2 className="font-display text-xl font-semibold text-ink">Về trang luyện tập này</h2>
             <Intro intro={intro} />
           </div>

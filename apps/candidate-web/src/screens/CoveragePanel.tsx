@@ -1,9 +1,9 @@
+import { SECTION_ACCENT } from '@/admin/SectionChip'
 import React, { useEffect, useState } from 'react'
 import { loadCoverage, SECTION_NAMES, type Coverage, type Section, type SectionCoverage } from '@/api/admin'
 import { ADMIN_LEVEL_LABELS, ADMIN_INTERACTION_LABELS, ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
 import { LevelBadge, LEVELS, LEVEL_TEXT, LEVEL_WASH } from '@/admin/DifficultyBadge'
 import { formatInteractionType } from '@/admin/question-labels'
-import { SECTION_ACCENT } from '@/admin/SectionChip'
 
 // What the Bank is missing, per section: served / target for each question type and level, passage sets, and
 // pending (written, unpublished) questions. Each level keeps its colour; a shaded cell names how many are missing, and a
@@ -20,9 +20,9 @@ function SectionTable({ lang = 'en', entry, onFill, onQueue }: {
   const unratedTotal = Object.values(entry.unrated).reduce((sum, value) => sum + value, 0)
   const btn = 'inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-xs font-semibold border rounded-[4px] cursor-pointer transition-colors'
   return (
-    <section className={`border border-rule-strong border-l-[4px] ${SECTION_ACCENT[entry.section]} rounded-[6px] bg-paper-sheet overflow-hidden min-w-0`} data-testid={`coverage-${entry.section}`}>
+    <section className="border border-rule-strong rounded-[6px] bg-paper-sheet overflow-hidden min-w-0" data-testid={`coverage-${entry.section}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 border-b border-rule bg-paper/45">
-        <h2 className="font-display text-base font-semibold text-ink">{sectionLabels[entry.section] ?? SECTION_NAMES[entry.section]}</h2>
+        <h2 className={`font-display text-base font-semibold ${SECTION_ACCENT[entry.section]}`}>{sectionLabels[entry.section] ?? SECTION_NAMES[entry.section]}</h2>
         <span className="text-xs text-ink-secondary tabular-nums" data-testid={`coverage-${entry.section}-served`}>
           {entry.served} {isVi ? 'đang dùng' : 'served'} / {entry.targetTotal} {isVi ? 'mục tiêu' : 'target'} · {entry.pending} {isVi ? 'chờ duyệt' : 'pending'}
           {entry.passageSets ? ` · ${isVi ? 'bài đọc' : 'test passages'} ${entry.passageSets.have}/${entry.passageSets.target} (${entry.passageSets.total})` : ''}

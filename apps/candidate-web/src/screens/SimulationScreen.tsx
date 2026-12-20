@@ -14,12 +14,13 @@ import { PixelCat } from '@/components/PixelCat'
 import { BoardHeader, buttonClass, DemoNoticePanel, HiddenBoard, Notice, PanelToggle, testLayout } from '@/ui/Shell'
 import { SupportContact } from '@/ui/SupportContact'
 
+import { FullTestCard } from '@/components/MagicCards'
+import { FullTestOverview, SECTION_NAMES, SECTION_PLAN } from './FullTestGate'
+
 export { FullTestGate } from './FullTestGate'
 
-const SECTION_NAMES: Record<SectionId, string> = { math: 'Tư duy Toán học', reading: 'Tư duy Đọc hiểu', science: 'Tư duy Khoa học' }
 const SECTION_SHORT: Record<SectionId, string> = { math: 'Toán', reading: 'Đọc hiểu', science: 'Khoa học' }
 const SECTION_TO_DOMAIN: Record<SectionId, string> = { math: 'MATH', reading: 'READING', science: 'SCIENCE' }
-const SECTION_PLAN: [SectionId, number, number][] = [['math', 40, 60], ['reading', 20, 30], ['science', 40, 60]]
 
 /** The signed-in full test. While a test is in progress it is the whole screen: `onFocusChange(true)` hides the site header. */
 export function SimulationScreen({ onSessionLost, onFocusChange, papers = false }: {
@@ -222,49 +223,48 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
   if (!view) {
     return (
       <main className="flex-1 student-frame student-page">
-        <section className="student-sheet" data-testid="simulation-home">
-          <p className="text-[13px] font-semibold text-pen-red uppercase tracking-wide">100 câu · 150 phút</p>
-          <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[44px] leading-[1.1] font-semibold">Thi thử đầy đủ</h1>
-          <p className="mt-3 text-base leading-[1.68] text-ink-secondary max-w-[62ch]">Chỉ phần đang mở mới tính giờ. Bạn có thể quay lại làm tiếp khi còn giờ hoặc xem lại khi hết giờ.</p>
-          {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
-          <table className="mt-8 w-full text-sm border-t border-ink">
-            <tbody className="divide-y divide-rule">
-              {SECTION_PLAN.map(([id, count, minutes], position) => (
-                <tr key={id}><td className="py-3 font-semibold">{position + 1}. {SECTION_NAMES[id]}</td>
-                  <td className="py-3 text-right tabular-figures text-ink-secondary">{count} câu · {minutes} phút</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="mt-6 flex flex-wrap gap-3">
-            {offers?.map((offer) => (
-              <button key={offer.blueprintVersionId} type="button" className={buttonClass.primary} disabled={busy} data-testid="simulation-create"
-                onClick={() => run(async () => { const receipt = await simulationApi.create(offer.blueprintVersionId); await load(receipt.attemptId) })}>
-                {papers ? 'Giữ chỗ đề ngẫu nhiên (100 câu)' : 'Giữ chỗ bài thi thử (100 câu)'} <IconArrowRight />
-              </button>
-            ))}
-            {paperReady && (
-              <button type="button" className={buttonClass.secondary} disabled={busy} data-testid="simulation-paper-create"
-                onClick={() => run(async () => { const receipt = await papersApi.create('full', 'FULL'); await load(receipt.attemptId) })}>
-                Giữ chỗ đề soạn sẵn (ghép ba đề gốc)
-              </button>
-            )}
-            {offers?.length === 0 && !paperReady && <p className="text-base text-ink-secondary" data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
+        <section className="full-test-layout" data-testid="simulation-home">
+          <div>
+            <FullTestOverview />
+            {message && <div className="mt-4"><Notice tone={message.tone}>{message.text}</Notice></div>}
           </div>
-          {busy && <p className="mt-3 flex items-center gap-3 text-base text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
-          <div className="mt-6"><DemoNoticePanel /></div>
-          {history.some((item) => item.state === 'GRADED') && (
-            <div className="mt-10">
-              <h2 className="font-display text-xl font-semibold">Bài đã làm</h2>
-              <ul className="mt-2 divide-y divide-rule border-t border-rule">
-                {history.filter((item) => item.state === 'GRADED').map((item) => (
-                  <li key={item.attemptId} className="flex justify-between items-center py-2 text-sm">
-                    <span className="tabular-figures">{item.formMode === 'PUBLISHED_FIXED' ? 'Đề soạn sẵn · ' : ''}{item.score ? `${item.score.correctCount}/100 câu đúng` : 'Đã chấm'}</span>
-                    <button type="button" className={buttonClass.secondary} onClick={() => run(async () => { await load(item.attemptId) })}>Xem kết quả</button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <ol className="magic-deck magic-deck--1" aria-label="Bài thi">
+            <FullTestCard total={1} busy={busy} opening={busy} featured closed={offers !== null && offers.length === 0 && !paperReady}
+              actions={(
+                <div className="magic-reservations">
+                  {offers?.map((offer) => (
+                    <button key={offer.blueprintVersionId} type="button" className="magic-card__cta" disabled={busy} data-testid="simulation-create"
+                      onClick={() => run(async () => { const receipt = await simulationApi.create(offer.blueprintVersionId); await load(receipt.attemptId) })}>
+                      {papers ? 'Giữ chỗ đề ngẫu nhiên' : 'Giữ chỗ bài thi thử'}
+                    </button>
+                  ))}
+                  {paperReady && (
+                    <button type="button" className="magic-card__cta magic-card__cta--alt" disabled={busy} data-testid="simulation-paper-create"
+                      onClick={() => run(async () => { const receipt = await papersApi.create('full', 'FULL'); await load(receipt.attemptId) })}>
+                      Giữ chỗ đề soạn sẵn
+                    </button>
+                  )}
+                  {offers?.length === 0 && !paperReady && <p data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}
+                </div>
+              )} />
+          </ol>
+          <div className="space-y-6">
+            {busy && <p className="flex items-center gap-3 text-base text-ink-secondary" role="status"><PixelCat animation="study" size={64} />Đang chuẩn bị bài thi, có thể mất khoảng 15 giây. Vui lòng không đóng trang.</p>}
+            {history.some((item) => item.state === 'GRADED') && (
+              <div>
+                <h2 className="font-display text-xl font-semibold">Bài đã làm</h2>
+                <ul className="mt-2 divide-y divide-rule border-t border-rule">
+                  {history.filter((item) => item.state === 'GRADED').map((item) => (
+                    <li key={item.attemptId} className="flex justify-between items-center py-2 text-sm">
+                      <span className="tabular-figures">{item.formMode === 'PUBLISHED_FIXED' ? 'Đề soạn sẵn · ' : ''}{item.score ? `${item.score.correctCount}/100 câu đúng` : 'Đã chấm'}</span>
+                      <button type="button" className={buttonClass.secondary} onClick={() => run(async () => { await load(item.attemptId) })}>Xem kết quả</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <DemoNoticePanel />
+          </div>
         </section>
       </main>
     )
@@ -272,8 +272,8 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (view.state === 'CREATED') {
     return (
-      <main className="student-sheet mx-auto w-full my-8">
-        <h1 tabIndex={-1} className="font-display text-[34px] font-semibold">Bài thi thử đã được giữ</h1>
+      <main className="student-frame student-page max-w-[48rem] flex-1">
+        <h1 tabIndex={-1} className="font-display text-[30px] sm:text-[34px] font-semibold leading-tight">Đã giữ chỗ thi thử</h1>
         <p className="mt-3 font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation())}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <p className="mt-2 text-base">Khi một phần hết giờ, bạn có tổng cộng 5 phút cho cả bài để chọn phần tiếp theo. Hết thời gian chờ, hệ thống sẽ tự nộp bài.</p>
         <p className="mt-3 text-base text-ink-secondary">Đồng hồ phần Toán học bắt đầu khi bạn bấm “Bắt đầu”.</p>
@@ -286,10 +286,10 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (view.state === 'GRADED' && result) {
     return (
-      <main className="student-frame student-page flex-1 grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="result">
-        <aside className="bg-paper-sheet rounded-lg border border-rule p-5 lg:sticky lg:top-6">
-          <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Kết quả</p>
-          <div className="mt-4"><ScoreMark label="Tổng số câu đúng" correct={result.correctCount} total={result.totalCount} /></div>
+      <main className="student-frame student-page flex-1 grid grid-cols-1 content-start items-start gap-x-6 gap-y-4 lg:gap-y-0 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="result">
+        <h1 tabIndex={-1} className="lg:col-start-2 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Kết quả thi thử</h1>
+        <aside className="bg-paper-sheet rounded-lg border border-rule p-5 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6">
+          <div><ScoreMark label="Tổng số câu đúng" correct={result.correctCount} total={result.totalCount} /></div>
           <table className="mt-5 w-full text-sm border-t border-rule">
             <tbody className="divide-y divide-rule">
               {result.sections.map((item) => (
@@ -301,7 +301,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
             </tbody>
           </table>
           <div className="mt-6 grid gap-2 print:hidden">
-            <button type="button" className={`${buttonClass.primary} w-full`} onClick={() => window.print()} data-testid="print-result">
+            <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => window.print()} data-testid="print-result">
               In / Lưu PDF phiếu chấm
             </button>
             <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => setResultFeedbackOpen(true)} data-testid="result-feedback-btn">
@@ -312,7 +312,6 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
           </div>
         </aside>
         <section className="min-w-0">
-          <h1 tabIndex={-1} className="mt-1 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">Kết quả thi thử</h1>
           <p className="mt-2 text-base text-ink-secondary max-w-[62ch]">Số câu đúng chỉ dùng để tự luyện, không quy đổi thành điểm TSA chính thức.</p>
           {normalizedReview.review.length > 0 && (
             <ReviewList
@@ -336,7 +335,7 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
 
   if (view.state !== 'IN_PROGRESS') {
     return (
-      <main className="student-sheet mx-auto w-full my-8" data-testid="attempt-grading">
+      <main className="student-frame student-page max-w-[48rem] flex-1" data-testid="attempt-grading">
         {['SUBMITTED', 'EXPIRED'].includes(view.state) && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{['SUBMITTED', 'EXPIRED'].includes(view.state) ? 'Đang chấm bài thi thử…' : 'Bài thi thử đã khép lại'}</h1>
         <p className="mt-3 text-base text-ink-secondary" role="status">Câu trả lời đã được máy chủ ghi nhận. Trang sẽ tự cập nhật khi có kết quả.</p>
@@ -415,8 +414,8 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
           return (
             <button key={item.sectionId} type="button" role="tab" aria-selected={selected} disabled={busy}
               data-testid={`section-${item.sectionId}`} onClick={() => !selected && switchTo(item.sectionId)}
-              className={`grid grid-rows-[1fr_auto] text-left px-2 sm:px-3 py-1 border border-t-[3px] rounded-[3px] cursor-pointer min-w-0 min-h-[44px] ${
-                selected ? 'border-selection border-t-selection bg-selection-wash' : 'border-control border-t-control bg-paper-sheet hover:border-ink'}`}>
+              className={`grid grid-rows-[1fr_auto] text-left px-2 sm:px-3 py-1 border rounded-[3px] cursor-pointer min-w-0 min-h-[44px] ${
+                selected ? 'border-selection bg-selection-wash' : 'border-control bg-paper-sheet hover:border-ink'}`}>
               <span className="text-[13px] font-semibold leading-tight">{SECTION_NAMES[item.sectionId]}</span>
               <span className="flex flex-wrap items-baseline gap-x-2 min-h-10 sm:min-h-6">
                 <span className={`tabular-figures leading-tight ${item.isOpen ? 'text-lg font-bold' : 'text-[13px] font-medium text-ink-secondary'} ${item.isOpen && time <= 300 ? 'text-pen-red' : ''}`}>{formatClockMMSS(time)}</span>

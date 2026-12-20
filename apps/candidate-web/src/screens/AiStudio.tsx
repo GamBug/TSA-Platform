@@ -492,7 +492,7 @@ function BatchCard({
       )}
       <div className="px-3 py-2.5 grid grid-cols-[minmax(0,1fr)] gap-3">
         {groups.map((group, index) => (
-          <div key={`${group.passage}-${index}`} className={`min-w-0 ${group.passage ? 'border-l-[3px] border-l-ochre pl-3' : ''}`}>
+          <div key={`${group.passage}-${index}`} className={`min-w-0 ${group.passage ? 'bg-ochre-wash p-3' : ''}`}>
             {group.passage && (
               <details className="mb-1.5">
                 <summary className="cursor-pointer text-sm font-semibold">
@@ -1098,7 +1098,7 @@ export function AiStudio({ lang = 'en', overview, onError, onBankChanged, draft 
           <div className="shrink-0 px-4 pt-3">
             <div className="mx-auto w-full max-w-[860px] space-y-2">
               {liveFreeWarning && (
-                <p role="status" className="border-l-[3px] border-ochre bg-ochre-wash px-3 py-1.5 text-xs" data-testid="studio-free-api-warning">
+                <p role="status" className="border border-ochre bg-ochre-wash px-3 py-1.5 text-xs" data-testid="studio-free-api-warning">
                   {FREE_API_WARNING_TEXT[lang]}
                 </p>
               )}

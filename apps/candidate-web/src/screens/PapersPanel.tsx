@@ -1,8 +1,8 @@
+import { SECTION_ACCENT } from '@/admin/SectionChip'
 import React, { useEffect, useState } from 'react'
 import { loadPapers, paperAction, SECTION_NAMES, type JobResult, type PaperActionRequest, type PaperSectionStatus, type Section } from '@/api/admin'
 import { ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
 import { ConfirmModal, type ConfirmModalState } from '@/admin/ConfirmModal'
-import { SECTION_ACCENT } from '@/admin/SectionChip'
 
 // The owner's original papers (ADR-017), one card per paper and a row per section: how many slots hold a usable
 // question, which ordinals are still gaps, the substitutes written for gaps and whether students see the section. Where
@@ -31,7 +31,7 @@ function SectionRow({ lang, row, busy, onWrite, onAction }: {
     : `Write substitutes for original paper ${row.code}, ${row.section}, slots ${row.gaps.join(', ')}: same topic and difficulty as the original questions.`
   return (
     <tr className="border-t border-rule align-top" data-testid={`paper-${row.code}-${row.section}`}>
-      <td className={`py-2 pl-3 pr-3 border-l-[4px] ${SECTION_ACCENT[row.section]} font-semibold whitespace-nowrap`}>{ADMIN_SECTION_LABELS[lang][row.section] ?? SECTION_NAMES[row.section]}</td>
+      <td className={`py-2 pl-3 pr-3 ${SECTION_ACCENT[row.section]} font-semibold whitespace-nowrap`}>{ADMIN_SECTION_LABELS[lang][row.section] ?? SECTION_NAMES[row.section]}</td>
       <td className="py-2 pr-3 tabular-nums whitespace-nowrap">{filled}/{row.questionCount}</td>
       <td className="py-2 pr-3 text-xs">
         {row.gaps.length ? <span className="text-pen-red font-semibold">{isVi ? 'Thiếu ô ' : 'Gaps '}{ordinals(row.gaps)}</span> : (isVi ? 'Đủ câu' : 'Complete')}

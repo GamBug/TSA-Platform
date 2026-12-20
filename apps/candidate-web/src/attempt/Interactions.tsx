@@ -192,7 +192,7 @@ export function ClozeControl({ slot, saved, disabled, onSave, onDirtyChange }: C
               aria-label={plainLabel !== field.label ? `(${index + 1}) ${plainLabel}` : undefined}
               value={draft[field.id] ?? ''} data-testid={`cloze-answer-${field.id}`}
               onChange={(event) => setDraft((current) => ({ ...current, [field.id]: event.target.value }))}
-              className="w-full min-h-[48px] px-3 bg-paper-sheet border-0 border-b-2 border-control focus:border-selection text-base" />
+              className="w-full min-h-[48px] px-3 bg-paper-sheet border border-control rounded focus:border-selection text-base" />
           </label>
         )
       })}

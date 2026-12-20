@@ -163,7 +163,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
   if (attempt.state === 'CREATED') {
     return (
-      <main className="student-sheet mx-auto w-full my-8" data-testid="attempt-created">
+      <main className="student-frame student-page max-w-[48rem] flex-1" data-testid="attempt-created">
         <p className="text-[13px] font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation)}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">{title}</h1>
         <p className="mt-3 tabular-figures text-base text-ink-secondary">{attempt.questionCount} câu · đồng hồ bắt đầu khi bạn bấm “Bắt đầu làm bài”</p>
@@ -187,7 +187,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   if (attempt.state !== 'IN_PROGRESS') {
     const closed = attempt.state === 'CANCELLED' || attempt.state === 'INVALIDATED'
     return (
-      <main className="student-sheet mx-auto w-full my-8" data-testid="attempt-grading">
+      <main className="student-frame student-page max-w-[48rem] flex-1" data-testid="attempt-grading">
         {!closed && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{closed ? 'Bài luyện tập đã khép lại' : 'Đang chấm bài…'}</h1>
         <p className="mt-3 text-base text-ink-secondary" role="status">

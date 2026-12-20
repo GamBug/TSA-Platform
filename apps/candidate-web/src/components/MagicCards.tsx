@@ -92,7 +92,7 @@ interface MagicCardProps {
   ctaTestId: string
   /** A link CTA (the full test on the home); otherwise a button. */
   href?: string
-  onSelect: (event: React.MouseEvent<HTMLElement>) => void
+  onSelect?: (event: React.MouseEvent<HTMLElement>) => void
   disabled?: boolean
   /** No test behind this card right now ("Chưa mở"). */
   closed?: boolean
@@ -101,6 +101,7 @@ interface MagicCardProps {
   /** The large card of the full-test gate. */
   featured?: boolean
   /** A second choice beside the CTA (the pre-made paper beside the random test); the card face is then not a hit area. */
+  actions?: React.ReactNode
   alt?: CardChoice
 }
 
@@ -109,7 +110,7 @@ export interface CardChoice { label: string; detail: string; testId: string; onS
 const pad = (value: number) => String(value).padStart(2, '0')
 
 export function MagicCard({ kind, index, total, chip, title, text, meta, cta, ctaDetail, testId, ctaTestId, href, onSelect,
-  disabled = false, closed = false, opening = false, featured = false, alt }: MagicCardProps) {
+  disabled = false, closed = false, opening = false, featured = false, actions, alt }: MagicCardProps) {
   const slot = useMagicTilt<HTMLLIElement>()
   const metaId = useId()
   const Glyph = GLYPHS[kind]
@@ -123,7 +124,7 @@ export function MagicCard({ kind, index, total, chip, title, text, meta, cta, ct
   const primary = href ? (
     <a href={href} className="magic-card__cta" data-testid={ctaTestId} aria-label={`${cta} ${ctaDetail}`} aria-describedby={metaId}
       aria-disabled={blocked || undefined} tabIndex={blocked ? -1 : undefined}
-      onClick={(event) => { if (blocked) event.preventDefault(); else onSelect(event) }}>{label}</a>
+      onClick={(event) => { if (blocked) event.preventDefault(); else onSelect?.(event) }}>{label}</a>
   ) : (
     <button type="button" className="magic-card__cta" data-testid={ctaTestId} aria-label={`${cta} ${ctaDetail}`} aria-describedby={metaId}
       disabled={blocked} onClick={onSelect}>{label}</button>
@@ -153,13 +154,13 @@ export function MagicCard({ kind, index, total, chip, title, text, meta, cta, ct
                     <React.Fragment key={position}>{position > 0 && ' · '}<span className="whitespace-nowrap">{part}</span></React.Fragment>
                   ))}
                 </p>
-                {alt ? (
+                {actions ?? (alt ? (
                   <div className="magic-card__ctas">
                     <button type="button" className="magic-card__cta magic-card__cta--alt" data-testid={alt.testId} aria-label={`${alt.label} ${alt.detail}`} aria-describedby={metaId}
                       disabled={disabled} onClick={alt.onSelect}>{alt.label}</button>
                     {primary}
                   </div>
-                ) : primary}
+                ) : primary)}
               </div>
             </div>
           </div>
@@ -198,7 +199,7 @@ export function SectionCards({ profiles, busy, opening, total, onOpen, onOpenPap
 }
 
 /** The "legendary" card: the full 100-question test with its three clocks; closed while the server offers none. */
-export function FullTestCard({ index, total, busy, opening, closed, href, featured, onSelect, onSelectPaper }: {
+export function FullTestCard({ index, total, busy, opening, closed, href, featured, actions, onSelect, onSelectPaper }: {
   index?: number
   total: number
   busy: boolean
@@ -206,7 +207,8 @@ export function FullTestCard({ index, total, busy, opening, closed, href, featur
   closed?: boolean
   href?: string
   featured?: boolean
-  onSelect: (event: React.MouseEvent<HTMLElement>) => void
+  actions?: React.ReactNode
+  onSelect?: (event: React.MouseEvent<HTMLElement>) => void
   /** Set when the server serves pre-made papers: the full test combined from them, beside the random one. */
   onSelectPaper?: () => void
 }) {
@@ -214,7 +216,7 @@ export function FullTestCard({ index, total, busy, opening, closed, href, featur
     <MagicCard kind="full" index={index} total={total} chip="Trọn bộ" title="Thi thử đầy đủ"
       text="Làm cả ba phần Toán, Đọc hiểu và Khoa học." meta="100 câu · 150 phút · 3 đồng hồ"
       cta={onSelectPaper ? 'Đề ngẫu nhiên' : 'Vào thi thử'} ctaDetail="đầy đủ" testId="full-test-card" ctaTestId="full-test-start" href={href}
-      disabled={busy} closed={closed} opening={opening} featured={featured} onSelect={onSelect}
+      disabled={busy} closed={closed} opening={opening} featured={featured} actions={actions} onSelect={onSelect}
       alt={onSelectPaper && { label: 'Đề soạn sẵn', detail: 'đầy đủ', testId: 'full-test-paper', onSelect: onSelectPaper }} />
   )
 }

@@ -37,7 +37,7 @@ export function PaperListScreen({ scope, catalog, busy, opening, message, onStar
         {catalog === null ? (
           <p className="flex justify-center" role="status"><PixelCat animation="walk" caption="Đang tải danh sách đề…" /></p>
         ) : catalog.items.length === 0 ? (
-          <div className="student-sheet" data-testid="paper-empty">
+          <div data-testid="paper-empty">
             <p className="text-base text-ink-secondary">Phần này chưa có đề soạn sẵn. Bạn có thể làm đề ngẫu nhiên.</p>
             <button type="button" className={`${buttonClass.primary} mt-4`} disabled={busy} onClick={onRandom}>Làm đề ngẫu nhiên <IconArrowRight /></button>
           </div>
@@ -59,10 +59,10 @@ export function PaperListScreen({ scope, catalog, busy, opening, message, onStar
             ))}
           </ul>
         )}
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 flex">
           <button type="button" className={buttonClass.secondary} disabled={busy} onClick={onBack} data-testid="paper-back">Quay lại chọn phần thi</button>
         </div>
-        <div className="mt-8 max-w-[46rem]"><DemoNoticePanel /></div>
+        <div className="mt-8"><DemoNoticePanel /></div>
       </section>
     </main>
   )

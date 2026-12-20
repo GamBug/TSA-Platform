@@ -144,7 +144,7 @@ export function GeoExportModal({
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto text-xs text-ink">
-          <p className="border border-rule border-l-[3px] border-l-ochre bg-ochre-wash rounded-[4px] px-3 py-2 leading-relaxed">
+          <p className="border border-rule bg-ochre-wash rounded-[4px] px-3 py-2 leading-relaxed">
             {isVi
               ? 'Chỉ xuất sự kiện đăng nhập quản trị trong tối đa 30 ngày gần nhất (không có địa chỉ IP gốc, mật khẩu, mã phiên hay dữ liệu thí sinh). Vị trí địa lý chỉ mang tính ước lượng; VPN hoặc mạng di động có thể lệch.'
               : 'Exports admin login events within at most the last 30 days (no raw IP addresses, passwords, tokens, or student data). Geolocation is approximate; VPNs or mobile carriers may be inaccurate.'}
