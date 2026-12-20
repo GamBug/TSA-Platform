@@ -109,6 +109,8 @@ only in visual pins: the Science card colours (plum to copper) and the phone scr
 assertion that the page scrolls stays). Before/after screenshots: `tmp/ui-redesign-261220/before/` and `after/` in the
 worktree (ignored, not committed). Not pushed, merged or deployed; waiting for the owner's visual check.
 
+Round 2 (owner feedback, side-stripe removal, full-test card on the signed-in page): [round-2-owner-feedback.md](round-2-owner-feedback.md).
+
 ## Acceptance criteria
 
 1. All five commands in step 4 pass on the final commit.
