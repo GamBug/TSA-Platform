@@ -90,6 +90,77 @@
           "kip": 3
         }
       }
+    },
+    {
+      "code": "DGTD-2K9-TOAN-02",
+      "name": "Đề 2 Toán – khóa 10 đề Đánh giá tư duy 2K9",
+      "source": "Tài liệu tham khảo \"Khóa 10 đề 2K9 – Đề 2 – Toán học\" (trang luyện thi Đánh giá tư duy trực tuyến); đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261220A-",
+          "first": 1
+        }
+      }
+    },
+    {
+      "code": "DGTD-2K9-TOAN-03",
+      "name": "Đề 3 Toán – khóa 10 đề Đánh giá tư duy 2K9",
+      "source": "Tài liệu tham khảo \"Khóa 10 đề 2K9 – Đề 3 – Toán học\" (trang luyện thi Đánh giá tư duy trực tuyến); đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261220B-",
+          "first": 1
+        }
+      }
+    },
+    {
+      "code": "DGTD-2K9-TOAN-04",
+      "name": "Đề 4 Toán – khóa 10 đề Đánh giá tư duy 2K9",
+      "source": "Tài liệu tham khảo \"Khóa 10 đề 2K9 – Đề 4 – Toán học\" (trang luyện thi Đánh giá tư duy trực tuyến); đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261220C-",
+          "first": 1
+        }
+      }
+    },
+    {
+      "code": "LAB-TSA2027-DOT03",
+      "name": "Đề trải nghiệm TSA 2027 đợt 03 (LABSTUDY)",
+      "source": "Đề trải nghiệm TSA 2027 đợt 03 của LABSTUDY; đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261220D-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261220D-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261220D-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "VTCG-TSA2027-L3",
+      "name": "Đề thi thử lần 3 TSA tổng hợp (VTCG, mã đề TSA-03)",
+      "source": "\"Đề thi thử lần 3 TSA tổng hợp\" của VTCG, mã đề TSA-03; đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261220E-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261220E-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261220E-",
+          "first": 61
+        }
+      }
     }
   ]
 }
