@@ -15,14 +15,14 @@ export function CatalogScreen({ profiles, busy, opening, message, onOpenSection,
 }) {
   return (
     <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14" data-testid="catalog">
+      <section className="student-frame student-page" data-testid="catalog">
         <DeckHero kicker={MODES.practice.label} title="Chọn phần thi"
-          lead="Mỗi phần có đúng số câu và thời gian như bài thi thật. Đồng hồ chạy liên tục sau khi bắt đầu; tải lại trang không dừng đồng hồ." />
+          lead="Đồng hồ chạy liên tục từ lúc bắt đầu, kể cả khi bạn tải lại trang." />
         <DeckStatus opening={opening !== null} message={message} testId="catalog-message" />
         <ol className="magic-deck magic-deck--3" aria-label="Các phần thi">
           <SectionCards profiles={profiles} busy={busy} opening={opening} total={3} onOpen={onOpenSection} onOpenPapers={onOpenPapers} />
         </ol>
-        <div className="mt-12 mx-auto max-w-[46rem]"><DemoNoticePanel /></div>
+        <div className="mt-8"><DemoNoticePanel /></div>
       </section>
     </main>
   )

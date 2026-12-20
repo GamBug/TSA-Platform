@@ -35,11 +35,10 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
   }, [attempt.attemptId, attempt.closedAt, attempt.serverNow, result, title])
 
   return (
-    <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr]" data-testid="result">
-      <aside className="notebook-margin-lg border-b lg:border-b-0 border-rule px-5 py-8">
-        <p className="text-[13px] font-bold text-pen-red uppercase tracking-wide">Phần chấm của bút đỏ</p>
-        <p className="mt-1 text-[13px] text-ink-secondary">Kết quả luyện tập không chính thức</p>
-        <div className="mt-5 pt-4 border-t border-rule">
+    <main className="student-frame student-page flex-1 grid grid-cols-1 content-start items-start gap-x-6 gap-y-4 lg:gap-y-0 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="result">
+      <h1 tabIndex={-1} className="lg:col-start-2 font-display text-[30px] sm:text-[38px] font-semibold leading-tight text-balance">Kết quả · {title}</h1>
+      <aside className="bg-paper-sheet rounded-lg border border-rule p-5 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6">
+        <div>
           <ScoreMark label="Số câu đúng" correct={result?.correctCount} total={result?.totalCount ?? attempt.questionCount} />
         </div>
         <dl className="mt-4 border-t border-rule divide-y divide-rule text-sm">
@@ -47,7 +46,7 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
           <div className="flex justify-between py-2"><dt>Đã làm</dt><dd className="tabular-figures">{attempt.answeredCount}/{attempt.questionCount}</dd></div>
         </dl>
         <div className="mt-6 grid gap-2 print:hidden">
-          <button type="button" className={`${buttonClass.ink} w-full`} onClick={() => window.print()} data-testid="print-result">
+          <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => window.print()} data-testid="print-result">
             In / Lưu PDF phiếu chấm
           </button>
           <button type="button" className={`${buttonClass.secondary} w-full`} onClick={() => setFeedbackOpen(true)} data-testid="result-feedback-btn">
@@ -59,14 +58,12 @@ export function ResultView({ attempt, apiVersion, review, onOpenReview, onExit, 
         </div>
       </aside>
 
-      <section className="px-5 py-8 sm:px-10 max-w-[980px] min-w-0">
-        <p className="text-[13px] font-semibold text-ink-secondary">Kết quả tự luyện</p>
-        <h1 tabIndex={-1} className="mt-1 font-display text-[30px] sm:text-[38px] font-semibold leading-tight">{title}</h1>
-        <p className="mt-2 text-sm text-ink-secondary max-w-[62ch]">Số câu đúng do máy chủ chấm cho bài luyện tập này. Đây không phải điểm TSA chính thức và không quy đổi sang thang điểm nào.</p>
+      <section className="min-w-0">
+        <p className="mt-2 text-base text-ink-secondary max-w-[62ch]">Số câu đúng chỉ dùng để tự luyện, không quy đổi thành điểm TSA chính thức.</p>
         {message && <div className="mt-4 print:hidden"><Notice tone={message.tone}>{message.text}</Notice></div>}
 
         {!review ? (
-          <button type="button" className={`${buttonClass.ink} mt-8 print:hidden`} onClick={onOpenReview} data-testid="review-open">Xem lại đáp án và lời giải</button>
+          <button type="button" className={`${buttonClass.primary} mt-8 print:hidden`} onClick={onOpenReview} data-testid="review-open">Xem lại đáp án và lời giải</button>
         ) : (
           <ReviewList
             attemptId={attempt.attemptId}

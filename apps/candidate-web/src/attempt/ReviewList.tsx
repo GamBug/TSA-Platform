@@ -45,7 +45,7 @@ function CompareTable({ rows, head }: {
 }) {
   return (
     <div className="relative mt-4 overflow-x-auto rounded-[6px] border border-rule" role="region" aria-label="So sánh bài làm và đáp án" tabIndex={0}>
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse text-base">
         <thead className="hidden sm:table-header-group bg-paper text-left text-[13px] text-ink-secondary">
           <tr>
             <th scope="col" className="px-3 py-2 font-semibold">{head}</th>
@@ -82,12 +82,12 @@ function AnswerReview({ slot, item, answer, attemptId, apiVersion }: { slot: Slo
           const picked = chosen.includes(option.id)
           const tone = isKey ? 'border-ink-green bg-ink-green-wash' : picked ? 'border-pen-red bg-pen-red-wash' : 'border-rule bg-paper-sheet'
           return (
-            <li key={option.id} className={`flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3.5 py-2.5 border rounded-[6px] text-[15px] min-w-0 ${tone}`}>
+            <li key={option.id} className={`flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3.5 py-2.5 border rounded-[6px] text-base min-w-0 ${tone}`}>
               <span aria-hidden="true" className={`tabular-figures shrink-0 w-6 h-6 grid place-items-center rounded-full text-[13px] font-semibold border ${
                 isKey ? 'bg-ink-green border-ink-green text-white' : picked ? 'bg-pen-red border-pen-red text-white' : 'border-control text-ink'}`}>{option.id.toUpperCase()}</span>
               <ContentBlocks blocks={option.content} attemptId={attemptId} apiVersion={apiVersion} className="flex-1 basis-[12rem] pt-px text-ink" />
               {(picked || isKey) && <span className="ml-auto flex flex-wrap justify-end gap-1">
-                {picked && <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[13px] font-semibold ${isKey ? 'bg-paper-sheet text-ink-green' : 'bg-paper-sheet text-pen-red'}`}>
+                {picked && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[13px] font-semibold bg-paper-sheet text-selection">
                   {isKey ? <IconCheck size={12} /> : <IconCross size={12} />}Bạn chọn</span>}
                 {isKey && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[13px] font-semibold bg-paper-sheet text-ink-green"><IconCheck size={12} />Đáp án đúng</span>}
               </span>}
@@ -149,7 +149,7 @@ function AnswerReview({ slot, item, answer, attemptId, apiVersion }: { slot: Slo
   // A number: one comparison row.
   const value = answer?.type === 'NUMERIC_RESPONSE' ? answer.value : item.numericResponseValue ?? null
   return (
-    <dl className="mt-4 grid grid-cols-2 gap-2 max-w-[440px] text-sm">
+    <dl className="mt-4 grid grid-cols-2 gap-2 max-w-[440px] text-base">
       <div className={`rounded-[6px] px-3.5 py-2.5 ${value ? (item.earned > 0 ? 'bg-ink-green-wash' : 'bg-pen-red-wash') : 'bg-paper-recessed'}`}>
         <dt className="text-[13px] text-ink-secondary">Bài làm</dt>
         <dd className={`tabular-figures mt-0.5 text-base font-semibold ${value ? (item.earned > 0 ? 'text-ink-green' : 'text-pen-red') : 'text-ink-muted'}`}>{value || '—'}</dd>
@@ -177,7 +177,7 @@ function Segmented<T extends string>({ label, options, value, onChange, role = '
           aria-selected={role === 'tablist' ? value === key : undefined} aria-pressed={role === 'group' ? value === key : undefined}
           onClick={() => onChange(key)} data-testid={testId(key)}
           className={`px-3 min-h-[44px] min-w-[44px] text-sm font-semibold rounded-md cursor-pointer transition-colors ${
-            value === key ? 'bg-paper-sheet text-ink shadow-[0_1px_2px_rgba(28,34,45,0.12)]' : 'text-ink-secondary hover:text-ink'}`}>
+            value === key ? 'bg-selection text-paper-sheet' : 'text-ink-secondary hover:text-ink'}`}>
           {text}
         </button>
       ))}
@@ -234,7 +234,7 @@ export function ReviewList({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-ink">Xem lại từng câu</h2>
-          <p className="mt-1 text-sm text-ink-secondary">Bài làm của bạn được so với đáp án; mở “Lời giải” để xem cách làm.</p>
+          <p className="mt-1 text-base text-ink-secondary">Bài làm của bạn được so với đáp án; mở “Lời giải” để xem cách làm.</p>
         </div>
         <Segmented label="Lọc câu hỏi" value={filter} onChange={setFilter} testId={(key) => `review-filter-${key}`}
           options={[['wrong', `Chưa đúng (${wrong.length})`], ['all', `Tất cả (${inSection.length})`]]} />
@@ -249,12 +249,12 @@ export function ReviewList({
       )}
 
       {shown.length === 0 && (
-        <p className="mt-4 rounded-[8px] border border-rule bg-paper-sheet px-5 py-6 text-[15px] text-ink-secondary">
+        <p className="mt-4 rounded-[8px] border border-rule bg-paper-sheet px-5 py-6 text-base text-ink-secondary">
           {filter === 'wrong' ? 'Không có câu nào chưa đúng trong mục này. Chọn “Tất cả” để xem lại lời giải.' : 'Không có câu nào trong bộ lọc này.'}
         </p>
       )}
 
-      <ol className="mt-4 grid grid-cols-1 gap-3">
+      <ol className="mt-4 grid grid-cols-1 gap-4">
         {shown.map((item) => {
           const slot = slotById.get(item.slotId)
           if (!slot) return null
@@ -283,18 +283,18 @@ export function ReviewList({
               {slot.stimulus?.content?.length ? (
                 <details className="mt-3 rounded-[6px] border border-rule bg-paper text-sm">
                   <summary className="cursor-pointer px-3 min-h-[44px] flex items-center font-semibold text-ink-secondary">Xem đoạn văn</summary>
-                  <ContentBlocks blocks={slot.stimulus.content} attemptId={attemptId} apiVersion={apiVersion} className="reading-measure px-4 pb-4 text-[15px] leading-[1.75] text-ink" />
+                  <ContentBlocks blocks={slot.stimulus.content} attemptId={attemptId} apiVersion={apiVersion} className="reading-measure px-4 pb-4 text-base leading-[1.75] text-ink" />
                 </details>
               ) : null}
 
-              <ContentBlocks blocks={slot.content} attemptId={attemptId} apiVersion={apiVersion} className="mt-3 reading-measure text-base leading-[1.65] text-ink" />
+              <ContentBlocks blocks={slot.content} attemptId={attemptId} apiVersion={apiVersion} className="mt-3 reading-measure text-lg leading-[1.65] text-ink" />
 
               <AnswerReview slot={slot} item={item} answer={answer} attemptId={attemptId} apiVersion={apiVersion} />
 
               {item.explanation?.length ? (
                 <details className="mt-4 rounded-[6px] border border-rule bg-paper">
                   <summary className="cursor-pointer px-3.5 min-h-[44px] flex items-center text-sm font-semibold text-ink">Lời giải</summary>
-                  <ContentBlocks blocks={item.explanation} attemptId={attemptId} apiVersion={apiVersion} purpose="explanation" className="reading-measure px-3.5 pb-4 text-[15px] leading-[1.7] text-ink" />
+                  <ContentBlocks blocks={item.explanation} attemptId={attemptId} apiVersion={apiVersion} purpose="explanation" className="reading-measure px-3.5 pb-4 text-base leading-[1.7] text-ink" />
                 </details>
               ) : null}
             </li>

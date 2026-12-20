@@ -296,7 +296,7 @@ export function TrafficPanel({
           <div className="px-3 pb-3 space-y-2">
             <p
               data-testid="traffic-open-attempts-note"
-              className="border-l-[3px] border-l-ochre pl-3 text-xs leading-relaxed text-ink"
+              className="bg-ochre-wash p-3 text-xs leading-relaxed text-ink"
             >
               {isVi
                 ? 'Lưu ý: Số bài đang mở đồng thời chỉ phản ánh các lượt thi đã bắt đầu nhưng chưa đóng (nộp bài, hết giờ hoặc hủy) trong khoảng thời gian trùng nhau; không chứng minh thí sinh đang trực tuyến.'

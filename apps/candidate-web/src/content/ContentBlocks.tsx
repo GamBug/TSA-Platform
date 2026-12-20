@@ -115,18 +115,18 @@ export function QuestionImage({ block, attemptId, apiVersion, purpose = 'questio
           className="block w-full min-h-[44px] p-3 cursor-zoom-in disabled:cursor-default text-left">
           <img src={url} alt={block.alt} loading="lazy" decoding="async" className="max-w-full h-auto mx-auto"
             onLoad={() => setLoaded(true)} onError={() => setBroken(true)} />
-          {loaded && <span className="mt-2 flex items-center justify-end gap-1.5 text-xs font-semibold text-ink-secondary"><IconExpand size={13} /> Phóng to</span>}
+          {loaded && <span className="mt-2 flex items-center justify-end gap-1.5 text-[13px] font-semibold text-ink-secondary"><IconExpand size={13} /> Phóng to</span>}
         </button>
       )}
-      {(!url || broken || !loaded) && <p className="px-3 py-2 text-sm text-ink-secondary">{block.alt || 'Hình minh họa chưa khả dụng.'}</p>}
-      {block.caption && <figcaption className="border-t border-rule px-3 py-2 text-xs text-ink-secondary">{block.caption}</figcaption>}
+      {(!url || broken || !loaded) && <p className="px-3 py-2 text-base text-ink-secondary">{block.alt || 'Hình minh họa chưa khả dụng.'}</p>}
+      {block.caption && <figcaption className="border-t border-rule px-3 py-2 text-[13px] text-ink-secondary">{block.caption}</figcaption>}
       {url && (
         <dialog ref={dialog} aria-label={`Hình phóng to: ${block.alt}`}
           className="m-auto max-w-[96vw] max-h-[94dvh] p-4 bg-paper-sheet border border-ink rounded-[4px] backdrop:bg-ink/60">
           <img src={url} alt={block.alt} className="max-h-[80dvh] mx-auto" />
           <div className="mt-3 flex justify-end">
             <button type="button" onClick={() => dialog.current?.close()} autoFocus
-              className="px-4 min-h-[44px] text-sm font-semibold bg-paper-sheet border border-rule-strong hover:border-ink rounded-[3px] cursor-pointer">Đóng hình</button>
+              className="px-4 min-h-[44px] text-sm font-semibold bg-paper-sheet border border-control hover:border-ink rounded-[3px] cursor-pointer">Đóng hình</button>
           </div>
         </dialog>
       )}
@@ -147,7 +147,7 @@ export function ContentBlocks({ blocks, attemptId, apiVersion, purpose = 'questi
           return (
             <div key={index} tabIndex={0} role="region" aria-label={plainCaption(block.caption ?? '') || 'Bảng dữ liệu câu hỏi'}
               className="my-4 max-w-full overflow-x-auto border border-rule-strong rounded-[3px]">
-              <table className="w-full border-collapse text-sm text-left">
+              <table className="w-full border-collapse text-base text-left [overflow-wrap:normal] max-sm:[&_:is(th,td)]:px-2">
                 {block.caption && <caption className="px-3 py-2 text-left font-semibold bg-paper-recessed"><TextWithMath text={block.caption} /></caption>}
                 <thead><tr>{(block.headers ?? []).map((value, column) => <th key={column} scope="col" className="px-3 py-2 bg-paper-recessed border-t border-rule"><TextWithMath text={value} /></th>)}</tr></thead>
                 <tbody>{(block.rows ?? []).map((row, rowIndex) => (

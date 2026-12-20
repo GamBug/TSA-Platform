@@ -163,13 +163,13 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
   if (attempt.state === 'CREATED') {
     return (
-      <main className="flex-1 px-5 py-10 sm:px-10 max-w-[760px]" data-testid="attempt-created">
+      <main className="student-frame student-page max-w-[48rem] flex-1" data-testid="attempt-created">
         <p className="text-[13px] font-semibold text-pen-red" data-testid="preparation-clock">Còn <span className="tabular-figures">{formatClockMMSS(preparation)}</span> để bắt đầu. Hết giờ, lượt giữ bài sẽ bị hủy.</p>
         <h1 tabIndex={-1} className="mt-2 font-display text-[32px] sm:text-[40px] font-semibold leading-tight">{title}</h1>
-        <p className="mt-3 tabular-figures text-sm text-ink-secondary">{attempt.questionCount} câu · đồng hồ bắt đầu khi bạn bấm “Bắt đầu làm bài”</p>
+        <p className="mt-3 tabular-figures text-base text-ink-secondary">{attempt.questionCount} câu · đồng hồ bắt đầu khi bạn bấm “Bắt đầu làm bài”</p>
         {message && <div className="mt-5"><Notice tone={message.tone}>{message.text}</Notice></div>}
         <div className="mt-8 flex flex-wrap gap-3">
-          <button type="button" className={buttonClass.primary} disabled={saving || preparation === 0} onClick={start} data-testid="attempt-start">Bắt đầu làm bài</button>
+          <button type="button" className={buttonClass.primary} disabled={saving || preparation === 0} onClick={start} data-testid="attempt-start">{saving && <PixelCat size={40} />}Bắt đầu làm bài</button>
           <button type="button" className={buttonClass.secondary} onClick={() => onExit()}>Về mục lục</button>
         </div>
       </main>
@@ -178,7 +178,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
   if (attempt.state === 'GRADED') {
     return (
-      <Suspense fallback={<main className="flex-1 px-8 py-16 text-sm text-ink-secondary" role="status">Đang mở phiếu kết quả…</main>}>
+      <Suspense fallback={<main className="flex-1 grid place-items-center" role="status"><PixelCat animation="study" caption="Đang mở phiếu kết quả…" /></main>}>
         <ResultView attempt={attempt} apiVersion={apiVersion} review={review} onOpenReview={openReview} onExit={() => onExit()} message={message} />
       </Suspense>
     )
@@ -187,10 +187,10 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
   if (attempt.state !== 'IN_PROGRESS') {
     const closed = attempt.state === 'CANCELLED' || attempt.state === 'INVALIDATED'
     return (
-      <main className="flex-1 px-5 py-16 sm:px-10 max-w-[760px]" data-testid="attempt-grading">
+      <main className="student-frame student-page max-w-[48rem] flex-1" data-testid="attempt-grading">
         {!closed && <PixelCat animation="study" size={112} className="mb-6" />}
         <h1 tabIndex={-1} className="font-display text-[30px] font-semibold">{closed ? 'Bài luyện tập đã khép lại' : 'Đang chấm bài…'}</h1>
-        <p className="mt-3 text-sm text-ink-secondary" role="status">
+        <p className="mt-3 text-base text-ink-secondary" role="status">
           {closed ? 'Bài này không còn được tiếp tục.' : attempt.state === 'EXPIRED' ? 'Hết giờ. Máy chủ đang chấm các câu trả lời đã được ghi nhận.' : 'Bài đã được nộp. Kết quả sẽ hiện khi máy chủ phát hành.'}
         </p>
         {message && <div className="mt-5"><Notice tone={message.tone}>{message.text}</Notice></div>}
@@ -207,11 +207,11 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="attempt-workspace">
-      <header className="sticky top-0 z-30 bg-paper border-b border-ink">
+      <header className="sticky top-0 z-30 bg-paper-sheet border-b border-rule">
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5">
           <div className="min-w-0">
-            <p className="font-display text-base sm:text-lg font-semibold truncate">{title}</p>
-            <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span> · Luyện tập không chính thức</p>
+            <p className="text-sm sm:text-lg font-semibold leading-tight">{title}</p>
+            <p className="text-[13px] text-ink-secondary">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span><span className="hidden sm:inline"> · Luyện tập không chính thức</span></p>
           </div>
           <div className="flex items-center gap-2">
             <PanelToggle open={panel.open} onToggle={panel.toggle} />
@@ -224,7 +224,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
 
       <div className={layout.body}>
         <main className={`question-oly-surface min-w-0 ${layout.main}`}>
-          <div className={`mx-auto px-4 sm:px-8 py-5 sm:py-6 ${layout.width}`}>
+          <div className={`mx-auto px-3 sm:px-8 py-3 sm:py-6 ${layout.width}`}>
             {message && <div className="mb-4"><Notice tone={message.tone} testId="screen-message">{message.text}</Notice></div>}
             <QuestionSheet slot={slot} position={position} passage={passage} splitClassName={layout.split}
               passageClassName={panel.open ? 'xl:sticky xl:top-20 xl:max-h-[calc(100dvh-140px)] xl:overflow-y-auto' : 'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto'}
@@ -237,7 +237,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
         </main>
 
         {panel.open ? (
-          <aside className="border-t lg:border-t-0 lg:border-r border-ink bg-paper px-4 py-4 lg:order-first lg:overflow-y-auto" aria-label="Bảng câu hỏi">
+          <aside className="border-t lg:border-t-0 lg:border-r border-rule bg-paper-sheet p-4 lg:order-first lg:overflow-y-auto" aria-label="Bảng câu hỏi">
             <BoardHeader onHide={panel.hide}>Bảng câu hỏi</BoardHeader>
             <p className="mt-1 text-[13px] text-ink-secondary" data-testid="answered-count">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span></p>
             <QuestionBoard slots={slots} answers={answers} flags={flags} position={position} filter={boardFilter} onFilter={setBoardFilter} onJump={go} />
@@ -245,7 +245,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
         ) : <HiddenBoard summary={<span data-testid="answered-count">Đã làm <span className="tabular-figures">{answeredCount}/{slots.length}</span></span>} onShow={panel.show} />}
       </div>
 
-      <footer className="sticky bottom-0 z-20 bg-paper border-t border-ink">
+      <footer className="sticky bottom-0 z-20 bg-paper-sheet border-t border-rule">
         <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5">
           <button type="button" className={buttonClass.secondary} disabled={position === 0} onClick={() => go(position - 1)} data-testid="question-previous"><IconArrowLeft /> Câu trước</button>
           <span aria-hidden="true" />
@@ -258,8 +258,8 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
         {confirming && (
           <>
             <h2 id="submit-title" className="font-display text-2xl font-semibold">Nộp bài luyện tập?</h2>
-            <p className="mt-2 text-sm text-ink-secondary">Câu chưa làm sẽ được tính là chưa đúng. Sau khi nộp, bạn không sửa được câu trả lời.</p>
-            {dirty && <p className="mt-2 text-sm font-semibold text-pen-red" data-testid="submit-unsaved">Câu đang xem có thay đổi chưa lưu và sẽ không được tính.</p>}
+            <p className="mt-2 text-base text-ink-secondary">Câu chưa làm sẽ được tính là chưa đúng. Sau khi nộp, bạn không sửa được câu trả lời.</p>
+            {dirty && <p className="mt-2 text-base font-semibold text-pen-red" data-testid="submit-unsaved">Câu đang xem có thay đổi chưa lưu và sẽ không được tính.</p>}
             <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
               {[[answeredCount, 'Đã làm'], [slots.length - answeredCount, 'Chưa làm'], [flags.size, 'Đánh dấu']].map(([value, label]) => (
                 <div key={label as string} className="border border-rule bg-paper px-2 py-2 rounded-[3px]">
@@ -268,7 +268,7 @@ export function AttemptScreen({ api, apiVersion, initial, onExit, onSessionLost 
               ))}
             </dl>
             <div className="mt-5 grid gap-2">
-              <button type="button" className={buttonClass.primary} disabled={saving} onClick={submit} data-testid="submit-confirm">Xác nhận nộp</button>
+              <button type="button" className={buttonClass.primary} disabled={saving} onClick={submit} data-testid="submit-confirm">{saving && <PixelCat still size={32} />}Xác nhận nộp</button>
               <button type="button" className={buttonClass.secondary} onClick={() => submitDialog.current?.close()} data-testid="submit-cancel">Tiếp tục làm</button>
             </div>
           </>

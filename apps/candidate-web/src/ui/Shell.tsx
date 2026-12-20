@@ -18,13 +18,13 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
 }) {
   const height = compact ? 'min-h-[34px]' : 'min-h-[44px]'
   return (
-    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper border-b border-ink print:hidden`}>
-      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 ${compact ? 'py-1.5' : 'py-3'}`}>
+    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 bg-paper-sheet border-b border-rule print:hidden`}>
+      <div className={compact ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-8 py-1.5' : 'student-frame student-header'}>
         <div className="flex items-baseline gap-3 min-w-0">
-          <a href={HOME_HREF} className={`inline-flex items-center ${height} pl-2.5 border-l-2 border-pen-red font-display font-bold ${compact ? 'text-lg' : 'text-lg sm:text-xl'} text-ink tracking-tight`}>TSA Practice</a>
-          <span className="hidden sm:inline text-[13px] text-ink-secondary border-l border-rule-strong pl-3">Bản luyện tập không chính thức</span>
+          <a href={HOME_HREF} className={`inline-flex items-center ${height} pl-2.5 border-l-4 border-pen-red font-display font-bold ${compact ? 'text-lg' : 'text-lg sm:text-xl'} text-ink tracking-tight`}>TSA Practice</a>
+          <span className="hidden lg:inline text-[13px] text-ink-secondary border-l border-rule-strong pl-3">Bản luyện tập không chính thức</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className={compact ? 'flex flex-wrap items-center gap-1.5' : 'contents'}>
           <nav aria-label="Chế độ luyện tập" className="flex flex-wrap items-center gap-x-1">
             {(Object.keys(MODES) as PracticeMode[]).map((key) => (
               <a
@@ -32,39 +32,41 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
                 href={modeHref(key)}
                 aria-current={key === mode ? 'page' : undefined}
                 data-testid={`mode-${key}`}
-                className={`px-2.5 ${height} inline-flex items-center text-sm font-semibold border-b-2 transition-colors ${
-                  key === mode ? 'border-ink text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'
+                className={`px-2.5 ${height} inline-flex items-center text-sm font-semibold border rounded transition-colors ${
+                  key === mode ? 'border-selection bg-selection-wash text-selection' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'
                 }`}
               >
                 {MODES[key].label}
               </a>
             ))}
           </nav>
-          {adminPath && (
-            <>
-              <span aria-hidden="true" className="hidden sm:block w-px h-6 mx-1.5 bg-rule-strong" />
-              <a
-                href={adminPath}
-                data-testid="admin-link"
-                aria-current={adminCurrent ? 'page' : undefined}
-                className={`px-3 ${height} inline-flex items-center gap-1.5 text-[13px] font-semibold border border-ink rounded-[3px] transition-colors ${
-                  adminCurrent ? 'bg-ink text-paper-sheet' : 'bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet'
-                }`}
+          <div className="account-actions flex items-center gap-2">
+            {adminPath && (
+              <>
+                <span aria-hidden="true" className="hidden lg:block w-px h-6 mx-1.5 bg-rule-strong" />
+                <a
+                  href={adminPath}
+                  data-testid="admin-link"
+                  aria-current={adminCurrent ? 'page' : undefined}
+                  className={`px-3 ${height} inline-flex items-center gap-1.5 text-[13px] font-semibold border border-control rounded-[4px] transition-colors ${
+                    adminCurrent ? 'bg-ink text-paper-sheet' : 'bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet'
+                  }`}
+                >
+                  <IconKey size={14} /> Quản trị
+                </a>
+              </>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                data-testid="logout"
+                className="ml-1 px-3 min-h-[44px] text-[13px] font-semibold text-ink border border-control bg-paper-sheet hover:border-ink rounded-[4px] cursor-pointer"
               >
-                <IconKey size={14} /> Quản trị
-              </a>
-            </>
-          )}
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              data-testid="logout"
-              className="ml-1 px-3 min-h-[44px] text-[13px] font-semibold text-ink border border-control bg-paper-sheet hover:border-ink rounded-[4px] cursor-pointer"
-            >
-              Đăng xuất{actorLabel ? ` · ${actorLabel}` : ''}
-            </button>
-          )}
+                Đăng xuất{actorLabel ? ` · ${actorLabel}` : ''}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </header>
@@ -83,9 +85,9 @@ export function DemoNoticePanel() {
   const rehearsal = notice.contentMode === 'REHEARSAL'
   return (
     <aside data-testid="demo-notice" aria-label="Thông tin về trang luyện tập"
-      className={`${rehearsal ? 'demo-notice--rehearsal ' : ''}border border-rule border-l-[3px] border-l-ochre bg-ochre-wash px-4 py-3 text-[13px] leading-relaxed text-ink rounded-[3px]`}>
+      className={`${rehearsal ? 'demo-notice--rehearsal ' : ''}border-t border-rule pt-4 text-[13px] leading-relaxed text-ink`}>
       {rehearsal && <strong data-testid="demo-notice-mode" className="block mb-1 text-[13px] tracking-wide">DIỄN TẬP · NỘI DUNG TỔNG HỢP</strong>}
-      <ul className="list-disc pl-5">
+      <ul className="space-y-1 text-ink-secondary">
         <li data-testid="demo-notice-unofficial">Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội (HUST).</li>
         <li data-testid="demo-notice-nonprofit">Dự án phi lợi nhuận: không quảng cáo, không thu phí.</li>
         <li data-testid="demo-notice-source">Nguồn nội dung: {notice.sourceCredit.vi}</li>
@@ -95,23 +97,27 @@ export function DemoNoticePanel() {
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-block min-w-[1.5em] px-1 mx-0.5 text-center tabular-figures text-[12px] text-ink bg-paper-sheet border border-control border-b-2 rounded-[3px]">{children}</kbd>
+  return <kbd className="inline-block min-w-[1.5em] px-1 mx-0.5 text-center tabular-figures text-[13px] text-ink bg-paper-sheet border border-control rounded-[3px]">{children}</kbd>
 }
 
 export function PageFooter() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   return (
     <>
-      <footer className="mt-auto border-t border-rule bg-paper px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary print:hidden">
-        <span className="flex flex-wrap items-center gap-x-2">
-          <span>TSA Practice — bản luyện tập không chính thức cho học sinh THPT tự ôn tập.</span>
-          <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1">Giới thiệu</a>
-          <button type="button" onClick={() => setFeedbackOpen(true)} data-testid="footer-feedback"
-            className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1 cursor-pointer">
-            Góp ý
-          </button>
-        </span>
-        <span className="text-ink-secondary">Phím tắt khi làm bài: <Kbd>A</Kbd>–<Kbd>D</Kbd> chọn đáp án, <Kbd>N</Kbd> câu sau, <Kbd>P</Kbd> câu trước, <Kbd>F</Kbd> đánh dấu.</span>
+      <footer className="mt-auto border-t border-rule bg-paper-sheet py-4 text-[13px] text-ink-secondary print:hidden">
+        <div className="student-frame flex flex-wrap items-center justify-between gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
+            <span>TSA Practice · Luyện tập không chính thức</span>
+            <span className="inline-flex items-center gap-3 whitespace-nowrap">
+              <a href="/student/?page=about" data-testid="about-link" className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1">Giới thiệu</a>
+              <button type="button" onClick={() => setFeedbackOpen(true)} data-testid="footer-feedback"
+                className="underline underline-offset-2 text-ink inline-flex items-center min-h-[44px] min-w-[44px] px-1 cursor-pointer">
+                Góp ý
+              </button>
+            </span>
+          </span>
+          <span className="text-ink-secondary">Phím tắt khi làm bài: <Kbd>A</Kbd>–<Kbd>D</Kbd> chọn đáp án, <Kbd>N</Kbd> câu sau, <Kbd>P</Kbd> câu trước, <Kbd>F</Kbd> đánh dấu.</span>
+        </div>
       </footer>
       <GeneralFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </>
@@ -120,13 +126,13 @@ export function PageFooter() {
 
 export function Notice({ tone = 'info', children, testId }: { tone?: 'info' | 'error' | 'success'; children: React.ReactNode; testId?: string }) {
   const styles = {
-    info: 'border-l-ochre bg-ochre-wash',
-    error: 'border-l-pen-red bg-pen-red-wash',
-    success: 'border-l-ink-green bg-ink-green-wash',
+    info: 'border-selection bg-selection-wash',
+    error: 'border-pen-red bg-pen-red-wash',
+    success: 'border-ink-green bg-ink-green-wash',
   }[tone]
   return (
     <p role={tone === 'error' ? 'alert' : 'status'} data-testid={testId}
-      className={`border border-rule border-l-[3px] ${styles} px-4 py-3 text-sm text-ink rounded-[3px]`}>
+      className={`border ${styles} px-4 py-3 text-base text-ink rounded-lg`}>
       {children}
     </p>
   )
@@ -138,7 +144,7 @@ export { buttonClass, buttonClasses } from './Button'
 export function PanelToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <button type="button" aria-pressed={!open} onClick={onToggle} data-testid="panel-toggle"
-      className="hidden lg:inline-flex items-center gap-2 px-3 min-h-[44px] text-[13px] font-semibold border border-rule-strong bg-paper-sheet text-ink hover:border-ink rounded-[3px] cursor-pointer">
+      className="hidden lg:inline-flex items-center gap-2 px-3 min-h-[44px] text-[13px] font-semibold border border-control bg-paper-sheet text-ink hover:border-ink rounded-[3px] cursor-pointer">
       <IconGrid size={14} /> {open ? 'Ẩn bảng câu hỏi' : 'Hiện bảng câu hỏi'}
     </button>
   )
@@ -159,7 +165,7 @@ export function BoardHeader({ children, onHide }: { children: React.ReactNode; o
     <div className="flex items-center justify-between gap-3">
       <p className="text-sm font-semibold">{children}</p>
       <button type="button" id={BOARD_HIDE_ID} data-testid="panel-hide" aria-label="Ẩn bảng câu hỏi" onClick={() => swapBoard(onHide, BOARD_SHOW_ID)}
-        className="inline-flex shrink-0 items-center gap-1.5 px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-rule-strong bg-paper-sheet text-ink hover:border-ink rounded-[3px] cursor-pointer">
+        className="inline-flex shrink-0 items-center gap-1.5 px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-control bg-paper-sheet text-ink hover:border-ink rounded-[3px] cursor-pointer">
         <IconChevronRight size={13} className="-rotate-90 lg:rotate-180" /> Ẩn
       </button>
     </div>
@@ -176,7 +182,7 @@ export function HiddenBoard({ summary, onShow }: { summary: React.ReactNode; onS
       <p className="min-w-0 text-sm text-ink-secondary lg:hidden"><span className="font-semibold text-ink">Bảng câu hỏi</span> · {summary}</p>
       <button type="button" id={BOARD_SHOW_ID} data-testid="panel-show" aria-label="Hiện bảng câu hỏi" onClick={() => swapBoard(onShow, BOARD_HIDE_ID)}
         className="inline-flex shrink-0 items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] text-[13px] font-semibold border border-ink bg-paper-sheet text-ink hover:bg-ink hover:text-paper-sheet rounded-[3px] cursor-pointer transition-colors
-          lg:fixed lg:left-0 lg:top-1/2 lg:z-20 lg:-translate-y-1/2 lg:flex-col lg:gap-2 lg:w-11 lg:px-0 lg:py-3.5 lg:border-l-0 lg:rounded-l-none lg:shadow-[6px_0_16px_-10px_rgba(27,34,48,0.55)]">
+          lg:fixed lg:left-0 lg:top-1/2 lg:z-20 lg:-translate-y-1/2 lg:flex-col lg:gap-2 lg:w-11 lg:px-0 lg:py-3.5 lg:border-l-0 lg:rounded-l-none lg:shadow-(--raised-shadow)">
         <IconChevronRight size={13} className="rotate-90 lg:rotate-0" />
         <span className="lg:hidden">Hiện</span>
         <span className="hidden lg:block [writing-mode:vertical-rl] rotate-180 tracking-wide">Bảng câu hỏi</span>

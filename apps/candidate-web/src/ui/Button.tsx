@@ -1,11 +1,11 @@
 // One button vocabulary for the student pages and the admin page. Red is the teacher's pen: `primary` is the one main
 // action of a screen; `danger` is outlined red with an icon and label, so it never reads as the primary action.
-const base = 'inline-flex items-center justify-center gap-2 font-semibold border rounded-[4px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+const base = 'inline-flex items-center justify-center gap-2 font-semibold border rounded-md cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 
 export const BUTTON_SIZES = {
   exam: 'px-5 min-h-[44px] text-sm',
   default: 'px-4 min-h-[40px] text-sm',
-  compact: 'px-3 min-h-[32px] text-xs',
+  compact: 'px-3 min-h-[32px] text-[13px]',
 } as const
 
 export const BUTTON_VARIANTS = {

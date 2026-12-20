@@ -10,11 +10,10 @@ const SECTION_CHIP: Record<Section, string> = {
   SCIENCE: 'text-[#6B3A6E] bg-[#F1E8F2] border-[#6B3A6E]',
 }
 
-/** A left accent border in the section's colour, for cards. */
 export const SECTION_ACCENT: Record<Section, string> = {
-  MATH: 'border-l-[#2E4A7D]',
-  READING: 'border-l-ink-green',
-  SCIENCE: 'border-l-[#6B3A6E]',
+  MATH: 'text-[#2E4A7D]',
+  READING: 'text-ink-green',
+  SCIENCE: 'text-[#6B3A6E]',
 }
 
 /** A solid dot in the section's colour, for the admin summary strip. */

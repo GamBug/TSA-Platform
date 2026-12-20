@@ -151,7 +151,7 @@ function AdminLogin({ lang, onToggleLang, message, onSignedIn }: {
         </div>
         <h1 id="admin-sign-in-title" className="mt-6 font-display text-[28px] leading-[1.12] font-semibold text-ink">{c.signInTitle}</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{c.signInHint}</p>
-        <p className="mt-3 border border-rule border-l-[3px] border-l-ochre bg-ochre-wash rounded-[4px] px-3 py-2 text-[13px] leading-snug text-ink" data-testid="admin-login-note">
+        <p className="mt-3 border border-rule bg-ochre-wash rounded-[4px] px-3 py-2 text-[13px] leading-snug text-ink" data-testid="admin-login-note">
           {c.signInPublicNote}
         </p>
         {(error || message) && <div className="mt-4"><Notice tone={error ? 'error' : 'info'} testId="admin-login-message">{error ?? message}</Notice></div>}
@@ -303,7 +303,7 @@ function AdminWorkspace({ lang, onToggleLang, initialSession, onSessionLost, onS
           const Icon = TAB_ICONS[key]
           return (
             <button key={key} type="button" aria-pressed={activeTab === key} data-testid={`admin-tab-${key}`} onClick={() => open(key)}
-              className={`-mb-px shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border-b-2 cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
+              className={`-mb-px shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[13px] font-semibold border rounded cursor-pointer transition-colors ${activeTab === key ? 'border-pen-red bg-pen-red-wash text-ink' : 'border-transparent text-ink-secondary hover:text-ink hover:border-rule-strong'}`}>
               <Icon size={14} />{c.tabs[key]}
               {key === 'questions' && overview && <span className="tabular-figures text-xs font-normal text-ink-secondary">{number.format(overview.total)}</span>}
               {key === 'feedback' && (overview?.feedbackNewCount ?? 0) > 0 && (
@@ -613,7 +613,7 @@ const QuestionListRow = React.memo(function QuestionListRow({
   const sectionLabels = ADMIN_SECTION_LABELS[lang]
   const interactionLabels = ADMIN_INTERACTION_LABELS[lang]
   return (
-    <li className={`flex items-stretch border-l-[3px] transition-colors ${selected ? 'bg-ochre-wash/65 border-l-pen-red' : 'border-l-transparent hover:bg-paper'}`}>
+    <li className={`flex items-stretch transition-colors ${selected ? 'bg-ochre-wash' : 'hover:bg-paper'}`}>
       {showCheckbox && (
         <label className="flex items-center pl-2.5 pr-1 cursor-pointer shrink-0">
           <input type="checkbox" checked={checked} onChange={() => onToggleCheck(item.versionId)} data-testid="admin-select-question"
@@ -1252,7 +1252,7 @@ function QuestionPanel({ lang, versionId, bankVersion, canChange, liveAdminEnabl
 
         <div className="px-4 sm:px-5 py-4 space-y-5 max-w-[78ch]">
           {detail.passage && (
-            <section className="border-l-[3px] border-l-ochre pl-3.5">
+            <section className="bg-ochre-wash p-3.5">
               <h2 className="text-xs font-semibold text-ink-secondary mb-1.5">{c.passage}</h2>
               <div lang="vi" className="text-[15px] leading-[1.68]">{blocks(detail.passage)}</div>
             </section>

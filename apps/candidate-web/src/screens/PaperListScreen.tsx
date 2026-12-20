@@ -30,28 +30,28 @@ export function PaperListScreen({ scope, catalog, busy, opening, message, onStar
   const card = SECTION_CARDS.find((item) => item.domain === scope)
   return (
     <main className="flex-1">
-      <section className="mx-auto w-full max-w-[860px] px-5 sm:px-8 lg:px-10 pt-10 sm:pt-14 pb-14" data-testid="paper-list-screen">
+      <section className="student-frame student-page" data-testid="paper-list-screen">
         <DeckHero kicker="Đề soạn sẵn" title={card ? `${card.part}: ${card.title}` : 'Chọn đề'}
-          lead="Mỗi đề giữ nguyên thứ tự câu của đề gốc, với đúng số câu và thời gian của phần thi. Bạn được làm lại một đề nhiều lần." />
+          lead="Bạn có thể làm lại từng đề nhiều lần với cùng thứ tự câu hỏi." />
         <DeckStatus opening={opening !== null} message={message} testId="paper-message" />
         {catalog === null ? (
           <p className="flex justify-center" role="status"><PixelCat animation="walk" caption="Đang tải danh sách đề…" /></p>
         ) : catalog.items.length === 0 ? (
-          <div className="mx-auto max-w-[46rem] border border-rule-strong rounded-[4px] bg-paper-sheet p-5 text-center" data-testid="paper-empty">
-            <p className="text-[15px] text-ink-secondary">Phần này chưa có đề soạn sẵn. Bạn có thể làm đề ngẫu nhiên.</p>
-            <button type="button" className={`${buttonClass.ink} mt-4`} disabled={busy} onClick={onRandom}>Làm đề ngẫu nhiên <IconArrowRight /></button>
+          <div data-testid="paper-empty">
+            <p className="text-base text-ink-secondary">Phần này chưa có đề soạn sẵn. Bạn có thể làm đề ngẫu nhiên.</p>
+            <button type="button" className={`${buttonClass.primary} mt-4`} disabled={busy} onClick={onRandom}>Làm đề ngẫu nhiên <IconArrowRight /></button>
           </div>
         ) : (
-          <ul className="grid gap-3" data-testid="paper-list" aria-label="Danh sách đề soạn sẵn">
+          <ul className="grid gap-4 max-w-[56rem]" data-testid="paper-list" aria-label="Danh sách đề soạn sẵn">
             {catalog.items.map((paper) => (
               <li key={paper.offeringId} data-testid="paper-item"
-                className="border border-rule-strong rounded-[4px] bg-paper-sheet p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                className="border border-rule rounded-lg bg-paper-sheet p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
                 <div className="min-w-0 flex-1">
                   <h2 className="font-display text-lg font-semibold text-ink">{paper.name}</h2>
                   <p className="mt-1 text-[13px] text-ink-secondary">{paper.source}</p>
-                  <p className="mt-2 font-mono text-[12px] font-semibold text-ink tabular-figures" data-testid="paper-meta">{paperMeta(paper)}</p>
+                  <p className="mt-2 text-[13px] font-semibold text-ink tabular-figures" data-testid="paper-meta">{paperMeta(paper)}</p>
                 </div>
-                <button type="button" className={`${buttonClass.ink} shrink-0`} disabled={busy} data-testid="paper-start"
+                <button type="button" className={`${buttonClass.secondary} shrink-0`} disabled={busy} data-testid="paper-start"
                   onClick={() => onStart(paper)}>
                   {paper.attemptCount > 0 ? 'Làm lại đề này' : 'Làm đề này'}<span className="sr-only">: {paper.name}</span> <IconArrowRight />
                 </button>
@@ -59,10 +59,10 @@ export function PaperListScreen({ scope, catalog, busy, opening, message, onStar
             ))}
           </ul>
         )}
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 flex">
           <button type="button" className={buttonClass.secondary} disabled={busy} onClick={onBack} data-testid="paper-back">Quay lại chọn phần thi</button>
         </div>
-        <div className="mt-12 mx-auto max-w-[46rem]"><DemoNoticePanel /></div>
+        <div className="mt-8"><DemoNoticePanel /></div>
       </section>
     </main>
   )
