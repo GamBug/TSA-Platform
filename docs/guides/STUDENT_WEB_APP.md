@@ -1,7 +1,7 @@
 # React student app
 
 The student practice experience rebuilt in React from the owner's Figma Make design ("notebook and
-red pen"): paper surfaces, a grid-paper question canvas, one teacher-red accent, Fraunces headings and
+red pen"): paper surfaces, a plain exam sheet for questions, one teacher-red accent, Fraunces headings and
 JetBrains Mono for clocks and counts. It lives in `apps/candidate-web` and talks only to the existing
 local APIs; grading, clocks, saving and release rules stay on the server. This is the only student app: the original screens were removed on 2026-12-11, their old `?student=` links
 redirect to the matching mode here, and topic practice is paused until it is rebuilt in this app.
@@ -38,7 +38,7 @@ Owner request of 2026-12-08 ([decision](../decisions/OPEN_DECISIONS.md#owner-dec
   stays on the home with "Bài thi thử đầy đủ chưa mở. Bạn vẫn có thể thi riêng từng phần." A browser with an
   unfinished test is taken back to it first.
 - "Thi từng phần" shows only the three section cards. The full test has its own page: without a guest it shows the
-  full-test card, whose button starts the guest.
+  full-test card, whose button starts the guest; with a guest it shows the same card with the reserve buttons.
 - During a section test or a full test the site header and footer are hidden; they return on the full-test home, the
   reservation, grading and the result.
 - The question board sits on the left from 1024 px, so the eye meets it before the question (owner request of
@@ -75,7 +75,7 @@ Behind `DEMO_PAPERS_ENABLED=true` (default `false`; [ADR-017](../decisions/OPEN_
 published section papers ("Phần N: …"): the paper's name and source, "20 câu · 30 phút", the substitutes it contains and
 how often the student took it. "Làm đề này" ("Làm lại đề này" after a first attempt) starts it at once, in the original
 paper's order and with the section's clock (60/30/60 minutes). Without a published paper the list says so and offers the
-random test. On the full-test card, and on the full-test page as "Giữ chỗ đề soạn sẵn (ghép ba đề gốc)", "Đề soạn sẵn"
+random test. On the full-test card, and on the signed-in full-test page as "Giữ chỗ đề soạn sẵn", "Đề soạn sẵn"
 reserves a full test that the server combines from one published Math, Reading and Science paper; its history row starts
 with "Đề soạn sẵn · ". The app learns the switch from `papers.enabled` in `/local/demo-notice` and then reads the full
 test through `/api/v6` (the v5 routes plus fixed forms); section papers use the v4 section-test views. A student with

@@ -11,12 +11,13 @@ Students practise three real-length section tests (Math 40 questions / 60 min, R
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
 section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
 numeric, fill-in, drag-and-drop matching; ADR-009), each question 1 point, all-or-nothing. Since 2026-12-08 (WEB-106) the student app opens on four cards (Math, Reading, Science, full test), hides the site header during
-tests and lets the student hide the question board. Locally since 2026-12-18, not yet live: the board sits on the left,
+tests and lets the student hide the question board. Since 2026-12-18 the board sits on the left,
 waiting shows an original pixel cat, the review shows every question type, every Science question needs a passage, tests
 spread over the TSA handbook's topics and a returning guest avoids the questions of their last three tests (ADR-016;
-[owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). On `feat/original-papers` (2026-12-18, off
-by default, not live): every card offers "Đề soạn sẵn", the owner's original papers in their own order, beside "Đề ngẫu
-nhiên" (ADR-017, `EXAM-104`); nothing is registered or published on the live Bank yet. The owner (the only reviewer) curates the question Bank through a local admin page with an AI
+[owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Since 2026-12-19 every card offers
+"Đề soạn sẵn", the owner's original papers in their own order, beside "Đề ngẫu nhiên" (ADR-017, `EXAM-104`). Since
+2026-12-20 the student pages have a calmer, exam-like layout. It keeps the Magic Cards, red and the pixel cat, and has
+no side-stripe accents ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-web-redesign-and-its-live-release--2026-12-20)). The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 
@@ -30,6 +31,7 @@ student app (removed 2026-11-21), production authentication, payments, live AI d
 | The live Bank is the frozen retained Bank (it includes the 2026-11-29 re-filing and duplicate removal); the live credit line is Vietnamese | VERIFIED 2026-12-08 for the credit (`/local/demo-notice`, `contentMode` `PUBLISHED`); Bank counts RECORDED by the publish command | owner's phone and laptop check passed on 2026-12-08: typed-number question seen, fill-in and drag-and-drop saved, reload kept the answer, submission showed the correct count and the credit line |
 | Shared admin Bank and five-minute preparation on `demo-261213-rc2` (`a74b275`), live since 2026-12-13 | VERIFIED on December 13. Public smoke passed. The PC loaded 2,269 versions through SSH, with eight free AI Science drafts awaiting review. Real Decider calls remain unverified. | [Shared mode and rollback](../guides/PUBLIC_DEMO_RUNBOOK.md#shared-admin-bank). Previous serving release was `demo-261212-rc1`. |
 | Pre-made tests on `demo-261218-rc3` (`f47a0e0`), live since 2026-12-19 | VERIFIED 2026-12-19: `/local/demo-notice` reports `papers.enabled`; a guest sees `DE22-DGTD-2024` in Math (40 questions, 60 min), Reading (20, 30 min) and Science (40, 60 min) and the pre-made full test (100, 150 min). Since 2026-12-20 a guest also sees `THITHU-2027-WEB` and `AECK-2026-L2-02A` (all three sections) and Kíp 1, 2 and 3 Math. | [first rollout](../../plans/reports/live-rollout-261219-0023-premade-tests.md), [gaps rollout](../../plans/reports/live-rollout-261220-1225-original-paper-gaps.md) |
+| Student web redesign on `demo-261220-rc1` (`6acf232`), live since 2026-12-20 | VERIFIED 2026-12-20 20:11–20:16: health 200, `NRestarts=0`, "Full simulation: offered", `verify-public-live --skip-load` all passed, live home shows the new layout | [rollout report](../../plans/reports/live-rollout-261220-1952-student-web-redesign.md). Previous serving release was `demo-261218-rc3`. |
 | Server access | The owner approves every server command; an agent runs one only through the owner's loaded SSH key after an explicit approval | [runbook](../guides/PUBLIC_DEMO_RUNBOOK.md) |
 
 One-action publish (OPS-104) VERIFIED locally on 2026-12-06: `npm run publish:live` checks a Bank snapshot before it

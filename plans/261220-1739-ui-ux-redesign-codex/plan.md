@@ -1,6 +1,6 @@
 ---
 title: "Student web UI/UX redesign: professional, calm, still TSA-Platform"
-status: awaiting-owner-review
+status: done
 priority: P1
 branch: feat/ui-redesign-261220
 created: 2026-12-20
@@ -107,9 +107,12 @@ every check in the worktree: `npm run verify:student` (60/60 pass), `npm run tes
 `npm run test:student-web:public`, `npm run test:demo:uni:browser` and `npm run verify`, all PASS. Two tests changed
 only in visual pins: the Science card colours (plum to copper) and the phone scroll target for the Math card (the
 assertion that the page scrolls stays). Before/after screenshots: `tmp/ui-redesign-261220/before/` and `after/` in the
-worktree (ignored, not committed). Not pushed, merged or deployed; waiting for the owner's visual check.
+worktree (ignored, not committed).
 
 Round 2 (owner feedback, side-stripe removal, full-test card on the signed-in page): [round-2-owner-feedback.md](round-2-owner-feedback.md).
+
+Owner approved the previews on 2026-12-20 ("Ok duyệt, đưa lên live đi"). Merged as PR #47 and live as `demo-261220-rc1`
+([rollout report](../reports/live-rollout-261220-1952-student-web-redesign.md)).
 
 ## Acceptance criteria
 
