@@ -1,5 +1,17 @@
 # Architectural decisions and open questions
 
+## Owner decisions: mock-paper questions and original-paper gaps — 2026-12-19/20
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`). Evidence: "Duyệt cả bốn, câu bù
+viết mới bằng xưởng AI" (2026-12-19 09:53) and, after reviewing the nine studio questions, "Duyệt luôn đi" (2026-12-20
+12:04) ([rollout report](../../plans/reports/live-rollout-261220-1225-original-paper-gaps.md)).
+
+1. **Publish questions.** The about 200 questions of `THITHU-2027-WEB` and `AECK-2026-L2-02A` on the server Bank, with
+   AECK Science câu 84 transcribed from the PDF (key O₂); then `bank:papers apply` appends their slots.
+2. **Correct five questions** with new versions: Kíp 1 câu 15, Kíp 2 câu 13, Kíp 3 câu 8, 24 and 30.
+3. **Nine substitutes** written new in the AI studio for Kíp 1 câu 36–40 and Kíp 3 câu 37–40, reviewed by the owner.
+4. **Publish sections.** The three sections of both mock papers and the Math sections of Kíp 1, 2 and 3.
+
 ## Owner decisions: pre-made tests go live with paper DE22 — 2026-12-19
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-19 at about 00:16–00:24.
