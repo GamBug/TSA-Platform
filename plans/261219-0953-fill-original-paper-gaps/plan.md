@@ -1,6 +1,6 @@
 # Đưa hai đề thi thử lên máy chủ và bù câu cho đề gốc
 
-Status: DONE_WITH_CONCERNS (Kíp 2 và Kíp 3 còn ẩn, xem [báo cáo](../reports/live-rollout-261220-1225-original-paper-gaps.md)) · Owner approval: 2026-12-19 09:53 (+07:00), "Duyệt cả bốn, câu bù viết mới bằng xưởng AI"
+Status: DONE (xem [báo cáo](../reports/live-rollout-261220-1225-original-paper-gaps.md))
 
 ## Outcome
 
