@@ -249,6 +249,12 @@ files of the kíp papers' batch (`question-inbox/math/imported/*SRC-MATH-261124-
 contains `/imported/`, pass its parent with `--inbox`, and remove it afterwards. Start the service again at the end
 ([first rollout](../../plans/reports/live-rollout-261219-0023-premade-tests.md)).
 
+Students see a published section only when all its question versions share one taxonomy version. `bank:correct` keeps
+the parent's taxonomy, so a correction of a question withheld before the 2026-12-06 move into the test pool needs
+`bank:question -- --taxonomy-version <test pool> --version <id>` (drained window) and a refill of its slot. After
+publishing, check `/api/v6/papers?scope=…` as a guest, not only `bank:papers status`
+([gaps rollout](../../plans/reports/live-rollout-261220-1225-original-paper-gaps.md)).
+
 ## Live checks
 
 `node scripts/verify-public-live.mjs https://<host> [--guests 50] [--full 10]` checks the public surface (the bare link redirects to `/student/` through nginx, staff paths 404, foreign
