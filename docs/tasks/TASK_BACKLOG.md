@@ -132,9 +132,7 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Blocked on the owner
 
-- `EXAM-104` follow-up: Kíp 2 and Kíp 3 Math are published but hidden; four corrected versions must move into the test
-  pool in a drained window, then their slots are refilled and the sections republished
-  ([gaps rollout](../../plans/reports/live-rollout-261220-1225-original-paper-gaps.md)).
+None.
 
 ## Card template
 
