@@ -1,5 +1,24 @@
 # Architectural decisions and open questions
 
+## Owner decisions: SHIBA 01–03 and ILP Toán 01 go live — 2026-12-21
+
+Approval identity: the human project owner, in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21. Evidence:
+- At 21:28 the owner chose "Subagent tự giải" for the four answer-key-free sources.
+- At 22:15, after the checkpoint that listed the review page, the six keys to check and the server steps, the owner replied "duyệt"
+  ([rollout report](../../plans/reports/live-rollout-261221-2215-shiba-ilp-papers.md)).
+
+1. **Keys.** One subagent solved every question and a second subagent re-solved it blind. The approved keys:
+   - SHIBA 01 Toán câu 28 is 18.54 (the 22,08 left in the PDF comes from an algebra slip).
+   - SHIBA 02 Toán câu 2 ý a is Sai, and SHIBA 02 Đọc hiểu câu 14 is C (the solvers disagreed; both are tagged `key-uncertain`).
+   - SHIBA 01 Khoa học câu 35 asks for the pressure inside the cup, key C.
+   - SHIBA 03 Toán câu 40 has option A changed to 198/900, key A.
+   - ILP Toán câu 32 reads "tại mọi điểm x ∈ ℝ", key A.
+   - The other `key-uncertain` keys stay as shown on the review page.
+2. **Publish questions.** The 340 questions of `AECK-SHIBA-2027-01/02/03` (`*-S261221B/C/D-`) and `ILP-TSA-TOAN-01`
+   (`MATH-S261221E-`) on the server Bank.
+3. **Register and publish.** The four papers are registered in a drained window, using a definitions file that holds only these
+   papers. Their ten sections are then published, followed by a drained restart.
+
 ## Owner decisions: practice paper PTK-40DE-TSA-05 goes live — 2026-12-21
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21 15:40. Evidence:
