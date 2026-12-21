@@ -1,6 +1,6 @@
 # Thêm ba đề SHIBA (AECK) và đề Toán ILP số 01 vào kho đề soạn sẵn
 
-Status: IN PROGRESS
+Status: DONE (live since 2026-12-22 00:37, [rollout report](../reports/live-rollout-261221-2215-shiba-ilp-papers.md))
 
 Yêu cầu của chủ dự án (2026-12-21 21:22): "[SUBAI] thêm đề nào", nguồn
 `TSA_Example_Questions/drive-download-20261221T142040Z-1-001` (4 file PDF).
@@ -63,6 +63,10 @@ máy chủ lúc 17:12 ngày 2026-12-21 chưa dùng các tiền tố `S261221B`�
   phần đề; `status`: cả 10 phần đủ ô (40/20/40 và 40) và đã đăng. Bản sao đã xóa sau khi tập dượt.
 - Trang duyệt đáp án cho chủ dự án: `.local/paper-intake-261221b/review.html` (340 câu kèm khóa và lời giải; 107 câu
   có nhãn cần xem, trong đó 22 `key-uncertain`).
+- 2026-12-21 22:00: PR #55 (đăng ký bốn đề) merge vào main.
+- 2026-12-21 22:15: chủ dự án trả lời "duyệt" (duyệt đáp án và các bước máy chủ). Bước 6 xong.
+- 2026-12-22 00:37: bước 7 xong. Đã nhập và đăng 340 câu qua kênh Bank; đăng ký bốn đề trong cửa sổ đã xả (`PAPERS 4 SLOTS 340`);
+  đăng 10 phần đề; khởi động lại. Khách mới thấy đủ bốn đề. Chi tiết trong báo cáo.
 
 ## Acceptance criteria
 
