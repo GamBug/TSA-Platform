@@ -172,6 +172,74 @@
           "first": 1
         }
       }
+    },
+    {
+      "code": "AECK-SHIBA-2027-01",
+      "name": "Đề SHIBA 01 – thi thử TSA 2027 đợt 1 (AECK)",
+      "source": "Bộ đề thi thử TSA 2027 đợt 1 \"SHIBA\" của AECK, đề SHIBA 01; đề của bên thứ ba, không phải đề thi chính thức. Nguồn không kèm đáp án: đáp án do người soạn giải và kiểm tra lại.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261221B-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261221B-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261221B-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "AECK-SHIBA-2027-02",
+      "name": "Đề SHIBA 02 – thi thử TSA 2027 đợt 1 (AECK)",
+      "source": "Bộ đề thi thử TSA 2027 đợt 1 \"SHIBA\" của AECK, đề SHIBA 02; đề của bên thứ ba, không phải đề thi chính thức. Nguồn không kèm đáp án: đáp án do người soạn giải và kiểm tra lại.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261221C-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261221C-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261221C-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "AECK-SHIBA-2027-03",
+      "name": "Đề SHIBA 03 – thi thử TSA 2027 đợt 1 (AECK)",
+      "source": "Bộ đề thi thử TSA 2027 đợt 1 \"SHIBA\" của AECK, đề SHIBA 03; đề của bên thứ ba, không phải đề thi chính thức. Nguồn không kèm đáp án: đáp án do người soạn giải và kiểm tra lại.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261221D-",
+          "first": 1
+        },
+        "READING": {
+          "prefix": "READ-S261221D-",
+          "first": 41
+        },
+        "SCIENCE": {
+          "prefix": "SCIE-S261221D-",
+          "first": 61
+        }
+      }
+    },
+    {
+      "code": "ILP-TSA-TOAN-01",
+      "name": "Đề tư duy Toán học TSA số 01 (ILP)",
+      "source": "Tài liệu \"Đề tư duy Toán học TSA số 01\" của ILP (luyện thi đánh giá năng lực, đánh giá tư duy); đề luyện của bên thứ ba, không phải đề thi chính thức. Nguồn không kèm đáp án: đáp án do người soạn giải và kiểm tra lại.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261221E-",
+          "first": 1
+        }
+      }
     }
   ]
 }
