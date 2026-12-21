@@ -114,7 +114,10 @@ const RESOLVE_SQL = `
        ORDER BY (q.eligible_version_id = v.id) DESC, (COALESCE(w.state::text, 'DRAFT') = 'APPROVED') DESC, v.version_no DESC
        LIMIT 1) chosen`;
 
-/** The registry writes that bring a Bank in line with the definitions (in the caller's transaction). */
+/**
+ * The registry writes that bring a Bank in line with the definitions (in the caller's transaction). A substitute the owner
+ * filled into a gap stays while the definitions still yield no usable question there; it counts as filled in the summary.
+ */
 export async function planPaperWrites(client, papers, inboxIndex = new Map()) {
   const plan = { papers: [], slots: [], unchanged: 0, problems: [], summary: [] };
   const all = papers.map((paper) => ({ paper, slots: paperSlots(paper, inboxIndex) }));
@@ -132,7 +135,7 @@ export async function planPaperWrites(client, papers, inboxIndex = new Map()) {
     const sections = prior ? new Set((await client.query('SELECT section FROM tsa.original_paper_sections WHERE paper_id = $1', [paperId])).rows.map((row) => row.section)) : new Set();
     const newSections = paper.sections.map((rule) => rule.section).filter((section) => !sections.has(section));
     if (!prior || newSections.length) plan.papers.push({ id: paperId, code: paper.code, name: paper.name, source: paper.source, isNew: !prior, sections: newSections });
-    const current = new Map((await client.query(`SELECT section, ordinal, source_number, question_version_id, content_hash, gap_reason
+    const current = new Map((await client.query(`SELECT section, ordinal, source_number, question_version_id, content_hash, gap_reason, substitute
       FROM tsa.original_paper_current_slots WHERE paper_id = $1`, [paperId])).rows.map((row) => [`${row.section}:${row.ordinal}`, row]));
     const seen = new Set();
     const counts = {};
@@ -145,12 +148,12 @@ export async function planPaperWrites(client, papers, inboxIndex = new Map()) {
       else next = { versionId: hit.version_id, contentHash: hit.content_hash,
         gapReason: hit.state === 'APPROVED' ? null : hit.state === 'QUARANTINED' ? 'QUARANTINED' : 'NOT_APPROVED' };
       if (hit) seen.add(hit.question_id);
-      const key = `${slot.section}:${slot.ordinal}`;
-      counts[slot.section] ??= { filled: 0, gaps: [] };
-      if (next.gapReason) counts[slot.section].gaps.push(`${slot.sourceNumber} ${next.gapReason}`); else counts[slot.section].filled += 1;
-      const row = current.get(key);
-      if (row && row.source_number === slot.sourceNumber && row.question_version_id === next.versionId
-        && row.content_hash === next.contentHash && row.gap_reason === next.gapReason) { plan.unchanged += 1; continue; }
+      const row = current.get(`${slot.section}:${slot.ordinal}`);
+      const keptSubstitute = Boolean(next.gapReason && row?.substitute && row.source_number === slot.sourceNumber);
+      const count = (counts[slot.section] ??= { filled: 0, substitutes: 0, gaps: [] });
+      if (keptSubstitute) { count.filled += 1; count.substitutes += 1; } else if (next.gapReason) count.gaps.push(`${slot.sourceNumber} ${next.gapReason}`); else count.filled += 1;
+      if (keptSubstitute || (row && row.source_number === slot.sourceNumber && row.question_version_id === next.versionId
+        && row.content_hash === next.contentHash && row.gap_reason === next.gapReason)) { plan.unchanged += 1; continue; }
       plan.slots.push({ paperId, code: paper.code, section: slot.section, ordinal: slot.ordinal, sourceNumber: slot.sourceNumber, ...next });
     }
     plan.summary.push({ code: paper.code, sections: counts });
