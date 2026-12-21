@@ -1,5 +1,19 @@
 # Architectural decisions and open questions
 
+## Owner decisions: practice paper PTK-40DE-TSA-05 goes live — 2026-12-21
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21 15:40. Evidence:
+after the checkpoint that listed the keys to review with a recommendation for each and the server steps, "theo đề xuất.
+cho lên vps đi" ([rollout report](../../plans/reports/live-rollout-261221-1540-ptk-paper-05.md)).
+
+1. **Keys.** Câu 2 key B (the source's answer line says C, its own solution gives B); câu 6 key 16 (the question asks
+   for the diameter, the source computed the radius); câu 8 says "không làm tròn" and keeps the source key 2.55; câu 34
+   reads "$f(2x)=f(x)$ và $f(3x)=\frac{3}{2}f(x)$" instead of the self-contradictory "$f(kx)=\frac{k}{2}f(x)$ với mọi $k$",
+   key B unchanged.
+2. **Publish questions.** The 40 questions of `PTK-40DE-TSA-05` (`MATH-S261221A-`) on the server Bank.
+3. **Register and publish.** The paper in a drained window with a definitions file holding only this paper, its Math
+   section, then a drained restart.
+
 ## Owner decisions: five new practice papers go live — 2026-12-21
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21 09:28. Evidence:

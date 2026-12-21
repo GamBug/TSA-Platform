@@ -1,6 +1,6 @@
 # Thêm Đề 05 (bộ 40 đề thi thử TSA, Phạm Tú Khanh) vào kho đề soạn sẵn
 
-Status: IN PROGRESS
+Status: DONE
 
 Yêu cầu của chủ dự án (2026-12-21 14:53): "[SUBAI] thêm vào kho đề soạn sẵn", nguồn
 `TSA_Example_Questions/Đề mẫu mới/tai_lieu.pdf`.
@@ -59,9 +59,13 @@ ngày 2026-12-20 không có câu nào của đề này, và tiền tố `S261221
   với 6 hình, "PUBLISH 40 ALL", `bank:papers apply` với file định nghĩa chỉ có đề mới ("PAPERS 1 SLOTS 40", 0 problems),
   "PUBLISH PTK-40DE-TSA-05 MATH"; `status`: 40/40 filled, published. Bản sao không cho thấy danh mục của học sinh
   (như lần trước); kiểm tra như khách sau khi khởi động lại trên máy chủ.
+- Chủ dự án duyệt 2026-12-21 15:40 ("theo đề xuất. cho lên vps đi"): câu 2 = B, câu 6 = 16, câu 8 giữ "không làm tròn"
+  và 2.55, câu 34 đổi giả thiết thành $f(2x)=f(x)$ và $f(3x)=\frac{3}{2}f(x)$ (đáp án B, tag `source-corrected`, `format-adapted`).
+- Lên máy chủ 15:41–17:15: nhập 40 câu, đăng 40 câu, đăng ký đề (cửa sổ 17:08–17:11), đăng phần Toán, khởi động lại
+  (17:13–17:15); khách mới thấy đề trong phần Toán ([báo cáo](../reports/live-rollout-261221-1540-ptk-paper-05.md)).
 
 ## Acceptance criteria
 
-- `bank:papers -- status` trên máy chủ: phần Toán của `PTK-40DE-TSA-05` đủ 40 ô và đã đăng.
-- `/api/v6/papers?scope=MATH` (khách mới) liệt kê đề mới với 40 câu.
+- `bank:papers -- status` trên máy chủ: phần Toán của `PTK-40DE-TSA-05` đủ 40 ô và đã đăng. Đạt (17:12).
+- `/api/v6/papers?scope=MATH` (khách mới) liệt kê đề mới với 40 câu. Đạt (17:15).
 - `npm run verify` qua trước mỗi commit.
