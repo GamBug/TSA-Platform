@@ -3,7 +3,7 @@
 //   npm run bank:papers -- apply [--definitions data/original-papers.json] [--inbox question-inbox] [--confirm "PAPERS n SLOTS m"]
 //       Dry run against the Bank of TRACK_B_DATA_DIRECTORY (default .local/track-b): papers to add, slot rows to append,
 //       unchanged slots and the gaps of every section. With --confirm it backs up the Bank (<data directory>-backups) and
-//       appends the rows. Re-running writes only what changed.
+//       appends the rows. Re-running writes only what changed; a substitute filled into a gap the source still lacks stays.
 //   npm run bank:papers -- status [--paper CODE]
 //       Each section: gaps, substitutes, filled slots no longer servable and the current publication. Reads only.
 //   npm run bank:papers -- fill --paper CODE --section MATH --ordinal 40 --version <question version id> [--confirm "FILL CODE MATH 40"]
@@ -59,8 +59,8 @@ export async function apply({ definitions = path.join(ROOT, 'data', 'original-pa
     log(`${plan.papers.length} papers or sections to add, ${plan.slots.length} slot rows to append, ${plan.unchanged} unchanged, ${plan.problems.length} problems.`);
     for (const problem of plan.problems.slice(0, 20)) log(`  problem: ${problem}`);
     for (const paper of plan.summary) {
-      for (const [section, { filled, gaps }] of Object.entries(paper.sections)) {
-        log(`  ${paper.code} ${section}: ${filled} filled${gaps.length ? `, gaps ${gaps.join(', ')}` : ''}`);
+      for (const [section, { filled, substitutes, gaps }] of Object.entries(paper.sections)) {
+        log(`  ${paper.code} ${section}: ${filled} filled${substitutes ? ` (${substitutes} substitutes kept)` : ''}${gaps.length ? `, gaps ${gaps.join(', ')}` : ''}`);
       }
     }
     if (confirm === null) { log(`Dry run only. To apply, run again with --confirm "${phrase}".`); return { ...plan, phrase, applied: 0 }; }

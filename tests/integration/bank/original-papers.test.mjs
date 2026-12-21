@@ -82,7 +82,7 @@ test('original papers register append-only slots bound to approved versions and 
 test('the owner fills a gap with a substitute, publishes the section and withdraws it, each through the database checks', { timeout: 120_000 }, async (t) => {
   const f = await createSimulationFixture();
   t.after(() => f.close());
-  const reading = (await f.pool.query(`SELECT id, content_hash FROM tsa.question_versions
+  const reading = (await f.pool.query(`SELECT id, question_id, content_hash FROM tsa.question_versions
     WHERE id = ANY($1::uuid[]) AND section = 'READING' ORDER BY id`, [f.questions.map((question) => question.versionId)])).rows;
   assert.equal(reading.length, 20);
   const paperId = randomUUID();
@@ -108,6 +108,20 @@ test('the owner fills a gap with a substitute, publishes the section and withdra
   await run({ kind: 'fill', ordinal: 20, versionId: reading[19].id });
   assert.deepEqual({ ...(await statusOf()), offeringId: null }, { code: 'OWNER-PAPER-1', name: 'Đề của chủ dự án', section: 'READING',
     questionCount: 20, gaps: [], substitutes: 1, unusable: [], offeringId: null, publishedAt: null });
+
+  // Re-running the registry keeps the substitute: the source still lacks question 20, and a MISSING row would reopen the gap.
+  for (const [index, version] of reading.slice(0, 19).entries()) {
+    await f.pool.query(`INSERT INTO tsa_private.exchange_import_receipts
+      (exchange_question_id, content_version, batch_id, question_id, question_version_id, document_hash, imported_by)
+      VALUES ($1, 1, 'SRC-READING-261299-A-P1', $2, $3, $4, $5)`,
+    [`READING-S261299A-${String(index + 1).padStart(6, '0')}`, version.question_id, version.id, HASH, randomUUID()]);
+  }
+  const definitions = parsePaperDefinitions({ schemaVersion: 'original-papers/1', papers: [{ code: 'OWNER-PAPER-1', name: 'Đề của chủ dự án',
+    source: 'Nguồn thử nghiệm; không phải đề thi chính thức.', sections: { READING: { prefix: 'READING-S261299A-', first: 1 } } }] });
+  const replanned = await withTransaction(f.pool, (client) => planPaperWrites(client, definitions));
+  assert.deepEqual(replanned.problems, []);
+  assert.deepEqual([paperConfirmation(replanned), replanned.unchanged], ['PAPERS 0 SLOTS 0', 20]);
+  assert.deepEqual(replanned.summary[0].sections.READING, { filled: 20, substitutes: 1, gaps: [] });
 
   const { offeringId } = await run({ kind: 'publish' });
   const published = await statusOf();

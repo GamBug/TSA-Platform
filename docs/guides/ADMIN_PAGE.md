@@ -117,6 +117,9 @@ npm run bank:papers -- publish --paper CODE --section MATH [--confirm "PUBLISH C
 npm run bank:papers -- withdraw --paper CODE --section MATH --reason "..." [--confirm "WITHDRAW CODE MATH"]
 ```
 
+Re-running `apply` with the whole registry writes only what changed: a gap filled with a substitute stays filled while the
+source still has no usable question for it, and the dry run counts it under "substitutes kept".
+
 ## Health strip and change history
 
 Open **Hệ thống** (System) for Bank details, refresh, account tools and health. Pending live updates stay in the toolbar. Each item
