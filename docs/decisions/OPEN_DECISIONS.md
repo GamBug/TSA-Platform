@@ -1,5 +1,17 @@
 # Architectural decisions and open questions
 
+## Owner decisions: five new practice papers go live — 2026-12-21
+
+Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21 09:28. Evidence:
+after the checkpoint that listed the keys to review and the four server steps, "Duyệt và deploy 5 đề đi"
+([rollout report](../../plans/reports/live-rollout-261221-0928-five-new-papers.md)).
+
+1. **Keys.** LAB Toán câu 9 ý a reads "Với mọi n ≥ 2" with key Đúng (the source says Sai); LAB Khoa học câu 96 keeps the
+   source key, tagged `key-uncertain`; Đề 3 câu 11 ý b adds "(kể cả thời điểm t = 0)" as in the source's solution.
+2. **Publish questions.** The 320 questions of `DGTD-2K9-TOAN-02/03/04`, `LAB-TSA2027-DOT03` and `VTCG-TSA2027-L3` on
+   the server Bank.
+3. **Register and publish.** The five papers in a drained window, their nine sections, then a drained restart.
+
 ## Owner decisions: student web redesign and its live release — 2026-12-20
 
 Approval identity: human project owner in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-20. Evidence: the

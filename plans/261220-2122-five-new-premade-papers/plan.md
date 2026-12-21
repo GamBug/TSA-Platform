@@ -1,6 +1,6 @@
 # Thêm năm đề mới vào kho đề soạn sẵn
 
-Status: IN_PROGRESS
+Status: DONE
 
 Yêu cầu của chủ dự án (2026-12-20 21:22): "thêm vào kho đề soạn sẵn đi", nguồn `TSA_Example_Questions/Đề mẫu mới`.
 
@@ -58,6 +58,10 @@ Cả năm là đề luyện của bên thứ ba, không phải đề thi chính 
   deliverable there (the PC Bank is behind the server). Check the catalog as a guest after the live restart.
 - Decorative pictures left out: B câu 19 (milk cans), B câu 22 (boat), D câu 14 (bulbs); D câu 21/26/28 figures left out
   because the text gives every number.
+- Owner approved the keys and the server steps on 2026-12-21 09:28 ("Duyệt và deploy 5 đề đi"). Live since 10:11: 320
+  questions published, five papers registered, nine sections published, checked as a fresh guest
+  ([rollout report](../reports/live-rollout-261221-0928-five-new-papers.md)). The first registration dry run wanted 9 extra
+  rows over the Kíp 1/3 substitutes; the guard skipped it and a five-paper definitions file was used ([issue #50](https://github.com/GamBug/TSA-Platform/issues/50)).
 
 ## Acceptance criteria
 
