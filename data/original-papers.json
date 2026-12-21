@@ -161,6 +161,17 @@
           "first": 61
         }
       }
+    },
+    {
+      "code": "PTK-40DE-TSA-05",
+      "name": "Đề 05 – bộ 40 đề thi thử TSA (Phạm Tú Khanh)",
+      "source": "Tài liệu tham khảo \"40 Đề Thi Thử TSA\" – Đề 05, sưu tầm và biên soạn: Phạm Tú Khanh; đề luyện của bên thứ ba, không phải đề thi chính thức.",
+      "sections": {
+        "MATH": {
+          "prefix": "MATH-S261221A-",
+          "first": 1
+        }
+      }
     }
   ]
 }
