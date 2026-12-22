@@ -48,7 +48,7 @@ const FIGURE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', 
 
 const OWNER_ONLY_POST_ROUTES = new Set([
   'inbox/file', 'inbox/archive', 'inbox/figure', 'inbox/retry', 'inbox/run',
-  'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate', 'papers/action',
+  'question/change', 'question/recheck', 'questions/bulk-change', 'pool/setup', 'publish', 'refresh', 'generate', 'papers/action', 'full-tests/action',
   'bulk-change', 'live-apply', 'maintenance', 'feedback/status', 'history/undo-latest', 'history/undo-reverse',
   'accounts/create', 'accounts/update', 'accounts/disable', 'accounts/enable', 'accounts/reset-password',
   'security/totp/setup', 'security/totp/verify', 'security/totp/disable',
@@ -660,7 +660,7 @@ export function createAdminRoutes({
       // The original papers: each section's gaps, substitutes and publication (changed through papers/action).
       if (!readOnly && route === 'papers') {
         const snapshot = getSnapshot();
-        return json(200, { readAt: snapshot.readAt, papers: snapshot.papers ?? [] });
+        return json(200, { readAt: snapshot.readAt, papers: snapshot.papers ?? [], fullTests: snapshot.fullTests ?? [] });
       }
       if (!readOnly && route === 'coverage') {
         return studio ? studioCall(() => studio.coverage()) : json(200, { readAt: getSnapshot().readAt, sections: coverageReport(getSnapshot()) });
@@ -1137,6 +1137,20 @@ export function createAdminRoutes({
             versionId, reason, backup: result.backupName ?? null } });
       }
       return json(200, { ...result, versionId });
+    }
+    if (route === 'full-tests/action') {
+      const kind = typeof input.kind === 'string' ? input.kind : '';
+      const reason = typeof input.reason === 'string' ? input.reason : null;
+      const before = kind === 'remove' ? (getSnapshot().fullTests ?? []).find((test) => test.id === input.id) : null;
+      const result = await jobs.fullTest({ kind, name: input.name, math: input.math, reading: input.reading, science: input.science,
+        id: input.id, reason, confirm, actor: session.username });
+      if (confirm && result.ok) {
+        await audit(request, context, { actor: session.username, role, action: `FULL_TEST_${kind.toUpperCase()}`,
+          targetId: kind === 'add' ? input.name.trim() : before?.name ?? input.id, outcome: 'SUCCESS',
+          detail: kind === 'add' ? { math: input.math, reading: input.reading, science: input.science, backup: result.backupName ?? null }
+            : { fullTestId: input.id, reason, backup: result.backupName ?? null } });
+      }
+      return json(200, result);
     }
     const expected = bankSync && ['question/change', 'questions/bulk-change'].includes(route)
       ? precondition(getSnapshot(), route === 'question/change' ? { versionId: input.versionId } : { versionIds: input.versionIds }) : null;

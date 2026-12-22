@@ -3,17 +3,32 @@ import type { CatalogProfile, Domain } from '@/api/types'
 import { modeHref } from '@/api/mode'
 import { clearPracticeHistory, readPracticeHistory } from '@/attempt/history'
 import { DeckHero, DeckStatus, FullTestCard, SectionCards, type DeckMessage } from '@/components/MagicCards'
+import { PixelCat } from '@/components/PixelCat'
 import { buttonClass, DemoNoticePanel } from '@/ui/Shell'
 import { SupportContact } from '@/ui/SupportContact'
 
 /** Which server the visitor is on: the public site, the local demo with one-click guests, or synthetic accounts. */
 export type HomeIntro = 'public' | 'guest' | 'accounts'
 
+/** The learning corner, still being written: the home says it is coming, and nothing opens yet. */
+function LearningSoon() {
+  return (
+    <section className="mt-8 border border-dashed border-rule-strong rounded-lg bg-paper-sheet p-4 sm:p-6 flex flex-wrap items-center gap-x-5 gap-y-3" data-testid="learning-soon" aria-labelledby="learning-soon-title">
+      <PixelCat animation="study" size={64} />
+      <div className="min-w-0 flex-1 basis-60">
+        <h2 id="learning-soon-title" className="font-display text-xl font-semibold text-ink">Góc học tập</h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">Ghi chú ngắn theo từng chủ đề và bài luyện 10 câu, để ôn đúng phần bạn còn yếu.</p>
+      </div>
+      <span className="text-sm font-semibold text-pen-red border border-pen-red rounded-full px-3 py-1">Sắp có</span>
+    </section>
+  )
+}
+
 function Intro({ intro }: { intro: HomeIntro }) {
   if (intro === 'public') {
     return (
       <ul className="mt-3 text-base leading-[1.68] text-ink-secondary list-disc pl-5 space-y-1" data-testid="landing-intro">
-        <li>Đây là trang luyện tập không chính thức, phi lợi nhuận, dành cho học sinh THPT tự ôn bài đánh giá tư duy.</li>
+        <li>Đây là trang luyện tập không chính thức dành cho học sinh THPT tự ôn bài đánh giá tư duy.</li>
         <li>Bạn có thể làm một bài thi thử đầy đủ 100 câu (Toán, Đọc hiểu, Khoa học) hoặc luyện riêng từng phần; mỗi phần có đồng hồ do máy chủ tính.</li>
         <li>Không cần tài khoản hay thông tin cá nhân. Phiên luyện tập là tạm thời: bài làm không được lưu lâu dài và có thể mất khi máy chủ khởi động lại.</li>
       </ul>
@@ -60,6 +75,7 @@ export function HomeScreen({ profiles, busy, opening, fullTestClosed, message, i
           <FullTestCard index={4} total={4} busy={busy} opening={opening === 'FULL'} closed={fullTestClosed} href={modeHref('simulation')}
             onSelect={onOpenFullTest} onSelectPaper={onOpenFullPaper} />
         </ol>
+        <LearningSoon />
         {history.length > 0 && (
           <section className="mt-8 border border-rule rounded-lg bg-paper-sheet p-4 sm:p-5" data-testid="local-history" aria-label="Lịch sử luyện tập trên máy này">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-rule">

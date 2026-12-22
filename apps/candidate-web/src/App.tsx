@@ -6,7 +6,7 @@ import { HomeScreen } from '@/screens/HomeScreen'
 import { CatalogScreen } from '@/screens/CatalogScreen'
 import { FullTestGate } from '@/screens/FullTestGate'
 import { PaperListScreen } from '@/screens/PaperListScreen'
-import { papersApi, type PaperCatalog, type PaperOffering } from '@/api/papers'
+import { papersApi, type PaperCatalog, type PaperChoice } from '@/api/papers'
 import { guestPathOf, loadPublicDemo, startGuest, type PublicDemo } from '@/api/public'
 import { enablePaperFullTests, simulationApi } from '@/api/simulation'
 import { sectionProfile, type DeckMessage } from '@/components/MagicCards'
@@ -28,8 +28,8 @@ type View =
   | { name: 'login'; message: string | null }
   // The page's cards: the home (four), "Thi từng phần" (three) or, on the full-test page, its gate.
   | { name: 'cards'; message: DeckMessage | null }
-  // "Đề soạn sẵn" of one section: its published original papers.
-  | { name: 'papers'; scope: Domain; catalog: PaperCatalog | null; message: DeckMessage | null }
+  // "Đề soạn sẵn" of one card: a section's original papers, or the full tests put together from them.
+  | { name: 'papers'; scope: Domain | 'FULL'; catalog: PaperCatalog | null; message: DeckMessage | null }
   | { name: 'attempt'; attempt: Attempt }
   | { name: 'simulation' }
 
@@ -42,7 +42,6 @@ const OPEN_STATES = ['CREATED', 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED']
 const CLOSED_SECTION = 'Phần thi này chưa mở.'
 const CLOSED_FULL_TEST = 'Bài thi thử đầy đủ chưa mở. Bạn vẫn có thể thi riêng từng phần.'
 const OTHER_TEST_OPEN = 'Bạn đang có một bài thi khác chưa nộp (ví dụ bài thi thử đầy đủ). Hãy mở lại bài đó để làm tiếp hoặc nộp bài, rồi quay lại đây.'
-const NO_FULL_PAPER = 'Chưa có đủ đề soạn sẵn cho cả ba phần. Bạn vẫn có thể làm đề ngẫu nhiên.'
 // A pre-made paper is a fixed form, exactly as published.
 const FIXED_FORM = { formMode: 'PUBLISHED_FIXED', reuseMode: 'FIXED_AS_PUBLISHED' }
 
@@ -214,17 +213,18 @@ export default function App() {
     }
   }
 
-  // "Đề soạn sẵn" on a section card: sign in when needed, then list that section's original papers.
-  const openPapers = async (domain: Domain) => {
+  // "Đề soạn sẵn" on a card: sign in when needed, then list that section's original papers or the full tests.
+  const openPapers = async (scope: Domain | 'FULL') => {
     if (busy) return
     setBusy(true)
-    setOpening(domain)
-    setView({ name: 'cards', message: null })
+    setOpening(scope)
+    // The full-test page is already signed in: it goes straight to the list instead of showing its gate again.
+    setView(page === 'simulation' ? { name: 'papers', scope, catalog: null, message: null } : { name: 'cards', message: null })
     try {
       await ensureSession()
-      setView({ name: 'papers', scope: domain, catalog: null, message: null })
-      const catalog = await papersApi.list(domain)
-      setView({ name: 'papers', scope: domain, catalog, message: null })
+      setView({ name: 'papers', scope, catalog: null, message: null })
+      const catalog = await papersApi.list(scope)
+      setView({ name: 'papers', scope, catalog, message: null })
     } catch (error) {
       if (isAuthError(error)) toEntry(notice(messageOf(error)))
       else setView({ name: 'cards', message: failure(error) })
@@ -234,14 +234,44 @@ export default function App() {
     }
   }
 
+  // The full test runs on its own page, which resumes the one just reserved; on that page it opens in place.
+  const showFullTest = () => {
+    if (page !== 'simulation') { window.location.assign(modeHref('simulation')); return }
+    setView({ name: 'simulation' })
+    setBusy(false)
+    setOpening(null)
+  }
+
+  // A full test from the list: reserve it and open the full-test page. An open section test resumes here instead.
+  const startFullPaper = async (test: PaperChoice, shown: Extract<View, { name: 'papers' }>) => {
+    setBusy(true)
+    setOpening(test.id)
+    try {
+      await papersApi.create(test.id, 'FULL')
+      showFullTest()
+      return
+    } catch (error) {
+      const existing = existingOf(error)
+      if (existing) {
+        let leaving = false
+        await resumeExisting(existing, () => { leaving = true; showFullTest() })
+        if (leaving) return
+      } else if (isAuthError(error)) toEntry(notice(messageOf(error)))
+      else setView({ ...shown, message: failure(error) })
+    }
+    setBusy(false)
+    setOpening(null)
+  }
+
   // One original paper: reserve its fixed form and open it as a section test.
-  const startPaper = async (paper: PaperOffering) => {
+  const startPaper = async (paper: PaperChoice) => {
     if (busy || view.name !== 'papers') return
     const shown = view
+    if (shown.scope === 'FULL') { await startFullPaper(paper, shown); return }
     setBusy(true)
-    setOpening(paper.offeringId)
+    setOpening(paper.id)
     try {
-      const receipt = await papersApi.create(paper.offeringId, paper.section)
+      const receipt = await papersApi.create(paper.id, shown.scope)
       const { attempt } = await api.startReservedAttempt(receipt.attemptId, { ...FIXED_FORM, formId: receipt.formId })
       setView({ name: 'attempt', attempt })
     } catch (error) {
@@ -253,34 +283,6 @@ export default function App() {
       setBusy(false)
       setOpening(null)
     }
-  }
-
-  // "Đề soạn sẵn" on the full-test card: reserve the full test combined from one original paper per section, then open
-  // the full-test page, which resumes it. An open section test resumes here instead; an open full test on its page.
-  const openFullPaper = async () => {
-    if (busy) return
-    setBusy(true)
-    setOpening('FULL')
-    setView({ name: 'cards', message: null })
-    try {
-      await ensureSession()
-      if ((await papersApi.list('FULL')).full?.available) {
-        await papersApi.create('full', 'FULL')
-        window.location.assign(modeHref('simulation'))
-        return
-      }
-      setView({ name: 'cards', message: notice(NO_FULL_PAPER) })
-    } catch (error) {
-      const existing = existingOf(error)
-      if (existing) {
-        let leaving = false
-        await resumeExisting(existing, () => { leaving = true; window.location.assign(modeHref('simulation')) })
-        if (leaving) return
-      } else if (isAuthError(error)) toEntry(notice(messageOf(error)))
-      else setView({ name: 'cards', message: failure(error) })
-    }
-    setBusy(false)
-    setOpening(null)
   }
 
   // A section card: sign in when needed, read the catalog, then open that section's test.
@@ -382,7 +384,7 @@ export default function App() {
       {view.name === 'cards' && page === 'home' && (
         <HomeScreen profiles={profiles} busy={busy || signingOut} opening={opening} fullTestClosed={fullTestOffered === false}
           message={view.message} intro={isPublic ? 'public' : guestPath ? 'guest' : 'accounts'} onOpenSection={openSection}
-          onOpenFullTest={openFullTest} onOpenPapers={papersOn ? openPapers : undefined} onOpenFullPaper={papersOn ? openFullPaper : undefined} />
+          onOpenFullTest={openFullTest} onOpenPapers={papersOn ? openPapers : undefined} onOpenFullPaper={papersOn ? () => void openPapers('FULL') : undefined} />
       )}
       {view.name === 'cards' && page === 'practice' && (
         <CatalogScreen profiles={profiles} busy={busy || signingOut} opening={opening} message={view.message} onOpenSection={openSection}
@@ -390,7 +392,8 @@ export default function App() {
       )}
       {view.name === 'papers' && (
         <PaperListScreen scope={view.scope} catalog={view.catalog} busy={busy} opening={opening} message={view.message}
-          onStart={(paper) => void startPaper(paper)} onRandom={() => void openSection(view.scope)} onBack={() => void showCards()} />
+          onStart={(paper) => void startPaper(paper)} onRandom={() => { if (view.scope === 'FULL') showFullTest(); else void openSection(view.scope) }}
+          onBack={() => { if (page === 'simulation') setView({ name: 'simulation' }); else void showCards() }} />
       )}
       {view.name === 'cards' && page === 'simulation' && <FullTestGate busy={busy} message={view.message} onEnter={enterFullTest} />}
       {view.name === 'attempt' && (
@@ -406,7 +409,8 @@ export default function App() {
       )}
       {view.name === 'simulation' && (
         <Suspense fallback={<ScreenFallback label="Đang mở bài thi thử đầy đủ…" />}>
-          <SimulationScreen onSessionLost={sessionLost} onFocusChange={setExamFocus} papers={papersOn} />
+          <SimulationScreen onSessionLost={sessionLost} onFocusChange={setExamFocus} papers={papersOn}
+            onOpenPapers={() => void openPapers('FULL')} />
         </Suspense>
       )}
       {!focused && <PageFooter />}

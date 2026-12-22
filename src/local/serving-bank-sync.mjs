@@ -23,7 +23,9 @@ export async function computeBankFingerprint(pool) {
       'originalPapers', jsonb_build_array(
         COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.original_paper_slots), '[]'::jsonb),
         COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.original_paper_offerings), '[]'::jsonb),
-        COALESCE((SELECT jsonb_agg(offering_id ORDER BY offering_id) FROM tsa.original_paper_withdrawals), '[]'::jsonb))
+        COALESCE((SELECT jsonb_agg(offering_id ORDER BY offering_id) FROM tsa.original_paper_withdrawals), '[]'::jsonb),
+        COALESCE((SELECT jsonb_agg(id ORDER BY id) FROM tsa.original_paper_full_tests), '[]'::jsonb),
+        COALESCE((SELECT jsonb_agg(full_test_id ORDER BY full_test_id) FROM tsa.original_paper_full_test_withdrawals), '[]'::jsonb))
     )::text AS payload
   `);
   return `sha256:${createHash('sha256').update(row.payload).digest('hex')}`;
@@ -102,6 +104,8 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
       paperSlots: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_slots t ORDER BY recorded_at, id'),
       paperOfferings: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_offerings t ORDER BY published_at, id'),
       paperWithdrawals: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_withdrawals t ORDER BY withdrawn_at, offering_id'),
+      fullTests: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_full_tests t ORDER BY created_at, id'),
+      fullTestWithdrawals: await readRows(client, 'SELECT to_jsonb(t) AS row FROM tsa.original_paper_full_test_withdrawals t ORDER BY withdrawn_at, full_test_id'),
     };
   });
 
@@ -334,6 +338,8 @@ export async function syncBankIntoServingDb({ servingOwnerPool, sourceOwnerPool 
     await insertMissingByPopulate(target, 'tsa.original_paper_slots', extract(source.paperSlots), ['id']);
     const newOfferingIds = await insertMissingByPopulate(target, 'tsa.original_paper_offerings', extract(source.paperOfferings), ['id'], { returningId: 'id' });
     await insertMissingByPopulate(target, 'tsa.original_paper_withdrawals', extract(source.paperWithdrawals), ['offering_id']);
+    await insertMissingByPopulate(target, 'tsa.original_paper_full_tests', extract(source.fullTests), ['id']);
+    await insertMissingByPopulate(target, 'tsa.original_paper_full_test_withdrawals', extract(source.fullTestWithdrawals), ['full_test_id']);
 
     return {
       insertedQuestionVersions: newVersionIds.size,

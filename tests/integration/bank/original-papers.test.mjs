@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { paperActionConfirmation, paperConfirmation, parsePaperAction, parsePaperDefinitions, planPaperWrites, readPaperStatus, runPaperAction,
-  writePapers } from '../../../src/local/original-papers.mjs';
+import { fullTestConfirmation, paperActionConfirmation, paperConfirmation, parseFullTestAction, parsePaperAction, parsePaperDefinitions,
+  planPaperWrites, readFullTests, readPaperStatus, runFullTestAction, runPaperAction, writePapers } from '../../../src/local/original-papers.mjs';
 import { withTransaction } from '../../../src/modules/database/pool.mjs';
 import { createAllocationFixture } from '../assembly/fixtures.mjs';
 import { createSimulationFixture } from '../student-runtime/simulation-fixture.mjs';
@@ -143,4 +143,48 @@ test('the owner fills a gap with a substitute, publishes the section and withdra
     { kind: 'withdraw' }, { kind: 'publish', section: 'ART' }, { kind: 'publish', code: 'lower' }]) {
     assert.throws(() => action(bad), Error, JSON.stringify(bad));
   }
+});
+
+test('the owner puts a full test together from three papers and withdraws it, and the admin snapshot carries it', { timeout: 120_000 }, async (t) => {
+  const f = await createSimulationFixture();
+  t.after(() => f.close());
+  const rows = (await f.pool.query('SELECT id, section::text AS section, content_hash FROM tsa.question_versions WHERE id = ANY($1::uuid[]) ORDER BY id',
+    [f.questions.map((question) => question.versionId)])).rows;
+  // One paper per section, so the full test takes each from a different paper.
+  const codes = { MATH: 'FULL-MATH', READING: 'FULL-READING', SCIENCE: 'FULL-SCIENCE' };
+  for (const [section, code] of Object.entries(codes)) {
+    const paperId = randomUUID(), own = rows.filter((row) => row.section === section);
+    await f.pool.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by) VALUES($1,$2,$3,'Nguồn thử nghiệm','test')`, [paperId, code, `Đề ${section}`]);
+    await f.pool.query('INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,$2,$3)', [paperId, section, own.length]);
+    for (const [index, row] of own.entries()) {
+      await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,recorded_by)
+        VALUES($1,$2,$3,$4,$4,$5,$6,'test')`, [randomUUID(), paperId, section, index + 1, row.id, row.content_hash]);
+    }
+  }
+  const paperAction = (input) => withTransaction(f.pool, (client) => runPaperAction(client, parsePaperAction({ actor: 'owner-test', ...input })));
+  const act = (input) => withTransaction(f.pool, (client) => runFullTestAction(client, parseFullTestAction({ actor: 'owner-test', ...input })));
+  const add = { kind: 'full-add', name: 'Full đề 01', math: codes.MATH, reading: codes.READING, science: codes.SCIENCE };
+  await assert.rejects(act(add), /Not published yet: MATH, READING, SCIENCE/);
+  for (const [section, code] of Object.entries(codes)) await paperAction({ kind: 'publish', code, section });
+  await assert.rejects(act({ ...add, math: 'NO-SUCH-PAPER' }), /No paper NO-SUCH-PAPER is registered/);
+  const { fullTestId } = await act(add);
+  const open = async () => withTransaction(f.pool, readFullTests);
+  const [test] = await open();
+  assert.deepEqual({ ...test, createdAt: null }, { id: fullTestId, name: 'Full đề 01', createdAt: null, missing: [],
+    papers: { MATH: { code: 'FULL-MATH', name: 'Đề MATH' }, READING: { code: 'FULL-READING', name: 'Đề READING' }, SCIENCE: { code: 'FULL-SCIENCE', name: 'Đề SCIENCE' } } });
+  await paperAction({ kind: 'withdraw', code: codes.READING, section: 'READING', reason: 'Sửa đề' });
+  assert.deepEqual((await open())[0].missing, ['READING'], 'the owner sees why students no longer get it');
+  const snapshot = await readBankSnapshot(f.pool);
+  assert.deepEqual(snapshot.fullTests, await open());
+  assert.deepEqual(restoreSnapshot(JSON.parse(JSON.stringify(exportSnapshot(snapshot)))).fullTests, await open());
+  await act({ kind: 'full-remove', id: fullTestId, reason: 'Đổi đề' });
+  assert.deepEqual(await open(), []);
+
+  const phrase = (input) => fullTestConfirmation(parseFullTestAction({ actor: 'owner-test', ...input }));
+  assert.match(phrase(add), /^FULL-ADD [0-9A-F]{8}$/);
+  assert.notEqual(phrase(add), phrase({ ...add, name: 'Full đề 02' }), 'the phrase covers the name');
+  assert.notEqual(phrase(add), phrase({ ...add, math: codes.SCIENCE }), 'the phrase covers the papers');
+  assert.equal(phrase({ kind: 'full-remove', id: fullTestId, reason: 'Đổi đề' }), `FULL-REMOVE ${fullTestId}`);
+  for (const bad of [{ kind: 'erase' }, { ...add, name: 'x' }, { ...add, science: 'lower' }, { kind: 'full-remove', id: 'x', reason: 'Đổi đề' },
+    { kind: 'full-remove', id: fullTestId }]) assert.throws(() => parseFullTestAction({ actor: 'owner-test', ...bad }), Error, JSON.stringify(bad));
 });

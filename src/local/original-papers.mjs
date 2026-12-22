@@ -1,6 +1,6 @@
 // Original papers (ADR-017): definitions of the owner's whole example papers, their slots resolved against a Bank, and the
 // append-only registry writes. Pure helpers first; the database helpers run in the caller's transaction.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -8,6 +8,9 @@ export const SECTION_LENGTH = Object.freeze({ MATH: 40, READING: 20, SCIENCE: 40
 const CODE = /^[A-Z0-9][A-Z0-9-]{2,63}$/;
 const EXCHANGE_PREFIX = /^[A-Z][A-Z0-9]{1,11}(-[A-Z0-9]{2,12}){1,4}-$/;
 const BATCH = /^[A-Z][A-Z0-9-]{3,80}$/;
+
+// A short fingerprint of a full test's name and papers: the confirmation phrase then covers all four.
+const digestOf = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 8).toUpperCase();
 
 const text = (value, min, max, what) => {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) throw new Error(`${what} must be ${min}-${max} characters`);
@@ -232,6 +235,63 @@ export function parsePaperAction({ kind, code, section, ordinal = null, versionI
 
 export const paperActionConfirmation = (action) =>
   [action.kind.toUpperCase(), action.code, action.section, ...(action.kind === 'fill' ? [String(action.ordinal)] : [])].join(' ');
+
+const FULL_TEST_ACTIONS = Object.freeze(['full-add', 'full-remove']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/**
+ * The open hand-picked full tests (ADR-019), each with its paper per section. `missing` names the sections whose paper is
+ * not published at the moment; students do not see the full test until it is.
+ */
+export async function readFullTests(client) {
+  const { rows } = await client.query(`
+    SELECT t.id, t.name, t.created_at AS "createdAt",
+           jsonb_object_agg(x.section, jsonb_build_object('code', p.code, 'name', p.name)) AS papers,
+           COALESCE(jsonb_agg(x.section ORDER BY x.ord) FILTER (WHERE o.id IS NULL), '[]'::jsonb) AS missing
+      FROM tsa.original_paper_current_full_tests t
+      CROSS JOIN LATERAL (VALUES (1, 'MATH', t.math_paper_id), (2, 'READING', t.reading_paper_id),
+                                 (3, 'SCIENCE', t.science_paper_id)) AS x(ord, section, paper_id)
+      JOIN tsa.original_papers p ON p.id = x.paper_id
+      LEFT JOIN tsa.original_paper_current_offerings o ON o.paper_id = x.paper_id AND o.section = x.section
+     GROUP BY t.id, t.name, t.created_at
+     ORDER BY t.name, t.id`);
+  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt).toISOString() }));
+}
+
+/** Check an owner action on the hand-picked full tests: add one from three papers, or withdraw one. */
+export function parseFullTestAction({ kind, name = null, math = null, reading = null, science = null, id = null, reason = null, actor } = {}) {
+  if (!FULL_TEST_ACTIONS.includes(kind)) throw new Error(`Unknown full-test action ${kind}`);
+  if (typeof actor !== 'string' || !actor.trim()) throw new Error('An actor is required');
+  if (kind === 'full-remove') {
+    if (typeof id !== 'string' || !UUID.test(id)) throw new Error('--test must be a full test id');
+    if (typeof reason !== 'string' || reason.trim().length < 3) throw new Error('--reason is required to withdraw');
+    return Object.freeze({ kind, id, reason: reason.trim(), actor });
+  }
+  const clean = text(name, 3, 200, '--name');
+  for (const [option, code] of [['--math', math], ['--reading', reading], ['--science', science]]) {
+    if (typeof code !== 'string' || !CODE.test(code)) throw new Error(`${option} must be a paper code`);
+  }
+  return Object.freeze({ kind, name: clean, math, reading, science, actor });
+}
+
+export const fullTestConfirmation = (action) => action.kind === 'full-add'
+  ? `FULL-ADD ${digestOf([action.name, action.math, action.reading, action.science])}` : `FULL-REMOVE ${action.id}`;
+
+/** Run a checked full-test action through the database functions, which refuse unpublished papers and repeats. */
+export async function runFullTestAction(client, action) {
+  if (action.kind === 'full-remove') {
+    await client.query('SELECT tsa_private.original_paper_full_test_withdraw($1, $2, $3)', [action.id, action.reason, action.actor]);
+    return { fullTestId: action.id };
+  }
+  const ids = [];
+  for (const code of [action.math, action.reading, action.science]) {
+    const paper = (await client.query('SELECT id FROM tsa.original_papers WHERE code = $1', [code])).rows[0];
+    if (!paper) throw new Error(`No paper ${code} is registered`);
+    ids.push(paper.id);
+  }
+  const { rows } = await client.query('SELECT tsa_private.original_paper_full_test_add($1, $2, $3, $4, $5) AS id', [action.name, ...ids, action.actor]);
+  return { fullTestId: rows[0].id };
+}
 
 /** Run a checked action through the database functions, which refuse unready versions, gaps and repeated questions. */
 export async function runPaperAction(client, action) {

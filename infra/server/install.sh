@@ -81,7 +81,7 @@ PG_BIN=/usr/lib/postgresql/18/bin
 # OPENROUTER_FREE_API_KEY=<free-tier key if enabling web AI studio>
 # DEMO_ADMIN_PASSWORD=<strong AdminBao password>
 # Required before the service can start. The text is shown to every student and must be Vietnamese:
-# DEMO_UNI_SOURCE_CREDIT="Câu hỏi được sưu tầm từ các nguồn công khai trên Internet, sử dụng phi lợi nhuận."
+# DEMO_UNI_SOURCE_CREDIT="Câu hỏi được sưu tầm từ các nguồn công khai trên Internet."
 EOF
   sudo chown root:tsa "$CONFIG_ROOT/demo.env"
   sudo chmod 640 "$CONFIG_ROOT/demo.env"

@@ -9,14 +9,14 @@ created: 2026-12-22
 # Mèo Mướp: tên miền mới, tài khoản Google, điểm paw, nạp QR và góc học tập
 
 Yêu cầu của chủ dự án ngày 2026-12-22 ([quyết định](../../docs/decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22)).
-Hạn: hết ngày **25/12/2026**. Kiến trúc nằm trong [ADR-018](../../docs/decisions/OPEN_DECISIONS.md#adr-018--google-accounts-paw-ledger-and-qr-orders-proposed-2026-12-22),
-**chưa được duyệt**; chưa viết code nào.
+Hạn: hết ngày **25/12/2026**. Kiến trúc nằm trong [ADR-018](../../docs/decisions/OPEN_DECISIONS.md#adr-018--google-accounts-paw-ledger-and-qr-orders-approved-2026-12-22) và
+[ADR-019](../../docs/decisions/OPEN_DECISIONS.md#adr-019--hand-picked-full-tests-approved-2026-12-22), **đã được duyệt ngày 22/12/2026**.
 
 ## Kết quả mong muốn
 
 Học sinh mở `https://meomuop.me`, đăng nhập bằng Google, có số dư paw, dùng paw để làm đề, nhận paw mỗi ngày và khi mời
-bạn, học theo chủ đề, và gặp mèo mướp ở các màn hình chờ. Phần nâng gói bằng QR chạy trọn vẹn ở chế độ thử; chỉ bật tiền
-thật khi chủ dự án đã giải quyết [điều kiện phi lợi nhuận](#việc-chặn-thu-tiền-thật).
+bạn, học theo chủ đề, và gặp mèo mướp ở các màn hình chờ. Ai chăm tích paw thì học miễn phí; ai cần nhanh thì mua paw bằng QR.
+Paw chỉ mở cho học sinh khi chủ dự án thấy hệ thống ổn.
 
 ## Bảng giá paw
 
@@ -28,7 +28,8 @@ thật khi chủ dự án đã giải quyết [điều kiện phi lợi nhuận]
 | Đề ngẫu nhiên, một phần | −5 | Toán, Đọc hiểu hoặc Khoa học |
 | Đề soạn sẵn, một phần | −10 | Làm lại tính như một lượt mới |
 | Full đề ngẫu nhiên | −10 | |
-| Full đề soạn sẵn | −20 | |
+| Full đề soạn sẵn | −20 | Đề do chủ dự án ghép tay, học sinh chọn trong danh sách |
+| Mua paw bằng QR | +10 (giả định) | Gói thử 1.000 đ; số paw là cấu hình, chủ dự án đổi được |
 
 Người mới có 35 paw trong ngày đầu, đủ một full đề soạn sẵn, một full đề ngẫu nhiên và một đề ngẫu nhiên từng phần. Sau đó
 5 paw mỗi ngày đủ một đề ngẫu nhiên từng phần. Mời bạn (+50) lớn hơn thưởng đăng ký (+30), nên phải chờ bài nộp đầu tiên và
@@ -47,44 +48,36 @@ có trần tháng để tránh tạo tài khoản ảo.
 
 | # | Phase | When | Status |
 |---|---|---|---|
-| 1 | [Chốt quyết định và ADR-018](phase-01-decisions-and-adr.md) | 22/12 | todo |
+| 1 | [Chốt quyết định và ADR-018](phase-01-decisions-and-adr.md) | 22/12 | done |
 | 2 | [Chuyển sang meomuop.me](phase-02-domain-cutover.md) | 23/12 | todo |
 | 3 | [Đăng nhập Google](phase-03-google-accounts.md) | 23/12 | todo |
 | 4 | [Mèo mướp pixel](phase-04-tabby-mascot.md) | 23/12 | todo |
 | 5 | [Sổ điểm paw và mời bạn](phase-05-paw-ledger.md) | 24/12 | todo |
-| 6 | [Nâng gói bằng QR, chạy thử](phase-06-qr-packages.md) | 24/12 | todo |
+| 6 | [Mua paw bằng QR, chạy thử](phase-06-qr-packages.md) | 24/12 | todo |
 | 7 | [Góc học tập](phase-07-learning-corner.md) | 25/12 | todo |
 | 8 | [Kiểm tra và phát hành](phase-08-release.md) | 25/12 | todo |
 
 Thứ tự: 1 → 2 → 3 → 5 → 6 → 8. Phase 4 làm song song. Phase 7 sau phase 5. Nếu trễ, cắt theo thứ tự: luyện tập trong góc học
 tập, rồi phase 6; đăng nhập và paw được giữ.
 
-**Thời gian.** Claude Code cần khoảng 8–10 giờ chạy cho cả tám phase; phần lớn là chờ bộ kiểm tra (CI mất 14–16 phút mỗi
-lượt). Đường găng là các bước của chủ dự án và bên ngoài: duyệt ADR, DNS, Google Cloud, SePay và lệnh trên VPS.
+**Thời gian.** Bộ kiểm tra CI nay mất 4–5 phút mỗi lượt (trước là khoảng 15 phút). Đường găng là các bước của chủ dự án và bên
+ngoài: DNS, Google Cloud, SePay và lệnh trên VPS.
 
 ## Việc của chủ dự án
 
 | Hạn | Việc |
 |---|---|
-| 22/12 | Trả lời các câu hỏi bên dưới; duyệt hoặc sửa ADR-018 |
+| 22/12 | Xong: trả lời các câu hỏi và duyệt ADR-018 |
 | 23/12 trưa | Gỡ tên miền khỏi trang Pages của repo `GamBug/GamBug` (đang chạy game xúc xắc); đổi DNS ở Namecheap theo phase 2 |
 | 23/12 trưa | Tạo OAuth client trên Google Cloud, đặt mã vào `/etc/tsa/demo.env` (không gửi qua chat) |
 | 24/12 | Tạo tài khoản SePay, bật chế độ thử, đặt khóa webhook vào `/etc/tsa/demo.env` |
+| Trước lần phát hành tới | Ghép các full đề soạn sẵn ở tab **Đề gốc** của trang quản trị; chưa ghép thì học sinh chỉ thấy full đề ngẫu nhiên |
 | 23/12 và 25/12 tối | Nạp khóa SSH và duyệt từng lần phát hành |
 
-## Việc chặn thu tiền thật
+## Thu tiền
 
-Quyền dùng bộ đề được ghi với điều kiện "phi lợi nhuận, không quảng cáo, **không gói trả phí**"
-([2026-11-07](../../docs/decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07), giữ nguyên ở
-[2026-11-11](../../docs/decisions/OPEN_DECISIONS.md#corpus-permission-attestation-and-owner-publication--2026-11-11)), và trang đang ghi cho học sinh "sử dụng phi
-lợi nhuận". Bán gói mở thêm lượt làm các đề này trái với điều kiện đó. Các lựa chọn:
-
-1. **Đề xuất:** làm xong và chạy thử phần QR trước 25/12, giữ `DEMO_PAYMENTS_ENABLED=false`, xin nguồn đề đồng ý cho thu phí
-   rồi mới bật.
-2. Gói trả phí chỉ mở nội dung tự soạn, không chạm bộ đề được cấp quyền.
-3. Không thu tiền; paw chỉ đến từ việc học và mời bạn.
-
-Nghĩa vụ thuế và đăng ký khi bán hàng trực tuyến: REQUIRES_VERIFICATION, chủ dự án kiểm tra trước khi bật.
+Tiền thật dùng để mua paw. Phần mua chạy bằng công tắc riêng: bản live chỉ hiện gói thử 1.000 đ có nhãn của admin, còn giá paw
+của từng đề chưa áp dụng cho học sinh cho tới khi chủ dự án bật. Thuế và đăng ký kinh doanh trực tuyến do chủ dự án lo.
 
 ## Ràng buộc
 
@@ -108,13 +101,16 @@ Ngoài phạm vi: ứng dụng di động, thanh toán thẻ, bảng xếp hạn
 7. Góc học tập có ghi chú cho mọi chủ đề trong bản đồ kiến thức.
 8. `npm run verify`, `verify:student`, `verify:db` và các bộ kiểm tra trình duyệt đều đạt.
 
-## Câu hỏi cho chủ dự án
+## Câu trả lời của chủ dự án
 
-| # | Câu hỏi | Mặc định nếu đồng ý |
+Trả lời ngày 22/12/2026 lúc 16:22–16:24 ([quyết định](../../docs/decisions/OPEN_DECISIONS.md#owner-decisions-paid-paw-guest-limit-and-hand-picked-full-tests--2026-12-22)).
+
+| # | Câu hỏi | Trả lời |
 |---|---|---|
-| Q1 | Duyệt ADR-018 (hai migration, API v7, đăng nhập Google trực tiếp)? | Chưa có mặc định, cần duyệt |
-| Q2 | Thu tiền thật: chọn hướng 1, 2 hay 3 ở trên? | Hướng 1 |
-| Q3 | Khách chưa đăng nhập được làm gì? | Một đề ngẫu nhiên từng phần miễn phí, sau đó phải đăng nhập |
-| Q4 | Có những gói nào, giá bao nhiêu, được gì? | Chưa có mặc định; bản thử dùng gói mẫu 10.000 đ |
-| Q5 | Mời bạn: ai nhận 50 paw, trần bao nhiêu? | Chỉ người mời, tối đa 5 bạn mỗi tháng |
-| Q6 | Góc học tập bản đầu gồm gì? | Ghi chú theo chủ đề miễn phí; luyện 10 câu theo chủ đề, 2 paw |
+| Q1 | Duyệt ADR-018 (hai migration, API v7, đăng nhập Google trực tiếp)? | Duyệt |
+| Q2 | Thu tiền thật? | Có: tiền thật mua paw, đề vẫn làm miễn phí nếu chăm tích paw. Bỏ điều kiện "phi lợi nhuận, không gói trả phí" |
+| Q3 | Khách chưa đăng nhập được làm gì? | Một đề soạn sẵn, sau đó được mời đăng nhập |
+| Q4 | Có những gói nào, giá bao nhiêu? | Gói thử 1.000 đ; được đưa lên bản live với dòng "Test của admin, người dùng vui lòng bỏ qua" |
+| Q5 | Mời bạn: ai nhận 50 paw, trần bao nhiêu? | Như đề xuất: người mời, tối đa 5 bạn mỗi tháng |
+| Q6 | Góc học tập bản đầu gồm gì? | Bản live ghi "Sắp có"; xây và thử ở máy cục bộ trước |
+| Thêm | Full đề soạn sẵn 100 câu | Chủ dự án ghép tay, học sinh chọn trong danh sách |

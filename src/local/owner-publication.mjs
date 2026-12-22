@@ -12,8 +12,8 @@ export const OWNER_REVIEWER_ID = '00000000-0000-4000-8000-000000000202';
 export const OWNER_SECTIONS = Object.freeze(['MATH', 'READING', 'SCIENCE']);
 export const OWNER_RIGHTS = Object.freeze({
   status: 'LICENSED', allowedUses: ['DISPLAY'], territory: ['VN'], validFrom: '2026-11-10T17:00:00Z', validTo: null,
-  evidence: 'Project owner attestation, 2026-11-11: the source permits non-profit use of this corpus. The owner holds '
-    + 'the written evidence privately and accepts responsibility. Recorded as OWNER_ATTESTED in docs/decisions/OPEN_DECISIONS.md.',
+  evidence: 'Project owner statement, 2026-12-22: the owner has full control of this content and takes legal responsibility '
+    + 'for its use. Recorded in docs/decisions/OPEN_DECISIONS.md; it follows the owner attestation of 2026-11-11.',
 });
 const APPROVAL_REASON = 'Owner approval through the owner publication command (the project owner operating the local reviewer '
   + 'account). Corpus permission OWNER_ATTESTED, docs/decisions/OPEN_DECISIONS.md 2026-11-11; owner practice originals, 2026-11-20. '

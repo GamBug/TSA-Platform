@@ -79,7 +79,7 @@ real full test. The inbox reads the batch id to record where the questions came 
 | Batch id | Recorded as | Rights record |
 |---|---|---|
 | `GPT-…` (CREATE) | Source "Practice original …", origin `OWNED` | `OWNED`: an original written for you with ChatGPT |
-| `SRC-…` (TRANSCRIBE) | Source "Corpus transcription …", origin `EXTERNAL` | `LICENSED`: copied from material you supplied, under your attested non-profit corpus permission of 2026-11-11 |
+| `SRC-…` (TRANSCRIBE) | Source "Corpus transcription …", origin `EXTERNAL` | `LICENSED`: copied from material you supplied, under your statement of 2026-12-22 (full control, your legal responsibility) |
 
 Only transcribe material that permission covers. The decision is recorded in
 [OPEN_DECISIONS 2026-11-22](../../decisions/OPEN_DECISIONS.md#transcribed-questions-in-the-practice-pool--2026-11-22).

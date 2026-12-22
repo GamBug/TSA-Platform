@@ -8,14 +8,12 @@ const COPY = {
   vi: {
     label: 'Thông tin về trang luyện tập',
     unofficial: 'Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội (HUST).',
-    nonprofit: 'Dự án phi lợi nhuận: không quảng cáo, không thu phí.',
     source: 'Nguồn nội dung: ',
     rehearsal: 'DIỄN TẬP · NỘI DUNG TỔNG HỢP',
   },
   en: {
     label: 'About this practice site',
     unofficial: 'Unofficial practice — not affiliated with HUST.',
-    nonprofit: 'Non-profit project: no ads, no fees.',
     source: 'Content source: ',
     rehearsal: 'REHEARSAL · SYNTHETIC CONTENT',
   },
@@ -104,7 +102,7 @@ export function renderDemoNotice({ language = 'vi', notice = loadDemoNotice() } 
   // Shown only where the server supplies a notice, so other local workspaces are unchanged.
   aside.hidden = true;
   const list = document.createElement('ul');
-  list.append(listItem('demo-notice-unofficial', copy.unofficial), listItem('demo-notice-nonprofit', copy.nonprofit));
+  list.append(listItem('demo-notice-unofficial', copy.unofficial));
   aside.append(list);
 
   const apply = (parsed) => {

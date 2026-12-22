@@ -24,6 +24,7 @@ export const MAX_ARCHIVE_BYTES = 24 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES = 100;
 export const QUESTION_CHANGE_ACTIONS = Object.freeze(['PUBLISH', 'WITHHOLD', 'RESTORE', 'MOVE']);
 export const PAPER_ACTIONS = Object.freeze(['fill', 'publish', 'withdraw']);
+const PAPER_CODE = /^[A-Z0-9][A-Z0-9-]{2,63}$/;
 const ERRORS_SUFFIX = '.errors.txt';
 const MAX_OUTPUT = 64 * 1024;
 const JOB_TIMEOUT_MS = 10 * 60 * 1000;
@@ -297,7 +298,7 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
      */
     paper: ({ kind, paper, section, ordinal = null, versionId = null, reason = null, confirm, actor = null } = {}) => exclusive('papers', async () => {
       if (!PAPER_ACTIONS.includes(kind)) return { ok: false, code: 'INVALID_ACTION', output: 'Unknown paper action.' };
-      if (typeof paper !== 'string' || !/^[A-Z0-9][A-Z0-9-]{2,63}$/.test(paper)) return { ok: false, code: 'INVALID_PAPER', output: 'Unknown paper.' };
+      if (typeof paper !== 'string' || !PAPER_CODE.test(paper)) return { ok: false, code: 'INVALID_PAPER', output: 'Unknown paper.' };
       if (!Object.hasOwn(INBOX_FOLDERS, section)) return { ok: false, code: 'INVALID_SECTION', output: 'Choose a section.' };
       if (kind === 'fill' && (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > 40 || !UUID.test(versionId ?? ''))) {
         return { ok: false, code: 'INVALID_SLOT', output: 'Choose a slot and an approved question version.' };
@@ -308,6 +309,30 @@ export function createAdminJobs({ dataDirectory, inboxDirectory = path.join(ROOT
       const args = [kind, '--paper', paper, '--section', section,
         ...(kind === 'fill' ? ['--ordinal', String(ordinal), '--version', versionId] : []),
         ...(kind === 'withdraw' ? ['--reason', reason.trim()] : []),
+        ...(actor ? ['--actor', String(actor)] : []),
+        ...(confirm === undefined ? [] : ['--confirm', String(confirm)])];
+      return run('bank-papers.mjs', args, { changesBank: confirm !== undefined });
+    }),
+
+    /**
+     * A pre-made full test (ADR-019): add one from a name and a published paper per section, or withdraw one. A dry run
+     * without `confirm`, as for the papers.
+     */
+    fullTest: ({ kind, name = null, math = null, reading = null, science = null, id = null, reason = null, confirm, actor = null } = {}) => exclusive('papers', async () => {
+      if (!['add', 'remove'].includes(kind)) return { ok: false, code: 'INVALID_ACTION', output: 'Unknown full-test action.' };
+      const named = typeof name === 'string' ? name.trim() : '';
+      if (kind === 'add' && (named.length < 3 || named.length > 200 || /[\x00-\x1f"]/.test(named))) {
+        return { ok: false, code: 'INVALID_NAME', output: 'Name the full test (3-200 characters, no double quotes).' };
+      }
+      if (kind === 'add' && ![math, reading, science].every((code) => typeof code === 'string' && PAPER_CODE.test(code))) {
+        return { ok: false, code: 'INVALID_PAPER', output: 'Choose a Math, a Reading and a Science paper.' };
+      }
+      if (kind === 'remove' && !UUID.test(id ?? '')) return { ok: false, code: 'INVALID_FULL_TEST', output: 'Unknown full test.' };
+      if (kind === 'remove' && (typeof reason !== 'string' || reason.trim().length < 3 || reason.length > 500)) {
+        return { ok: false, code: 'REASON_REQUIRED', output: 'Write why the full test is withdrawn (3-500 characters).' };
+      }
+      const args = [`full-${kind}`,
+        ...(kind === 'add' ? ['--name', named, '--math', math, '--reading', reading, '--science', science] : ['--test', id, '--reason', reason.trim()]),
         ...(actor ? ['--actor', String(actor)] : []),
         ...(confirm === undefined ? [] : ['--confirm', String(confirm)])];
       return run('bank-papers.mjs', args, { changesBank: confirm !== undefined });

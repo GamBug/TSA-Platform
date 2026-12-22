@@ -25,13 +25,31 @@ export const PaperOfferingV1Schema = z.object({
   }
 });
 
-/** The pre-made full test: one published paper per section, combined by the server. */
+/** A pre-made full test the owner put together by hand: a name and one paper per section (ADR-019). */
+export const HandPickedFullTestV1Schema = z.object({
+  fullTestId: CanonicalUuid,
+  name: z.string().trim().min(3).max(200),
+  papers: z.object({
+    MATH: z.string().trim().min(3).max(200),
+    READING: z.string().trim().min(3).max(200),
+    SCIENCE: z.string().trim().min(3).max(200),
+  }).strict(),
+  substituteCount: z.number().int().min(0).max(100),
+  attemptCount: z.number().int().nonnegative(),
+}).strict();
+
+/** The pre-made full tests a student can choose from. */
 export const PaperFullTestV1Schema = z.object({
   available: z.boolean(),
   questionCount: z.literal(100),
   durationSeconds: z.literal(9_000),
   attemptCount: z.number().int().nonnegative(),
-}).strict();
+  tests: z.array(HandPickedFullTestV1Schema).max(100),
+}).strict().superRefine((full, context) => {
+  if (full.available !== (full.tests.length > 0)) {
+    context.addIssue({ code: "custom", path: ["available"], message: "The full test is available when a hand-picked one is open" });
+  }
+});
 
 export const PaperCatalogV1Schema = z.object({
   scope: PaperScopeV1Schema,
@@ -41,11 +59,14 @@ export const PaperCatalogV1Schema = z.object({
   if ((catalog.scope === "FULL") !== (catalog.full !== null)
       || (catalog.scope === "FULL" && catalog.items.length > 0)
       || catalog.items.some((item) => item.section !== catalog.scope)) {
-    context.addIssue({ code: "custom", message: "A section lists its papers; the full test lists none and says whether it is available" });
+    context.addIssue({ code: "custom", message: "A section lists its papers; the full-test card lists its hand-picked full tests" });
   }
 });
 
-/** `full` names the pre-made full test; any other value is an offering of a section paper. */
+/**
+ * An offering of a section paper, or a hand-picked full test. `full` named the full test the server combined at random;
+ * that one is retired and answers 410 `FORM_UNAVAILABLE`.
+ */
 export const PaperPathParamsV1Schema = z.object({ offeringId: z.union([CanonicalUuid, z.literal("full")]) }).strict();
 
 export const PaperAttemptRequestV1Schema = z.object({ scope: PaperScopeV1Schema }).strict();

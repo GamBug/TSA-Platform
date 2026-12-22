@@ -6,7 +6,7 @@ changes; do not append history here. Dated history before 2026-11-29 is at the G
 
 ## Product
 
-An unofficial, non-profit practice site for the HUST TSA test, built as a university demo that can grow into a product.
+An unofficial practice site for the HUST TSA test, built as a university demo that can grow into a product.
 Students practise three real-length section tests (Math 40 questions / 60 min, Reading 20 / 30, Science 40 / 60) and a
 full 100-question simulation with per-section clocks and return navigation; results show correct-answer counts per
 section and in total. Since 2026-11-29 both test kinds mix all six question types (choice, multiple choice, true/false,
@@ -15,14 +15,16 @@ tests and lets the student hide the question board. Since 2026-12-18 the board s
 waiting shows an original pixel cat, the review shows every question type, every Science question needs a passage, tests
 spread over the TSA handbook's topics and a returning guest avoids the questions of their last three tests (ADR-016;
 [owner gates](../../plans/reports/review-261218-1346-adr015-and-owner-gates.md#owner-gates)). Since 2026-12-19 every card offers
-"Đề soạn sẵn", the owner's original papers in their own order, beside "Đề ngẫu nhiên" (ADR-017, `EXAM-104`). Since
+"Đề soạn sẵn", the owner's original papers in their own order, beside "Đề ngẫu nhiên" (ADR-017, `EXAM-104`); on `main`, not yet
+released, the pre-made full tests are put together by hand and chosen from a list (ADR-019, `EXAM-105`). Since
 2026-12-20 the student pages have a calmer, exam-like layout. It keeps the Magic Cards, red and the pixel cat, and has
 no side-stripe accents ([decision](../decisions/OPEN_DECISIONS.md#owner-decisions-student-web-redesign-and-its-live-release--2026-12-20)). The owner (the only reviewer) curates the question Bank through a local admin page with an AI
 studio. Owner direction and its limits are in [decisions](../decisions/OPEN_DECISIONS.md#university-demo-product-direction--2026-11-07)
 and the [2026-11-18 launch decision](../decisions/OPEN_DECISIONS.md#public-demo-launch-and-real-full-simulation--2026-11-18).
 
 Out of scope until the owner says otherwise: topic practice (paused 2026-11-17), numeric and cloze/matching in the
-student app (removed 2026-11-21), production authentication, payments, live AI during exams.
+student app (removed 2026-11-21), live AI during exams. Google accounts, paw points and QR payments were approved on 2026-12-22
+(ADR-018) and are not built yet.
 
 ## Deployed
 

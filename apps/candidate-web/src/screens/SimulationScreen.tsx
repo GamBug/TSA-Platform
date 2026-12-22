@@ -23,11 +23,13 @@ const SECTION_SHORT: Record<SectionId, string> = { math: 'Toán', reading: 'Đ�
 const SECTION_TO_DOMAIN: Record<SectionId, string> = { math: 'MATH', reading: 'READING', science: 'SCIENCE' }
 
 /** The signed-in full test. While a test is in progress it is the whole screen: `onFocusChange(true)` hides the site header. */
-export function SimulationScreen({ onSessionLost, onFocusChange, papers = false }: {
+export function SimulationScreen({ onSessionLost, onFocusChange, onOpenPapers, papers = false }: {
   onSessionLost: (message: string) => void
   onFocusChange?: (focused: boolean) => void
-  /** The server serves pre-made papers: the full test combined from them is offered beside the random one. */
+  /** The server serves pre-made papers: the full tests put together from them are offered beside the random one. */
   papers?: boolean
+  /** Opens the list of pre-made full tests. */
+  onOpenPapers?: () => void
 }) {
   const [view, setView] = useState<SimulationView | null>(null)
   const [offers, setOffers] = useState<SimulationOffer[] | null>(null)
@@ -239,9 +241,9 @@ export function SimulationScreen({ onSessionLost, onFocusChange, papers = false 
                     </button>
                   ))}
                   {paperReady && (
-                    <button type="button" className="magic-card__cta magic-card__cta--alt" disabled={busy} data-testid="simulation-paper-create"
-                      onClick={() => run(async () => { const receipt = await papersApi.create('full', 'FULL'); await load(receipt.attemptId) })}>
-                      Giữ chỗ đề soạn sẵn
+                    <button type="button" className="magic-card__cta magic-card__cta--alt" disabled={busy} data-testid="simulation-papers"
+                      onClick={onOpenPapers}>
+                      Chọn đề soạn sẵn
                     </button>
                   )}
                   {offers?.length === 0 && !paperReady && <p data-testid="simulation-empty">Hiện chưa có bài thi thử đầy đủ nào được mở.</p>}

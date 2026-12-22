@@ -62,7 +62,7 @@ export function formatDemoSummary(demo) {
   const simulation = report.fullSimulation;
   const lines = [
     '',
-    'TSA Practice — university demo (unofficial practice, not affiliated with HUST, non-profit)',
+    'TSA Practice — university demo (unofficial practice, not affiliated with HUST)',
     mode === 'REHEARSAL'
       ? 'Content mode: REHEARSAL — synthetic items written for rehearsal; every student page is labelled.'
       : 'Content mode: PUBLISHED — only owner-approved, published Bank items reach students.',

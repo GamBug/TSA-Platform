@@ -1,5 +1,5 @@
-// Pre-made papers (ADR-017): each section card lists the owner's original papers, and the full-test card combines one
-// paper per section. A section paper then runs as a section test (v4); the pre-made full test as a full test (v6).
+// Pre-made papers (ADR-017, ADR-019): each section card lists the owner's original papers, and the full-test card the full
+// tests the owner put together from them. A section paper runs as a section test (v4); a full test as a full test (v6).
 import { request, SimulationError } from './simulation'
 
 export type PaperScope = 'MATH' | 'READING' | 'SCIENCE' | 'FULL'
@@ -17,10 +17,40 @@ export interface PaperOffering {
   attemptCount: number
 }
 
+/** A full test the owner put together: a name and one paper per section. */
+export interface HandPickedFullTest {
+  fullTestId: string
+  name: string
+  papers: Record<Exclude<PaperScope, 'FULL'>, string>
+  substituteCount: number
+  attemptCount: number
+}
+
 export interface PaperCatalog {
   scope: PaperScope
   items: PaperOffering[]
-  full: { available: boolean; questionCount: number; durationSeconds: number; attemptCount: number } | null
+  full: { available: boolean; questionCount: number; durationSeconds: number; attemptCount: number; tests: HandPickedFullTest[] } | null
+}
+
+/** One line of the "Đề soạn sẵn" list: a section paper or a full test. */
+export interface PaperChoice {
+  id: string
+  name: string
+  detail: string
+  questionCount: number
+  durationSeconds: number
+  substituteCount: number
+  attemptCount: number
+}
+
+/** The choices of a card's list. */
+export function paperChoices(catalog: PaperCatalog): PaperChoice[] {
+  const { full } = catalog
+  if (full) {
+    return full.tests.map(({ fullTestId, papers, ...test }) => ({ ...test, id: fullTestId, questionCount: full.questionCount,
+      durationSeconds: full.durationSeconds, detail: `Toán: ${papers.MATH} · Đọc hiểu: ${papers.READING} · Khoa học: ${papers.SCIENCE}` }))
+  }
+  return catalog.items.map(({ offeringId, source, ...paper }) => ({ ...paper, id: offeringId, detail: source }))
 }
 
 export interface PaperReceipt { attemptId: string; formId: string; scope: PaperScope }
@@ -43,7 +73,7 @@ async function paperRequest<T>(path: string, body?: unknown): Promise<T> {
 
 export const papersApi = {
   list: (scope: PaperScope) => paperRequest<PaperCatalog>(`/api/v6/papers?scope=${scope}`),
-  /** A section paper by its offering, or the pre-made full test ('full'). */
+  /** A section paper by its offering, or a full test by its id. */
   create: (target: string, scope: PaperScope) =>
     paperRequest<PaperReceipt>(`/api/v6/papers/${encodeURIComponent(target)}/attempts`, { scope }),
 }

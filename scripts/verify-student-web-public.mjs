@@ -174,7 +174,7 @@ async function journey(browser, viewport, label) {
   await a.byId('submit-confirm').click();
   await a.byId('result').waitFor({ timeout: 30_000 });
   assert.equal((await a.byId('result-score').innerText()).replace(/\s+/g, ''), `${count}/${count}`);
-  assert.match(await a.byId('demo-notice').innerText(), /Dự án phi lợi nhuận/);
+  assert.match(await a.byId('demo-notice').innerText(), /không liên kết với Đại học Bách khoa Hà Nội/);
   await a.snap(`${label}-result`);
 
   // A second browser is a different guest and cannot see the first guest's attempts.

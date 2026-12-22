@@ -13,7 +13,7 @@ Backlog cards: WEB-120
 
 ## Overview
 
-Trang học theo chủ đề dựng trên bản đồ kiến thức 75 chủ đề con đã có, với ghi chú ngắn bằng lời của mình và bài luyện nhỏ. Phạm vi chờ câu trả lời Q6.
+Trang học theo chủ đề dựng trên bản đồ kiến thức 75 chủ đề con đã có, với ghi chú ngắn bằng lời của mình và bài luyện nhỏ. Bản live chỉ ghi "Sắp có" (đã có ở trang chủ); phần này xây và thử ở máy cục bộ, bật bằng `DEMO_LEARNING_ENABLED`.
 
 ## Thiết kế
 

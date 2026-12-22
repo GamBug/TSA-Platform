@@ -17,7 +17,7 @@ Mỗi tài khoản có số dư paw trong một sổ chỉ ghi thêm. Máy chủ
 
 ## Thiết kế
 
-- Migration 041 (chung với tài khoản): `paw_ledger` (tài khoản, số paw, lý do, khóa chống lặp duy nhất, lượt làm, thời điểm) và
+- Migration 042 (chung với tài khoản): `paw_ledger` (tài khoản, số paw, lý do, khóa chống lặp duy nhất, lượt làm, thời điểm) và
   `paw_balance` được khóa khi ghi, có ràng buộc `>= 0`. Bảng giá nằm ở một chỗ trong mã máy chủ; trình duyệt chỉ hiển thị.
 - Trừ paw ở hai nơi tạo lượt: đề ngẫu nhiên (`src/modules/attempts`) và đề soạn sẵn (`src/modules/papers`). Khóa chống lặp là khóa
   của yêu cầu tạo đề, nên gửi lại không trừ lần hai. Mở lại bài đang làm không mất paw.
@@ -26,6 +26,7 @@ Mỗi tài khoản có số dư paw trong một sổ chỉ ghi thêm. Máy chủ
 - Nhận paw ngày: khóa `daily:<tài khoản>:<ngày Việt Nam>`.
 - Mời bạn: liên kết `/student/?ref=<mã>`, chỉ gắn khi tạo tài khoản mới; cộng khi bài đầu tiên được nộp và chấm; không tự mời;
   trần tháng; admin xem được các lượt mời bất thường.
+- `DEMO_PAW_ENABLED=false` cho tới khi chủ dự án thấy hệ thống ổn: học sinh chưa thấy giá và không bị trừ paw.
 - Admin (chỉ chủ dự án): tra số dư, cộng hoặc trừ có lý do, xem sổ.
 
 ## Todo

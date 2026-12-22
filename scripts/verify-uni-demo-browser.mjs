@@ -395,11 +395,11 @@ try {
     `"Quản trị" is an outlined button with an icon in the site header: ${JSON.stringify(adminButton)}`);
   const homeNotice = await readNotice('home');
   assert.match(homeNotice, /Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội \(HUST\)\./);
-  assert.match(homeNotice, /Dự án phi lợi nhuận: không quảng cáo, không thu phí\./);
+  assert.doesNotMatch(homeNotice, /phi lợi nhuận/);
   assert.match(homeNotice, /Nguồn nội dung: Câu hỏi tổng hợp do dự án tự biên soạn để diễn tập/);
   assert.match(homeNotice, /DIỄN TẬP · NỘI DUNG TỔNG HỢP/);
   await capture('01-student-home-notices');
-  report.checks.push('React student home shows the three section cards and the full-test card, the "Quản trị" button and the unofficial/not-affiliated, non-profit and content-source notices with the rehearsal label');
+  report.checks.push('React student home shows the three section cards and the full-test card, the "Quản trị" button and the unofficial/not-affiliated and content-source notices with the rehearsal label');
 
   // 3. Section practice (topic practice is paused) from its card, answered correctly, to a released result.
   await click('start-MATH');
@@ -809,7 +809,7 @@ try {
     const liveStudioDir = path.join(liveWork, 'ai-studio');
     await writeLiveStudioFixture(liveStudioDir);
     liveDemo = await startUniDemo({ mode: 'PUBLISHED', sourceDataDirectory: liveBankDir, imageStoreDirectory: liveImages, port: 0,
-      publicOrigin: liveOrigin, sourceCredit: 'Câu hỏi kiểm thử trình duyệt phi lợi nhuận.', liveAdminEnabled: true,
+      publicOrigin: liveOrigin, sourceCredit: 'Câu hỏi kiểm thử trình duyệt.', liveAdminEnabled: true,
       aiStudioDirectory: liveStudioDir,
       adminEnv: { DEMO_BANK_SYNC: 'true', DEMO_ADMIN_PASSWORD: LIVE_ADMIN_PASSWORD, DEMO_SUBADMIN_USERNAME: 'LiveHelper', DEMO_SUBADMIN_PASSWORD: 'helper-strong-password',
         OPENROUTER_FREE_API_KEY: 'fake-free-key-browser-check' },

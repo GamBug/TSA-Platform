@@ -363,7 +363,7 @@ async function sectionPractice(browser, viewport, label, layoutOnly = false, ent
   await byId('submit-confirm').click();
   await byId('result').waitFor({ timeout: 30_000 });
   assert.equal((await byId('result-score').innerText()).replace(/\s+/g, ''), `${count}/${count}`, 'every question graded correct');
-  assert.match(await byId('demo-notice').innerText(), /Dự án phi lợi nhuận/);
+  assert.match(await byId('demo-notice').innerText(), /không liên kết với Đại học Bách khoa Hà Nội/);
   await byId('review-open').click();
   await byId('review').waitFor();
   await assertTapTargets(page);
@@ -543,8 +543,8 @@ async function startDemo(env = {}) {
 
 /**
  * Pre-made papers on a demo that serves them. Every card offers "Đề soạn sẵn" beside "Đề ngẫu nhiên". The Reading paper
- * opens as a 20-question section test, is graded and can be taken again. The full-test card reserves the full test
- * combined from the papers, which the full-test page then resumes, runs and lists as pre-made.
+ * opens as a 20-question section test, is graded and can be taken again. The full-test card lists the full tests put
+ * together from the papers; the chosen one is reserved, then the full-test page resumes, runs and lists it as pre-made.
  */
 async function paperJourney(browser, viewport, label) {
   const { page, problems, byId, snap } = await journeyPage(browser, viewport);
@@ -592,6 +592,12 @@ async function paperJourney(browser, viewport, label) {
   await byId('home').waitFor();
 
   await byId('full-test-paper').click();
+  await byId('paper-item').waitFor();
+  assert.equal(await page.locator('[data-testid="paper-item"]').count(), 1, 'the full-test card lists the one hand-picked full test');
+  assert.match(await byId('paper-item').innerText(), /Full đề diễn tập 01[\s\S]*Toán: Đề diễn tập A · Đọc hiểu: Đề diễn tập A · Khoa học: Đề diễn tập A[\s\S]*100 câu/);
+  await assertTapTargets(page);
+  await snap(`${label}-papers-full-list`);
+  await byId('paper-start').click();
   await page.waitForURL(/mode=simulation/);
   await byId('demo-start').waitFor({ timeout: 30_000 });
   await snap(`${label}-papers-full-reserved`);
@@ -607,10 +613,14 @@ async function paperJourney(browser, viewport, label) {
   const finished = page.locator('[data-testid="simulation-home"] li', { hasText: 'Đề soạn sẵn ·' }).first();
   await finished.waitFor();
   assert.match(await finished.innerText(), /Đề soạn sẵn · 0\/100 câu đúng/, 'the history marks the pre-made full test');
-  assert.equal(await byId('simulation-paper-create').count(), 1, 'the full-test page offers the pre-made full test again');
   await snap(`${label}-papers-full-home`);
+  await byId('simulation-papers').click();
+  await byId('paper-item').waitFor();
+  assert.match(await byId('paper-meta').innerText(), /đã làm 1 lần/, 'the full-test page lists the full tests again, with the attempt counted');
+  await byId('paper-back').click();
+  await byId('simulation-home').waitFor();
   assert.deepEqual(problems, []);
-  report.checks.push(`${label}: pre-made papers: two choices on all four cards, the Reading paper (20 questions) graded 0/20 and offered again, the pre-made full test reserved from the card, run and graded 0/100, and listed as pre-made`);
+  report.checks.push(`${label}: pre-made papers: two choices on all four cards, the Reading paper (20 questions) graded 0/20 and offered again, the hand-picked full test chosen from the card's list, run and graded 0/100, and listed as pre-made`);
   await page.close();
 }
 
