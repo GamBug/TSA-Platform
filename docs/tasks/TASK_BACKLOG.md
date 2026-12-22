@@ -178,11 +178,11 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 - Acceptance: One reward per new account; self-invites and rewards over the cap are refused.
 - Verify: new ledger PostgreSQL suite, `npm run verify:student`, `npm run verify`.
 
-## PAY-103 Mua paw tự động bằng QR (SePay, gói thử 1.000 đ)
+## PAY-103 Mua paw tự động bằng QR (SePay, đơn thử 1.000 đ)
 
-- Status: READY after `PAY-101`; the live test package waits for the owner's SePay account · Priority: P1 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
-- Scope: [phase 6](../../plans/261222-1506-meomuop-launch/phase-06-qr-packages.md): migration 043, orders that buy paw, the package labelled "Test của admin, người dùng vui lòng bỏ qua", signed webhook, QR screen, reconciliation; off by default.
-- Acceptance: In SePay test mode one correct transfer adds its paw exactly once; a bad signature, a replay or an underpayment does not.
+- Status: READY after `PAY-101`; the live test order waits for the owner's SePay account · Priority: P1 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 6](../../plans/261222-1506-meomuop-launch/phase-06-qr-packages.md): migration 043, orders that buy paw, a 1.000 đ order that only tests the QR scan (no paw) labelled "Test của admin, người dùng vui lòng bỏ qua", signed webhook, QR screen, reconciliation; off by default.
+- Acceptance: In SePay test mode one correct transfer is confirmed exactly once, and a paw order adds its paw exactly once; a bad signature, a replay or an underpayment does not.
 - Verify: new payment PostgreSQL suite, `npm run test:demo:public`, `npm run verify:db`, `npm run verify`.
 
 ## WEB-120 Góc học tập theo chủ đề

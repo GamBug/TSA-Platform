@@ -13,12 +13,13 @@ Backlog cards: PAY-103
 
 ## Overview
 
-Học sinh chọn gói, quét VietQR, hệ thống nhận webhook SePay và cộng paw tự động. Gói đầu tiên là gói thử 1.000 đ, được phép hiện trên bản live với dòng "Test của admin, người dùng vui lòng bỏ qua".
+Học sinh chọn gói, quét VietQR, hệ thống nhận webhook SePay và cộng paw tự động. Trước đó có một đơn thử 1.000 đ chỉ để kiểm tra việc quét QR và tự xác nhận tiền về: không cộng paw, được phép hiện trên bản live với dòng "Test của admin, người dùng vui lòng bỏ qua".
 
 ## Thiết kế
 
 - Migration 043: `payment_orders` (mã đơn, tài khoản, gói, số tiền, trạng thái, hạn) và `payment_events` (mã giao dịch SePay duy nhất,
-  nội dung gốc). Gói, giá và số paw lấy từ cấu hình; gói thử là 1.000 đ được 10 paw (giả định, chủ dự án đổi được).
+  nội dung gốc). Gói, giá và số paw lấy từ cấu hình và chưa có gói bán nào cho tới khi chủ dự án đặt giá; đơn thử 1.000 đ chỉ
+  chuyển sang "Đã nhận tiền".
 - `GET /api/v7/packages`, `POST /api/v7/orders`, `GET /api/v7/orders/{id}` và `POST /webhooks/sepay`. Mã QR chứa số tiền và mã đơn ngắn.
 - Webhook: đọc nội dung thô, kiểm tra HMAC-SHA256 với `X-SePay-Signature` và `X-SePay-Timestamp`, từ chối lệch quá 5 phút, chỉ nhận tiền
   vào đúng tài khoản. Giao dịch lặp trả 200 mà không cộng lại.
@@ -32,7 +33,7 @@ Học sinh chọn gói, quét VietQR, hệ thống nhận webhook SePay và cộ
 - [ ] Màn hình chọn gói và mã QR, tự cập nhật khi tiền về
 - [ ] Danh sách giao dịch cần xử lý và lệnh đối soát
 - [ ] Chủ dự án mở SePay chế độ thử; chạy một giao dịch thử trọn vẹn
-- [ ] Nhãn "Test của admin, người dùng vui lòng bỏ qua" trên gói thử ở bản live
+- [ ] Nhãn "Test của admin, người dùng vui lòng bỏ qua" trên đơn thử quét QR ở bản live
 
 ## Kiểm tra
 

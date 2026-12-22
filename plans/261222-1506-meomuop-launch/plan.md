@@ -29,7 +29,7 @@ Paw chỉ mở cho học sinh khi chủ dự án thấy hệ thống ổn.
 | Đề soạn sẵn, một phần | −10 | Làm lại tính như một lượt mới |
 | Full đề ngẫu nhiên | −10 | |
 | Full đề soạn sẵn | −20 | Đề do chủ dự án ghép tay, học sinh chọn trong danh sách |
-| Mua paw bằng QR | +10 (giả định) | Gói thử 1.000 đ; số paw là cấu hình, chủ dự án đổi được |
+| Mua paw bằng QR | Chưa định | Chủ dự án đặt gói và giá trước khi mở bán |
 
 Người mới có 35 paw trong ngày đầu, đủ một full đề soạn sẵn, một full đề ngẫu nhiên và một đề ngẫu nhiên từng phần. Sau đó
 5 paw mỗi ngày đủ một đề ngẫu nhiên từng phần. Mời bạn (+50) lớn hơn thưởng đăng ký (+30), nên phải chờ bài nộp đầu tiên và
@@ -76,7 +76,7 @@ ngoài: DNS, Google Cloud, SePay và lệnh trên VPS.
 
 ## Thu tiền
 
-Tiền thật dùng để mua paw. Phần mua chạy bằng công tắc riêng: bản live chỉ hiện gói thử 1.000 đ có nhãn của admin, còn giá paw
+Tiền thật dùng để mua paw. Phần mua chạy bằng công tắc riêng: bản live chỉ hiện đơn thử quét QR 1.000 đ có nhãn của admin (không cộng paw), còn giá paw
 của từng đề chưa áp dụng cho học sinh cho tới khi chủ dự án bật. Thuế và đăng ký kinh doanh trực tuyến do chủ dự án lo.
 
 ## Ràng buộc
@@ -95,7 +95,7 @@ Ngoài phạm vi: ứng dụng di động, thanh toán thẻ, bảng xếp hạn
 1. `https://meomuop.me` mở trang học sinh; tên miền cũ chuyển hướng 301; `/healthz` trả 200.
 2. Đăng nhập Google trên hai thiết bị cho cùng lịch sử và cùng số dư.
 3. Mỗi dòng của bảng giá có kiểm thử; gửi lặp hay gửi đồng thời không trừ hoặc cộng hai lần.
-4. Ở chế độ thử SePay, một giao dịch đúng số tiền nâng gói đúng một lần; sai chữ ký hoặc thiếu tiền thì không.
+4. Ở chế độ thử SePay, một giao dịch đúng số tiền được xác nhận đúng một lần (đơn mua paw thì cộng paw đúng một lần); sai chữ ký hoặc thiếu tiền thì không.
 5. Tài khoản và sổ paw còn nguyên sau khi khởi động lại, sao lưu, khôi phục và xoay kho phục vụ.
 6. Mèo mướp hiện ở mọi màn hình chờ, đứng yên khi bật giảm chuyển động.
 7. Góc học tập có ghi chú cho mọi chủ đề trong bản đồ kiến thức.
@@ -110,7 +110,7 @@ Trả lời ngày 22/12/2026 lúc 16:22–16:24 ([quyết định](../../docs/de
 | Q1 | Duyệt ADR-018 (hai migration, API v7, đăng nhập Google trực tiếp)? | Duyệt |
 | Q2 | Thu tiền thật? | Có: tiền thật mua paw, đề vẫn làm miễn phí nếu chăm tích paw. Bỏ điều kiện "phi lợi nhuận, không gói trả phí" |
 | Q3 | Khách chưa đăng nhập được làm gì? | Một đề soạn sẵn, sau đó được mời đăng nhập |
-| Q4 | Có những gói nào, giá bao nhiêu? | Gói thử 1.000 đ; được đưa lên bản live với dòng "Test của admin, người dùng vui lòng bỏ qua" |
+| Q4 | Có những gói nào, giá bao nhiêu? | Chưa định. 1.000 đ chỉ để thử hệ thống quét QR, không cộng paw; được đưa lên bản live với dòng "Test của admin, người dùng vui lòng bỏ qua" |
 | Q5 | Mời bạn: ai nhận 50 paw, trần bao nhiêu? | Như đề xuất: người mời, tối đa 5 bạn mỗi tháng |
 | Q6 | Góc học tập bản đầu gồm gì? | Bản live ghi "Sắp có"; xây và thử ở máy cục bộ trước |
 | Thêm | Full đề soạn sẵn 100 câu | Chủ dự án ghép tay, học sinh chọn trong danh sách |

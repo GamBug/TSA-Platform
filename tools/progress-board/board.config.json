@@ -384,7 +384,7 @@
       "effort": "~1,5 giờ Claude",
       "cards": ["PAY-103"],
       "dependsOn": ["PR-M5"],
-      "scope": "Migration 043, mua paw bằng QR, webhook có chữ ký, cộng paw đúng một lần, đối soát; gói thử 1.000 đ có nhãn của admin.",
+      "scope": "Migration 043, mua paw bằng QR, webhook có chữ ký, cộng paw đúng một lần, đối soát; đơn thử quét QR 1.000 đ có nhãn của admin, không cộng paw.",
       "gate": "npm run verify && npm run verify:db && npm run test:demo:public"
     },
     {

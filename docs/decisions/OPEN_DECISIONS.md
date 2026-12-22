@@ -11,8 +11,9 @@ qua." and "Danh sách để chọn (đề xuất)"). This approves the design an
    2026-11-11 is dropped, and the site no longer says it.
 2. **Content rights.** The owner states full control of the tests and takes the legal responsibility: "giờ đề thuộc toàn quyền kiểm soát
    của tôi, quyền pháp lý do tôi chịu". New rights records in the Bank cite this statement; earlier records stay as written.
-3. **Test price.** 1.000 đ for now. This one package may appear on the live site, labelled "Test của admin, người dùng vui lòng bỏ qua".
-   ASSUMPTION: it buys 10 paw until the owner sets another number.
+3. **QR test.** One order of 1.000 đ only tests the QR scan and the automatic confirmation; it is not a price and gives no paw (owner, 17:10:
+   "1000 chỉ để thử hệ thống quét qr thôi."). It may appear on the live site, labelled "Test của admin, người dùng vui lòng bỏ qua". The
+   paw packages and their prices are not decided; the owner sets them before sales open.
 4. **Paw stays off for students** until the owner finds the system stable and starts the business.
 5. **Guests.** One pre-made test without an account, then an invitation to sign in.
 6. **Invites.** As proposed: +50 for the inviter when the friend hands in a first test, at most five friends a month.
