@@ -9,7 +9,9 @@ import { createAllocationFixture } from '../assembly/fixtures.mjs';
 
 const RATE = { capacity: 100, refillPerSecond: 1 };
 async function setup(t, { ttl = false, two = false, createdSecond = false, naturalRights = false } = {}) {
-  const rightsUntil = naturalRights ? new Date(Date.now() + 6000).toISOString() : null;
+  // The clock starts before the cluster exists, and creating the attempt needs about three seconds of validity left, so
+  // this leaves twelve seconds for the setup on a busy machine.
+  const rightsUntil = naturalRights ? new Date(Date.now() + 15_000).toISOString() : null;
   const f = await createAllocationFixture({ questionCount: 4,
     ...(naturalRights ? { sourceOptions: { validTo: rightsUntil } } : {}) });
   let workerPool;
@@ -233,7 +235,7 @@ test('withdrawal cancels unstarted attempts and invalidates active attempts with
 test('natural rights expiry takes precedence over elapsed grading without a fanout request', async (t) => {
   const { f, attempts: [a], sweep, rightsUntil } = await setup(t, { naturalRights: true });
   const frozen = await seal(f, a.formId);
-  const end = Date.now() + 8000;
+  const end = Date.now() + 17_000;
   while (!(await f.pool.query('SELECT clock_timestamp()>=$1::timestamptz AS elapsed', [rightsUntil])).rows[0].elapsed) {
     assert.ok(Date.now() < end, 'the original rights validity boundary elapses');
     await new Promise((resolve) => setTimeout(resolve, 10));
