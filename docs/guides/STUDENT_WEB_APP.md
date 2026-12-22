@@ -75,8 +75,9 @@ Behind `DEMO_PAPERS_ENABLED=true` (default `false`; [ADR-017](../decisions/OPEN_
 published section papers ("Phần N: …"): the paper's name and source, "20 câu · 30 phút", the substitutes it contains and
 how often the student took it. "Làm đề này" ("Làm lại đề này" after a first attempt) starts it at once, in the original
 paper's order and with the section's clock (60/30/60 minutes). Without a published paper the list says so and offers the
-random test. On the full-test card, and on the signed-in full-test page as "Giữ chỗ đề soạn sẵn", "Đề soạn sẵn"
-reserves a full test that the server combines from one published Math, Reading and Science paper; its history row starts
+random test. On the full-test card, and on the signed-in full-test page as "Chọn đề soạn sẵn", "Đề soạn sẵn" lists the full
+tests the owner put together ([ADR-019](../decisions/OPEN_DECISIONS.md#adr-019--hand-picked-full-tests-approved-2026-12-22)): the name, its Math,
+Reading and Science papers, "100 câu · 150 phút", substitutes and attempts. The chosen one is reserved and opens on the full-test page; its history row starts
 with "Đề soạn sẵn · ". The app learns the switch from `papers.enabled` in `/local/demo-notice` and then reads the full
 test through `/api/v6` (the v5 routes plus fixed forms); section papers use the v4 section-test views. A student with
 another test open is taken back to it first.
@@ -102,8 +103,9 @@ another test open is taken back to it first.
 - A returning guest does not meet questions from their last three tests when stock allows, and a test spreads over
   the handbook topics instead of piling up one kind ([ADR-016](../decisions/OPEN_DECISIONS.md#adr-016--topic-labels-topic-spread-selection-a-three-attempt-reuse-window-and-long-lived-guest-sessions-approved-2026-12-18)).
   The guest is the browser's cookie and lasts 30 days.
-- The unofficial, non-profit and content-source notices come from the same server notice as the old app
+- The unofficial and content-source notices come from the same server notice as the old app
   and appear on the home, "Thi từng phần", the sign-in, About and result pages.
+- The home shows "Góc học tập" with the label "Sắp có" below the cards; it opens nothing yet.
 
 ## Verify
 
@@ -122,7 +124,7 @@ cards and the full-test and Reading cards open with the same guest; the signed-i
 and no horizontal scroll; the full-test result is still shown 4 seconds after it appears. It then restarts the demo with
 `DEMO_PAPERS_ENABLED=true` and a rehearsal paper ("Đề diễn tập A", one gap filled by a substitute) and, at desktop width
 and at 360 px, checks that every card shows both buttons on one line each with 44 px targets, takes the 20-question Reading
-paper (0/20), sees "đã làm 1 lần" and "Làm lại đề này", and takes the pre-made full test (0/100) with its history row.
+paper (0/20), sees "đã làm 1 lần" and "Làm lại đề này", and takes the full test "Full đề diễn tập 01" from its list (0/100) with its history row.
 `STUDENT_WEB_PAPERS_ONLY=true` runs only these paper journeys.
 
 ## Design reference

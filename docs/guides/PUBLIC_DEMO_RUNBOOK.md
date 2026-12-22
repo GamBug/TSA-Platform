@@ -232,7 +232,7 @@ Implemented in phase 5 (`CONTENT-107`) with unit tests for the tag file, the mer
 ## Pre-made tests
 
 `DEMO_PAPERS_ENABLED=true` turns on "Đề soạn sẵn" ([ADR-017](../decisions/OPEN_DECISIONS.md#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18)):
-the `/api/v6` routes, the two buttons on every student card and the pre-made full test. It is `false` by default and
+the `/api/v6` routes, the two buttons on every student card and the list of pre-made full tests. It is `false` by default and
 `start-uni-demo` refuses any other value than `true` or `false`. Students see only the sections published in the Bank; the
 serving copy carries the papers, their publications and withdrawals with the rest of the Bank. Going live takes the owner's
 approval for each step: register the papers on the server Bank (`npm run bank:papers -- apply`), fill or publish each
@@ -248,6 +248,9 @@ with `HOME=/var/lib/tsa TRACK_B_DATA_DIRECTORY=/var/lib/tsa/track-b PG_BIN=/usr/
 files of the kíp papers' batch (`question-inbox/math/imported/*SRC-MATH-261124-A*`) to a private folder whose path
 contains `/imported/`, pass its parent with `--inbox`, and remove it afterwards. Start the service again at the end
 ([first rollout](../../plans/reports/live-rollout-261219-0023-premade-tests.md)).
+
+Pre-made full tests are put together by hand ([admin page](ADMIN_PAGE.md#original-papers), migration `041`). A release with that migration shows
+none until the owner adds them (**Ghép đề mới** or `bank:papers full-add`), so add them in the same maintenance window.
 
 Students see a published section only when all its question versions share one taxonomy version. `bank:correct` keeps
 the parent's taxonomy, so a correction of a question withheld before the 2026-12-06 move into the test pool needs

@@ -1,5 +1,42 @@
 # Architectural decisions and open questions
 
+## Owner decisions: paid paw, guest limit and hand-picked full tests — 2026-12-22
+
+Approval identity: the human project owner, in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-22 16:22–16:24. Evidence: the
+owner's numbered answers to the questions of the [Mèo Mướp plan](../../plans/261222-1506-meomuop-launch/plan.md) and two answers to
+approval questions ("Duyệt! nhưng mà riêng phần nạp 1000đ có thể đưa lên live url, ghi là test của admin, người dùng vui lòng bỏ
+qua." and "Danh sách để chọn (đề xuất)"). This approves the design and local work; each release and server step is still approved separately.
+
+1. **Real money buys paw.** Tests stay free for a student who collects paw. The condition "non-profit, no paid tier" of 2026-11-07 and
+   2026-11-11 is dropped, and the site no longer says it.
+2. **Content rights.** The owner states full control of the tests and takes the legal responsibility: "giờ đề thuộc toàn quyền kiểm soát
+   của tôi, quyền pháp lý do tôi chịu". New rights records in the Bank cite this statement; earlier records stay as written.
+3. **Test price.** 1.000 đ for now. This one package may appear on the live site, labelled "Test của admin, người dùng vui lòng bỏ qua".
+   ASSUMPTION: it buys 10 paw until the owner sets another number.
+4. **Paw stays off for students** until the owner finds the system stable and starts the business.
+5. **Guests.** One pre-made test without an account, then an invitation to sign in.
+6. **Invites.** As proposed: +50 for the inviter when the friend hands in a first test, at most five friends a month.
+7. **Learning corner.** The live site says "Sắp có"; it is built and tested locally first.
+8. **Pre-made full tests are put together by hand** by the owner and no longer combined at random; students choose from a list.
+
+## ADR-019 — Hand-picked full tests (approved 2026-12-22)
+
+Approval: item 8 above. Status: APPROVED. Amends the combined full test of
+[ADR-017](#adr-017--original-papers-as-pre-made-tests-approved-2026-12-18).
+
+- **Migration `041_hand_picked_full_tests.sql` (additive, append-only).** `tsa.original_paper_full_tests` holds a name and one Math, one
+  Reading and one Science paper; `tsa.original_paper_full_test_withdrawals` closes one. A change withdraws a full test and adds another. A
+  full test follows its papers' current publications, so a corrected section reaches it by itself, and it is hidden while one of its
+  sections is not published.
+- **Refused when adding:** a section that is not published, papers on different topic lists, a name already open (upper and lower case
+  count as the same) and the same three papers twice.
+- **Contract.** `GET /api/v6/papers?scope=FULL` gains `full.tests` (id, name, the three paper names, substitutes, attempts), and
+  `POST /api/v6/papers/{id}/attempts` with scope `FULL` takes a full test's id. The old path segment `full` answers 410 `FORM_UNAVAILABLE`.
+- **Owner side.** `npm run bank:papers -- full-add|full-remove` and a panel on the admin tab **Đề gốc**: dry run, confirmation, backup, audit.
+- **Rollback.** The previous release still runs on the new schema: the database keeps its random combination for a request that names no
+  full test.
+- **Before the release** the owner puts the full tests together; until then students find an empty list and the random full test.
+
 ## Owner request: meomuop.me, accounts, paw points and paid packages — 2026-12-22
 
 Request identity: the human project owner, in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-22 15:06. The owner asked for
@@ -14,21 +51,21 @@ This records a request, not an approval to implement, deploy or charge money.
 5. **Mascot.** Codex draws a new pixel tabby ("mèo mướp") from the owner's reference photo.
 6. **Learning.** A learning area; its scope is open.
 
-Conflict to settle before any real payment: the corpus permission was recorded with the conditions "no ads, no paid tier"
-(2026-11-07, kept on 2026-11-11). The plan lists the options; until the owner decides, payments stay in test mode and off.
+The questions of this request were answered the same day ([decisions](#owner-decisions-paid-paw-guest-limit-and-hand-picked-full-tests--2026-12-22)).
 
-## ADR-018 — Google accounts, paw ledger and QR orders (proposed 2026-12-22)
+## ADR-018 — Google accounts, paw ledger and QR orders (approved 2026-12-22)
 
-Status: PROPOSED, waiting for the owner (question Q1 of the [plan](../../plans/261222-1506-meomuop-launch/plan.md)). Nothing is implemented.
+Status: APPROVED by the owner on 2026-12-22 ([decisions](#owner-decisions-paid-paw-guest-limit-and-hand-picked-full-tests--2026-12-22)). Not implemented yet.
 
-- **Accounts.** Additive migration `041`: `tsa_private.accounts` maps a Google subject to an existing-style minted guest candidate.
+- **Accounts.** Additive migration `042`: `tsa_private.accounts` maps a Google subject to an existing-style minted guest candidate.
   `tsa.users`, the strict synthetic-identity checks and the append-only attempt history do not change. Deleting an account removes
   its personal data and leaves pseudonymous attempts.
 - **Sign-in.** Google OpenID Connect directly: authorization code with PKCE, scopes `openid email profile`, the current session
   cookies. Rejected: Clerk (free Pro only while the owner is a student; identities held outside) and Appwrite (a second backend).
-- **Paw ledger.** Also in `041`: an append-only ledger with unique idempotency keys and a locked, never-negative balance. The price is
+- **Paw ledger.** Also in `042`: an append-only ledger with unique idempotency keys and a locked, never-negative balance. The price is
   charged in the transaction that creates the attempt and refunded if the attempt expires before it starts.
-- **Orders.** Additive migration `042`: payment orders and unique SePay events; HMAC-SHA256 webhook, granted exactly once.
+- **Orders.** Additive migration `043`: payment orders that buy paw, and unique SePay events; HMAC-SHA256 webhook, granted exactly once.
+- **Guest limit.** With accounts on, a guest may start one pre-made test; the next one asks for a sign-in.
 - **Contracts.** New `account-v1` and `/api/v7` routes, `/auth/google/*`, `/auth/logout` and `/webhooks/sepay`. Test creation on the
   existing v4, v5 and v6 routes gains one error, 402 `INSUFFICIENT_PAW`; their success bodies do not change.
 - **Storage.** Accounts, ledger and orders live in the persistent serving database so a charge and its attempt commit together. Serving

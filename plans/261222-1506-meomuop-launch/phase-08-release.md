@@ -17,8 +17,9 @@ Chạy toàn bộ kiểm tra, diễn tập trên bản sao rồi phát hành tro
 
 ## Các bước
 
-1. Bản phát hành thứ nhất (23/12): tên miền, rồi đăng nhập khi OAuth client sẵn sàng.
-2. Bản phát hành thứ hai (25/12): paw, mời bạn, mèo mướp, góc học tập. Thanh toán có trong bản này nhưng tắt.
+1. Bản phát hành thứ nhất (23/12): tên miền và full đề ghép tay (chủ dự án ghép đề trước), rồi đăng nhập khi OAuth client sẵn sàng.
+2. Bản phát hành thứ hai (25/12): mèo mướp, gói thử 1.000 đ có nhãn của admin; paw và mời bạn có trong bản này nhưng tắt; góc học tập
+   ghi "Sắp có".
 3. Trước mỗi lần: sao lưu Bank và kho phục vụ, diễn tập migration trên bản sao `cp -a`, chờ hết lượt đang làm.
 4. Sau mỗi lần: đăng nhập thật, nhận paw, làm một đề từng phần, khởi động lại rồi kiểm tra số dư.
 
