@@ -543,6 +543,8 @@ export function buildBoardData({
       end: String(s.end || s.start || s.id),
       kind: s.kind || 'planned',
     }))
+    // The build date decides which column is today, so the page stays right between config edits.
+    .map((s) => ({ ...s, kind: s.end < snapDate ? 'past' : s.start > snapDate ? 'planned' : 'now' }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
   const issueRefCount = new Map();
