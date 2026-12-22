@@ -73,7 +73,9 @@ the owner's machine) and create their own disposable clusters.
 | Progress board (`tools/progress-board/`, `plans/`, `docs/tasks/TASK_BACKLOG.md`) | `npm run test:progress-board` (part of `verify`), then `npm run progress:build` to refresh `tools/progress-board/index.html` |
 
 `npm run verify:db` runs the PostgreSQL suites above in sequence and prints one line per suite (`-- name ...` runs only
-those, `-- --except name ...` all others; CI runs two such groups side by side). `VERIFY_DB_STREAM=1` prints each suite's
-output as it runs and `VERIFY_DB_SUITE_MINUTES=n` stops a suite after n minutes, naming the test file it hangs in (CI
-sets both). Suites in `verify`
+those, `-- --except name ...` all others). The suites share 28 test files, so the quickest full run is
+`npm run build && npm run verify:db -- --shard 1/1`: every file once, five at a time, one line per file. CI runs four such
+shards side by side, and skips them when a change touches only documents, plans or the progress board.
+`VERIFY_DB_STREAM=1` prints output as it runs and `VERIFY_DB_SUITE_MINUTES=n` stops a suite (in a shard, a file) after n
+minutes and names the test file it hangs in (CI sets 8). Suites in `verify`
 must never need PostgreSQL: GitHub's runner has a different PostgreSQL version and the suites accept only PostgreSQL 18.6 or a later 18.x.
