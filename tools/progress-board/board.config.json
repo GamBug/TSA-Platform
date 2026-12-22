@@ -2,9 +2,9 @@
   "repo": "GamBug/TSA-Platform",
   "title": "Tiến độ TSA-Platform",
   "subtitle": "Lộ trình theo trục thời gian, kế hoạch triển khai (plans/), PR dự kiến và GitHub Issues/PRs",
-  "milestoneName": "Admin rộng hơn & quản trị trực tuyến (Phases 1–7)",
-  "milestoneDate": "2026-12-19",
-  "activePlan": "261211-1233-roomy-admin-and-live-admin",
+  "milestoneName": "Ra mắt Mèo Mướp trên meomuop.me",
+  "milestoneDate": "2026-12-25",
+  "activePlan": "261222-1506-meomuop-launch",
   "areas": {
     "WEB": { "label": "Giao diện", "short": "Giao diện", "role": "Học sinh & Admin", "order": 1 },
     "AUTH": { "label": "Phân quyền & Bảo mật", "short": "Bảo mật", "role": "Tài khoản, RBAC & 2FA", "order": 2 },
@@ -12,17 +12,19 @@
     "CONTENT": { "label": "Ngân hàng đề", "short": "Ngân hàng đề", "role": "Nội dung & Pool", "order": 4 },
     "EXAM": { "label": "Đề thi", "short": "Đề thi", "role": "Phân bổ & Kỳ thi", "order": 5 },
     "OPS": { "label": "Vận hành & Tài liệu", "short": "Vận hành", "role": "Phát hành, Hiệu năng & Tài liệu", "order": 6 },
-    "TEST": { "label": "Kiểm thử", "short": "Kiểm thử", "role": "CI & DB suites", "order": 7 }
+    "TEST": { "label": "Kiểm thử", "short": "Kiểm thử", "role": "CI & DB suites", "order": 7 },
+    "PAY": { "label": "Điểm paw & Thanh toán", "short": "Paw & QR", "role": "Sổ paw, mời bạn & nạp QR", "order": 8 }
   },
   "timeSlots": [
-    { "id": "2026-11-29", "label": "29/11", "sub": "Nền tảng", "start": "2026-11-29", "end": "2026-11-29", "kind": "past" },
-    { "id": "2026-12-06", "label": "06–07/12", "sub": "AI & Pool", "start": "2026-12-06", "end": "2026-12-07", "kind": "past" },
-    { "id": "2026-12-08", "label": "08/12", "sub": "Phát hành", "start": "2026-12-08", "end": "2026-12-08", "kind": "past" },
-    { "id": "2026-12-09", "label": "09–10/12", "sub": "Sau pitch P1–P8", "start": "2026-12-09", "end": "2026-12-10", "kind": "past" },
-    { "id": "2026-12-11", "label": "11/12", "sub": "Nay · Dọn dẹp & kế hoạch", "start": "2026-12-11", "end": "2026-12-11", "kind": "now" },
-    { "id": "2026-12-12", "label": "12–13/12", "sub": "Admin rộng · Đồng bộ trực tuyến", "start": "2026-12-12", "end": "2026-12-13", "kind": "planned" },
-    { "id": "2026-12-14", "label": "14–16/12", "sub": "AI miễn phí · Gắn nhãn", "start": "2026-12-14", "end": "2026-12-16", "kind": "planned" },
-    { "id": "2026-12-17", "label": "17–19/12", "sub": "Sức khỏe · Lịch sử · Bật trực tuyến", "start": "2026-12-17", "end": "2026-12-19", "kind": "planned" }
+    { "id": "2026-11-29", "label": "29/11", "sub": "Nền tảng", "start": "2026-11-29", "end": "2026-11-29" },
+    { "id": "2026-12-06", "label": "06–08/12", "sub": "AI, Pool & phát hành", "start": "2026-12-06", "end": "2026-12-08" },
+    { "id": "2026-12-09", "label": "09–10/12", "sub": "Sau pitch", "start": "2026-12-09", "end": "2026-12-10" },
+    { "id": "2026-12-11", "label": "11–17/12", "sub": "Admin trực tuyến", "start": "2026-12-11", "end": "2026-12-17" },
+    { "id": "2026-12-18", "label": "18–21/12", "sub": "Đề soạn sẵn & giao diện", "start": "2026-12-18", "end": "2026-12-21" },
+    { "id": "2026-12-22", "label": "22/12", "sub": "Kế hoạch & duyệt", "start": "2026-12-22", "end": "2026-12-22" },
+    { "id": "2026-12-23", "label": "23/12", "sub": "Tên miền · Google · Mèo", "start": "2026-12-23", "end": "2026-12-23" },
+    { "id": "2026-12-24", "label": "24/12", "sub": "Paw · Mời bạn · QR", "start": "2026-12-24", "end": "2026-12-24" },
+    { "id": "2026-12-25", "label": "25/12", "sub": "Học tập · Phát hành", "start": "2026-12-25", "end": "2026-12-25" }
   ],
   "plannedPrs": [
     {
@@ -309,6 +311,111 @@
       "dependsOn": ["PR-A4", "PR-A3"],
       "scope": "Read-only health strip; OWNER-only change history from the audit log; undo of the latest change via its pre-change backup and reverse actions for older ones.",
       "gate": "npm run test:admin && npm run test:demo:public && npm run verify && npm run test:demo:uni:browser"
+    },
+    {
+      "id": "PR-M2",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 2,
+      "branch": "feat/meomuop-domain",
+      "base": "main",
+      "title": "feat(ops): serve the student app on meomuop.me",
+      "start": "2026-12-23",
+      "end": "2026-12-23",
+      "effort": "~45 phút Claude",
+      "cards": ["OPS-114"],
+      "dependsOn": [],
+      "scope": "nginx, tên miền công khai, chuyển hướng 301, runbook; đổi DNS và VPS do chủ dự án duyệt.",
+      "gate": "npm run verify && npm run test:demo:public"
+    },
+    {
+      "id": "PR-M3",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 3,
+      "branch": "feat/google-accounts",
+      "base": "main",
+      "title": "feat(auth): Google sign-in linked to guest history",
+      "start": "2026-12-23",
+      "end": "2026-12-23",
+      "effort": "~2 giờ Claude",
+      "cards": ["AUTH-102"],
+      "dependsOn": ["PR-M2"],
+      "scope": "Migration 041, đăng nhập Google, nối lịch sử khách, quyền riêng tư, xóa tài khoản.",
+      "gate": "npm run verify && npm run verify:db && npm run verify:student && npm run test:student-web:public"
+    },
+    {
+      "id": "PR-M4",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 4,
+      "branch": "feat/tabby-pixel-cat",
+      "base": "main",
+      "title": "feat(web): pixel tabby mascot",
+      "start": "2026-12-23",
+      "end": "2026-12-23",
+      "effort": "~45 phút Claude + Codex",
+      "cards": ["WEB-119"],
+      "dependsOn": [],
+      "scope": "Codex vẽ mèo mướp; thay ở ứng dụng, phòng chờ và favicon.",
+      "gate": "npm run verify && npm run verify:student && npm run test:student-web:browser"
+    },
+    {
+      "id": "PR-M5",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 5,
+      "branch": "feat/paw-ledger",
+      "base": "main",
+      "title": "feat(paw): paw ledger, test prices, daily claim and invites",
+      "start": "2026-12-24",
+      "end": "2026-12-24",
+      "effort": "~2 giờ Claude",
+      "cards": ["PAY-101", "PAY-102"],
+      "dependsOn": ["PR-M3"],
+      "scope": "Sổ paw chỉ ghi thêm, trừ và hoàn paw, nhận hằng ngày, mời bạn, trang admin.",
+      "gate": "npm run verify && npm run verify:db && npm run verify:student && npm run test:student-web:browser"
+    },
+    {
+      "id": "PR-M6",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 6,
+      "branch": "feat/qr-packages",
+      "base": "main",
+      "title": "feat(pay): SePay QR packages in test mode, off by default",
+      "start": "2026-12-24",
+      "end": "2026-12-24",
+      "effort": "~1,5 giờ Claude",
+      "cards": ["PAY-103"],
+      "dependsOn": ["PR-M5"],
+      "scope": "Đơn hàng, webhook có chữ ký, nâng gói đúng một lần, đối soát; mặc định tắt.",
+      "gate": "npm run verify && npm run verify:db && npm run test:demo:public"
+    },
+    {
+      "id": "PR-M7",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 7,
+      "branch": "feat/learning-corner",
+      "base": "main",
+      "title": "feat(web): topic learning corner",
+      "start": "2026-12-25",
+      "end": "2026-12-25",
+      "effort": "~1,5 giờ Claude",
+      "cards": ["WEB-120"],
+      "dependsOn": ["PR-M5"],
+      "scope": "Trang chủ đề, ghi chú được duyệt, luyện ngắn, gợi ý chủ đề yếu.",
+      "gate": "npm run verify && npm run verify:student && npm run test:student-web:browser"
+    },
+    {
+      "id": "PR-M8",
+      "planSlug": "261222-1506-meomuop-launch",
+      "phase": 8,
+      "branch": "chore/meomuop-release",
+      "base": "main",
+      "title": "docs: record the meomuop.me release",
+      "start": "2026-12-25",
+      "end": "2026-12-25",
+      "effort": "~1 giờ Claude",
+      "cards": ["OPS-115"],
+      "dependsOn": ["PR-M2", "PR-M4", "PR-M6", "PR-M7"],
+      "scope": "Kiểm tra toàn bộ, diễn tập trên bản sao, phát hành khi chủ dự án duyệt, cập nhật tài liệu.",
+      "gate": "npm run verify && npm run verify:db && node scripts/verify-public-live.mjs https://meomuop.me --skip-load"
     }
   ],
   "dependencies": {
@@ -339,7 +446,13 @@
     "OPS-111": ["CONTENT-107"],
     "OPS-112": ["WEB-112", "WEB-113", "OPS-110", "OPS-111"],
     "WEB-114": ["WEB-112"],
-    "WEB-115": ["WEB-110"]
+    "WEB-115": ["WEB-110"],
+    "AUTH-102": ["OPS-114"],
+    "PAY-101": ["AUTH-102"],
+    "PAY-102": ["PAY-101"],
+    "PAY-103": ["PAY-101"],
+    "WEB-120": ["PAY-101"],
+    "OPS-115": ["OPS-114", "WEB-119", "PAY-102", "PAY-103", "WEB-120"]
   },
   "notes": {}
 }
