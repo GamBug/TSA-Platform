@@ -317,6 +317,16 @@ test('board.config.json timeSlots and plannedPrs maintain strict structural and 
   assert.equal(byCode['CONTENT-105'].timeSlotId, '2026-12-11');
 });
 
+test('buildBoardData marks past, current and planned columns from the build date', () => {
+  const slot = (id) => ({ id, start: id, end: id, kind: 'past' });
+  const data = buildBoardData({
+    cards: [],
+    config: { timeSlots: [slot('2026-12-22'), slot('2026-12-23'), slot('2026-12-24')] },
+    now: new Date('2026-12-22T18:00:00Z'), // already 23 December in Vietnam
+  });
+  assert.deepEqual(data.timeSlots.map((s) => s.kind), ['past', 'now', 'planned']);
+});
+
 test('renderHtml escapes script tags in cards and plans and client script runs cleanly in VM', () => {
   const md = fs.readFileSync(path.join(ROOT, 'docs/tasks/TASK_BACKLOG.md'), 'utf8');
   const config = JSON.parse(fs.readFileSync(path.join(BOARD_DIR, 'board.config.json'), 'utf8'));
