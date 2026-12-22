@@ -111,7 +111,9 @@ export async function startDisposablePostgres({ timeoutMs = DEFAULT_TIMEOUT_MS, 
       let closed = await waitForChildClose(server, 1_500);
       if (!closed) {
         server.kill('SIGKILL');
-        closed = await waitForChildClose(server, 1_000);
+        // The process is gone at once, but `close` waits for its backends to let go of the shared stderr pipe, which
+        // takes seconds on a busy machine. This bound is reached only when a cluster really stays alive.
+        closed = await waitForChildClose(server, 15_000);
       }
       if (!closed) throw new Error('Could not confirm termination of the owned PostgreSQL process; preserving its temporary directory');
     }
