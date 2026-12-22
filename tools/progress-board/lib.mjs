@@ -554,7 +554,9 @@ export function buildBoardData({
     }
   }
 
-  const normalizedPrs = prs.map((pr) => {
+  // A pull request whose work was taken out of main again is history, not progress.
+  const current = prs.filter((pr) => !/^Superseded; no longer part of `main`\./.test(pr.body || ''));
+  const normalizedPrs = current.map((pr) => {
     const haystack = `${pr.title || ''}\n${pr.body || ''}\n${pr.headRefName || ''}`;
     const codes = uniqueStrings(
       [...haystack.matchAll(/\b([A-Z]+-\d{3})\b/gi)].map((m) => m[1].toUpperCase()),

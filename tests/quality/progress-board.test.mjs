@@ -360,6 +360,15 @@ test('renderHtml escapes script tags in cards and plans and client script runs c
   assert.ok(summary.plansText.includes('giai đoạn'), `Expected plans summary, got: ${summary.plansText}`);
 });
 
+test('buildBoardData leaves out a pull request whose work was taken out of main again', () => {
+  const pr = (number, body) => ({ number, title: `PR ${number}`, state: 'MERGED', body, headRefName: `feat/branch-${number}`,
+    baseRefName: 'main', mergedAt: '2026-12-10T03:00:00Z', url: `https://example.test/pull/${number}` });
+  const data = JSON.stringify(buildBoardData({ cards: [], config: { areas: {} },
+    prs: [pr(1, 'Kept.'), pr(2, 'Superseded; no longer part of `main`.')], now: new Date('2026-12-11T03:00:00Z') }));
+  assert.ok(data.includes('feat/branch-1'));
+  assert.ok(!data.includes('feat/branch-2'));
+});
+
 test('CLI build.mjs builds index.html with plans in --no-gh offline mode', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsa-progress-board-'));
   try {
