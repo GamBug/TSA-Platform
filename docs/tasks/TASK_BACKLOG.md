@@ -206,6 +206,17 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Done
 
+## OPS-116 Rút ngắn thời gian chờ CI
+
+- Status: DONE 2026-12-22 (Claude Code) · Priority: P1 · Source: owner request, 2026-12-22 15:21
+- Problem: every pull request waited 12–15 minutes. Document-only changes ran the PostgreSQL suites, 28 test files ran twice because
+  suites share them, the suites ran in only two groups, and each pull request commit started two identical runs.
+- Scope: `.github/workflows/contracts.yml`, `scripts/verify-db.mjs`, `scripts/verify-db-shards.mjs`; no test removed or weakened. The
+  progress-board trigger follows the CI workflow's current name again.
+- Acceptance: the four shards together run every file of every suite exactly once (a test proves it); document-only pull
+  requests skip PostgreSQL.
+- Verify: `npm run test:verify-db`, `npm run verify:db -- --shard 1/1`, `npm run verify`.
+
 ## WEB-112 Roomier admin page: page scroll with a pinned question detail
 
 - Status: DONE 2026-12-11 (GitHub Copilot, merged by pull request 34; browser checks run afterwards by Claude Code) · Priority: P1 · Source: owner request of 2026-12-11 12:33 with a screenshot of the live admin ([decisions](../decisions/OPEN_DECISIONS.md#owner-decisions-roomier-admin-page-and-live-admin--2026-12-11))

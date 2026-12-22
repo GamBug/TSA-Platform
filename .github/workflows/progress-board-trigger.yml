@@ -4,7 +4,7 @@ name: Trigger progress board
 # (PR opened, updated, or merged), without checking out untrusted PR code.
 on:
   workflow_run:
-    workflows: ["Contract and offline verification"]
+    workflows: ["Platform verification"]
     types: [completed]
 
 permissions:

@@ -107,7 +107,7 @@ Commands run on 2026-12-10 on local `main` (Phases 1–8, including `EXAM-102` A
 | `PG_BIN=/usr/lib/postgresql/18/bin npm run test:student-web:public` (run 2026-12-10 on `main`) | PASS (`1280`/`768`/`360`, general feedback, view-only `AdminBao`, static `/waiting-room.html` check) |
 | Shaped 6-full-test verification on `cp -a` Bank copy (run 2026-12-10) | PASS (migration `037` applied on copy; 6 full tests committed, 600 unique questions; Test 1 Math `16/12/12`, Reading `8/7/5`, Science `16/12/12`; Test 2 Science `16/12/12`; per-section unshaped fallback on remaining tests) |
 | `scripts/benchmark-capacity.mjs` (local `cp -a` Bank copy, `--levels 5,10,20,35,50`) | PASS (`50/50` zero-error after `examPool max: 16` / `identityPool max: 8`; `recommendedMaxActiveDevices: 32`) |
-| GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites) |
+| GitHub CI (`verify` + `verify-db`, `TEST-101`) | PASS (2 consecutive green runs on `main`: `4847569` at `82342b0` in `14m27s` and `4848926` at `82d09f4` in `17m57s`, 28/28 PG suites). Since 2026-12-22 CI runs each PostgreSQL test file once in four shards and skips them for document-only changes |
 | Real Jev 1.16 request (5 Science questions of a studio batch, the studio's rater and ledger, run 2026-12-18) | PASS (5/5 answered by `typesafe/jev-1.16-20261216`, $0.000151; ledger 16 calls, $0.000823 of $0.90; 4/5 at the studio's decided level, one a level higher at confidence 0.35) |
 
 Not run: `test:real-pool:browser`,
