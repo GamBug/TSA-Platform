@@ -339,7 +339,7 @@
       "effort": "~2 giờ Claude",
       "cards": ["AUTH-102"],
       "dependsOn": ["PR-M2"],
-      "scope": "Migration 041, đăng nhập Google, nối lịch sử khách, quyền riêng tư, xóa tài khoản.",
+      "scope": "Migration 042, đăng nhập Google, nối lịch sử khách, khách làm một đề soạn sẵn rồi mời đăng nhập, quyền riêng tư, xóa tài khoản.",
       "gate": "npm run verify && npm run verify:db && npm run verify:student && npm run test:student-web:public"
     },
     {
@@ -369,7 +369,7 @@
       "effort": "~2 giờ Claude",
       "cards": ["PAY-101", "PAY-102"],
       "dependsOn": ["PR-M3"],
-      "scope": "Sổ paw chỉ ghi thêm, trừ và hoàn paw, nhận hằng ngày, mời bạn, trang admin.",
+      "scope": "Sổ paw chỉ ghi thêm, trừ và hoàn paw, nhận hằng ngày, mời bạn, trang admin; tắt với học sinh cho tới khi chủ dự án bật.",
       "gate": "npm run verify && npm run verify:db && npm run verify:student && npm run test:student-web:browser"
     },
     {
@@ -384,7 +384,7 @@
       "effort": "~1,5 giờ Claude",
       "cards": ["PAY-103"],
       "dependsOn": ["PR-M5"],
-      "scope": "Đơn hàng, webhook có chữ ký, nâng gói đúng một lần, đối soát; mặc định tắt.",
+      "scope": "Migration 043, mua paw bằng QR, webhook có chữ ký, cộng paw đúng một lần, đối soát; gói thử 1.000 đ có nhãn của admin.",
       "gate": "npm run verify && npm run verify:db && npm run test:demo:public"
     },
     {
@@ -399,7 +399,7 @@
       "effort": "~1,5 giờ Claude",
       "cards": ["WEB-120"],
       "dependsOn": ["PR-M5"],
-      "scope": "Trang chủ đề, ghi chú được duyệt, luyện ngắn, gợi ý chủ đề yếu.",
+      "scope": "Trang chủ đề, ghi chú được duyệt, luyện ngắn, gợi ý chủ đề yếu; bản live ghi Sắp có, làm ở máy cục bộ trước.",
       "gate": "npm run verify && npm run verify:student && npm run test:student-web:browser"
     },
     {
