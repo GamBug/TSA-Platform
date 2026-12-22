@@ -6,7 +6,7 @@
 import { findImportTarget } from '../practice-pool.mjs';
 import { readLatestRatings } from '../difficulty-store.mjs';
 import { effectiveDifficulty } from './difficulty-rating.mjs';
-import { readPaperStatus } from '../original-papers.mjs';
+import { readFullTests, readPaperStatus } from '../original-papers.mjs';
 
 const SNAPSHOT_SQL = `
   SELECT v.id, v.question_id, v.version_no, v.schema_version, v.section::text AS section, v.domain_id, v.skill_ids,
@@ -171,10 +171,10 @@ export function toSummary(detail) {
   });
 }
 
-/** The original papers of a Bank; a Bank still without the paper registry has none. */
-async function readPapers(pool) {
+/** The original papers of a Bank, or its hand-picked full tests; a Bank still without those tables has none. */
+async function readPapers(pool, read) {
   try {
-    return await readPaperStatus(pool);
+    return await read(pool);
   } catch (error) {
     if (error?.code === '42P01' || error?.code === '42883') return [];
     throw error;
@@ -187,8 +187,8 @@ async function readPapers(pool) {
  * owner labels them) shows those versions as unrated.
  */
 export async function readBankSnapshot(pool, { hideRatingsOf = new Set() } = {}) {
-  const [versions, images, importTaxonomyId, ratings, papers] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
-    findImportTarget(pool), readLatestRatings(pool), readPapers(pool)]);
+  const [versions, images, importTaxonomyId, ratings, papers, fullTests] = await Promise.all([pool.query(SNAPSHOT_SQL), pool.query(IMAGE_SQL),
+    findImportTarget(pool), readLatestRatings(pool), readPapers(pool, readPaperStatus), readPapers(pool, readFullTests)]);
   const codeOf = new Map(images.rows.map((row) => [row.id, row.asset_code ?? `IMG-${row.id.slice(0, 8).toUpperCase()}`]));
   // Each version carries the readable code of every image it shows, keyed by asset version id.
   const details = versions.rows.map((row) => {
@@ -210,6 +210,8 @@ export async function readBankSnapshot(pool, { hideRatingsOf = new Set() } = {})
     readAt: new Date().toISOString(),
     // The original papers, one row per section: gaps, substitutes and the publication students see.
     papers: Object.freeze(papers),
+    // The full tests put together from those papers by hand.
+    fullTests: Object.freeze(fullTests),
     // Where the inbox and the studio import drafts and what Publish approves (the test pool since D1).
     importTaxonomyId,
     total: details.length,

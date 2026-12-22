@@ -96,3 +96,39 @@ test('a serving copy takes in a pre-made paper section published and withdrawn a
     await serving.end();
   }
 });
+
+test('a serving copy takes in a full test the owner put together and its withdrawal', { timeout: 180_000 }, async (t) => {
+  const f = await createSimulationFixture();
+  t.after(() => f.close());
+  const rows = (await f.pool.query('SELECT id, section::text AS section, content_hash FROM tsa.question_versions WHERE id = ANY($1::uuid[]) ORDER BY id',
+    [f.questions.map((question) => question.versionId)])).rows;
+  const paperId = '5c1d9a42-7e36-4b0f-8a25-93d6e4f1b7c8';
+  await f.pool.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by) VALUES($1,'SYNC-FULL','Đề đồng bộ','Nguồn thử nghiệm','test')`, [paperId]);
+  for (const [section, count] of [['MATH', 40], ['READING', 20], ['SCIENCE', 40]]) {
+    await f.pool.query('INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,$2,$3)', [paperId, section, count]);
+    const own = rows.filter((row) => row.section === section);
+    assert.equal(own.length, count);
+    for (const [index, row] of own.entries()) {
+      await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,recorded_by)
+        VALUES(gen_random_uuid(),$1,$2,$3,$3,$4,$5,'test')`, [paperId, section, index + 1, row.id, row.content_hash]);
+    }
+    await f.pool.query('SELECT tsa_private.original_paper_publish($1,$2,$3)', [paperId, section, 'test']);
+  }
+  const READ_FULL_TESTS = 'SELECT id::text, name, math_paper_id::text FROM tsa.original_paper_current_full_tests ORDER BY id';
+  const serving = await copyBank(t, f);
+  try {
+    const fingerprint = await computeBankFingerprint(f.pool);
+    const id = (await f.pool.query("SELECT tsa_private.original_paper_full_test_add('Full đề 01',$1,$1,$1,'test') AS id", [paperId])).rows[0].id;
+    assert.notEqual(await computeBankFingerprint(f.pool), fingerprint, 'a new full test changes the Bank fingerprint');
+    await syncBankIntoServingDb({ servingOwnerPool: serving, sourceOwnerPool: f.pool });
+    assert.deepEqual((await serving.query(READ_FULL_TESTS)).rows, [{ id, name: 'Full đề 01', math_paper_id: paperId }]);
+    assert.equal(await computeBankFingerprint(serving), await computeBankFingerprint(f.pool));
+
+    await f.pool.query("SELECT tsa_private.original_paper_full_test_withdraw($1,'Rút thử','test')", [id]);
+    await syncBankIntoServingDb({ servingOwnerPool: serving, sourceOwnerPool: f.pool });
+    assert.deepEqual((await serving.query(READ_FULL_TESTS)).rows, [], 'the withdrawal reaches the serving copy');
+    assert.equal(await computeBankFingerprint(serving), await computeBankFingerprint(f.pool));
+  } finally {
+    await serving.end();
+  }
+});

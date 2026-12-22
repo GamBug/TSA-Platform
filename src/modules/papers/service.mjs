@@ -50,7 +50,8 @@ export function createPaperService({ examPool, identityService, createRate } = {
     const scope = PaperScopeV1Schema.safeParse(rawScope);
     if (!scope.success) reject(422, 'VALIDATION_ERROR');
     const value = await run(scope.data, userId, async (client) =>
-      record((await client.query('SELECT tsa.exam_paper_catalog($1) AS result', [scope.data])).rows[0]?.result));
+      record((await (scope.data === 'FULL' ? client.query('SELECT tsa.exam_full_test_catalog() AS result')
+        : client.query('SELECT tsa.exam_paper_catalog($1) AS result', [scope.data]))).rows[0]?.result));
     const parsed = PaperCatalogV1Schema.safeParse(value);
     if (!parsed.success) reject(503, 'TEMPORARILY_UNAVAILABLE');
     return parsed.data;
@@ -61,8 +62,9 @@ export function createPaperService({ examPool, identityService, createRate } = {
     if (!IdempotencyKeySchema.safeParse(key).success) reject(422, 'VALIDATION_ERROR');
     const scope = PaperScopeV1Schema.safeParse(body?.scope);
     if (!scope.success || Object.keys(body).length !== 1
-        || (scope.data === 'FULL') !== (offeringId === 'full')
-        || (offeringId !== 'full' && !UUID_PATTERN.test(offeringId))) reject(422, 'VALIDATION_ERROR');
+        || (offeringId === 'full' ? scope.data !== 'FULL' : !UUID_PATTERN.test(offeringId))) reject(422, 'VALIDATION_ERROR');
+    // The full test combined at random is retired (ADR-019); a page loaded before the change is told so.
+    if (offeringId === 'full') reject(410, 'FORM_UNAVAILABLE');
     const requestHash = jsonDigest({ offeringId, scope: scope.data });
     const result = await run(scope.data, userId, async (client) => {
       const budget = record((await client.query('SELECT tsa.exam_consume_creation_budget($1::numeric,$2::numeric) AS result',
@@ -70,7 +72,7 @@ export function createPaperService({ examPool, identityService, createRate } = {
       if (!budget || typeof budget.allowed !== 'boolean') reject(503, 'TEMPORARILY_UNAVAILABLE');
       if (!budget.allowed) return { status: 'RATE_LIMITED', retryAfter: budget.retryAfter };
       return record((await client.query('SELECT tsa.exam_paper_attempt_create($1,$2,$3,$4::uuid) AS result',
-        [key, requestHash, scope.data, offeringId === 'full' ? null : offeringId])).rows[0]?.result);
+        [key, requestHash, scope.data, offeringId])).rows[0]?.result);
     });
     if (result?.status === 'CREATED' || result?.status === 'REPLAY') {
       const receipt = PaperCreationReceiptV1Schema.safeParse(result.receipt);

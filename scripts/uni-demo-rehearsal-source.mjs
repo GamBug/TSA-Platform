@@ -53,7 +53,8 @@ async function inBatches(items, action) {
 
 /**
  * One synthetic original paper, published in all three sections, for rehearsing pre-made papers: its slots take the
- * first published choice items of each section in order, and its last Math slot is a gap filled by a substitute.
+ * first published choice items of each section in order, and its last Math slot is a gap filled by a substitute. One
+ * hand-picked full test holds its three sections.
  */
 async function publishRehearsalPaper(pool) {
   const paperId = randomUUID(), actor = 'rehearsal';
@@ -83,12 +84,13 @@ async function publishRehearsalPaper(pool) {
   for (const section of Object.keys(lengths)) {
     await pool.query('SELECT tsa_private.original_paper_publish($1,$2,$3)', [paperId, section, 'rehearsal']);
   }
+  await pool.query("SELECT tsa_private.original_paper_full_test_add('Full đề diễn tập 01',$1,$1,$1,'rehearsal')", [paperId]);
 }
 
 /**
  * Build the synthetic rehearsal Bank and return its archive.
  * `counts` are published items per section; `queue` adds unpublished staff-queue items; `papers` publishes one
- * synthetic original paper.
+ * synthetic original paper and one full test made of it.
  */
 export async function buildRehearsalSource({ counts = REHEARSAL_DEFAULT_COUNTS, queue = REHEARSAL_DEFAULT_QUEUE, numeric = 0, interactions = 0, papers = false } = {}) {
   if (typeof papers !== 'boolean') throw new TypeError('papers must be boolean');

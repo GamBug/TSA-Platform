@@ -876,7 +876,19 @@ export interface PaperSectionStatus {
   offeringId: string | null
   publishedAt: string | null
 }
-export const loadPapers = () => call<{ readAt: string; papers: PaperSectionStatus[] }>('papers')
+/** An open full test the owner put together; students do not see it while a section in `missing` is not published. */
+export interface FullTestStatus {
+  id: string
+  name: string
+  papers: Record<Section, { code: string; name: string }>
+  missing: Section[]
+  createdAt: string
+}
+export const loadPapers = () => call<{ readAt: string; papers: PaperSectionStatus[]; fullTests?: FullTestStatus[] }>('papers')
+export type FullTestActionRequest = { confirm?: string } & (
+  | { kind: 'add'; name: string; math: string; reading: string; science: string }
+  | { kind: 'remove'; id: string; reason: string })
+export const fullTestAction = (options: FullTestActionRequest) => call<JobResult>('full-tests/action', { method: 'POST', body: options })
 export type PaperActionKind = 'fill' | 'publish' | 'withdraw'
 export interface PaperActionRequest {
   kind: PaperActionKind

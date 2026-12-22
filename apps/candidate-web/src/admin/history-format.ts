@@ -6,7 +6,7 @@ export const BANK_CHANGE_ACTIONS = new Set([
   'QUESTION_PUBLISH', 'QUESTION_WITHHOLD', 'QUESTION_RESTORE', 'QUESTION_MOVE',
   'QUESTIONS_BULK_PUBLISH', 'QUESTIONS_BULK_WITHHOLD', 'QUESTIONS_BULK_RESTORE',
   'PUBLISH', 'STUDIO_PUBLISH', 'STUDIO_SAVE_DRAFTS', 'DRAFT_SUBMIT', 'INBOX_RUN', 'POOL_SETUP', 'UNDO_REVERSE',
-  'PAPER_FILL', 'PAPER_PUBLISH', 'PAPER_WITHDRAW',
+  'PAPER_FILL', 'PAPER_PUBLISH', 'PAPER_WITHDRAW', 'FULL_TEST_ADD', 'FULL_TEST_REMOVE',
 ])
 
 export const isBankChange = (entry: AdminAuditEntry) => BANK_CHANGE_ACTIONS.has(entry.action)
@@ -131,6 +131,8 @@ const TEMPLATES: Record<AdminLang, Record<string, string>> = {
     PAPER_FILL: '{actor} lấp ô {ordinal} của đề gốc {target} lúc {time}',
     PAPER_PUBLISH: '{actor} đăng đề gốc {target} lúc {time}',
     PAPER_WITHDRAW: '{actor} rút đề gốc {target} lúc {time}',
+    FULL_TEST_ADD: '{actor} ghép đề “{target}” lúc {time}',
+    FULL_TEST_REMOVE: '{actor} rút đề ghép “{target}” lúc {time}',
     QUESTION_WITHHOLD: '{actor} ẩn câu {name} lúc {time}',
     QUESTION_RESTORE: '{actor} khôi phục câu {name} lúc {time}',
     QUESTION_MOVE: '{actor} chuyển câu {name} sang {section} lúc {time}',
@@ -174,6 +176,8 @@ const TEMPLATES: Record<AdminLang, Record<string, string>> = {
     PAPER_FILL: '{actor} filled slot {ordinal} of original paper {target} at {time}',
     PAPER_PUBLISH: '{actor} published original paper {target} at {time}',
     PAPER_WITHDRAW: '{actor} withdrew original paper {target} at {time}',
+    FULL_TEST_ADD: '{actor} put together full test “{target}” at {time}',
+    FULL_TEST_REMOVE: '{actor} withdrew full test “{target}” at {time}',
     QUESTION_WITHHOLD: '{actor} withheld question {name} at {time}',
     QUESTION_RESTORE: '{actor} restored question {name} at {time}',
     QUESTION_MOVE: '{actor} moved question {name} to {section} at {time}',
@@ -251,7 +255,7 @@ export function describeAuditEntry(entry: AdminAuditEntry, lang: AdminLang, disp
   }
   let text = template.replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? '')
   const reason = detailText(entry, 'reason')
-  if ((entry.action === 'QUESTION_WITHHOLD' || entry.action === 'PAPER_WITHDRAW') && reason) {
+  if (['QUESTION_WITHHOLD', 'PAPER_WITHDRAW', 'FULL_TEST_REMOVE'].includes(entry.action) && reason) {
     text += lang === 'vi' ? ` (lý do: ${reason})` : ` (reason: ${reason})`
   }
   const secondFactor = detailText(entry, 'secondFactor')

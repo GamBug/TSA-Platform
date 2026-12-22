@@ -107,3 +107,54 @@ test('only the owner reads and changes the papers, and only on a writable admin 
   assert.equal(readOnlyPost.status, 404, 'the view-only site has no paper changes');
   assert.equal(calls.length, 2);
 });
+
+const FULL_TEST = Object.freeze({ id: V1, name: 'Full đề 01', missing: [], createdAt: '2026-12-22T00:00:00.000Z',
+  papers: { MATH: { code: 'PAPER-A', name: 'Đề A' }, READING: { code: 'PAPER-B', name: 'Đề B' }, SCIENCE: { code: 'PAPER-C', name: 'Đề C' } } });
+
+test('the full-test job puts three papers together or withdraws a full test through the owner command', async () => {
+  const calls = [];
+  let changed = 0;
+  const jobs = createAdminJobs({ dataDirectory: '/tmp/tsa-papers-bank', runCommand: async (args) => {
+    calls.push(args.slice(1));
+    return { exitCode: 0, output: 'Dry run only. To apply, run again with --confirm "FULL-ADD 0A1B2C3D".' };
+  }, onBankChanged: async () => { changed += 1; } });
+  const add = { kind: 'add', name: ' Full đề 01 ', math: 'PAPER-A', reading: 'PAPER-B', science: 'PAPER-C' };
+  assert.equal((await jobs.fullTest({ ...add, actor: 'AdminBao' })).confirmation, 'FULL-ADD 0A1B2C3D');
+  assert.deepEqual(calls[0], ['full-add', '--name', 'Full đề 01', '--math', 'PAPER-A', '--reading', 'PAPER-B', '--science', 'PAPER-C', '--actor', 'AdminBao']);
+  assert.equal(changed, 0, 'a dry run changes nothing');
+  await jobs.fullTest({ kind: 'remove', id: V1, reason: ' Đổi đề ', confirm: `FULL-REMOVE ${V1}` });
+  assert.deepEqual(calls[1], ['full-remove', '--test', V1, '--reason', 'Đổi đề', '--confirm', `FULL-REMOVE ${V1}`]);
+  assert.equal(changed, 1);
+  const refused = [];
+  for (const request of [{ kind: 'publish' }, { ...add, name: 'x' }, { ...add, name: 'Đề "một"' }, { ...add, reading: '--confirm' }, { ...add, science: undefined },
+    { kind: 'remove', id: 'x', reason: 'Đổi đề' }, { kind: 'remove', id: V1, reason: '' }]) refused.push((await jobs.fullTest(request)).code);
+  assert.deepEqual(refused, ['INVALID_ACTION', 'INVALID_NAME', 'INVALID_NAME', 'INVALID_PAPER', 'INVALID_PAPER', 'INVALID_FULL_TEST', 'REASON_REQUIRED']);
+  assert.equal(calls.length, 2, 'nothing else reached the owner command');
+  assert.equal(interactiveOperations.has('fullTest'), true, 'the shared Bank previews a full test on the server before it queues it');
+});
+
+test('only the owner puts full tests together, each confirmed change is audited by name, and the view-only site has none', async () => {
+  let session = { username: 'AdminBao', role: 'OWNER', token: 't', csrf: 'c' };
+  const audits = [], calls = [];
+  const jobs = { available: true, status: () => ({ available: true, running: null }),
+    fullTest: async (input) => { calls.push(input); return { ok: true, output: 'ok', confirmation: input.confirm ? null : 'FULL-ADD 0A1B2C3D', backupName: 'b1' }; } };
+  const routes = (options) => createAdminRoutes({ auth: { session: () => session, mutation: () => session, cookie: () => '', clearedCookie: '' },
+    jobs, getSnapshot: () => ({ ...makeSnapshot(), fullTests: [FULL_TEST] }), contentMode: 'PUBLISHED', inboxDirectory: null, env: { PATH: '' },
+    auditLog: { append: async (entry) => { audits.push(entry); } }, ...options });
+  const send = (handler, body) => handler(new Request('http://admin.test/local/admin/full-tests/action',
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), {});
+  const handler = routes({});
+  assert.deepEqual((await (await handler(new Request('http://admin.test/local/admin/papers'), {})).json()).fullTests, [FULL_TEST]);
+  const add = { kind: 'add', name: 'Full đề 02', math: 'PAPER-A', reading: 'PAPER-B', science: 'PAPER-C' };
+  assert.equal((await (await send(handler, add)).json()).confirmation, 'FULL-ADD 0A1B2C3D');
+  assert.equal(audits.length, 0, 'a dry run is not audited');
+  await send(handler, { ...add, confirm: 'FULL-ADD 0A1B2C3D' });
+  await send(handler, { kind: 'remove', id: V1, reason: 'Đổi đề', confirm: `FULL-REMOVE ${V1}` });
+  assert.deepEqual(audits.map((entry) => [entry.action, entry.targetId]), [['FULL_TEST_ADD', 'Full đề 02'], ['FULL_TEST_REMOVE', 'Full đề 01']]);
+  assert.equal(calls.length, 3);
+  session = { username: 'Teacher.Lan', role: 'SUB_ADMIN', token: 'u', csrf: 'd', permissions: {} };
+  assert.equal((await send(handler, add)).status, 403);
+  session = { username: 'AdminBao', role: 'OWNER', token: 't', csrf: 'c' };
+  assert.equal((await send(routes({ readOnly: true, jobs: null }), add)).status, 404);
+  assert.equal(calls.length, 3);
+});

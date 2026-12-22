@@ -92,7 +92,11 @@ function browser(origin) {
 const formVersions = async (f, formId) => (await f.pool.query(
   'SELECT question_version_id FROM tsa.form_slots WHERE form_id=$1 ORDER BY ordinal', [formId])).rows.map((row) => row.question_version_id);
 
-test('original papers publish complete sections, seal them in the original order and run as repeatable section tests and a pre-made full test',
+/** The owner puts a full test together from papers (Math, Reading, Science). */
+const addFullTest = async (f, name, papers) => (await f.pool.query('SELECT tsa_private.original_paper_full_test_add($1,$2,$3,$4,$5) AS id',
+  [name, ...papers, 'test'])).rows[0].id;
+
+test('original papers publish complete sections, seal them in the original order and run as repeatable section tests and a hand-picked full test',
   { timeout: 300_000 }, async (t) => {
     const f = await createSimulationFixture({ mixed: true });
     let workerPool;
@@ -127,9 +131,19 @@ test('original papers publish complete sections, seal them in the original order
     assert.deepEqual({ ...mathList.items[0], offeringId: undefined }, { offeringId: undefined, name: 'Đề gốc thử nghiệm A',
       source: 'Nguồn thử nghiệm; không phải đề thi chính thức.', section: 'MATH', questionCount: 40, durationSeconds: 3600,
       substituteCount: 1, attemptCount: 0 });
-    assert.equal((await papers.catalog(owner, 'FULL')).full.available, true);
+    // Published sections alone offer no full test: the owner puts each one together by hand.
+    assert.deepEqual((await papers.catalog(owner, 'FULL')).full, { available: false, questionCount: 100, durationSeconds: 9000, attemptCount: 0, tests: [] });
+    const fullTestId = await addFullTest(f, '  Full đề 01  ', [paperId, paperId, paperId]);
+    const fullCatalog = (await papers.catalog(owner, 'FULL')).full;
+    assert.equal(fullCatalog.available, true);
+    assert.deepEqual(fullCatalog.tests, [{ fullTestId, name: 'Full đề 01', substituteCount: 1, attemptCount: 0,
+      papers: { MATH: 'Đề gốc thử nghiệm A', READING: 'Đề gốc thử nghiệm A', SCIENCE: 'Đề gốc thử nghiệm A' } }]);
     await assert.rejects(papers.create(owner, randomUUID(), offerings.MATH, { scope: 'READING' }), (error) => error.status === 404);
     await assert.rejects(papers.create(owner, randomUUID(), 'full', { scope: 'MATH' }), (error) => error.status === 422);
+    await assert.rejects(papers.create(owner, randomUUID(), 'full', { scope: 'FULL' }), (error) => error.status === 410,
+      'the full test combined at random is retired');
+    await assert.rejects(papers.create(owner, randomUUID(), offerings.MATH, { scope: 'FULL' }), (error) => error.status === 404);
+    await assert.rejects(papers.create(owner, randomUUID(), fullTestId, { scope: 'MATH' }), (error) => error.status === 404);
 
     // A section paper is a fixed form in the paper's order, run and graded on the section-test protocol.
     const key = randomUUID();
@@ -166,8 +180,8 @@ test('original papers publish complete sections, seal them in the original order
     await sectionTests.submit(owner, again.body.attemptId, randomUUID());
     assert.equal((await worker.runOnce()).status, 'GRADED');
 
-    // The pre-made full test combines one paper per section on the full-test clocks.
-    const full = await papers.create(owner, randomUUID(), 'full', { scope: 'FULL' });
+    // The chosen full test holds its three papers in order on the full-test clocks.
+    const full = await papers.create(owner, randomUUID(), fullTestId, { scope: 'FULL' });
     assert.equal(full.body.scope, 'FULL');
     assert.deepEqual(await formVersions(f, full.body.formId),
       [...expectedMath, ...bySection.READING.map((row) => row.id), ...bySection.SCIENCE.map((row) => row.id)]);
@@ -196,21 +210,72 @@ test('original papers publish complete sections, seal them in the original order
     assert.deepEqual((await directory(true).history(owner, { limit: '20' })).items.map((item) => item.attemptId), [full.body.attemptId]);
     assert.deepEqual((await directory(false).history(owner, { limit: '20' })).items, []);
 
-    // Withdrawing a section hides it and the pre-made full test that needs it; past attempts stay readable.
+    assert.equal((await papers.catalog(owner, 'FULL')).full.tests[0].attemptCount, 1, 'the list counts the attempt on this full test');
+    assert.equal((await papers.catalog(f.principals.studentB, 'FULL')).full.tests[0].attemptCount, 0);
+
+    // Withdrawing a section hides it and the full test that needs it; past attempts stay readable.
     await f.pool.query("SELECT tsa_private.original_paper_withdraw($1,'Thử rút đề','test')", [offerings.MATH]);
     assert.deepEqual((await papers.catalog(owner, 'MATH')).items, []);
     assert.equal((await papers.catalog(owner, 'FULL')).full.available, false);
     await assert.rejects(papers.create(owner, randomUUID(), offerings.MATH, { scope: 'MATH' }), (error) => error.status === 404);
-    await assert.rejects(papers.create(owner, randomUUID(), 'full', { scope: 'FULL' }), (error) => error.status === 410);
+    await assert.rejects(papers.create(owner, randomUUID(), fullTestId, { scope: 'FULL' }), (error) => error.status === 410);
+    assert.equal((await fullTests.read(owner, full.body.attemptId)).state, 'GRADED');
+
+    // Published again, the section brings the full test back; withdrawn, the full test is gone for new attempts only.
+    await publish('MATH');
+    assert.deepEqual((await papers.catalog(owner, 'FULL')).full.tests.map((item) => [item.fullTestId, item.attemptCount]), [[fullTestId, 1]]);
+    await f.pool.query("SELECT tsa_private.original_paper_full_test_withdraw($1,'Đổi đề Toán','test')", [fullTestId]);
+    assert.deepEqual((await papers.catalog(owner, 'FULL')).full.tests, []);
+    await assert.rejects(papers.create(owner, randomUUID(), fullTestId, { scope: 'FULL' }), (error) => error.status === 404);
     assert.equal((await fullTests.read(owner, full.body.attemptId)).state, 'GRADED');
   });
+
+test('a student gets exactly the papers of the full test they choose, and the owner cannot open a broken or repeated one', { timeout: 300_000 }, async (t) => {
+  const f = await createSimulationFixture({ mixed: true });
+  t.after(() => f.close());
+  const { paperId, bySection } = await publishPaper(f);
+  // A second paper with a Math section only: the same questions in the opposite order.
+  const mathOnly = randomUUID();
+  await f.pool.query(`INSERT INTO tsa.original_papers(id,code,name,source_label,created_by)
+    VALUES($1,'TEST-PAPER-B','Đề gốc thử nghiệm B','Nguồn thử nghiệm; không phải đề thi chính thức.','test')`, [mathOnly]);
+  await f.pool.query("INSERT INTO tsa.original_paper_sections(paper_id,section,question_count) VALUES($1,'MATH',40)", [mathOnly]);
+  const reversed = [...bySection.MATH].reverse();
+  for (const [index, row] of reversed.entries()) {
+    await f.pool.query(`INSERT INTO tsa.original_paper_slots(id,paper_id,section,ordinal,source_number,question_version_id,content_hash,recorded_by)
+      VALUES($1,$2,'MATH',$3,$3,$4,$5,'test')`, [randomUUID(), mathOnly, index + 1, row.id, row.content_hash]);
+  }
+  await assert.rejects(addFullTest(f, 'Full đề B', [mathOnly, paperId, paperId]), /Not published yet: MATH/);
+  await f.pool.query("SELECT tsa_private.original_paper_publish($1,'MATH','test')", [mathOnly]);
+  await assert.rejects(addFullTest(f, 'Full đề B', [mathOnly, mathOnly, paperId]), /Not published yet: READING/);
+  await assert.rejects(addFullTest(f, 'B', [mathOnly, paperId, paperId]), /check constraint/);
+  await assert.rejects(f.pool.query(`INSERT INTO tsa.original_paper_full_tests(id,name,math_paper_id,reading_paper_id,science_paper_id,created_by)
+    VALUES(gen_random_uuid(),'Full đề hỏng',$1,$1,$2,'test')`, [mathOnly, paperId]), /needs a paper with each section/);
+
+  const first = await addFullTest(f, 'Full đề 01', [paperId, paperId, paperId]);
+  await assert.rejects(addFullTest(f, 'full ĐỀ 01', [mathOnly, paperId, paperId]), /this name is already open/);
+  const second = await addFullTest(f, 'Full đề 02', [mathOnly, paperId, paperId]);
+  await assert.rejects(addFullTest(f, 'Full đề 03', [mathOnly, paperId, paperId]), /these three papers is already open/);
+  await assert.rejects(f.pool.query("UPDATE tsa.original_paper_full_tests SET name='Khác'"), /immutable|append/i);
+  await assert.rejects(f.pool.query('DELETE FROM tsa.original_paper_full_tests'), /immutable|append/i);
+
+  const papers = createPaperService({ examPool: f.examPool, identityService: f.identityService, createRate: rate });
+  const rest = [...bySection.READING, ...bySection.SCIENCE].map((row) => row.id);
+  assert.deepEqual((await papers.catalog(f.principals.studentA, 'FULL')).full.tests.map((item) => [item.fullTestId, item.papers.MATH]),
+    [[first, 'Đề gốc thử nghiệm A'], [second, 'Đề gốc thử nghiệm B']]);
+  const chosen = await papers.create(f.principals.studentA, randomUUID(), second, { scope: 'FULL' });
+  assert.deepEqual(await formVersions(f, chosen.body.formId), [...reversed.map((row) => row.id), ...rest]);
+  const other = await papers.create(f.principals.studentB, randomUUID(), first, { scope: 'FULL' });
+  assert.deepEqual(await formVersions(f, other.body.formId), [...bySection.MATH.map((row) => row.id), ...rest]);
+  assert.deepEqual((await papers.catalog(f.principals.studentA, 'FULL')).full.tests.map((item) => item.attemptCount), [0, 1]);
+});
 
 test('pre-made paper routes list papers, create attempts under CSRF and replay, and serve the full test through v6 only', { timeout: 300_000 }, async (t) => {
   const f = await createSimulationFixture({ mixed: true });
   let workerPool, runtime;
   t.after(async () => { await runtime?.close(); await workerPool?.end(); await f.close(); });
   await registerSectionTests(f);
-  const { offerings } = await publishPaper(f);
+  const { paperId, offerings } = await publishPaper(f);
+  const fullTestId = await addFullTest(f, 'Full đề 01', [paperId, paperId, paperId]);
   workerPool = await grader(f);
   runtime = await createStudentRuntime({ identityPool: f.harness.authPool, examPool: f.examPool, workerPool,
     env: { NODE_ENV: 'test', LOCAL_SYNTHETIC_ONLY: 'true' }, port: 0, pollMilliseconds: 20, sweepBatchSize: 10,
@@ -240,7 +305,8 @@ test('pre-made paper routes list papers, create attempts under CSRF and replay, 
   assert.deepEqual(await (await a.post(mathPath, { scope: 'MATH' }, { key })).json(), receipt, 'a repeated request replays its receipt');
   const changed = await a.post('/api/v6/papers/' + offerings.READING + '/attempts', { scope: 'READING' }, { key });
   assert.equal((await changed.json()).error.code, 'IDEMPOTENCY_CONFLICT');
-  const busy = await a.post('/api/v6/papers/full/attempts', { scope: 'FULL' });
+  const fullPath = '/api/v6/papers/' + fullTestId + '/attempts';
+  const busy = await a.post(fullPath, { scope: 'FULL' });
   assert.equal(busy.status, 409);
   assert.deepEqual((await busy.json()).error.details, { existingAttemptId: receipt.attemptId });
 
@@ -252,7 +318,10 @@ test('pre-made paper routes list papers, create attempts under CSRF and replay, 
   assert.equal((await a.post('/api/v4/attempts/' + receipt.attemptId + '/submit', {})).status, 200);
 
   // The pre-made full test reads through v6; v5, which never serves a fixed form, refuses it without leaking anything.
-  const full = await a.post('/api/v6/papers/full/attempts', { scope: 'FULL' });
+  const retired = await a.post('/api/v6/papers/full/attempts', { scope: 'FULL' });
+  assert.equal(retired.status, 410);
+  assert.equal((await retired.json()).error.code, 'FORM_UNAVAILABLE');
+  const full = await a.post(fullPath, { scope: 'FULL' });
   assert.equal(full.status, 201);
   const fullId = (await full.json()).attemptId;
   const fullView = await a.fetchImpl('/api/v6/attempts/' + fullId);

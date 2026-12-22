@@ -209,7 +209,7 @@ export function FullTestCard({ index, total, busy, opening, closed, href, featur
   featured?: boolean
   actions?: React.ReactNode
   onSelect?: (event: React.MouseEvent<HTMLElement>) => void
-  /** Set when the server serves pre-made papers: the full test combined from them, beside the random one. */
+  /** Set when the server serves pre-made papers: the list of full tests put together from them, beside the random one. */
   onSelectPaper?: () => void
 }) {
   return (

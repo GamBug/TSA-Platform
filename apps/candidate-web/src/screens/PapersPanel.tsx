@@ -1,8 +1,9 @@
 import { SECTION_ACCENT } from '@/admin/SectionChip'
 import React, { useEffect, useState } from 'react'
-import { loadPapers, paperAction, SECTION_NAMES, type JobResult, type PaperActionRequest, type PaperSectionStatus, type Section } from '@/api/admin'
+import { loadPapers, paperAction, SECTION_NAMES, type FullTestStatus, type JobResult, type PaperActionRequest, type PaperSectionStatus, type Section } from '@/api/admin'
 import { ADMIN_SECTION_LABELS, type AdminLang } from '@/admin/admin-i18n'
 import { ConfirmModal, type ConfirmModalState } from '@/admin/ConfirmModal'
+import { FullTestsPanel } from '@/screens/FullTestsPanel'
 
 // The owner's original papers (ADR-017), one card per paper and a row per section: how many slots hold a usable
 // question, which ordinals are still gaps, the substitutes written for gaps and whether students see the section. Where
@@ -77,7 +78,7 @@ export function PapersPanel({ lang, onError, onWrite, canChange = false, onBankC
   onBankChanged?: () => void | Promise<void>
 }) {
   const isVi = lang === 'vi'
-  const [data, setData] = useState<{ readAt: string; papers: PaperSectionStatus[] } | null>(null)
+  const [data, setData] = useState<{ readAt: string; papers: PaperSectionStatus[]; fullTests?: FullTestStatus[] } | null>(null)
   const [reload, setReload] = useState(0)
   const [form, setForm] = useState<PaperForm | null>(null)
   const [modal, setModal] = useState<ConfirmModalState | null>(null)
@@ -148,6 +149,8 @@ export function PapersPanel({ lang, onError, onWrite, canChange = false, onBankC
               'npm run bank:papers -- fill --paper <CODE> --section <MATH|READING|SCIENCE> --ordinal <n> --version <version id>',
               'npm run bank:papers -- publish --paper <CODE> --section <MATH|READING|SCIENCE>',
               'npm run bank:papers -- withdraw --paper <CODE> --section <MATH|READING|SCIENCE> --reason "…"',
+              'npm run bank:papers -- full-add --name "Full đề 01" --math <CODE> --reading <CODE> --science <CODE>',
+              'npm run bank:papers -- full-remove --test <full test id> --reason "…"',
             ].join('\n')}</pre>
           </>
         )}
@@ -157,6 +160,10 @@ export function PapersPanel({ lang, onError, onWrite, canChange = false, onBankC
           <p className="font-semibold text-sm">{result.ok ? (isVi ? 'Đã thực hiện.' : 'Done.') : (isVi ? 'Chưa thực hiện được.' : 'Not done.')}</p>
           {result.output && <pre className="font-mono whitespace-pre-wrap break-words">{result.output.trim()}</pre>}
         </div>
+      )}
+      {papers.length > 0 && (
+        <FullTestsPanel lang={lang} tests={data.fullTests ?? []} papers={data.papers} canChange={canChange} onError={onError}
+          onChanged={async () => { setReload((value) => value + 1); await onBankChanged?.() }} />
       )}
       {papers.length === 0 && <p className="text-sm text-ink-secondary" data-testid="papers-empty">{isVi ? 'Chưa có đề gốc nào được đăng ký.' : 'No original papers are registered.'}</p>}
       {papers.map((code) => {
