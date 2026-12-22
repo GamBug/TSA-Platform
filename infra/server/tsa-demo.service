@@ -1,5 +1,5 @@
 [Unit]
-Description=TSA Practice public demo (unofficial, non-profit)
+Description=TSA Practice public demo (unofficial)
 After=network-online.target
 Wants=network-online.target
 

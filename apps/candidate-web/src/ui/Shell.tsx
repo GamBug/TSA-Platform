@@ -73,7 +73,7 @@ export function Masthead({ mode, actorLabel, onLogout, sticky = true, adminPath,
   )
 }
 
-/** Unofficial, non-profit and content-source notice, shown only when the demo server supplies one. */
+/** Unofficial and content-source notice, shown only when the demo server supplies one. */
 export function DemoNoticePanel() {
   const [notice, setNotice] = useState<DemoNotice | null>(null)
   useEffect(() => {
@@ -89,7 +89,6 @@ export function DemoNoticePanel() {
       {rehearsal && <strong data-testid="demo-notice-mode" className="block mb-1 text-[13px] tracking-wide">DIỄN TẬP · NỘI DUNG TỔNG HỢP</strong>}
       <ul className="space-y-1 text-ink-secondary">
         <li data-testid="demo-notice-unofficial">Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội (HUST).</li>
-        <li data-testid="demo-notice-nonprofit">Dự án phi lợi nhuận: không quảng cáo, không thu phí.</li>
         <li data-testid="demo-notice-source">Nguồn nội dung: {notice.sourceCredit.vi}</li>
       </ul>
     </aside>

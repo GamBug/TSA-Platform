@@ -95,7 +95,7 @@ test('loadDemoNotice requests the local route once per page load and caches the 
   resetDemoNoticeCache();
 });
 
-test('renderDemoNotice shows the two fixed items in Vietnamese and English without a notice', async () => {
+test('renderDemoNotice shows the fixed item in Vietnamese and English without a notice', async () => {
   await withDom(() => {
     const vi = renderDemoNotice({ notice: null });
     assert.equal(vi.tagName, 'aside');
@@ -103,7 +103,7 @@ test('renderDemoNotice shows the two fixed items in Vietnamese and English witho
     assert.equal(vi.dataset.testid, 'demo-notice');
     assert.equal(vi.getAttribute('aria-label'), 'Thông tin về trang luyện tập');
     assert.equal(vi.find('demo-notice-unofficial').textContent, 'Luyện tập không chính thức — không liên kết với Đại học Bách khoa Hà Nội (HUST).');
-    assert.equal(vi.find('demo-notice-nonprofit').textContent, 'Dự án phi lợi nhuận: không quảng cáo, không thu phí.');
+    assert.equal(vi.find('demo-notice-nonprofit'), null, 'the site makes no promise about fees');
     assert.equal(vi.find('demo-notice-source'), null);
     assert.equal(vi.find('demo-notice-mode'), null);
     assert.equal(vi.classList.contains('demo-notice--rehearsal'), false);
@@ -112,7 +112,6 @@ test('renderDemoNotice shows the two fixed items in Vietnamese and English witho
     const en = renderDemoNotice({ language: 'en', notice: null });
     assert.equal(en.getAttribute('aria-label'), 'About this practice site');
     assert.equal(en.find('demo-notice-unofficial').textContent, 'Unofficial practice — not affiliated with HUST.');
-    assert.equal(en.find('demo-notice-nonprofit').textContent, 'Non-profit project: no ads, no fees.');
     assert.equal(renderDemoNotice({ language: 'fr', notice: null }).getAttribute('aria-label'), 'Thông tin về trang luyện tập');
   });
 });
@@ -157,7 +156,7 @@ test('renderDemoNotice adds nothing for a null notice and does not reject on a f
     assert.equal(rejected.find('demo-notice-source'), null);
     assert.equal(fromNull.find('demo-notice-source'), null);
     assert.equal(fromNull.find('demo-notice-mode'), null);
-    assert.equal(fromNull.children[0].children.length, 2);
+    assert.equal(fromNull.children[0].children.length, 1);
     assert.equal(fromNull.hidden, true);
     assert.equal(rejected.hidden, true);
   });

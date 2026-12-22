@@ -565,7 +565,7 @@ test('live admin writable Bank supports 2 MiB contributor drafts/submit (GPT- on
     imageStoreDirectory: imageStoreDir,
     port: 0,
     publicOrigin: PUBLIC_ORIGIN,
-    sourceCredit: 'Câu hỏi kiểm thử phi lợi nhuận.',
+    sourceCredit: 'Câu hỏi kiểm thử.',
     liveAdminEnabled: true,
     adminEnv: {
       DEMO_BANK_SYNC: 'true',

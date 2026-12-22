@@ -32,9 +32,9 @@ export const TRANSCRIBED_SOURCE_PREFIX = 'Corpus transcription ';
 export const TRANSCRIBED_RIGHTS = Object.freeze({
   status: 'LICENSED', allowedUses: ['DISPLAY'], territory: ['VN'], validFrom: '2026-11-10T17:00:00Z', validTo: null,
   evidence: 'Questions transcribed with ChatGPT from pictures or PDFs the project owner supplied, imported from the owner\'s '
-    + 'question inbox. The owner attests that the material is covered by the non-profit corpus permission recorded as '
-    + 'OWNER_ATTESTED in docs/decisions/OPEN_DECISIONS.md (2026-11-11) and accepts responsibility. Keys solved by AI are '
-    + 'reviewed by the owner before publication. Recorded in docs/decisions/OPEN_DECISIONS.md, 2026-11-22.',
+    + 'question inbox. The owner states full control of the material and takes legal responsibility for its use '
+    + '(docs/decisions/OPEN_DECISIONS.md, 2026-12-22). Keys solved by AI are reviewed by the owner before publication '
+    + '(2026-11-22).',
 });
 
 /** True when a pasted question set is a transcription of supplied material rather than original work. Pure. */
