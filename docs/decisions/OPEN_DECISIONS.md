@@ -1,5 +1,42 @@
 # Architectural decisions and open questions
 
+## Owner request: meomuop.me, accounts, paw points and paid packages — 2026-12-22
+
+Request identity: the human project owner, in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-22 15:06. The owner asked for
+a plan first and for the progress page to follow it, due by the end of 2026-12-25. Plan: [Mèo Mướp launch](../../plans/261222-1506-meomuop-launch/plan.md).
+This records a request, not an approval to implement, deploy or charge money.
+
+1. **Domain.** Move TSA Practice to `meomuop.me`.
+2. **Accounts.** A sign-in mechanism, with Google.
+3. **Paw points.** +30 on sign-up, +5 each day, +50 for inviting a friend. A random section test costs 5, a pre-made section
+   test 10, a random full test 10 and a pre-made full test 20.
+4. **Packages.** Upgrades paid by QR and applied automatically.
+5. **Mascot.** Codex draws a new pixel tabby ("mèo mướp") from the owner's reference photo.
+6. **Learning.** A learning area; its scope is open.
+
+Conflict to settle before any real payment: the corpus permission was recorded with the conditions "no ads, no paid tier"
+(2026-11-07, kept on 2026-11-11). The plan lists the options; until the owner decides, payments stay in test mode and off.
+
+## ADR-018 — Google accounts, paw ledger and QR orders (proposed 2026-12-22)
+
+Status: PROPOSED, waiting for the owner (question Q1 of the [plan](../../plans/261222-1506-meomuop-launch/plan.md)). Nothing is implemented.
+
+- **Accounts.** Additive migration `041`: `tsa_private.accounts` maps a Google subject to an existing-style minted guest candidate.
+  `tsa.users`, the strict synthetic-identity checks and the append-only attempt history do not change. Deleting an account removes
+  its personal data and leaves pseudonymous attempts.
+- **Sign-in.** Google OpenID Connect directly: authorization code with PKCE, scopes `openid email profile`, the current session
+  cookies. Rejected: Clerk (free Pro only while the owner is a student; identities held outside) and Appwrite (a second backend).
+- **Paw ledger.** Also in `041`: an append-only ledger with unique idempotency keys and a locked, never-negative balance. The price is
+  charged in the transaction that creates the attempt and refunded if the attempt expires before it starts.
+- **Orders.** Additive migration `042`: payment orders and unique SePay events; HMAC-SHA256 webhook, granted exactly once.
+- **Contracts.** New `account-v1` and `/api/v7` routes, `/auth/google/*`, `/auth/logout` and `/webhooks/sepay`. Test creation on the
+  existing v4, v5 and v6 routes gains one error, 402 `INSUFFICIENT_PAW`; their success bodies do not change.
+- **Storage.** Accounts, ledger and orders live in the persistent serving database so a charge and its attempt commit together. Serving
+  epoch rotation must carry these tables over, and the server refuses to start with accounts on and persistence off. Rejected: a
+  separate file database, which cannot commit together with the attempt.
+- **Amends.** ADR-015 (rotation carries account data) and the "guests only" public mode of 2026-11-18.
+- **Rollback.** Four switches, all off by default; the migrations only add tables, so the previous release still runs.
+
 ## Owner decisions: SHIBA 01–03 and ILP Toán 01 go live — 2026-12-21
 
 Approval identity: the human project owner, in a Claude Code session, Asia/Bangkok (`+07:00`), 2026-12-21. Evidence:

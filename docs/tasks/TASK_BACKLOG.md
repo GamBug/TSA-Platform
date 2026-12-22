@@ -13,6 +13,8 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 
 ## Roadmap
 
+- **Active 2026-12-22, due 2026-12-25:** the [Mèo Mướp launch plan](../../plans/261222-1506-meomuop-launch/plan.md): `meomuop.me`, Google accounts, paw points,
+  QR packages in test mode, the pixel tabby and the learning corner. Waiting for the owner's answers and ADR-018.
 - **Done 2026-12-20:** the [student web redesign plan](../../plans/261220-1739-ui-ux-redesign-codex/plan.md) (Codex,
   owner-approved), live as `demo-261220-rc1` ([rollout](../../plans/reports/live-rollout-261220-1952-student-web-redesign.md)).
 - **Active 2026-12-18:** the [pre-made and random tests plan](../../plans/261218-1536-premade-and-random-tests/plan.md)
@@ -43,6 +45,20 @@ DONE (with commits and commands run). A BLOCKED card is never implemented on an 
 ## Ready
 
 Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-and-exam-ui/plan.md) (owner, 2026-12-18; implementer Claude Code from `f4e5ca2`).
+
+## OPS-114 Chuyển TSA Practice sang meomuop.me
+
+- Status: READY · Priority: P0 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 2](../../plans/261222-1506-meomuop-launch/phase-02-domain-cutover.md): nginx, public origin, redirects, documents. DNS and every VPS command need the owner's approval.
+- Acceptance: `https://meomuop.me` serves the student app over TLS; the old domain and `www` redirect with 301; health is 200.
+- Verify: `npm run verify`, `npm run test:demo:public`, `node scripts/verify-public-live.mjs https://meomuop.me --skip-load`.
+
+## WEB-119 Mèo mướp pixel thay mèo cam
+
+- Status: READY · Priority: P2 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 4](../../plans/261222-1506-meomuop-launch/phase-04-tabby-mascot.md): Codex-drawn frames, the waiting room and the favicon; the `PixelCat` interface stays.
+- Acceptance: The tabby shows in every waiting state and stands still with reduced motion; the owner approves the preview.
+- Verify: `npm run verify:student`, `npm run test:student-web:browser`, `npm run verify`.
 
 ## CONTENT-108 Every served Science question has a reading passage
 
@@ -134,7 +150,47 @@ Plan: [knowledge, topics and exam UI](../../plans/261218-1111-knowledge-topics-a
 
 ## Blocked on the owner
 
-None.
+## AUTH-102 Đăng nhập Google cho học sinh
+
+- Status: BLOCKED: the owner approves ADR-018 and answers Q3 · Priority: P0 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 3](../../plans/261222-1506-meomuop-launch/phase-03-google-accounts.md): migration 041, Google sign-in, account menu, privacy page, account deletion.
+- Acceptance: Two devices share one history; a guest keeps their history on first sign-in; accounts survive restart, restore and rotation.
+- Verify: new account PostgreSQL suite, `npm run verify:db`, `npm run verify:student`, `npm run test:student-web:public`, `npm run verify`.
+
+## PAY-101 Sổ điểm paw và giá từng loại đề
+
+- Status: BLOCKED: the owner approves ADR-018 · Priority: P0 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 5](../../plans/261222-1506-meomuop-launch/phase-05-paw-ledger.md): append-only ledger, daily claim, charges and refunds, balance UI, owner adjustments.
+- Acceptance: Every row of the price table is tested; a repeated or concurrent request never charges twice; the balance is never negative.
+- Verify: new ledger PostgreSQL suite, `npm run test:assembly`, `npm run test:simulation`, `npm run verify:db`, `npm run verify:student`, `npm run verify`.
+
+## PAY-102 Mời bạn nhận 50 paw
+
+- Status: BLOCKED: the owner approves ADR-018 and answers Q5 · Priority: P1 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 5](../../plans/261222-1506-meomuop-launch/phase-05-paw-ledger.md): invite link, reward on the friend's first graded test, monthly cap.
+- Acceptance: One reward per new account; self-invites and rewards over the cap are refused.
+- Verify: new ledger PostgreSQL suite, `npm run verify:student`, `npm run verify`.
+
+## PAY-103 Nâng gói tự động bằng QR (SePay, chạy thử)
+
+- Status: BLOCKED: the owner approves ADR-018 and answers Q4; real payments also wait for Q2 · Priority: P1 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 6](../../plans/261222-1506-meomuop-launch/phase-06-qr-packages.md): migration 042, orders, signed webhook, QR screen, reconciliation; off by default.
+- Acceptance: In SePay test mode one correct transfer upgrades exactly once; a bad signature, a replay or an underpayment does not.
+- Verify: new payment PostgreSQL suite, `npm run test:demo:public`, `npm run verify:db`, `npm run verify`.
+
+## WEB-120 Góc học tập theo chủ đề
+
+- Status: BLOCKED: the owner answers Q6 (scope of the learning area) · Priority: P1 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 7](../../plans/261222-1506-meomuop-launch/phase-07-learning-corner.md): topic pages from the knowledge map, owner-approved notes, short practice, weak-topic hints.
+- Acceptance: Every topic has an approved Vietnamese note; no handbook or exam text is copied; answers stay hidden before release.
+- Verify: `node --test tests/ai/knowledge-map.test.mjs`, `npm run verify:student`, `npm run test:student-web:browser`, `npm run verify`.
+
+## OPS-115 Kiểm tra và phát hành bản Mèo Mướp
+
+- Status: BLOCKED: waits for the cards above and the owner's approval of each release · Priority: P0 · Source: owner request, 2026-12-22 ([decisions](../decisions/OPEN_DECISIONS.md#owner-request-meomuopme-accounts-paw-points-and-paid-packages--2026-12-22))
+- Scope: [phase 8](../../plans/261222-1506-meomuop-launch/phase-08-release.md): full checks, rehearsal on copies, two releases, separate switches.
+- Acceptance: All suites pass; balances survive a live restart; each part can be switched off alone.
+- Verify: `npm run verify`, `npm run verify:student`, `npm run verify:db`, `node scripts/verify-public-live.mjs https://meomuop.me --skip-load`.
 
 ## Card template
 
